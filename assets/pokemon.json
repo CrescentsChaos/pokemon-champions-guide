@@ -50725,11 +50725,13 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 510,
-    "inChampions": true
+    "inChampions": true,
+    "Ability":["Seed Sower","Harvest"],
+    "Moves":["Alluring Voice", "Bullet Seed", "Charm", "Dazzling Gleam", "Earth Power", "Encore", "Endure", "Energy Ball", "Facade", "Flail", "Fling", "Giga Drain", "Giga Impact", "Grass Knot", "Grassy Terrain", "Growth", "Helping Hand", "Hyper Beam", "Hyper Voice", "Leaf Storm", "Leech Seed", "Light Screen", "Memento", "Mirror Coat", "Petal Blizzard", "Petal Dance", "Pollen Puff", "Protect", "Psych Up", "Reflect", "Rest", "Safeguard", "Seed Bomb", "Sleep Talk", "Solar Beam", "Solar Blade", "Strength Sap", "Substitute", "Sunny Day", "Sweet Scent", "Synthesis", "Terrain Pulse", "Trailblaze", "Weather Ball"]
   },
   {
     "id": 931,
-    "Name": "Squawkabilly-green-plumage",
+    "Name": "Squawkabilly",
     "Height(m)": 0.6,
     "Weight{kg}": 2.4,
     "HP": 82,
@@ -50752,7 +50754,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 417,
-    "inChampions": true
+    "inChampions": true,
+    "Ability":["Intimidate","Hustle","Guts","Sheer Force"],
+    "Moves":["Aerial Ace", "Air Cutter", "Air Slash", "Brave Bird", "Copycat", "Double-Edge", "Dual Wingbeat", "Endeavor", "Endure", "Facade", "Fake Tears", "Feather Dance", "Final Gambit", "Flatter", "Fly", "Foul Play", "Giga Impact", "Heat Wave", "Helping Hand", "Hurricane", "Hyper Beam", "Hyper Voice", "Lash Out", "Lunge", "Parting Shot", "Pounce", "Protect", "Quick Attack", "Rest", "Reversal", "Roost", "Scary Face", "Seed Bomb", "Sleep Talk", "Substitute", "Sunny Day", "Swagger", "Tailwind", "Taunt", "Thief", "Torment", "Uproar", "U-turn"]
   },
   {
     "id": 932,
@@ -51306,7 +51310,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 505,
-    "inChampions": true
+    "inChampions": true,
+    "Ability":["Intimidate","Guard Dog","Stakeout"],
+    "Moves":["Bite", "Body Slam", "Comeuppance", "Crunch", "Curse", "Dark Pulse", "Destiny Bond", "Dig", "Double-Edge", "Endeavor", "Endure", "Facade", "Fake Tears", "Fire Fang", "Focus Energy", "Giga Impact", "Helping Hand", "Hyper Beam", "Hyper Voice", "Ice Fang", "Jaw Lock", "Lash Out", "Outrage", "Pain Split", "Payback", "Play Rough", "Protect", "Psychic Fangs", "Rain Dance", "Rest", "Reversal", "Roar", "Scary Face", "Sleep Talk", "Snarl", "Spite", "Substitute", "Sunny Day", "Swagger", "Taunt", "Thief", "Thunder Fang", "Trailblaze", "Wild Charge"]
   },
   {
     "id": 944,
