@@ -24416,17 +24416,18 @@
     ],
     "Items": [
       "Life Orb",
+      "Garchompite Z",
       "Choice Scarf",
-      "Sitrus Berry",
-      "Roseli Berry",
-      "Soft Sand"
+      "Rocky Helmet",
+      "Garchompite",
+      "Sitrus Berry"
     ],
     "Teammates": [
-      "Whimsicott",
       "Charizard",
-      "Basculegion",
+      "Sneasler",
       "Kingambit",
-      "Staraptor"
+      "Whimsicott",
+      "Rillaboom"
     ],
     "inChampions": true
   },
@@ -41438,9 +41439,9 @@
     "Items": [
       "Sitrus Berry",
       "Chople Berry",
-      "Passho Berry",
+      "White Herb",
       "Leftovers",
-      "Charcoal"
+      "Life Orb"
     ],
     "Teammates": [
       "Sinistcha",
@@ -45362,7 +45363,9 @@
       "U-turn",
       "Wood Hammer",
       "Worry Seed"
-    ]
+    ],
+    "Items":["Miracle Seed","Life Orb","Occa Berry","Grassy Seed","Sitrus Berry"],
+    "Teammates":["Incineroar","Sneasler","Raichu","Garchomp","Kingambit"]
   },
   {
     "id": 813,
@@ -49560,17 +49563,17 @@
     ],
     "Items": [
       "White Herb",
+      "Psychic Seed",
       "Focus Sash",
-      "Life Orb",
-      "Lum Berry",
-      "Sitrus Berry"
+      "Grassy Seed",
+      "Electric Seed"
     ],
     "Teammates": [
+      "Kingambit",
+      "Rillaboom",
       "Garchomp",
       "Basculegion",
-      "Whimsicott",
-      "Incineroar",
-      "Sinistcha"
+      "Incineroar"
     ],
     "inChampions": true
   },
