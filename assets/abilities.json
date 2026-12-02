@@ -480,7 +480,7 @@
     "description": "Inflicts damage on the attacker upon contact with iron barbs."
   },
   {
-    "name": "Premium Grade",
+    "name": "Special Order",
     "description": "Boosts the Pokémon’s Special Attack stat when the Pokémon enters a battle."
   },
   {
@@ -1133,7 +1133,7 @@
   },
   {
     "name": "Toxic Boost",
-    "description": "Powers up physical moves when the Pokémon is poisoned."
+    "description": "Doubles up physical moves when the Pokémon is poisoned/badly poisoned."
   },
   {
     "name": "Toxic Chain",

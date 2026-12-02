@@ -203,9 +203,13 @@
             flex-direction: column;
         }
 
-        .pokemon-config:hover {
+        @media (hover: hover) {
+
+            .pokemon-config:hover {
             transform: translateY(-8px) scale(1.02);
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+
         }
 
         .moves-grid {
@@ -344,9 +348,13 @@
             text-align: center;
         }
 
-        .search-item:hover {
+        @media (hover: hover) {
+
+            .search-item:hover {
             background: rgba(255, 51, 51, 0.1);
             transform: scale(1.05);
+        }
+
         }
 
         .import-export-row {
@@ -454,9 +462,13 @@
             transition: border-color 0.2s, transform 0.15s, background 0.2s;
         }
 
-        .best-team-card:hover {
+        @media (hover: hover) {
+
+            .best-team-card:hover {
             border-color: rgba(255, 196, 80, 0.35);
             transform: translateY(-1px);
+        }
+
         }
 
         .best-team-card__top {
@@ -596,10 +608,14 @@
             box-shadow: 0 6px 16px rgba(255, 51, 51, 0.18);
         }
 
-        .analyze-btn:hover {
+        @media (hover: hover) {
+
+            .analyze-btn:hover {
             transform: translateY(-1px);
             border-color: rgb(var(--ink-rgb) / 0.22);
             box-shadow: 0 10px 22px rgba(255, 51, 51, 0.28);
+        }
+
         }
 
         .analyze-btn:active {
@@ -632,9 +648,13 @@
             background: rgb(var(--ink-rgb) / 0.04);
         }
 
-        .team-tab:hover {
+        @media (hover: hover) {
+
+            .team-tab:hover {
             opacity: 0.9;
             border-color: rgb(var(--ink-rgb) / 0.18);
+        }
+
         }
 
         .builder-input,
@@ -890,9 +910,13 @@
                 min-height: unset !important;
             }
 
-            .pokemon-config:hover {
+            @media (hover: hover) {
+
+                .pokemon-config:hover {
                 transform: none !important;
                 box-shadow: none !important;
+            }
+
             }
 
             /* --- Config header: sprite left, fields right --- */
@@ -1144,9 +1168,13 @@
             transition: transform 0.3s ease;
         }
 
-        .analysis-card:hover {
+        @media (hover: hover) {
+
+            .analysis-card:hover {
             transform: translateY(-5px);
             border-color: rgb(var(--ink-rgb) / 0.2);
+        }
+
         }
 
         .type-badge-grid {
@@ -1266,10 +1294,14 @@
             letter-spacing: 0.5px;
         }
 
-        .preset-chip:hover {
+        @media (hover: hover) {
+
+            .preset-chip:hover {
             background: rgb(var(--ink-rgb) / 0.1);
             color: var(--text-strong);
             transform: translateY(-2px);
+        }
+
         }
 
         .preset-chip.recommended {
@@ -1299,7 +1331,7 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
         }
     </style>
-    <link rel="stylesheet" href="../css/theme.css?v=1">
+    <link rel="stylesheet" href="../css/theme.css?v=2">
 </head>
 
 <body>

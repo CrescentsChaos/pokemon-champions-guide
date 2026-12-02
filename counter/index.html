@@ -23,6 +23,8 @@
         .target-editor {
             margin-top: 0;
         }
+
+        .target-editor-toggle {
             background: rgb(var(--ink-rgb) / 0.02);
             border: 1px dashed var(--glass-border);
             padding: 1.5rem;
@@ -32,10 +34,14 @@
             transition: var(--transition);
         }
 
-        .target-editor-toggle:hover {
+        @media (hover: hover) {
+
+            .target-editor-toggle:hover {
             background: rgb(var(--ink-rgb) / 0.05);
             border-style: solid;
             border-color: var(--primary-red);
+        }
+
         }
 
         /* Results Style */
@@ -62,10 +68,14 @@
             overflow: hidden;
         }
 
-        .counter-card-premium:hover {
+        @media (hover: hover) {
+
+            .counter-card-premium:hover {
             transform: translateY(-5px);
             border-color: rgb(var(--accent-rgb) / 0.4);
             box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+        }
+
         }
 
         .counter-header-premium {
@@ -139,10 +149,14 @@
             letter-spacing: 1px;
         }
 
-        .build-btn-premium:hover {
+        @media (hover: hover) {
+
+            .build-btn-premium:hover {
             background: var(--primary-red);
             color: var(--on-accent);
             border-color: var(--primary-red);
+        }
+
         }
 
         .build-raw-premium {
@@ -177,9 +191,13 @@
             flex: 1;
         }
 
-        .secondary-btn:hover {
+        @media (hover: hover) {
+
+            .secondary-btn:hover {
             background: rgb(var(--ink-rgb) / 0.1);
             border-color: white;
+        }
+
         }
 
         .premade-builds-panel {
@@ -248,10 +266,14 @@
             transition: var(--transition);
         }
 
-        .premade-build-item:hover {
+        @media (hover: hover) {
+
+            .premade-build-item:hover {
             background: rgb(var(--accent-rgb) / 0.12);
             border-color: rgb(var(--accent-rgb) / 0.35);
             transform: translateX(3px);
+        }
+
         }
 
         .premade-build-item__meta {
@@ -330,7 +352,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="../css/theme.css?v=1">
+    <link rel="stylesheet" href="../css/theme.css?v=2">
 </head>
 
 <body class="counter-page">

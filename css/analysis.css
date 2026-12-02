@@ -636,8 +636,12 @@
     text-decoration: none;
 }
 
-.build-prose-link:hover {
+@media (hover: hover) {
+
+    .build-prose-link:hover {
     text-decoration: underline;
+}
+
 }
 
 .build-prose-set-card {
@@ -821,10 +825,14 @@
     opacity: .82;
 }
 
-.build-prose-nav a:hover {
+@media (hover: hover) {
+
+    .build-prose-nav a:hover {
     background: rgb(var(--accent-rgb) / 0.15);
     color: var(--on-accent);
     border-color: rgb(var(--accent-rgb) / 0.35);
+}
+
 }
 
 .build-prose-section__title {
@@ -1332,9 +1340,13 @@
     transition: transform .18s ease, border-color .18s ease;
 }
 
-.team-strategy-layer:hover {
+@media (hover: hover) {
+
+    .team-strategy-layer:hover {
     transform: translateY(-2px);
     border-color: rgba(110, 181, 255, 0.28);
+}
+
 }
 
 .team-strategy-layer > img {
@@ -1856,9 +1868,13 @@
     transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.analysis-mon-card:hover {
+@media (hover: hover) {
+
+    .analysis-mon-card:hover {
     background: rgb(var(--ink-rgb) / 0.04);
     border-color: rgb(var(--ink-rgb) / 0.12);
+}
+
 }
 
 .analysis-mon-card__sprite {
@@ -1976,9 +1992,13 @@
     transition: transform 0.2s ease, background 0.2s ease;
 }
 
-.analysis-insight:hover {
+@media (hover: hover) {
+
+    .analysis-insight:hover {
     transform: translateX(4px);
     background: rgb(var(--ink-rgb) / 0.035);
+}
+
 }
 
 .analysis-insight--synergy { border-left-color: #4caf50; }
@@ -2135,9 +2155,13 @@
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.threat-row:hover {
+@media (hover: hover) {
+
+    .threat-row:hover {
     transform: translateX(4px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
 }
 
 @media (max-width: 768px) {

@@ -201,7 +201,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     border: 2px solid transparent;
     background-clip: padding-box;
 }
-*::-webkit-scrollbar-thumb:hover { background: rgb(var(--accent-rgb) / 0.6); background-clip: padding-box; border: 2px solid transparent; }
+@media (hover: hover) {
+    *::-webkit-scrollbar-thumb:hover { background: rgb(var(--accent-rgb) / 0.6); background-clip: padding-box; border: 2px solid transparent; }
+}
 
 /* Ambient glow behind every page */
 body::before {
@@ -264,7 +266,9 @@ html header#main-header.scrolled .nav-container { height: 60px; }
     flex-shrink: 0;
 }
 .logo img { height: 30px; width: auto; filter: none; transition: transform var(--dur) var(--ease-spring); }
-.logo:hover img { transform: rotate(-8deg) scale(1.06); }
+@media (hover: hover) {
+    .logo:hover img { transform: rotate(-8deg) scale(1.06); }
+}
 .logo-text { display: inline-flex; gap: 0.3em; align-items: baseline; }
 .logo-text__brand { color: var(--text-strong); margin-left: 0; }
 .logo-text__accent { color: var(--primary-red); }
@@ -291,7 +295,9 @@ html header#main-header .nav-links a {
     box-shadow: none;
     transition: color var(--dur-fast) var(--ease-out);
 }
-html header#main-header .nav-links a:hover { color: var(--text-strong); background: transparent; }
+@media (hover: hover) {
+    html header#main-header .nav-links a:hover { color: var(--text-strong); background: transparent; }
+}
 html header#main-header .nav-links a.is-active,
 html header#main-header .nav-links a[aria-current="page"] { color: var(--text-strong); background: transparent; box-shadow: none; }
 html header#main-header .nav-links:not(.has-pill) a.is-active,
@@ -327,7 +333,9 @@ html header#main-header .header-actions { display: flex; align-items: center; ga
     padding: 0;
     transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.icon-btn:hover { color: var(--text-strong); background: rgb(var(--ink-rgb) / 0.08); border-color: var(--border-strong); }
+@media (hover: hover) {
+    .icon-btn:hover { color: var(--text-strong); background: rgb(var(--ink-rgb) / 0.08); border-color: var(--border-strong); }
+}
 .icon-btn:active { transform: scale(0.92); }
 .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn[aria-expanded="true"] { color: var(--primary-red); border-color: rgb(var(--accent-rgb) / 0.45); background: var(--primary-red-soft); }
@@ -434,7 +442,9 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
 }
 .site-footer__list { list-style: none; display: grid; gap: 0.55rem; padding: 0; }
 .site-footer__list a { color: var(--text-muted); text-decoration: none; font-size: 0.93rem; transition: color var(--dur-fast) var(--ease-out); }
-.site-footer__list a:hover { color: var(--primary-red); }
+@media (hover: hover) {
+    .site-footer__list a:hover { color: var(--primary-red); }
+}
 .site-footer__bottom {
     display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; justify-content: space-between; align-items: center;
     padding-top: 1.5rem; border-top: 1px solid var(--glass-border);
@@ -460,10 +470,15 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 18px rgb(var(--accent-rgb) / 0.28);
     transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.btn:hover, .pcg-btn:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.2) inset, 0 10px 26px rgb(var(--accent-rgb) / 0.38); }
+@media (hover: hover) {
+    .btn:hover,
+.pcg-btn:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.2) inset, 0 10px 26px rgb(var(--accent-rgb) / 0.38); }
+}
 .btn:active, .pcg-btn:active { transform: translateY(0) scale(0.98); }
 .pcg-btn--ghost { background: rgb(var(--ink-rgb) / 0.04); color: var(--text-strong); border-color: var(--glass-border); box-shadow: none; }
-.pcg-btn--ghost:hover { background: rgb(var(--ink-rgb) / 0.08); border-color: var(--border-strong); box-shadow: none; }
+@media (hover: hover) {
+    .pcg-btn--ghost:hover { background: rgb(var(--ink-rgb) / 0.08); border-color: var(--border-strong); box-shadow: none; }
+}
 
 /* Surfaces */
 .glass {
@@ -475,7 +490,9 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
     box-shadow: var(--shadow-soft);
 }
 .card { padding: var(--card-pad); border-radius: var(--radius-lg); }
-.card:hover { transform: translateY(-3px); background: var(--surface-hover); border-color: rgb(var(--accent-rgb) / 0.5); }
+@media (hover: hover) {
+    .card:hover { transform: translateY(-3px); background: var(--surface-hover); border-color: rgb(var(--accent-rgb) / 0.5); }
+}
 .card h3 { color: var(--text-strong); }
 
 section { padding-top: var(--section-pad); padding-bottom: var(--section-pad); }
@@ -543,7 +560,9 @@ html[data-theme="dark"] .modal-overlay { background: rgb(0 0 0 / 0.55); }
     box-shadow: var(--shadow-soft);
     border-radius: var(--radius-md);
 }
-.go-top-btn:hover { border-color: rgb(var(--accent-rgb) / 0.5); color: var(--primary-red); }
+@media (hover: hover) {
+    .go-top-btn:hover { border-color: rgb(var(--accent-rgb) / 0.5); color: var(--primary-red); }
+}
 
 /* Inputs baseline (page CSS refines individual controls) */
 .pokedex-section .search-input, .pokedex-section .pokedex-select, #build-search, .filter-select {
@@ -661,3 +680,51 @@ html[data-density="compact"] .site-footer__inner { padding-top: 2.5rem; }
 .logo-text, .logo-text__brand, .logo-text__accent { background: none; -webkit-background-clip: border-box; background-clip: border-box; letter-spacing: -0.02em; }
 .logo-text__brand { -webkit-text-fill-color: var(--text-strong); }
 .logo-text__accent { -webkit-text-fill-color: var(--primary-red); }
+
+/* ═══ 7. SCROLL, TOUCH AND ROBUSTNESS ═════════════════════════════ */
+
+/* Scroll lock (driven by js/main.js → PCGScrollLock). The body is pinned in place so the page
+   behind a modal, drawer or menu cannot scroll on any browser, including iOS Safari. */
+html.is-scroll-locked { overflow: hidden; scrollbar-gutter: stable; }
+html.is-scroll-locked body {
+    position: fixed;
+    top: var(--lock-top, 0);
+    left: 0;
+    right: 0;
+    width: 100%;
+}
+
+/* Scrolling inside an overlay must never chain through to the page behind it */
+.modal, .modal-overlay, .overlay, .st-overlay, [aria-modal="true"],
+.modal-content, .overlay-content, .st-drawer, .st-drawer__body, .nav-links {
+    overscroll-behavior: contain;
+}
+
+/* Touch: no double-tap-zoom delay, no grey tap flash */
+a, button, summary, label, select, input, textarea, [role="button"], [role="tab"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* iOS zooms the whole page when a field under 16px gets focus. Keep text fields at 16px on touch. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    select, textarea {
+        font-size: max(16px, 1rem) !important;
+    }
+}
+
+/* The ambient glow is a fixed, oversized, endlessly animated layer. On phones it costs scroll
+   smoothness for no visible gain, so it becomes a static wash that matches the viewport. */
+@media (max-width: 900px), (pointer: coarse) {
+    body::before {
+        inset: 0;
+        animation: none;
+        will-change: auto;
+    }
+}
+
+/* Long unbroken strings (build exports, URLs) must wrap instead of widening the page */
+p, li, td, th, dd, h1, h2, h3, h4 { overflow-wrap: break-word; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }

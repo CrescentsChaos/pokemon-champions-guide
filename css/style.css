@@ -13,8 +13,7 @@
 }
 
 html {
-    overflow-x: hidden;
-    width: 100%;
+    overflow-x: clip;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -25,9 +24,8 @@ body {
     color: var(--text-main);
     font-family: var(--font-sans);
     line-height: 1.6;
-    overflow-x: hidden;
-    width: 100%;
-    max-width: 100vw;
+    overflow-x: clip;
+    min-width: 0;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -82,9 +80,13 @@ summary:focus-visible,
     background-clip: padding-box;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+@media (hover: hover) {
+
+    *::-webkit-scrollbar-thumb:hover {
     background: rgb(var(--accent-rgb) / 0.7);
     background-clip: padding-box;
+}
+
 }
 
 /* Glassmorphism Utility */
@@ -249,9 +251,13 @@ nav {
     align-items: center;
 }
 
-.nav-links a:hover {
+@media (hover: hover) {
+
+    .nav-links a:hover {
     color: var(--text-strong);
     background: rgb(var(--ink-rgb) / 0.05);
+}
+
 }
 
 .nav-links a.is-active,
@@ -322,6 +328,7 @@ nav {
         right: -100%;
         width: 100%;
         height: 100vh;
+        height: 100dvh;
         background: rgb(var(--surface-rgb) / 0.95);
         backdrop-filter: blur(20px);
         flex-direction: column;
@@ -349,6 +356,7 @@ nav {
 /* Hero Section */
 .hero {
     height: 100vh;
+    height: 100svh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -409,9 +417,13 @@ nav {
     cursor: pointer;
 }
 
-.btn:hover {
+@media (hover: hover) {
+
+    .btn:hover {
     transform: translateY(-3px);
     box-shadow: 0 0 30px rgb(var(--accent-rgb) / 0.5);
+}
+
 }
 
 .btn:active {
@@ -451,10 +463,14 @@ section {
     overflow: hidden;
 }
 
-.card:hover {
+@media (hover: hover) {
+
+    .card:hover {
     transform: translateY(-10px);
     background: rgb(var(--ink-rgb) / 0.06);
     border-color: var(--primary-red);
+}
+
 }
 
 .card h3 {
@@ -519,10 +535,12 @@ section {
     gap: 1rem;
     transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.pokedex-section .dex-card:hover {
+@media (hover: hover) {
+    .pokedex-section .dex-card:hover {
     transform: translateY(-4px);
     border-color: rgb(var(--accent-rgb) / 0.25);
     box-shadow: 0 28px 60px rgba(0, 0, 0, 0.22);
+}
 }
 .pokedex-section .dex-card-title {
     font-size: 1.25rem;
@@ -602,10 +620,12 @@ section {
     text-decoration: none;
     transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
 }
-.pokedex-section .page-links a:hover {
+@media (hover: hover) {
+    .pokedex-section .page-links a:hover {
     background: rgb(var(--ink-rgb) / 0.1);
     border-color: rgb(var(--accent-rgb) / 0.4);
     transform: translateY(-1px);
+}
 }
 .pokedex-section .page-links {
     justify-content: center;
@@ -896,9 +916,13 @@ footer {
     z-index: 10;
 }
 
-.close-modal:hover {
+@media (hover: hover) {
+
+    .close-modal:hover {
     background: var(--primary-red);
     transform: rotate(90deg);
+}
+
 }
 
 .modal-grid {
@@ -1040,10 +1064,14 @@ footer {
     transition: all 0.3s ease;
 }
 
-.move-card:hover {
+@media (hover: hover) {
+
+    .move-card:hover {
     background: rgb(var(--ink-rgb) / 0.08);
     transform: translateX(5px);
     border-color: var(--primary-red);
+}
+
 }
 
 .move-header {
@@ -1301,7 +1329,7 @@ footer {
     margin: 0 auto;
     padding: 8rem 2rem;
     box-sizing: border-box;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 .search-wrapper {
@@ -1375,8 +1403,12 @@ footer {
     transition: var(--transition);
 }
 
-.build-card-wrapper:hover {
+@media (hover: hover) {
+
+    .build-card-wrapper:hover {
     transform: translateY(-5px);
+}
+
 }
 
 .build-card-wrapper.selected .pokemon-card-premium {
@@ -1665,10 +1697,14 @@ footer {
     transform: translateY(0);
 }
 
-.go-top-btn:hover {
+@media (hover: hover) {
+
+    .go-top-btn:hover {
     background: var(--primary-red);
     border-color: var(--primary-red);
     transform: translateY(-3px);
+}
+
 }
 
 .move-pill-icons {
@@ -1697,9 +1733,13 @@ footer {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
 
-.move-pill:hover {
+@media (hover: hover) {
+
+    .move-pill:hover {
     background: rgb(var(--ink-rgb) / 0.05);
     border-color: rgb(var(--ink-rgb) / 0.1);
+}
+
 }
 
 .move-type-label {
@@ -1848,8 +1888,12 @@ footer {
     transition: transform 0.2s ease;
 }
 
-.type-badge:hover {
+@media (hover: hover) {
+
+    .type-badge:hover {
     transform: scale(1.05);
+}
+
 }
 
 .type-score {
@@ -1879,9 +1923,13 @@ footer {
     box-shadow: 0 4px 15px rgba(255, 51, 51, 0.3);
 }
 
-.toggle-btn:hover:not(.active) {
+@media (hover: hover) {
+
+    .toggle-btn:hover:not(.active) {
     background: rgb(var(--ink-rgb) / 0.08);
     color: var(--text-strong);
+}
+
 }
 
 #shuffle-team {
@@ -1899,10 +1947,14 @@ footer {
     gap: 8px;
 }
 
-#shuffle-team:hover {
+@media (hover: hover) {
+
+    #shuffle-team:hover {
     background: rgb(var(--ink-rgb) / 0.1);
     border-color: rgb(var(--ink-rgb) / 0.2);
     transform: translateY(-2px);
+}
+
 }
 
 #shuffle-team:active {
@@ -1925,9 +1977,13 @@ footer {
     box-shadow: 0 4px 15px rgba(0, 176, 155, 0.3);
 }
 
-#rcmd-team:hover {
+@media (hover: hover) {
+
+    #rcmd-team:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(0, 176, 155, 0.4);
+}
+
 }
 
 #rcmd-team:active {
@@ -1955,15 +2011,23 @@ footer {
     opacity: 0.2;
 }
 
-.pokemon-card-premium:hover .shuffle-slot-btn {
+@media (hover: hover) {
+
+    .pokemon-card-premium:hover .shuffle-slot-btn {
     opacity: 1;
 }
 
-.shuffle-slot-btn:hover {
+}
+
+@media (hover: hover) {
+
+    .shuffle-slot-btn:hover {
     background: var(--primary-red);
     transform: scale(1.15) rotate(180deg);
     box-shadow: 0 0 15px rgb(var(--accent-rgb) / 0.5);
     border-color: rgb(var(--ink-rgb) / 0.3);
+}
+
 }
 
 .shuffle-slot-btn:active {
@@ -2004,10 +2068,14 @@ footer {
     cursor: default;
 }
 
-.analysis-type-badge:hover {
+@media (hover: hover) {
+
+    .analysis-type-badge:hover {
     transform: translateY(-2px);
     background: rgb(var(--ink-rgb) / 0.08);
     border-color: rgb(var(--ink-rgb) / 0.2);
+}
+
 }
 
 .analysis-type-badge img {
@@ -2197,8 +2265,12 @@ footer {
     transition: color var(--transition-fast);
 }
 
-.site-footer__list a:hover {
+@media (hover: hover) {
+
+    .site-footer__list a:hover {
     color: var(--text-strong);
+}
+
 }
 
 .site-footer__bottom {

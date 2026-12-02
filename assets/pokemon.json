@@ -32866,8 +32866,7 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 464,
-    "inChampions":true
+    "Total_Stats": 464
   },
   {
     "id": 592,
@@ -52881,7 +52880,7 @@
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 575,
     "Ability": [
-      "Premium Grade"
+      "Special Order"
     ],
     "inChampions":true
   },

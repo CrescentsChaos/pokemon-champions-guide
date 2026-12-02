@@ -81,9 +81,13 @@
     background: rgba(233, 30, 99, 0.04);
 }
 
-.opp-slot:hover {
+@media (hover: hover) {
+
+    .opp-slot:hover {
     border-color: rgba(233, 30, 99, 0.5);
     transform: translateY(-2px);
+}
+
 }
 
 .opp-slot-body {
@@ -112,9 +116,13 @@
     z-index: 2;
 }
 
-.opp-slot-clear:hover {
+@media (hover: hover) {
+
+    .opp-slot-clear:hover {
     color: var(--text-strong);
     background: rgba(244, 67, 54, 0.6);
+}
+
 }
 
 .opp-slot-sprite {
@@ -549,9 +557,13 @@
     transition: border-color 0.2s, background 0.2s;
 }
 
-#opponent-search-overlay .search-card:hover {
+@media (hover: hover) {
+
+    #opponent-search-overlay .search-card:hover {
     border-color: var(--primary-red, #ff3333);
     background: rgba(255, 51, 51, 0.06);
+}
+
 }
 
 @media (max-width: 600px) {
@@ -582,8 +594,12 @@
     transition: background 0.2s;
 }
 
-.opp-swap-build-btn:hover {
+@media (hover: hover) {
+
+    .opp-swap-build-btn:hover {
     background: rgba(156, 39, 176, 0.3);
+}
+
 }
 
 .opp-swap-build-btn--inline {
@@ -613,9 +629,13 @@
     transition: border-color 0.2s, background 0.2s;
 }
 
-.opp-build-option:hover {
+@media (hover: hover) {
+
+    .opp-build-option:hover {
     border-color: #9c27b0;
     background: rgba(156, 39, 176, 0.08);
+}
+
 }
 
 .opp-build-option--active {

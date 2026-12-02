@@ -3,6 +3,83 @@
  * choreography that ties them together. Theme state lives in theme-boot.js and
  * the Settings UI in settings.js (loaded on demand).
  */
+/**
+ * Scroll lock — one source of truth for "something is covering the page".
+ *
+ * Why this exists: `body { overflow: hidden }` does not stop the page behind a modal from scrolling
+ * on iOS Safari / many Android browsers, and each page opened its modals differently. This module
+ *  - pins the body in place (position: fixed) and restores the exact scroll position afterwards,
+ *  - is driven explicitly (PCGScrollLock.acquire / release) by the nav menu and dex sheets,
+ *  - and also auto-detects any other visible overlay (.modal, .overlay, .modal-overlay,
+ *    [aria-modal="true"]) so calc / builds / compare / teambuilder / counter get it for free.
+ */
+(function () {
+    'use strict';
+    var html = document.documentElement;
+    var holders = Object.create(null);
+    var count = 0, locked = false, savedY = 0;
+
+    function lock() {
+        if (locked) return;
+        locked = true;
+        savedY = window.pageYOffset || html.scrollTop || 0;
+        html.style.setProperty('--lock-top', (-savedY) + 'px');
+        html.classList.add('is-scroll-locked');
+    }
+    function unlock() {
+        if (!locked) return;
+        locked = false;
+        html.classList.remove('is-scroll-locked');
+        html.style.removeProperty('--lock-top');
+        var prev = html.style.scrollBehavior;
+        html.style.scrollBehavior = 'auto';
+        var y = savedY;
+        window.scrollTo(0, y);
+        /* Browsers can re-apply their own restoration after popstate; assert ours once more */
+        requestAnimationFrame(function () { if (!locked && Math.abs((window.pageYOffset || 0) - y) > 1) window.scrollTo(0, y); html.style.scrollBehavior = prev; });
+    }
+    function acquire(key) {
+        if (!holders[key]) { holders[key] = true; count++; }
+        if (count > 0) lock();
+    }
+    function release(key) {
+        if (holders[key]) { delete holders[key]; count--; }
+        if (count <= 0) { count = 0; unlock(); }
+    }
+    window.PCGScrollLock = { acquire: acquire, release: release, isLocked: function () { return locked; } };
+
+    /* Auto-detect overlays that manage their own visibility */
+    var OVERLAY_SEL = '.modal, .modal-overlay, .overlay, .st-overlay, [aria-modal="true"]';
+    function isCovering(el) {
+        if (el.id === 'main-header' || el.hidden) return false;
+        var cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return false;
+        if (parseFloat(cs.opacity) === 0) return false;
+        var r = el.getBoundingClientRect();
+        return r.width > window.innerWidth * 0.5 && r.height > window.innerHeight * 0.5;
+    }
+    var scheduled = false;
+    function sync() {
+        scheduled = false;
+        var any = false, nodes = document.querySelectorAll(OVERLAY_SEL);
+        for (var i = 0; i < nodes.length && !any; i++) any = isCovering(nodes[i]);
+        if (any) acquire('__auto__'); else release('__auto__');
+    }
+    function schedule() { if (!scheduled) { scheduled = true; requestAnimationFrame(sync); } }
+    function start() {
+        if (!('MutationObserver' in window) || !document.body) return;
+        new MutationObserver(schedule).observe(document.body, {
+            subtree: true, childList: true, attributes: true,
+            attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'open']
+        });
+        /* Overlays that fade or slide out change visibility when the transition ends, with no further DOM mutation */
+        document.addEventListener('transitionend', schedule, true);
+        document.addEventListener('animationend', schedule, true);
+        schedule();
+    }
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
 (function () {
     'use strict';
 
@@ -23,7 +100,7 @@
         link.id = id; link.rel = 'stylesheet'; link.href = href;
         document.head.appendChild(link);
     }
-    if (!document.querySelector('link[href*="css/theme.css"]')) addStylesheet('theme-css', prefix + 'css/theme.css?v=1');
+    if (!document.querySelector('link[href*="css/theme.css"]')) addStylesheet('theme-css', prefix + 'css/theme.css?v=2');
     addStylesheet('mobile-css', prefix + 'css/mobile.css');
 
     /* Settings module is loaded lazily the first time it is needed */
@@ -163,7 +240,7 @@
             nav.classList.toggle('active', open);
             menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-            body.style.overflow = open ? 'hidden' : '';
+            if (window.PCGScrollLock) { if (open) window.PCGScrollLock.acquire('nav'); else window.PCGScrollLock.release('nav'); }
         }
         menuToggle.addEventListener('click', function () { setMenuOpen(!nav.classList.contains('active')); });
         navLinks.forEach(function (a) { a.addEventListener('click', function () { setMenuOpen(false); }); });

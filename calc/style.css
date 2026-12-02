@@ -12,6 +12,7 @@ body.calc-page {
     color: var(--text-main);
     font-family: var(--font-sans);
     min-height: 100vh;
+    min-height: 100svh;
 }
 
 /* Scope layout padding to main content only — not the fixed header nav */
@@ -74,8 +75,12 @@ body.calc-page main.container {
     transition: var(--transition-fast);
 }
 
-.logo-wrap:hover {
+@media (hover: hover) {
+
+    .logo-wrap:hover {
     opacity: 0.8;
+}
+
 }
 
 .logo-img {
@@ -107,10 +112,18 @@ body.calc-page main.container {
     transition: var(--transition-fast);
 }
 
-.nav-links a:hover,
 .nav-links a.active {
     color: var(--text-strong);
     text-shadow: 0 0 15px rgb(var(--ink-rgb) / 0.4);
+}
+
+@media (hover: hover) {
+
+    .nav-links a:hover {
+    color: var(--text-strong);
+    text-shadow: 0 0 15px rgb(var(--ink-rgb) / 0.4);
+}
+
 }
 
 /* --- Damage Banner (top summary under nav) --- */
@@ -450,10 +463,14 @@ body.calc-page main.container {
     border-radius: inherit;
 }
 
-.calc-panel:hover {
+@media (hover: hover) {
+
+    .calc-panel:hover {
     transform: translateY(-2px);
     border-color: rgb(var(--ink-rgb) / 0.18);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
 }
 
 .panel-role-badge {
@@ -535,8 +552,12 @@ body.calc-page main.container {
     transition: transform 0.3s ease;
 }
 
-.sprite-container img:not(.sprite-item-badge):hover {
+@media (hover: hover) {
+
+    .sprite-container img:not(.sprite-item-badge):hover {
     transform: scale(1.1);
+}
+
 }
 
 .sprite-item-badge {
@@ -606,10 +627,14 @@ select option {
     color: var(--on-accent);
 }
 
-.type-select:hover,
+@media (hover: hover) {
+
+    .type-select:hover,
 select:hover,
 input:hover {
     border-color: rgb(var(--ink-rgb) / 0.15);
+}
+
 }
 
 /* --- Pokemon Config Grid --- */
@@ -752,12 +777,16 @@ input:hover {
     border: 1px solid rgb(var(--ink-rgb) / 0.14);
 }
 
-.import-btn:hover,
+@media (hover: hover) {
+
+    .import-btn:hover,
 .export-btn:hover,
 .teams-btn:hover,
 .reset-side-btn:hover {
     transform: translateY(-1px);
     filter: brightness(1.1);
+}
+
 }
 
 .calc-team-tray {
@@ -789,10 +818,14 @@ input:hover {
     transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 
-.calc-team-tray__mon:hover {
+@media (hover: hover) {
+
+    .calc-team-tray__mon:hover {
     border-color: rgba(255, 196, 80, 0.45);
     background: rgba(255, 196, 80, 0.1);
     transform: translateY(-1px);
+}
+
 }
 
 .calc-team-tray__mon.is-active {
@@ -923,10 +956,14 @@ input:hover {
     transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 
-.calc-best-team-mon:hover:not(:disabled) {
+@media (hover: hover) {
+
+    .calc-best-team-mon:hover:not(:disabled) {
     border-color: rgba(255, 196, 80, 0.5);
     background: rgba(255, 196, 80, 0.12);
     transform: translateY(-1px);
+}
+
 }
 
 .calc-best-team-mon:disabled {
@@ -1216,9 +1253,13 @@ input:hover {
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.move-row:hover {
+@media (hover: hover) {
+
+    .move-row:hover {
     border-color: rgb(var(--ink-rgb) / 0.12);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
 }
 
 .moves-section h4 {
@@ -1386,11 +1427,15 @@ input:hover {
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
 
-.result-move-box:hover {
+@media (hover: hover) {
+
+    .result-move-box:hover {
     transform: translateX(3px);
     background: linear-gradient(90deg, color-mix(in srgb, var(--type-accent) 30%, transparent) 0%, transparent 50%),
         rgb(var(--ink-rgb) / 0.06);
     border-color: color-mix(in srgb, var(--type-accent) 70%, #fff);
+}
+
 }
 
 .result-move-box.active {
@@ -1615,9 +1660,13 @@ input:hover {
     transition: var(--transition-fast);
 }
 
-.field-btn:hover {
+@media (hover: hover) {
+
+    .field-btn:hover {
     background: rgb(var(--ink-rgb) / 0.06);
     color: var(--text-strong);
+}
+
 }
 
 .field-btn.active {
@@ -1655,9 +1704,13 @@ input:hover {
     transition: var(--transition-fast);
 }
 
-.import-btn:hover {
+@media (hover: hover) {
+
+    .import-btn:hover {
     background: var(--primary-blue);
     color: var(--on-accent);
+}
+
 }
 
 .mega-btn {
@@ -1697,8 +1750,12 @@ input:hover {
     position: relative;
 }
 
-.search-item:hover {
+@media (hover: hover) {
+
+    .search-item:hover {
     background: rgb(var(--ink-rgb) / 0.05);
+}
+
 }
 
 /* Build Pokepaste Hover Tooltip */
@@ -1799,9 +1856,13 @@ input:hover {
     line-height: 1;
 }
 
-.modal-close:hover {
+@media (hover: hover) {
+
+    .modal-close:hover {
     color: var(--text-strong);
     transform: rotate(90deg);
+}
+
 }
 
 .modal-content h3 {
@@ -1864,8 +1925,12 @@ input:hover {
     border-color: transparent !important;
 }
 
-.cancel-btn:hover {
+@media (hover: hover) {
+
+    .cancel-btn:hover {
     background: rgb(var(--ink-rgb) / 0.05) !important;
+}
+
 }
 
 .toast {
@@ -1936,14 +2001,16 @@ input:hover {
         padding: 3.25rem 0.7rem calc(var(--calc-nav-h) + 1.5rem + env(safe-area-inset-bottom, 0px)) !important;
         max-width: 100%;
         box-sizing: border-box;
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
     /* Disable hover lift on touch */
-    .calc-panel:hover {
+    @media (hover: hover) {
+        .calc-panel:hover {
         transform: none;
         box-shadow: var(--panel-shadow);
         border-color: var(--glass-border);
+    }
     }
 
     /* —— Sticky summary + bottom nav —— */

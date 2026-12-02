@@ -36,10 +36,14 @@
             cursor: default;
         }
 
-        .analysis-type-badge:hover {
+        @media (hover: hover) {
+
+            .analysis-type-badge:hover {
             transform: translateY(-2px);
             background: rgb(var(--ink-rgb) / 0.08);
             border-color: rgb(var(--ink-rgb) / 0.2);
+        }
+
         }
 
         .analysis-type-badge img {
@@ -187,9 +191,13 @@
             pointer-events: none;
         }
 
-        .build-card-wrapper.is-meta:hover .pokemon-card-premium,
-        .pokemon-card-premium--meta:hover {
+        @media (hover: hover) {
+
+            .build-card-wrapper.is-meta:hover .pokemon-card-premium,
+.pokemon-card-premium--meta:hover {
             border-color: rgba(232, 200, 114, 0.65);
+        }
+
         }
 
         .build-card-wrapper.is-meta.selected {
@@ -404,7 +412,11 @@
             opacity: 0.8;
         }
 
-        .filter-chip button:hover { opacity: 1; }
+        @media (hover: hover) {
+
+            .filter-chip button:hover { opacity: 1; }
+
+        }
 
         .builds-results-meta {
             font-size: 0.8rem;
@@ -418,8 +430,12 @@
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .build-card-wrapper:hover {
+        @media (hover: hover) {
+
+            .build-card-wrapper:hover {
             transform: translateY(-3px);
+        }
+
         }
 
         .build-card-wrapper.selected {
@@ -460,10 +476,14 @@
             transition: background 0.15s, color 0.15s;
         }
 
-        .build-prose-nav a:hover {
+        @media (hover: hover) {
+
+            .build-prose-nav a:hover {
             background: rgb(var(--accent-rgb) / 0.15);
             color: var(--on-accent);
             border-color: rgb(var(--accent-rgb) / 0.35);
+        }
+
         }
 
         #synergy-container.is-visible {
@@ -482,12 +502,16 @@
             white-space: nowrap;
         }
 
-        .clear-filters-btn:hover {
+        @media (hover: hover) {
+
+            .clear-filters-btn:hover {
             background: rgb(var(--ink-rgb) / 0.1);
             color: var(--text-strong);
         }
+
+        }
     </style>
-    <link rel="stylesheet" href="../css/theme.css?v=1">
+    <link rel="stylesheet" href="../css/theme.css?v=2">
 </head>
 
 <body>

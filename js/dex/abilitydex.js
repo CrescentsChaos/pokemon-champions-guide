@@ -1,136 +1,72 @@
-/* Abilitydex page logic */
+/* Ability Dex page logic */
 (() => {
     const D = DexShared;
-    let allAbilities = [], allPokemon = [], filtered = [];
-    const grid = document.getElementById('dex-grid');
-    const meta = document.getElementById('dex-results-meta');
+    let allAbilities = [], allPokemon = [], filtered = [], toolbar = null;
+    const $ = (id) => document.getElementById(id);
+    const grid = $('dex-grid'), meta = $('dex-results-meta'), sentinel = $('dex-sentinel');
     const modal = D.bindModal('dex-detail-modal', 'dex-close-modal');
+    const pager = D.createPager(grid, sentinel, createCard, 30);
 
     async function init() {
-        document.getElementById('dex-nav-slot').innerHTML = D.renderNav('ability');
-        const cb = '?v=10.0.1';
-        const [abRes, pokeRes] = await Promise.all([
-            fetch(D.ASSET_PREFIX + 'assets/abilities.json' + cb),
-            fetch(D.ASSET_PREFIX + 'assets/pokemon.json' + cb)
-        ]);
-        allAbilities = await abRes.json();
-        allPokemon = await pokeRes.json();
-        buildLearners();
+        $('dex-nav-slot').innerHTML = D.renderNav('ability');
+        D.skeletons(grid, 6);
+        try {
+            const cb = '?v=10.0.1';
+            [allAbilities, allPokemon] = await Promise.all([
+                D.fetchJson(D.ASSET_PREFIX + 'assets/abilities.json' + cb),
+                D.fetchJson(D.ASSET_PREFIX + 'assets/pokemon.json' + cb)
+            ]);
+        } catch (err) { console.error(err); D.errorState(grid, 'abilities', init); return; }
+        D.clearBusy(grid);
+        const byAbility = new Map();
+        allPokemon.forEach(p => {
+            const list = Array.isArray(p.Ability) ? p.Ability : (p.Ability ? [p.Ability] : []);
+            list.forEach(a => { const k = D.normalizeKey(a); if (!byAbility.has(k)) byAbility.set(k, []); byAbility.get(k).push(p); });
+        });
+        allAbilities.forEach(ab => { ab.learners = byAbility.get(D.normalizeKey(ab.name)) || []; });
+        if (!toolbar) toolbar = D.initToolbar({ onChange: applyFilters });
         applyFilters();
     }
-
-    function buildLearners() {
-        allAbilities.forEach(ab => {
-            const key = D.normalizeKey(ab.name);
-            ab.learners = allPokemon.filter(p => {
-                const list = Array.isArray(p.Ability) ? p.Ability : (p.Ability ? [p.Ability] : []);
-                return list.some(a => D.normalizeKey(a) === key);
-            });
-        });
-    }
-
     function applyFilters() {
-        const q = document.getElementById('dex-search').value.toLowerCase().trim();
-        const sort = document.getElementById('sort-primary').value;
-        const dir = document.getElementById('sort-dir').value;
-        const group = document.getElementById('sort-group').value;
-        const popular = document.getElementById('filter-popular').checked;
-
+        const q = $('dex-search').value.toLowerCase().trim();
+        const sort = $('sort-primary').value, dir = $('sort-dir').value, group = $('sort-group').value;
         filtered = allAbilities.filter(ab => {
+            if ($('filter-popular').checked && ab.learners.length < 5) return false;
             if (!q) return true;
-            const users = (ab.learners || []).map(p => p.Name).join(' ').toLowerCase();
-            return (ab.name || '').toLowerCase().includes(q) ||
-                (ab.description || '').toLowerCase().includes(q) ||
-                users.includes(q);
+            return (ab.name || '').toLowerCase().includes(q) || (ab.description || '').toLowerCase().includes(q) ||
+                ab.learners.some(p => p.Name.toLowerCase().includes(q));
         });
-
-        if (popular) filtered = filtered.filter(ab => (ab.learners || []).length >= 5);
-
-        const getters = {
-            name: ab => ab.name || '',
-            learners: ab => (ab.learners || []).length,
-            desc: ab => (ab.description || '').length
-        };
+        const getters = { name: ab => ab.name || '', learners: ab => ab.learners.length, desc: ab => (ab.description || '').length };
         filtered = D.sortList(filtered, getters[sort] || getters.name, dir);
-        render(group);
-    }
-
-    function render(group) {
-        D.updateResultCount(meta, filtered.length, allAbilities.length, 'abilities');
-        grid.innerHTML = '';
+        D.setMeta(meta, { filtered: filtered.length, total: allAbilities.length, label: 'abilities' });
         if (!filtered.length) {
-            grid.innerHTML = '<div class="dex-empty">No abilities matched your search.</div>';
+            pager.reset([]);
+            D.emptyState(grid, { title: 'No abilities match', hint: 'Try a different search.', onReset: () => toolbar.reset() });
             return;
         }
-
-        if (group === 'none') {
-            filtered.forEach(ab => grid.appendChild(createCard(ab)));
-            return;
-        }
-
-        const groupFn = ab => {
-            const n = (ab.learners || []).length;
-            if (n >= 20) return 'Very Common (20+)';
-            if (n >= 10) return 'Common (10–19)';
-            if (n >= 3) return 'Uncommon (3–9)';
-            return 'Rare (1–2)';
-        };
-        const groups = D.groupList(filtered, groupFn);
-        groups.forEach((items, label) => {
-            const hdr = document.createElement('div');
-            hdr.className = 'dex-group-header';
-            hdr.textContent = label;
-            grid.appendChild(hdr);
-            items.forEach(ab => grid.appendChild(createCard(ab)));
-        });
+        const rarity = ab => { const n = ab.learners.length; return n >= 20 ? 'Very common (20+)' : n >= 10 ? 'Common (10–19)' : n >= 3 ? 'Uncommon (3–9)' : 'Rare (1–2)'; };
+        pager.reset(D.withGroups(filtered, group === 'rarity' ? rarity : null));
     }
-
     function createCard(ab) {
         const card = document.createElement('article');
-        card.className = 'dex-card';
-        card.onclick = () => showDetail(ab);
-        const learners = ab.learners || [];
-        const sprites = learners.slice(0, 16).map(p => D.spriteCellHtml(p.Name)).join('');
-
+        card.className = 'dex-card dex-card--ability';
+        const names = ab.learners.map(p => p.Name);
         card.innerHTML = `
-            <div class="dex-card-title">${D.escapeHtml(ab.name)}</div>
-            <div class="dex-meta-grid">
-                <div class="dex-meta-cell"><strong>Pokémon</strong><span>${learners.length}</span></div>
-            </div>
+            <div class="dex-card__head"><h3 class="dex-card__name">${D.escapeHtml(ab.name)}</h3><span class="dex-count-line">${names.length} Pokémon</span></div>
             <p class="dex-desc">${D.escapeHtml(ab.description || 'No description available.')}</p>
-            <div class="dex-sprite-row">${sprites}${learners.length > 16 ? `<span class="dex-sprite-more">+${learners.length - 16}</span>` : ''}</div>
-        `;
+            ${D.spriteRowHtml(names, 6)}`;
+        D.makeActivatable(card, `${ab.name}, open details`, () => showDetail(ab));
         return card;
     }
-
     function showDetail(ab) {
-        const body = document.getElementById('dex-modal-body');
-        const learners = ab.learners || [];
-        const sprites = learners.map(p => D.spriteCellHtml(p.Name, p.Name)).join('');
-
-        body.innerHTML = `
-            <div class="dex-detail-grid">
-                <div class="dex-detail-side">
-                    <h2 class="dex-detail-name">${D.escapeHtml(ab.name)}</h2>
-                    <p class="dex-desc" style="text-align:left;margin-top:1rem;">${D.escapeHtml(ab.description || 'No description.')}</p>
-                    <div class="info-item" style="margin-top:1.25rem;">
-                        <span class="info-label">Pokémon with this ability</span>
-                        <span class="info-value">${learners.length}</span>
-                    </div>
-                </div>
-                <div class="dex-detail-section">
-                    <h3>Compatible Pokémon</h3>
-                    <div class="dex-sprite-row">${sprites || '<span class="dex-desc">None in dataset.</span>'}</div>
-                </div>
+        const names = ab.learners.map(p => p.Name);
+        $('dex-modal-body').innerHTML = `
+            <div class="dex-detail">
+                <div class="dex-detail__head"><div><h2 id="dex-sheet-title">${D.escapeHtml(ab.name)}</h2><p class="dex-detail__sub">${names.length} Pokémon can have this ability</p></div></div>
+                <p class="dex-desc">${D.escapeHtml(ab.description || 'No description.')}</p>
+                <div class="dex-detail__section"><h3>Pokémon with ${D.escapeHtml(ab.name)}</h3>${D.rosterHtml(names, 'No Pokémon in the dataset have this ability.')}</div>
             </div>`;
         modal.open();
     }
-
-    document.getElementById('dex-search').addEventListener('input', applyFilters);
-    ['sort-primary', 'sort-dir', 'sort-group'].forEach(id => {
-        document.getElementById(id).addEventListener('change', applyFilters);
-    });
-    document.getElementById('filter-popular').addEventListener('change', applyFilters);
-
     init();
 })();
