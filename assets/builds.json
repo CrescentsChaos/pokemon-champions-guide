@@ -6461,5 +6461,23 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "742",
+        "pokemon": "Venusaur",
+        "build": "Venusaur @ Focus Sash  \nAbility: Chlorophyll  \nLevel: 50  \nEVs: 1 Def / 32 SpA / 1 SpD / 32 Spe  \nModest Nature  \n- Leaf Storm  \n- Sludge Bomb  \n- Sleep Powder  \n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "743",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite Z  \nAbility: Rough Skin  \nLevel: 50  \nEVs: 11 Def / 23 SpA / 32 Spe  \nModest Nature  \n- Draco Meteor  \n- Earth Power  \n- Power Gem  \n- Protect",
+        "synergy": [
+            "742"
+        ],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

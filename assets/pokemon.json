@@ -21456,7 +21456,8 @@
     "Egg_Cycles": 120,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 600
+    "Total_Stats": 600,
+    "inChampions":true
   },
   {
     "id": 380,
@@ -21485,7 +21486,8 @@
     "Total_Stats": 700,
     "Ability": [
       "Levitate"
-    ]
+    ],
+    "inChampions":true
   },
   {
     "id": 381,
@@ -21511,7 +21513,8 @@
     "Egg_Cycles": 120,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 600
+    "Total_Stats": 600,
+    "inChampions":true
   },
   {
     "id": 381,
@@ -21540,7 +21543,8 @@
     "Total_Stats": 700,
     "Ability": [
       "Levitate"
-    ]
+    ],
+    "inChampions":true
   },
   {
     "id": 382,
@@ -32852,7 +32856,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 464
+    "Total_Stats": 464,
+    "inChampions":true
   },
   {
     "id": 592,
@@ -35038,7 +35043,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 639,
@@ -35064,7 +35070,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 640,
@@ -35090,7 +35097,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 641,
@@ -48878,7 +48886,8 @@
     "Egg_Cycles": 120,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 895,
@@ -48904,7 +48913,8 @@
     "Egg_Cycles": 120,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 896,
