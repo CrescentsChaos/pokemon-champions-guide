@@ -17,6 +17,10 @@
         "description": "A brightly shining gem to be held by Dialga. It boosts the power of Dialga's Dragon- and Steel-type moves."
     },
     {
+        "name":"Adrenaline Orb",
+        "description":"An item to be held by a Pokémon. This orb boosts the Speed stat if the holder is intimidated.",
+        "inChampions":true},
+    {
         "name": "Air Balloon",
         "description": "An item to be held by a Pokémon. This balloon makes the holder float in the air. If the holder is hit with an attack, the balloon will burst.",
         "inChampions": true
@@ -31,7 +35,7 @@
     },
     {
         "name": "Assault Vest",
-        "description": "An item to be held by a Pokémon. This offensive vest boosts the holder's Sp. Def stat but prevents the use of status moves."
+        "description": "An item to be held by a Pokémon. This offensive vest boosts the holder's Sp. Def stat but prevents the use of status moves.","inChampions": true
     },
     {
         "name": "Berry Sweet",
@@ -117,7 +121,7 @@
     },
     {
         "name": "Choice Band",
-        "description": "An item to be held by a Pokémon. This curious headband boosts the holder's Attack stat but only allows the use of a single move."
+        "description": "An item to be held by a Pokémon. This curious headband boosts the holder's Attack stat but only allows the use of a single move.","inChampions": true
     },
     {
         "name": "Choice Scarf",
@@ -126,7 +130,7 @@
     },
     {
         "name": "Choice Specs",
-        "description": "An item to be held by a Pokémon. These curious glasses boost the holder's Sp. Atk stat but only allow the use of a single move."
+        "description": "An item to be held by a Pokémon. These curious glasses boost the holder's Sp. Atk stat but only allow the use of a single move.","inChampions": true
     },
     {
         "name": "Cleanse Tag",
@@ -312,7 +316,8 @@
     },
     {
         "name": "Flame Orb",
-        "description": "An item to be held by a Pokémon. It's a bizarre orb that gives off heat when touched and will afflict the holder with a burn during battle."
+        "description": "An item to be held by a Pokémon. It's a bizarre orb that gives off heat when touched and will afflict the holder with a burn during battle.",
+    "inChampions":true
     },
     {
         "name": "Flame Plate",
@@ -606,7 +611,7 @@
     },
     {
         "name": "Mirror Herb",
-        "description": "An item to be held by a Pokémon. This herb will allow the holder to mirror an opponent's stat increases to boost its own stats—but only once."
+        "description": "An item to be held by a Pokémon. This herb will allow the holder to mirror an opponent's stat increases to boost its own stats—but only once.","inChampions": true
     },
     {
         "name": "Misty Seed",
@@ -966,7 +971,8 @@
     },
     {
         "name": "Toxic Orb",
-        "description": "An item to be held by a Pokémon. It's a bizarre orb that exudes toxins when touched and will badly poison the holder during battle."
+        "description": "An item to be held by a Pokémon. It's a bizarre orb that exudes toxins when touched and will badly poison the holder during battle.",
+    "inChampions":true
     },
     {
         "name": "Toxic Plate",
@@ -1003,7 +1009,8 @@
     },
     {
         "name": "Weakness Policy",
-        "description": "An item to be held by a Pokémon. This policy boosts the holder's Attack and Sp. Atk. stats for a while if the holder is hit with a move it's weak to."
+        "description": "An item to be held by a Pokémon. This policy boosts the holder's Attack and Sp. Atk. stats for a while if the holder is hit with a move it's weak to.",
+    "inChampions":true
     },
     {
         "name": "Wellspring Mask",
@@ -1506,11 +1513,11 @@
     },
     {
         "name": "Latiasite",
-        "description": "Enables the Mega Evolution of Mega Latias."
+        "description": "Enables the Mega Evolution of Mega Latias.","inChampions": true
     },
     {
         "name": "Latiosite",
-        "description": "Enables the Mega Evolution of Mega Latios."
+        "description": "Enables the Mega Evolution of Mega Latios.","inChampions": true
     },
     {
         "name": "Swampertite",

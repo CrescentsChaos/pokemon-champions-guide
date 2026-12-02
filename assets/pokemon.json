@@ -18595,7 +18595,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 470
+    "Total_Stats": 470,
+    "inChampions":true
   },
   {
     "id": 327,
@@ -18699,7 +18700,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 520
+    "Total_Stats": 520,
+    "inChampions":true
   },
   {
     "id": 331,
@@ -19003,7 +19005,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 458
+    "Total_Stats": 458,
+    "inChampions":true
   },
   {
     "id": 336,
@@ -19029,7 +19032,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 458
+    "Total_Stats": 458,
+    "inChampions":true
   },
   {
     "id": 337,
@@ -19574,7 +19578,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 440
+    "Total_Stats": 440,
+    "inChampions":true
   },
   {
     "id": 353,
@@ -21378,7 +21383,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 378,
@@ -21404,7 +21410,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 379,
@@ -21430,7 +21437,8 @@
     "Egg_Cycles": 80,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 580
+    "Total_Stats": 580,
+    "inChampions":true
   },
   {
     "id": 380,
@@ -26510,7 +26518,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 535
+    "Total_Stats": 535,
+    "inChampions":true
   },
   {
     "id": 475,
@@ -27810,7 +27819,8 @@
     "Egg_Cycles": 120,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 670
+    "Total_Stats": 670,
+    "inChampions":true
   },
   {
     "id": 487,
@@ -33910,7 +33920,8 @@
     "Egg_Cycles": 25,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 515
+    "Total_Stats": 515,
+    "inChampions":true
   },
   {
     "id": 616,
@@ -51377,7 +51388,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 485
+    "Total_Stats": 485,
+    "inChampions":true
   },
   {
     "id": 946,
@@ -52706,7 +52718,8 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 500
+    "Total_Stats": 500,
+    "inChampions":true
   },
   {
     "id": 974,
