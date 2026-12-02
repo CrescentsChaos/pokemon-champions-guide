@@ -6303,7 +6303,7 @@
             "723"
         ],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "725",
@@ -6478,6 +6478,22 @@
             "742"
         ],
         "format": "Doubles",
+        "isMeta": true
+    },
+    {
+        "id": "744",
+        "pokemon": "Runerigus",
+        "build": "Runerigus @ Sitrus Berry  \nAbility: Wandering Spirit  \nLevel: 50  \nEVs: 32 HP / 2 Atk / 32 Def  \nImpish Nature  \n- Will-O-Wisp  \n- Earthquake  \n- Trick Room  \n- Poltergeist",
+        "synergy": [],
+        "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "745",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Life Orb  \nAbility: Grassy Surge  \nLevel: 50  \nEVs: 32 HP / 32 Atk / 2 Def  \nAdamant Nature  \n- Wood Hammer  \n- Fake Out  \n- High Horsepower  \n- Grassy Glide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": true
     }
 ]
