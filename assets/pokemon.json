@@ -18596,7 +18596,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 470,
-    "inChampions":true
+    "inChampions":true,
+    "Moves":["Ally Switch", "Amnesia", "Belch", "Body Press", "Body Slam", "Bounce", "Brick Break", "Bulldoze", "Calm Mind", "Charge Beam", "Chilling Water", "Confuse Ray", "Dazzling Gleam", "Dig", "Drain Punch", "Earth Power", "Encore", "Endeavor", "Endure", "Energy Ball", "Expanding Force", "Extrasensory", "Facade", "Fire Punch", "Flash Cannon", "Fling", "Focus Blast", "Focus Punch", "Future Sight", "Giga Impact", "Grass Knot", "Helping Hand", "Hyper Beam", "Hyper Voice", "Hypnosis", "Ice Punch", "Icy Wind", "Imprison", "Iron Tail", "Light Screen", "Low Kick", "Low Sweep", "Lunge", "Mirror Coat", "Mud Shot", "Mud-Slap", "Nasty Plot", "Night Shade", "Payback", "Power Gem", "Protect", "Psych Up", "Psychic", "Psychic Noise", "Psychic Terrain", "Psyshock", "Rain Dance", "Reflect", "Rest", "Round", "Seed Bomb", "Shadow Ball", "Simple Beam", "Skill Swap", "Sleep Talk", "Snarl", "Snore", "Snowscape", "Stomping Tantrum", "Stored Power", "Substitute", "Sunny Day", "Taunt", "Teeter Dance", "Thief", "Thunder Punch", "Thunder Wave", "Trailblaze", "Trick", "Trick Room", "Uproar", "Whirlwind", "Zen Headbutt"],
+    "Ability":["Own Tempo","Thick Fat","Gluttony"]
   },
   {
     "id": 327,
@@ -18701,7 +18703,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 520,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Levitate"],
+    "Moves":["Aerial Ace", "Agility", "Air Cutter", "Air Slash", "Alluring Voice", "Attract", "Bite", "Body Slam", "Boomburst", "Breaking Swipe", "Brutal Swing", "Bug Bite", "Bug Buzz", "Bulldoze", "Crunch", "Dig", "Double-Edge", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Pulse", "Dragon Rush", "Dragon Tail", "Dual Wingbeat", "Earth Power", "Earthquake", "Endure", "Facade", "Feint", "Fire Blast", "Fire Punch", "Fire Spin", "First Impression", "Fissure", "Flail", "Flamethrower", "Fly", "Focus Energy", "Giga Drain", "Giga Impact", "Heat Wave", "Helping Hand", "Hyper Beam", "Iron Tail", "Mega Kick", "Mud Shot", "Mud-Slap", "Outrage", "Protect", "Psychic Noise", "Quick Attack", "Rest", "Rock Slide", "Rock Tomb", "Roost", "Round", "Sand Tomb", "Sandstorm", "Scale Shot", "Scorching Sands", "Screech", "Sleep Talk", "Snore", "Solar Beam", "Stealth Rock", "Steel Wing", "Stone Edge", "Struggle Bug", "Substitute", "Sunny Day", "Superpower", "Tailwind", "Throat Chop", "Thunder Punch", "Uproar", "U-turn", "Vacuum Wave"]
   },
   {
     "id": 331,
@@ -19006,7 +19010,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 458,
-    "inChampions":true
+    "inChampions":true,
+    "Moves":["Aerial Ace", "Agility", "Aura Sphere", "Baton Pass", "Belly Drum", "Blizzard", "Body Slam", "Brick Break", "Close Combat", "Counter", "Crush Claw", "Curse", "Detect", "Dig", "Disable", "Double Hit", "Double-Edge", "Endeavor", "Endure", "Facade", "Fake Out", "Feint", "Final Gambit", "Fire Blast", "Fire Punch", "Flail", "Flamethrower", "Fling", "Focus Blast", "Focus Punch", "Giga Impact", "Grass Knot", "Gunk Shot", "Helping Hand", "Hyper Beam", "Ice Beam", "Ice Punch", "Icy Wind", "Iron Tail", "Knock Off", "Low Kick", "Low Sweep", "Night Slash", "Payback", "Poison Jab", "Power Trip", "Protect", "Quick Attack", "Quick Guard", "Rain Dance", "Rest", "Reversal", "Roar", "Rock Slide", "Rock Tomb", "Round", "Seed Bomb", "Shadow Ball", "Shadow Claw", "Slash", "Sleep Talk", "Snore", "Solar Beam", "Substitute", "Sunny Day", "Surf", "Switcheroo", "Swords Dance", "Taunt", "Thief", "Throat Chop", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Upper Hand", "X-Scissor", "Zen Headbutt"],
+    "Ability":["Immunity","Toxic Boost"]
   },
   {
     "id": 336,
@@ -19033,7 +19039,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 458,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Shed Skin","Infiltrator"],
+    "Moves":["Acid Spray", "Assurance", "Belch", "Bite", "Body Slam", "Breaking Swipe", "Brick Break", "Brutal Swing", "Bulldoze", "Coil", "Crunch", "Curse", "Dark Pulse", "Dig", "Double-Edge", "Earthquake", "Endeavor", "Endure", "Facade", "Feint", "Final Gambit", "Fire Fang", "Flamethrower", "Gastro Acid", "Giga Drain", "Giga Impact", "Glare", "Gunk Shot", "Haze", "Helping Hand", "Hyper Beam", "Ice Fang", "Iron Head", "Iron Tail", "Knock Off", "Lash Out", "Night Slash", "Payback", "Poison Fang", "Poison Jab", "Pounce", "Power Whip", "Protect", "Psychic Fangs", "Rain Dance", "Rest", "Reversal", "Round", "Scale Shot", "Scary Face", "Screech", "Seed Bomb", "Skitter Smack", "Sleep Talk", "Sludge Bomb", "Sludge Wave", "Snarl", "Snore", "Spit Up", "Stockpile", "Substitute", "Sunny Day", "Swagger", "Swallow", "Switcheroo", "Swords Dance", "Taunt", "Thief", "Throat Chop", "Thunder Fang", "Toxic", "Trailblaze", "Venoshock", "Wrap", "X-Scissor", "Zen Headbutt"]
   },
   {
     "id": 337,
@@ -19579,7 +19587,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 440,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Color Change","Protean"],
+    "Moves":["Aerial Ace", "Ancient Power", "Attract", "Bind", "Blizzard", "Body Slam", "Brick Break", "Charge Beam", "Dig", "Drain Punch", "Endure", "Facade", "Fake Out", "Feint", "Fire Blast", "Fire Punch", "First Impression", "Flamethrower", "Fling", "Foul Play", "Grass Knot", "Ice Beam", "Ice Punch", "Icy Wind", "Iron Tail", "Knock Off", "Low Kick", "Mega Kick", "Nasty Plot", "Power Whip", "Protect", "Rain Dance", "Rest", "Rock Slide", "Rock Tomb", "Round", "Scale Shot", "Screech", "Shadow Ball", "Shadow Claw", "Shadow Sneak", "Skill Swap", "Slash", "Sleep Talk", "Snore", "Solar Beam", "Stealth Rock", "Substitute", "Sucker Punch", "Sunny Day", "Thief", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Trick", "Trick Room", "Wonder Room"]
   },
   {
     "id": 353,
@@ -21384,7 +21394,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 580,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Clear Body","Sturdy"],
+    "Moves":["Ancient Power", "Body Press", "Body Slam", "Brick Break", "Bulldoze", "Charge Beam", "Counter", "Curse", "Dig", "Double-Edge", "Drain Punch", "Earth Power", "Earthquake", "Endure", "Explosion", "Facade", "Fire Punch", "Flash Cannon", "Fling", "Focus Blast", "Focus Punch", "Giga Impact", "Gravity", "Hammer Arm", "Hard Press", "Heavy Slam", "Hyper Beam", "Ice Punch", "Iron Defense", "Iron Head", "Lock-On", "Mega Kick", "Meteor Beam", "Power Gem", "Protect", "Psych Up", "Rest", "Rock Blast", "Rock Slide", "Rock Tomb", "Round", "Safeguard", "Sand Tomb", "Sandstorm", "Self-Destruct", "Sleep Talk", "Smack Down", "Snore", "Stealth Rock", "Stomping Tantrum", "Stone Edge", "Substitute", "Sunny Day", "Superpower", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Zap Cannon"]
   },
   {
     "id": 378,
@@ -21411,7 +21423,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 580,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Clear Body","Ice Body"],
+    "Moves":["Amnesia", "Ancient Power", "Avalanche", "Blizzard", "Body Press", "Body Slam", "Brick Break", "Bulldoze", "Charge Beam", "Curse", "Earthquake", "Endure", "Explosion", "Facade", "Flash Cannon", "Fling", "Focus Blast", "Focus Punch", "Giga Impact", "Gravity", "Hammer Arm", "Heavy Slam", "Hyper Beam", "Ice Beam", "Ice Punch", "Ice Spinner", "Icicle Spear", "Icy Wind", "Iron Head", "Lock-On", "Mega Kick", "Mirror Coat", "Protect", "Psych Up", "Rain Dance", "Rest", "Rock Slide", "Rock Tomb", "Round", "Safeguard", "Self-Destruct", "Sleep Talk", "Snore", "Snowscape", "Stomping Tantrum", "Substitute", "Superpower", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Zap Cannon"]
   },
   {
     "id": 379,
@@ -21438,7 +21452,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 580,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Clear Body","Light Metal"],
+    "Moves":["Amnesia", "Ancient Power", "Body Press", "Body Slam", "Brick Break", "Bulldoze", "Charge Beam", "Curse", "Double-Edge", "Earthquake", "Endure", "Explosion", "Facade", "Flash Cannon", "Fling", "Focus Blast", "Focus Punch", "Giga Impact", "Gravity", "Hammer Arm", "Hard Press", "Heavy Slam", "Hyper Beam", "Ice Punch", "Ice Spinner", "Iron Defense", "Iron Head", "Lock-On", "Mega Kick", "Metal Burst", "Metal Sound", "Meteor Beam", "Protect", "Psych Up", "Rain Dance", "Rest", "Rock Slide", "Rock Tomb", "Round", "Safeguard", "Sand Tomb", "Sandstorm", "Self-Destruct", "Shadow Claw", "Sleep Talk", "Snore", "Stealth Rock", "Steel Beam", "Steel Roller", "Stomping Tantrum", "Substitute", "Sunny Day", "Superpower", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Zap Cannon"]
   },
   {
     "id": 380,
@@ -21465,7 +21481,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 600,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Levitate"],
+    "Moves":["Aerial Ace", "Agility", "Air Cutter", "Air Slash", "Alluring Voice", "Aura Sphere", "Baton Pass", "Body Slam", "Breaking Swipe", "Bulldoze", "Calm Mind", "Charge Beam", "Charm", "Chilling Water", "Dive", "Double-Edge", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Pulse", "Draining Kiss", "Dual Wingbeat", "Earthquake", "Endure", "Energy Ball", "Facade", "Fly", "Future Sight", "Giga Impact", "Grass Knot", "Guard Split", "Heal Pulse", "Healing Wish", "Helping Hand", "Hyper Beam", "Ice Beam", "Icy Wind", "Light Screen", "Liquidation", "Magic Room", "Mist Ball", "Mystical Fire", "Outrage", "Protect", "Psych Up", "Psychic", "Psycho Cut", "Psyshock", "Rain Dance", "Recover", "Reflect", "Reflect Type", "Rest", "Roar", "Round", "Safeguard", "Sandstorm", "Scale Shot", "Shadow Ball", "Shadow Claw", "Sleep Talk", "Snore", "Solar Beam", "Steel Wing", "Stored Power", "Substitute", "Sunny Day", "Surf", "Tailwind", "Thunder", "Thunder Wave", "Thunderbolt", "Tri Attack", "Trick", "Water Pulse", "Waterfall", "Weather Ball", "Whirlpool", "Wish", "Zen Headbutt"]
   },
   {
     "id": 380,
@@ -21492,9 +21510,8 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 700,
-    "Ability": [
-      "Levitate"
-    ],
+    "Ability":["Levitate"],
+    "Moves":["Aerial Ace", "Agility", "Air Cutter", "Air Slash", "Alluring Voice", "Aura Sphere", "Baton Pass", "Body Slam", "Breaking Swipe", "Bulldoze", "Calm Mind", "Charge Beam", "Charm", "Chilling Water", "Dive", "Double-Edge", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Pulse", "Draining Kiss", "Dual Wingbeat", "Earthquake", "Endure", "Energy Ball", "Facade", "Fly", "Future Sight", "Giga Impact", "Grass Knot", "Guard Split", "Heal Pulse", "Healing Wish", "Helping Hand", "Hyper Beam", "Ice Beam", "Icy Wind", "Light Screen", "Liquidation", "Magic Room", "Mist Ball", "Mystical Fire", "Outrage", "Protect", "Psych Up", "Psychic", "Psycho Cut", "Psyshock", "Rain Dance", "Recover", "Reflect", "Reflect Type", "Rest", "Roar", "Round", "Safeguard", "Sandstorm", "Scale Shot", "Shadow Ball", "Shadow Claw", "Sleep Talk", "Snore", "Solar Beam", "Steel Wing", "Stored Power", "Substitute", "Sunny Day", "Surf", "Tailwind", "Thunder", "Thunder Wave", "Thunderbolt", "Tri Attack", "Trick", "Water Pulse", "Waterfall", "Weather Ball", "Whirlpool", "Wish", "Zen Headbutt"],
     "inChampions":true
   },
   {
@@ -21522,7 +21539,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 600,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Levitate"],
+    "Moves":["Aerial Ace", "Agility", "Air Cutter", "Air Slash", "Ally Switch", "Aura Sphere", "Baton Pass", "Body Slam", "Breaking Swipe", "Bulldoze", "Calm Mind", "Charge Beam", "Chilling Water", "Dive", "Double-Edge", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Pulse", "Dual Wingbeat", "Earthquake", "Endure", "Energy Ball", "Facade", "Flip Turn", "Fly", "Future Sight", "Giga Impact", "Grass Knot", "Heal Pulse", "Helping Hand", "Hyper Beam", "Ice Beam", "Icy Wind", "Light Screen", "Liquidation", "Luster Purge", "Memento", "Mystical Fire", "Outrage", "Power Split", "Protect", "Psych Up", "Psychic", "Psychic Noise", "Psycho Cut", "Psyshock", "Rain Dance", "Recover", "Reflect", "Rest", "Roar", "Round", "Safeguard", "Sandstorm", "Scale Shot", "Shadow Ball", "Shadow Claw", "Simple Beam", "Sleep Talk", "Snore", "Solar Beam", "Steel Wing", "Stored Power", "Substitute", "Sunny Day", "Surf", "Tailwind", "Thunder", "Thunder Wave", "Thunderbolt", "Tri Attack", "Trick", "Water Pulse", "Waterfall", "Weather Ball", "Wish", "Wonder Room", "Zen Headbutt"]
   },
   {
     "id": 381,
@@ -21549,9 +21568,8 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 700,
-    "Ability": [
-      "Levitate"
-    ],
+    "Ability":["Levitate"],
+    "Moves":["Aerial Ace", "Agility", "Air Cutter", "Air Slash", "Ally Switch", "Aura Sphere", "Baton Pass", "Body Slam", "Breaking Swipe", "Bulldoze", "Calm Mind", "Charge Beam", "Chilling Water", "Dive", "Double-Edge", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Pulse", "Dual Wingbeat", "Earthquake", "Endure", "Energy Ball", "Facade", "Flip Turn", "Fly", "Future Sight", "Giga Impact", "Grass Knot", "Heal Pulse", "Helping Hand", "Hyper Beam", "Ice Beam", "Icy Wind", "Light Screen", "Liquidation", "Luster Purge", "Memento", "Mystical Fire", "Outrage", "Power Split", "Protect", "Psych Up", "Psychic", "Psychic Noise", "Psycho Cut", "Psyshock", "Rain Dance", "Recover", "Reflect", "Rest", "Roar", "Round", "Safeguard", "Sandstorm", "Scale Shot", "Shadow Ball", "Shadow Claw", "Simple Beam", "Sleep Talk", "Snore", "Solar Beam", "Steel Wing", "Stored Power", "Substitute", "Sunny Day", "Surf", "Tailwind", "Thunder", "Thunder Wave", "Thunderbolt", "Tri Attack", "Trick", "Water Pulse", "Waterfall", "Weather Ball", "Wish", "Wonder Room", "Zen Headbutt"],
     "inChampions":true
   },
   {
@@ -26519,7 +26537,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 535,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Adaptability","Download","Analytic"],
+    "Moves":["Agility", "Blizzard", "Charge", "Charge Beam", "Confuse Ray", "Conversion", "Conversion 2", "Dark Pulse", "Discharge", "Double-Edge", "Eerie Impulse", "Electroweb", "Endure", "Facade", "Foul Play", "Giga Impact", "Gravity", "Guard Swap", "Hyper Beam", "Ice Beam", "Icy Wind", "Iron Tail", "Lock-On", "Magnet Rise", "Metal Sound", "Nasty Plot", "Power Swap", "Protect", "Psychic", "Psyshock", "Rain Dance", "Recover", "Recycle", "Rest", "Round", "Self-Destruct", "Shadow Ball", "Sleep Talk", "Snore", "Solar Beam", "Speed Swap", "Substitute", "Sunny Day", "Thief", "Thunder", "Thunder Wave", "Thunderbolt", "Tri Attack", "Trick", "Trick Room", "Uproar", "Volt Switch", "Wonder Room", "Zap Cannon", "Zen Headbutt"]
   },
   {
     "id": 475,
@@ -27763,7 +27783,8 @@
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 600,
     "inChampions":true,
-    "Ability":["Flash Fire"]
+    "Ability":["Flash Fire","Flame Body"],
+    "Moves":["Ancient Power", "Body Press", "Body Slam", "Bulldoze", "Burning Jealousy", "Crunch", "Dark Pulse", "Dig", "Dragon Pulse", "Earth Power", "Earthquake", "Endure", "Facade", "Fire Blast", "Fire Fang", "Fire Spin", "Flame Charge", "Flamethrower", "Flare Blitz", "Flash Cannon", "Giga Impact", "Hard Press", "Heat Crash", "Heat Wave", "Heavy Slam", "Hyper Beam", "Iron Defense", "Iron Head", "Lava Plume", "Lunge", "Magma Storm", "Metal Sound", "Overheat", "Payback", "Pounce", "Power Gem", "Protect", "Rest", "Rock Blast", "Rock Slide", "Rock Tomb", "Round", "Sandstorm", "Scary Face", "Scorching Sands", "Self-Destruct", "Sleep Talk", "Snore", "Solar Beam", "Stealth Rock", "Steel Beam", "Stomping Tantrum", "Stone Edge", "Substitute", "Sunny Day", "Taunt", "Uproar", "Will-O-Wisp"]
   },
   {
     "id": 485,
@@ -27820,7 +27841,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 670,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Slow Start"],
+    "Moves":["Avalanche", "Body Press", "Body Slam", "Brick Break", "Bulldoze", "Confuse Ray", "Crush Grip", "Darkest Lariat", "Double-Edge", "Drain Punch", "Earth Power", "Earthquake", "Endure", "Facade", "Fire Punch", "Fling", "Focus Blast", "Focus Punch", "Giga Impact", "Gravity", "Hammer Arm", "Hard Press", "Heat Crash", "Heavy Slam", "High Horsepower", "Hyper Beam", "Ice Punch", "Icy Wind", "Iron Head", "Knock Off", "Mega Kick", "Payback", "Protect", "Psych Up", "Rain Dance", "Rest", "Rock Slide", "Rock Tomb", "Round", "Safeguard", "Sleep Talk", "Smack Down", "Snore", "Stomping Tantrum", "Stone Edge", "Substitute", "Sunny Day", "Superpower", "Terrain Pulse", "Thunder", "Thunder Punch", "Thunder Wave", "Thunderbolt", "Wide Guard", "Zen Headbutt"]
   },
   {
     "id": 487,
@@ -33920,7 +33943,9 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 515,
-    "inChampions":true
+    "inChampions":true,
+    "Ability":["Levitate"],
+    "Moves":["Acid Armor", "Acrobatics", "Ancient Power", "Aurora Veil", "Avalanche", "Bind", "Blizzard", "Body Slam", "Chilling Water", "Confuse Ray", "Endure", "Explosion", "Facade", "Flash Cannon", "Freeze-Dry", "Frost Breath", "Giga Impact", "Haze", "Hyper Beam", "Ice Beam", "Ice Shard", "Ice Spinner", "Icicle Spear", "Icy Wind", "Iron Defense", "Light Screen", "Night Slash", "Poison Jab", "Protect", "Rain Dance", "Rapid Spin", "Recover", "Reflect", "Rest", "Round", "Scary Face", "Self-Destruct", "Sheer Cold", "Slash", "Sleep Talk", "Snore", "Snowscape", "Solar Beam", "Substitute", "Triple Axel", "Water Pulse"]
   },
   {
     "id": 616,
