@@ -27784,7 +27784,9 @@
     "Total_Stats": 600,
     "inChampions":true,
     "Ability":["Flash Fire","Flame Body"],
-    "Moves":["Ancient Power", "Body Press", "Body Slam", "Bulldoze", "Burning Jealousy", "Crunch", "Dark Pulse", "Dig", "Dragon Pulse", "Earth Power", "Earthquake", "Endure", "Facade", "Fire Blast", "Fire Fang", "Fire Spin", "Flame Charge", "Flamethrower", "Flare Blitz", "Flash Cannon", "Giga Impact", "Hard Press", "Heat Crash", "Heat Wave", "Heavy Slam", "Hyper Beam", "Iron Defense", "Iron Head", "Lava Plume", "Lunge", "Magma Storm", "Metal Sound", "Overheat", "Payback", "Pounce", "Power Gem", "Protect", "Rest", "Rock Blast", "Rock Slide", "Rock Tomb", "Round", "Sandstorm", "Scary Face", "Scorching Sands", "Self-Destruct", "Sleep Talk", "Snore", "Solar Beam", "Stealth Rock", "Steel Beam", "Stomping Tantrum", "Stone Edge", "Substitute", "Sunny Day", "Taunt", "Uproar", "Will-O-Wisp"]
+    "Moves":["Ancient Power", "Body Press", "Body Slam", "Bulldoze", "Burning Jealousy", "Crunch", "Dark Pulse", "Dig", "Dragon Pulse", "Earth Power", "Earthquake", "Endure", "Facade", "Fire Blast", "Fire Fang", "Fire Spin", "Flame Charge", "Flamethrower", "Flare Blitz", "Flash Cannon", "Giga Impact", "Hard Press", "Heat Crash", "Heat Wave", "Heavy Slam", "Hyper Beam", "Iron Defense", "Iron Head", "Lava Plume", "Lunge", "Magma Storm", "Metal Sound", "Overheat", "Payback", "Pounce", "Power Gem", "Protect", "Rest", "Rock Blast", "Rock Slide", "Rock Tomb", "Round", "Sandstorm", "Scary Face", "Scorching Sands", "Self-Destruct", "Sleep Talk", "Snore", "Solar Beam", "Stealth Rock", "Steel Beam", "Stomping Tantrum", "Stone Edge", "Substitute", "Sunny Day", "Taunt", "Uproar", "Will-O-Wisp"],
+    "Items":["Shuca Berry","Heatranite","Life Orb","Leftovers","Assault Vest"],
+    "Teammates":["Rillaboom","Sneasler","Froslass","Whimsicott","Primarina"]
   },
   {
     "id": 485,
@@ -45414,8 +45416,8 @@
       "Wood Hammer",
       "Worry Seed"
     ],
-    "Items":["Miracle Seed","Life Orb","Occa Berry","Grassy Seed","Sitrus Berry"],
-    "Teammates":["Incineroar","Sneasler","Raichu","Garchomp","Kingambit"]
+    "Items":["Assault Vest","Miracle Seed","Life Orb","Choice Band","Occa Berry","Grassy Seed","Sitrus Berry"],
+    "Teammates":["Heatran","Regidrago","Sneasler","Raichu","Garchomp","Kingambit"]
   },
   {
     "id": 813,
@@ -48931,7 +48933,8 @@
     "Total_Stats": 580,
     "inChampions":true,
     "Ability":["Transistor"],
-    "Moves":["Acrobatics", "Agility", "Ancient Power", "Assurance", "Body Slam", "Bounce", "Charge", "Charge Beam", "Eerie Impulse", "Electric Terrain", "Electro Ball", "Electroweb", "Endure", "Explosion", "Extreme Speed", "Facade", "Giga Impact", "Hyper Beam", "Light Screen", "Lock-On", "Magnet Rise", "Protect", "Rain Dance", "Rapid Spin", "Reflect", "Rest", "Rising Voltage", "Round", "Safeguard", "Screech", "Self-Destruct", "Sleep Talk", "Snore", "Substitute", "Supercell Slam", "Thrash", "Thunder", "Thunder Cage", "Thunder Wave", "Thunderbolt", "Volt Switch", "Wild Charge", "Zap Cannon"]
+    "Moves":["Acrobatics", "Agility", "Ancient Power", "Assurance", "Body Slam", "Bounce", "Charge", "Charge Beam", "Eerie Impulse", "Electric Terrain", "Electro Ball", "Electroweb", "Endure", "Explosion", "Extreme Speed", "Facade", "Giga Impact", "Hyper Beam", "Light Screen", "Lock-On", "Magnet Rise", "Protect", "Rain Dance", "Rapid Spin", "Reflect", "Rest", "Rising Voltage", "Round", "Safeguard", "Screech", "Self-Destruct", "Sleep Talk", "Snore", "Substitute", "Supercell Slam", "Thrash", "Thunder", "Thunder Cage", "Thunder Wave", "Thunderbolt", "Volt Switch", "Wild Charge", "Zap Cannon"],
+    "Items":["Focus Sash","Magnet","Choice Specs","Life Orb","Choice Scarf"]
   },
   {
     "id": 895,
@@ -48960,7 +48963,8 @@
     "Total_Stats": 580,
     "inChampions":true,
     "Ability":["Dragon’s Maw"],
-    "Moves":["Ancient Power", "Bite", "Body Slam", "Breaking Swipe", "Crunch", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Energy", "Dragon Pulse", "Earth Power", "Earthquake", "Endure", "Explosion", "Facade", "Fire Fang", "Focus Energy", "Giga Impact", "Hammer Arm", "Hyper Beam", "Ice Fang", "Light Screen", "Outrage", "Protect", "Reflect", "Rest", "Reversal", "Round", "Safeguard", "Scale Shot", "Self-Destruct", "Sleep Talk", "Snore", "Substitute", "Thrash", "Thunder Fang"]
+    "Moves":["Ancient Power", "Bite", "Body Slam", "Breaking Swipe", "Crunch", "Draco Meteor", "Dragon Cheer", "Dragon Claw", "Dragon Dance", "Dragon Energy", "Dragon Pulse", "Earth Power", "Earthquake", "Endure", "Explosion", "Facade", "Fire Fang", "Focus Energy", "Giga Impact", "Hammer Arm", "Hyper Beam", "Ice Fang", "Light Screen", "Outrage", "Protect", "Reflect", "Rest", "Reversal", "Round", "Safeguard", "Scale Shot", "Self-Destruct", "Sleep Talk", "Snore", "Substitute", "Thrash", "Thunder Fang"],
+    "Items":["Dragon Fang","Life Orb","Choice Scarf","Choice Specs","Iron Ball"]
   },
   {
     "id": 896,
