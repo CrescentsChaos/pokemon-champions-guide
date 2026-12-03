@@ -52924,7 +52924,8 @@
     "Ability": [
       "Special Order"
     ],
-    "inChampions":true
+    "inChampions":true,
+    "Moves":["Baton Pass", "Chilling Water", "Counter", "Draco Meteor", "Dragon Cheer", "Dragon Dance", "Dragon Pulse", "Endure", "Facade", "Giga Impact", "Helping Hand", "Hydro Pump", "Hyper Beam", "Icy Wind", "Lunge", "Memento", "Mirror Coat", "Muddy Water", "Nasty Plot", "Outrage", "Protect", "Rain Dance", "Rapid Spin", "Rest", "Sleep Talk", "Soak", "Substitute", "Surf", "Taunt", "Triple Axel", "Water Pulse", "Whirlpool"]
   },
   {
     "id": 979,
