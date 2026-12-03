@@ -6502,7 +6502,7 @@
         "build": "Heatran @ Heatranite\nAbility: Flash Fire\nLevel: 50\nEVs: 32 HP / 8 Def / 5 SpA / 21 Spe\nModest Nature\n- Heat Wave\n- Earth Power\n- Flash Cannon\n- Protect",
         "synergy": [],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "747",
@@ -6536,7 +6536,7 @@
         "build": "Regidrago @ Choice Scarf\nAbility: Dragon’s Maw\nLevel: 50\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Dragon Energy\n- Draco Meteor\n- Earth Power\n- Dragon Pulse",
         "synergy": [],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "751",
