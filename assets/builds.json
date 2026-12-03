@@ -6495,5 +6495,23 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": true
+    },
+    {
+        "id": "746",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Heatranite\nAbility: Flash Fire\nLevel: 50\nEVs: 32 HP / 8 Def / 5 SpA / 21 Spe\nModest Nature\n- Heat Wave\n- Earth Power\n- Flash Cannon\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "747",
+        "pokemon": "Latios",
+        "build": "Latios @ Choice Scarf\nAbility: Levitate\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Draco Meteor\n- Luster Purge\n- Icy Wind\n- Flip Turn",
+        "synergy": [
+            "746"
+        ],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
