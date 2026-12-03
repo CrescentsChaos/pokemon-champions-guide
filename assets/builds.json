@@ -6513,5 +6513,37 @@
         ],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "748",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Heatranite\nAbility: Flash Fire\nLevel: 50\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Heat Wave\n- Earth Power\n- Heavy Slam\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "749",
+        "pokemon": "Zangoose",
+        "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 Def\nBrave Nature\n- Fake Out\n- Facade\n- Close Combat\n- Knock Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "750",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Choice Scarf\nAbility: Dragon’s Maw\nLevel: 50\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Dragon Energy\n- Draco Meteor\n- Earth Power\n- Dragon Pulse",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "751",
+        "pokemon": "Dondozo",
+        "build": "Dondozo @ Life Orb\nAbility: Oblivious\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Wave Crash\n- Rock Slide\n- Soak\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
