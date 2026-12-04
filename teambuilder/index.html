@@ -3408,6 +3408,8 @@
             const abilityIn = document.getElementById('ability-input');
             const baseAbility = (dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : (p.ability || '');
             const megaAbility = (dbMega.Ability && dbMega.Ability.length > 0) ? dbMega.Ability[0] : baseAbility;
+            // Store the default so the saved team / other consumers see what the editor shows
+            if (!p.ability && p.species && baseAbility) p.ability = baseAbility;
 
             if (dbMega !== dbBase) {
                 abilityIn.dataset.baseVal = baseAbility;
@@ -4440,6 +4442,15 @@
             setupTabs(); syncChampionsModeButton(); syncUI();
         };
 
+        // Ability shown in the editor falls back to the species' first (default) ability
+        // when none was picked, so exports must do the same instead of omitting the line.
+        function getEffectiveAbility(p) {
+            if (p.ability) return p.ability;
+            const key = (p.species || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const db = (allPokemon || []).find(x => (x.Name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === key);
+            return (db && db.Ability && db.Ability.length > 0) ? db.Ability[0] : '';
+        }
+
         function getTeamPasteText() {
             let fullPaste = '';
             team.forEach(p => {
@@ -4448,7 +4459,8 @@
                 if (p.gender && p.gender !== '-') line += ` (${p.gender})`;
                 if (p.item) line += ` @ ${p.item}`;
                 fullPaste += line + '\n';
-                if (p.ability) fullPaste += `Ability: ${p.ability}\n`;
+                const exportAbility = getEffectiveAbility(p);
+                if (exportAbility) fullPaste += `Ability: ${exportAbility}\n`;
                 if (p.level && p.level != 100) fullPaste += `Level: ${p.level}\n`;
                 if (p.shiny) fullPaste += `Shiny: Yes\n`;
                 if (p.tera) fullPaste += `Tera Type: ${p.tera}\n`;

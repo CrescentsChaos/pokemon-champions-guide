@@ -2,6 +2,11 @@
 
 Unzip over the project root (overwrites existing files).
 
+## Export: default ability
+- `teambuilder/index.html`: the paste export now falls back to the species' default (first) ability when none was picked,
+  the same one the editor already displays. The editor also saves that default into the slot, so nothing needs to be
+  clicked just to make it export.
+
 ## Toxic Boost
 - `js/battle/damage-core.js`: Toxic Boost doubles the user's Attack for physical moves while Poisoned or Badly Poisoned
   (`TOXIC_BOOST_MULT`, one constant to change). Special moves, Burned and healthy users are unaffected.
