@@ -6545,5 +6545,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "752",
+        "pokemon": "Tatsugiri",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Storm Drain\nLevel: 50\nEVs: 32 HP / 1 Def / 6 SpA / 27 Spe\nTimid Nature\n- Muddy Water\n- Dragon Pulse\n- Nasty Plot\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "753",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Choice Scarf\nAbility: Transistor\nLevel: 50\nEVs: 21 HP / 1 Def / 30 SpA / 4 SpD / 10 Spe\nModest Nature\n- Thunderbolt\n- Volt Switch\n- Electroweb\n- Electro Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "754",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Magnet\nAbility: Transistor\nLevel: 50\nEVs: 30 HP / 11 Def / 20 SpA / 1 SpD / 4 Spe\nModest Nature\n- Thunderbolt\n- Screech\n- Electroweb\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "755",
+        "pokemon": "Baxcalibur",
+        "build": "Baxcalibur @ Baxcalibrite\nAbility: Thermal Exchange\nLevel: 50\nEVs: 25 HP / 15 Atk / 2 Def / 24 Spe\nAdamant Nature\n- Glaive Rush\n- Ice Shard\n- Protect\n- High Horsepower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "756",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Shuca Berry\nAbility: Flash Fire\nLevel: 50\nEVs: 27 HP / 20 Def / 10 SpA / 3 SpD / 6 Spe\nModest Nature\n- Heat Wave\n- Flash Cannon\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
