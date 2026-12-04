@@ -164,6 +164,13 @@
             background: linear-gradient(135deg, #e8c872, #c9a227);
         }
 
+        /* Top-ranked Pokémon (top_pokemons) build that is not tagged meta: quieter than META */
+        .meta-build-pill.top-build-pill {
+            color: rgb(var(--ink-rgb) / 0.85);
+            background: rgb(var(--ink-rgb) / 0.12);
+            border: 1px solid rgb(var(--ink-rgb) / 0.22);
+        }
+
         /* Meta build cards — editorial accent, not neon */
         .build-card-wrapper.is-meta {
             position: relative;
@@ -722,7 +729,8 @@
                     <input type="text" id="move-filter" class="filter-text-input" placeholder="Filter by Move...">
                     <select id="build-sort-select" class="filter-select" style="max-width:160px;">
                         <option value="pokemon">Sort: Pokemon</option>
-                        <option value="meta">Meta Rank</option>
+                        <option value="top">Top Pokémon (#1 → meta + all builds)</option>
+                        <option value="meta">Meta Rank (tagged builds only)</option>
                         <option value="total">Total BST</option>
                         <option value="hp">HP</option>
                         <option value="atk">Attack</option>
@@ -1002,6 +1010,25 @@
                     av = a.speciesL || a.pokemonL;
                     bv = b.speciesL || b.pokemonL;
                     return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+                }
+                if (sortKey === 'top') {
+                    // Serial order by top_pokemons rank (#1, #2, ...): every build of a ranked Pokémon,
+                    // meta-tagged builds first within each Pokémon. Unranked Pokémon follow.
+                    // Singles and Doubles share rank numbers, so they interleave (#1 Singles, #1 Doubles, ...).
+                    // "High → Low" reverses the ranked part; unranked builds always stay last.
+                    const aRanked = a.metaRank < 9999;
+                    const bRanked = b.metaRank < 9999;
+                    if (aRanked !== bRanked) return aRanked ? -1 : 1;
+                    if (aRanked && bRanked) {
+                        if (a.metaRank !== b.metaRank) {
+                            return sortDir === 'asc' ? a.metaRank - b.metaRank : b.metaRank - a.metaRank;
+                        }
+                        if (a.formatL !== b.formatL) return a.formatL === 'singles' ? -1 : (b.formatL === 'singles' ? 1 : a.formatL.localeCompare(b.formatL));
+                    }
+                    if (a.meta !== b.meta) return a.meta ? -1 : 1;
+                    const nameCmp = (a.speciesL || a.pokemonL).localeCompare(b.speciesL || b.pokemonL);
+                    if (nameCmp !== 0) return aRanked ? nameCmp : (sortDir === 'asc' ? nameCmp : -nameCmp);
+                    return (parseInt(a.build.id, 10) || 0) - (parseInt(b.build.id, 10) || 0);
                 }
                 if (sortKey === 'meta') {
                     // isMeta builds first, ordered by top_pokemons.json; others after
@@ -1818,11 +1845,18 @@
             const metaNumber = isMetaBuild && typeof getMetaNumberFromTop === 'function'
                 ? getMetaNumberFromTop(p.species || rawBuild.pokemon, format)
                 : null;
-            const showMetaPill = isMetaBuild;
-            const metaPillLabel = metaNumber != null ? `META #${metaNumber}` : 'META';
-            const metaPillTitle = metaNumber != null
-                ? `#${metaNumber} in ${format} meta (top_pokemons)`
-                : 'Tagged meta set (isMeta)';
+            // Non-meta builds of a top-ranked Pokémon get a quieter "TOP #n" pill
+            const topNumber = !isMetaBuild && typeof getMetaNumberFromTop === 'function'
+                ? getMetaNumberFromTop(p.species || rawBuild.pokemon, format)
+                : null;
+            const showMetaPill = isMetaBuild || topNumber != null;
+            const metaPillLabel = isMetaBuild
+                ? (metaNumber != null ? `META #${metaNumber}` : 'META')
+                : `TOP #${topNumber}`;
+            const metaPillTitle = isMetaBuild
+                ? (metaNumber != null ? `#${metaNumber} in ${format} meta (top_pokemons)` : 'Tagged meta set (isMeta)')
+                : `#${topNumber} in ${format} top Pokémon (not tagged meta)`;
+            const metaPillClass = isMetaBuild ? 'meta-build-pill' : 'meta-build-pill top-build-pill';
             card.className = 'pokemon-card-premium' + (isMetaBuild ? ' pokemon-card-premium--meta' : '');
 
             const baseAbilityDisplay = (p.ability && p.ability.trim())
@@ -1849,7 +1883,7 @@
                     </div>
                     <div class="header-info">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap: 8px; min-width:0;">
-                            <h3 class="build-card-species">${p.species}${showMetaPill ? ` <span class="meta-build-pill" title="${metaPillTitle}">${metaPillLabel}</span>` : ''}</h3>
+                            <h3 class="build-card-species">${p.species}${showMetaPill ? ` <span class="${metaPillClass}" title="${metaPillTitle}">${metaPillLabel}</span>` : ''}</h3>
                             <span class="format-badge" style="background:${format.toLowerCase() === 'doubles' ? '#4a90e2' : '#e63946'}; flex-shrink: 0;">${format.toUpperCase()} #${rawBuild.id}</span>
                         </div>
                         <div class="type-badges-row" style="margin-top:2px;">

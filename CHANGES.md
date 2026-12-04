@@ -1,3 +1,13 @@
+# Builds: serial Top Pokémon sort
+
+- `builds/index.html`: new sort **Top Pokémon (#1 → meta + all builds)**. Builds are listed in `top_pokemons.json`
+  order (#1, #2, #3, ...) and include every build of each ranked Pokémon, not just meta-tagged ones. Within a Pokémon,
+  meta-tagged builds come first, then the others by build id. Singles and Doubles interleave (#1 Singles, #1 Doubles, ...).
+  Unranked Pokémon follow at the end. "High → Low" reverses the ranked order; unranked stay last.
+- The old sort is now labelled **Meta Rank (tagged builds only)** and behaves as before.
+- Non-meta builds of a ranked Pokémon get a quiet **TOP #n** pill next to the gold **META #n** pill, so the order is
+  visible on the cards.
+
 # Ability effects: one editable file
 
 - New `js/battle/ability-effects.js` holds every ability the damage calc handles, as small tables with a

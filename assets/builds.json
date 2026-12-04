@@ -6585,5 +6585,37 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "757",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Life Orb\nAbility: Dragon’s Maw\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Dragon Energy\n- Draco Meteor\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "758",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Focus Sash\nAbility: Transistor\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Thunderbolt\n- Volt Switch\n- Electroweb\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "759",
+        "pokemon": "Latias",
+        "build": "Latias @ Latiasite\nAbility: Levitate\nLevel: 50\nEVs: 28 HP / 3 Def / 7 SpA / 3 SpD / 25 Spe\nTimid Nature\n- Mist Ball\n- Draco Meteor\n- Tailwind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "760",
+        "pokemon": "Registeel",
+        "build": "Registeel @ Leftovers\nAbility: Clear Body\nLevel: 50\nEVs: 26 HP / 7 Atk / 22 Def / 11 SpD\nCareful Nature\n- Body Press\n- Heavy Slam\n- Iron Defense\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
