@@ -276,5 +276,34 @@ roundMove.roundBoosted = true;
 const roundBoostedBp = BC.resolveBasePower(hpUser, hpTarget, roundMove, BC.MoveIndex.get('Round'), field);
 assert(roundNormalBp === 60 && roundBoostedBp === 120, 'Round option doubles BP after an earlier Round');
 
+// Toxic Boost: physical moves deal 2x while Poisoned / Badly Poisoned
+const tbUser = sandbox.setupPokemonState(1);
+const tbTarget = sandbox.setupPokemonState(2);
+tbUser.type1 = 'Poison'; tbUser.type2 = 'None';
+tbUser.stats = { hp: 150, atk: 120, def: 80, spa: 80, spd: 80, spe: 80 };
+tbTarget.type1 = 'Normal'; tbTarget.type2 = 'None';
+tbTarget.stats = { hp: 300, atk: 80, def: 100, spa: 80, spd: 100, spe: 80 };
+const tbPhys = BC.MoveIndex.createMoveState('Earthquake');
+const tbSpec = BC.MoveIndex.createMoveState('Thunderbolt');
+tbUser.ability = 'Toxic Boost';
+tbUser.status = 'Healthy';
+const tbHealthy = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
+tbUser.status = 'Poisoned';
+const tbPoison = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
+tbUser.status = 'Badly Poisoned';
+const tbToxic = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
+assert(tbPoison.maxDmg > tbHealthy.maxDmg * 1.8, 'Toxic Boost ~2x physical damage when Poisoned');
+assert(tbToxic.maxDmg === tbPoison.maxDmg, 'Toxic Boost applies to Badly Poisoned too');
+const tbSpecPoison = sandbox.calculateDamage(tbUser, tbTarget, tbSpec, field);
+tbUser.status = 'Healthy';
+const tbSpecHealthy = sandbox.calculateDamage(tbUser, tbTarget, tbSpec, field);
+assert(tbSpecPoison.maxDmg === tbSpecHealthy.maxDmg, 'Toxic Boost does not boost special moves');
+tbUser.status = 'Burned';
+const tbBurn = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
+assert(tbBurn.maxDmg < tbHealthy.maxDmg, 'Toxic Boost does not trigger on Burned');
+tbUser.ability = 'None'; tbUser.status = 'Poisoned';
+const tbNoAbility = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
+assert(tbNoAbility.maxDmg === tbHealthy.maxDmg, 'Poison without Toxic Boost does not change damage');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

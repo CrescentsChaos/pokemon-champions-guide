@@ -1,3 +1,22 @@
+# Toxic Boost in the damage calc + compact team builder editor
+
+Unzip over the project root (overwrites existing files).
+
+## Toxic Boost
+- `js/battle/damage-core.js`: Toxic Boost doubles the user's Attack for physical moves while Poisoned or Badly Poisoned
+  (`TOXIC_BOOST_MULT`, one constant to change). Special moves, Burned and healthy users are unaffected.
+  Strength Sap also reads the target's boosted Attack.
+- `js/analysis.js`: Toxic Boost now counts as 2x (was 1.5x) in the role/threat estimate. Guts stays 1.5x.
+- `scripts/test-damage-calc.js`: Toxic Boost tests (poisoned, badly poisoned, special, burned, no ability).
+
+## Team builder editor (`teambuilder/index.html`)
+- Editor is about 310px tall on desktop (was 750px+), side by side: identity / item / ability / tera / moves on the left,
+  nature / presets / EVs on the right. Phones use one column and the stat rows stay on one line each.
+- Same fields, IDs and behaviour; only markup layout and a scoped CSS block (`#builder-view`) changed.
+- Sprite beside Species, Nickname, Level, Gender and Shiny. Item, Ability and Tera share a row.
+  Battle Forme toggle sits on the Tera Type label. "Remaining" EVs moved next to the nature picker.
+- The hover lift on the editor card is off (it moved the inputs under the cursor).
+
 # UI pass: dex rebuild, mobile scrolling, touch hover
 
 Unzip over the project root (overwrites existing files). No new assets needed.

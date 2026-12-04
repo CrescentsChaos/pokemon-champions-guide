@@ -767,7 +767,7 @@ function detectRole(p, dbList) {
         if (item === 'choice specs') stats.spa *= 1.5;
         if (item === 'choice scarf') stats.spe *= 1.5;
         if (item === 'life orb' || ['sheer force', 'adaptability'].includes(ab)) { stats.atk *= 1.3; stats.spa *= 1.3; }
-        if (['flame orb', 'toxic orb'].includes(item) && ['guts', 'toxic boost'].includes(ab)) stats.atk *= 1.5;
+        if (['flame orb', 'toxic orb'].includes(item) && ['guts', 'toxic boost'].includes(ab)) stats.atk *= (ab === 'toxic boost' ? 2 : 1.5);
         if (['flame orb'].includes(item) && ['flare boost'].includes(ab)) stats.spa *= 1.5;
         if (stats.atk > 150 && stats.spe > 130) allRoles.add('Physical Sweeper');
         if (stats.spa > 150 && stats.spe > 130) allRoles.add('Special Sweeper');

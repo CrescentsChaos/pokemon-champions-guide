@@ -1330,6 +1330,323 @@
             background: rgb(var(--surface-rgb) / 0.95) !important;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
         }
+        /* =============================================
+           COMPACT POKÉMON EDITOR (builder view)
+           Dense, Showdown-inspired layout: everything fits on one screen.
+           Scoped to #builder-view; !important only where older
+           responsive rules above (and css/style.css) use it.
+        ============================================= */
+        #builder-view {
+            gap: 14px;
+            align-items: start;
+        }
+
+        @media (min-width: 900px) {
+            #builder-view {
+                grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 899.98px) {
+            #builder-view {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        #builder-view .pokemon-config {
+            container: pc / inline-size;
+            padding: 12px 14px !important;
+            min-height: 0 !important;
+            gap: 10px;
+            border-radius: 12px !important;
+        }
+
+        @media (hover: hover) {
+            #builder-view .pokemon-config:hover {
+                transform: none !important;
+                box-shadow: none !important;
+            }
+        }
+
+        #builder-view .pc-f {
+            min-width: 0;
+            margin: 0;
+        }
+
+        #builder-view .input-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin: 0 0 3px;
+            font-size: 0.62rem;
+            line-height: 1.2;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        #builder-view .builder-input,
+        #builder-view select {
+            height: 32px;
+            padding: 5px 9px;
+            font-size: 0.86rem;
+            border-radius: 7px;
+        }
+
+        /* Top: sprite + identity fields */
+        #builder-view .pc-top {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: flex-start;
+            gap: 12px;
+            margin: 0;
+        }
+
+        #builder-view .big-sprite-box {
+            width: 92px !important;
+            height: 92px !important;
+            flex: none;
+            border-radius: 10px;
+        }
+
+        #builder-view .big-sprite {
+            width: 76px !important;
+            height: 76px !important;
+        }
+
+        #builder-view .pc-fields {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            align-content: start;
+        }
+
+        #builder-view .pc-species {
+            grid-column: 1 / -1;
+        }
+
+        /* Item / Ability / Tera */
+        #builder-view .pc-build {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        #builder-view .pc-tera {
+            grid-column: 1 / -1;
+        }
+
+        #builder-view .pc-item-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #builder-view #item-sprite-preview {
+            width: 24px !important;
+            height: 24px !important;
+            flex: none;
+            object-fit: contain;
+        }
+
+        #builder-view .pc-forme {
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            font-size: 0.65rem;
+            letter-spacing: 0;
+            text-transform: none;
+            white-space: nowrap;
+            color: var(--text-strong);
+        }
+
+        #builder-view .pc-forme input {
+            width: 14px;
+            height: 14px;
+            margin: 0;
+        }
+
+        #builder-view .moves-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+            margin: 0 !important;
+        }
+
+        @container pc (min-width: 440px) {
+            #builder-view .pc-build {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            #builder-view .pc-tera {
+                grid-column: auto;
+            }
+        }
+
+        @container pc (min-width: 480px) {
+            #builder-view .pc-fields {
+                grid-template-columns: minmax(0, 1fr) 64px 140px 104px;
+            }
+        }
+
+        @container pc (max-width: 380px) {
+            #builder-view .big-sprite-box {
+                width: 64px !important;
+                height: 64px !important;
+            }
+
+            #builder-view .big-sprite {
+                width: 52px !important;
+                height: 52px !important;
+            }
+        }
+
+        /* Stats panel */
+        #builder-view .stat-rows {
+            padding: 12px 14px !important;
+            border-radius: 12px;
+        }
+
+        #builder-view .sr-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 10px;
+            margin: 0 0 8px;
+        }
+
+        #builder-view .sr-title {
+            flex: 1 1 140px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--text-strong);
+        }
+
+        #builder-view .ev-remaining {
+            margin: 0;
+            padding: 3px 9px;
+            font-size: 0.72rem;
+            text-align: center;
+            white-space: nowrap;
+            border-radius: 100px;
+            background: rgb(var(--ink-rgb) / 0.06);
+        }
+
+        #builder-view #nature-input {
+            width: 168px !important;
+            height: 30px;
+            padding: 4px 8px !important;
+            font-size: 0.82rem !important;
+            text-align: center;
+            cursor: pointer;
+            background: rgba(255, 51, 51, 0.1);
+            border-color: var(--primary-red);
+        }
+
+        #builder-view .preset-container {
+            padding: 6px 8px;
+            gap: 5px;
+            margin: 0 0 8px;
+            border-radius: 10px;
+        }
+
+        #builder-view .preset-chip {
+            padding: 3px 9px;
+            font-size: 0.6rem;
+            letter-spacing: 0.4px;
+            border-radius: 100px;
+        }
+
+        #builder-view .sr-cols,
+        #builder-view .stat-row {
+            display: grid !important;
+            grid-template-columns: 52px 34px minmax(0, 1fr) 46px 40px !important;
+            grid-template-areas: none !important;
+            align-items: center;
+            gap: 8px !important;
+            margin: 0 0 5px !important;
+            padding: 0 !important;
+            border: 0 !important;
+        }
+
+        #builder-view .sr-cols {
+            margin-bottom: 3px !important;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: rgb(var(--ink-rgb) / 0.4);
+        }
+
+        #builder-view .sr-cols>span:nth-child(2) {
+            text-align: center;
+        }
+
+        #builder-view .sr-cols .sr-cols__end {
+            text-align: right;
+        }
+
+        #builder-view .stat-row>* {
+            grid-area: auto !important;
+        }
+
+        #builder-view .stat-row .stat-label {
+            width: auto;
+            font-size: 0.78rem !important;
+        }
+
+        #builder-view .stat-row .base-val {
+            font-size: 0.82rem !important;
+            text-align: center !important;
+        }
+
+        #builder-view .stat-row .actual-stat {
+            position: static !important;
+            font-size: 0.92rem !important;
+            text-align: right;
+        }
+
+        #builder-view .stat-row .slider-wrap {
+            height: 8px !important;
+        }
+
+        #builder-view .stat-row input[type="range"] {
+            height: 26px;
+            top: -9px;
+        }
+
+        #builder-view .stat-row .ev-input {
+            width: 100% !important;
+            height: 26px;
+            box-sizing: border-box;
+            padding: 2px !important;
+            font-size: 0.82rem;
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+        #builder-view .ev-input::-webkit-outer-spin-button,
+        #builder-view .ev-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        @media (max-width: 480px) {
+            #builder-view .sr-cols,
+            #builder-view .stat-row {
+                grid-template-columns: 46px 30px minmax(0, 1fr) 42px 36px !important;
+                gap: 6px !important;
+            }
+
+            #builder-view #nature-input {
+                flex: 1 1 120px;
+            }
+        }
+
     </style>
     <link rel="stylesheet" href="../css/theme.css?v=2">
 </head>
@@ -1560,106 +1877,97 @@
 
             <div class="builder-main" id="builder-view">
 
-                <!-- Left Column: Identity & Moves -->
-                <div class="pokemon-config">
-                    <div class="config-header">
+                <!-- Left: identity, item / ability / tera, moves (compact) -->
+                <div class="pokemon-config pc-compact">
+                    <div class="config-header pc-top">
                         <div class="big-sprite-box">
                             <img src="" id="current-big-sprite" class="big-sprite"
                                 onerror="handleSpriteError(this, team[currentSlot].species, team[currentSlot].shiny)">
                         </div>
-                        <div style="flex-grow: 1;">
-                            <div class="input-group">
+                        <div class="pc-fields">
+                            <div class="pc-f pc-species">
                                 <span class="input-label">Species</span>
                                 <input type="text" id="species-input" class="builder-input"
                                     placeholder="Enter Pokemon Name...">
                             </div>
-                            <div style="display: grid; grid-template-columns: 1fr 100px; gap: 15px;">
-                                <div class="input-group">
-                                    <span class="input-label">Nickname</span>
-                                    <input type="text" id="nickname-input" class="builder-input"
-                                        placeholder="No Nickname">
-                                </div>
-                                <div class="input-group">
-                                    <span class="input-label">Level</span>
-                                    <input type="number" id="level-input" class="builder-input" value="50" min="1"
-                                        max="100">
-                                </div>
+                            <div class="pc-f pc-nick">
+                                <span class="input-label">Nickname</span>
+                                <input type="text" id="nickname-input" class="builder-input" placeholder="No Nickname">
                             </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                                <div class="input-group">
-                                    <span class="input-label">Gender</span>
-                                    <select id="gender-input" class="builder-input">
-                                        <option value="-">Any / No Gender</option>
-                                        <option value="M">Male ♂</option>
-                                        <option value="F">Female ♀</option>
-                                    </select>
-                                </div>
-                                <div class="input-group">
-                                    <span class="input-label">Shiny</span>
-                                    <select id="shiny-input" class="builder-input">
-                                        <option value="no">Normal</option>
-                                        <option value="yes">Shiny ✨</option>
-                                    </select>
-                                </div>
+                            <div class="pc-f pc-level">
+                                <span class="input-label">Level</span>
+                                <input type="number" id="level-input" class="builder-input" value="50" min="1"
+                                    max="100">
+                            </div>
+                            <div class="pc-f pc-gender">
+                                <span class="input-label">Gender</span>
+                                <select id="gender-input" class="builder-input">
+                                    <option value="-">Any / No Gender</option>
+                                    <option value="M">Male ♂</option>
+                                    <option value="F">Female ♀</option>
+                                </select>
+                            </div>
+                            <div class="pc-f pc-shiny">
+                                <span class="input-label">Shiny</span>
+                                <select id="shiny-input" class="builder-input">
+                                    <option value="no">Normal</option>
+                                    <option value="yes">Shiny ✨</option>
+                                </select>
                             </div>
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                        <div class="input-group">
+                    <div class="pc-build">
+                        <div class="pc-f pc-item">
                             <span class="input-label">Item</span>
-                            <div style="display: flex; gap: 10px; align-items: center;">
-                                <img src="" id="item-sprite-preview"
-                                    style="width: 32px; height: 32px; object-fit: contain; display: none;"
+                            <div class="pc-item-wrap">
+                                <img src="" id="item-sprite-preview" style="display: none;"
                                     onerror="handleItemError(this, this.dataset.item)">
                                 <input type="text" id="item-input" class="builder-input" placeholder="No Item">
                             </div>
                         </div>
-                        <div class="input-group">
+                        <div class="pc-f pc-ability">
                             <span class="input-label">Ability</span>
                             <input type="text" id="ability-input" class="builder-input" placeholder="No Ability">
                         </div>
-                    </div>
-
-                    <div class="input-group">
-                        <span class="input-label">Tera Type</span>
-                        <div style="display: flex; gap: 10px; align-items: center;">
-                            <input type="text" id="tera-input" class="builder-input" placeholder="Optional"
-                                style="flex-grow: 1;">
-                            <label id="forme-toggle-group"
-                                style="display: none; align-items: center; gap: 5px; cursor: pointer; color: var(--text-strong); white-space: nowrap;">
-                                <input type="checkbox" id="forme-toggle" style="width: 16px; height: 16px;">
-                                Battle Forme
-                            </label>
+                        <div class="pc-f pc-tera">
+                            <span class="input-label">Tera Type
+                                <label id="forme-toggle-group" class="pc-forme" style="display: none;">
+                                    <input type="checkbox" id="forme-toggle">
+                                    Battle Forme
+                                </label>
+                            </span>
+                            <input type="text" id="tera-input" class="builder-input" placeholder="Optional">
                         </div>
                     </div>
 
                     <div class="moves-grid" id="moves-grid">
-                        <div class="input-group"><span class="input-label">Move 1</span><input type="text"
+                        <div class="pc-f"><span class="input-label">Move 1</span><input type="text"
                                 class="builder-input move-in" data-idx="0"></div>
-                        <div class="input-group"><span class="input-label">Move 2</span><input type="text"
+                        <div class="pc-f"><span class="input-label">Move 2</span><input type="text"
                                 class="builder-input move-in" data-idx="1"></div>
-                        <div class="input-group"><span class="input-label">Move 3</span><input type="text"
+                        <div class="pc-f"><span class="input-label">Move 3</span><input type="text"
                                 class="builder-input move-in" data-idx="2"></div>
-                        <div class="input-group"><span class="input-label">Move 4</span><input type="text"
+                        <div class="pc-f"><span class="input-label">Move 4</span><input type="text"
                                 class="builder-input move-in" data-idx="3"></div>
                     </div>
                 </div>
 
-                <!-- Right Column: Stats & Natures -->
+                <!-- Right: nature, presets, base stats / EVs (compact) -->
                 <div class="stat-rows" id="stat-rows">
-                    <div
-                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
-                        <span class="input-label" style="font-size: 1.2rem; color: var(--text-strong);">Base Stats & EV Spread</span>
-                        <input type="text" id="nature-input" class="builder-input" readonly placeholder="Select Nature"
-                            style="width: 150px; background: rgba(255,51,51,0.1); border-color: var(--primary-red); cursor: pointer; text-align: center;">
+                    <div class="sr-head">
+                        <span class="sr-title">Base Stats &amp; EV Spread</span>
+                        <div class="ev-remaining">Remaining: <span id="rem-ev">66</span></div>
+                        <input type="text" id="nature-input" class="builder-input" readonly placeholder="Select Nature">
                     </div>
-
 
                     <div class="preset-container" id="preset-container">
                         <!-- Preset chips injected via JS -->
                     </div>
 
+                    <div class="sr-cols" aria-hidden="true">
+                        <span></span><span>Base</span><span>EVs</span><span></span><span class="sr-cols__end">Stat</span>
+                    </div>
                     <div class="stat-row">
                         <span class="stat-label">HP</span><span class="base-val" id="base-hp">--</span>
                         <div class="slider-wrap">
@@ -1714,8 +2022,6 @@
                         <input type="number" class="ev-input" data-stat="spe" value="0" max="32">
                         <span class="actual-stat" id="act-spe">--</span>
                     </div>
-
-                    <div class="ev-remaining">Remaining: <span id="rem-ev">66</span></div>
                 </div>
             </div>
         </div>

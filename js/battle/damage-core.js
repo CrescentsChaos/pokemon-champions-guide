@@ -171,6 +171,8 @@
         return Math.round(stab * 4096);
     }
 
+    const TOXIC_BOOST_MULT = 2; // Pokémon Champions: Toxic Boost doubles physical damage when poisoned
+
     /**
      * Apply random → STAB → type → burn → chained final mods (Showdown order).
      * Spread / weather / crit must already be folded into baseAmount.
@@ -318,6 +320,7 @@
             if (targetAbility === 'hugepower' || targetAbility === 'purepower') targetAttack *= 2;
             if (targetAbility === 'hustle') targetAttack = Math.floor(targetAttack * 1.5);
             if (targetAbility === 'guts' && defender.status !== 'Healthy') targetAttack = Math.floor(targetAttack * 1.5);
+            if (targetAbility === 'toxicboost' && /poison/i.test(defender.status || '')) targetAttack *= TOXIC_BOOST_MULT;
             if (targetAbility === 'slowstart') targetAttack = Math.floor(targetAttack * 0.5);
             if (targetItem === 'choice band') targetAttack = pokeRound(of32(targetAttack * 6144) / 4096);
 
@@ -423,6 +426,10 @@
         }
         if (atkAb === 'guts' && attacker.status !== 'Healthy') {
             if (!isSpecial) rawAtk = Math.floor(rawAtk * 1.5);
+        }
+        // Toxic Boost: physical attacks deal 2x while the user is Poisoned / Badly Poisoned
+        if (atkAb === 'toxicboost' && !isSpecial && /poison/i.test(attacker.status || '')) {
+            rawAtk = rawAtk * TOXIC_BOOST_MULT;
         }
         if (atkAb === 'hustle' && !isSpecial) {
             rawAtk = Math.floor(rawAtk * 1.5);
