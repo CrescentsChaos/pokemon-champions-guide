@@ -7,6 +7,8 @@
     const { getBoostValue, applyParadoxBoost } = BC;
     const { getTypeModifier } = BC;
     const { resolveMoveType, resolveBasePower, applyTeraBpFloor, weatherFlags } = BC;
+    // Ability numbers live in js/battle/ability-effects.js (edit them there)
+    const AE = BC.AbilityEffects;
 
     const TYPE_ITEMS = {
         normal: ['silk scarf'],
@@ -98,37 +100,23 @@
                 stab = isOriginalSTAB ? 2.0 : 1.2;
             } else if (moveType === attacker.teraType) {
                 stab = isOriginalSTAB ? 2.0 : 1.5;
-                if (attacker.ability === 'Adaptability') stab = isOriginalSTAB ? 2.25 : 2.0;
+                if (AE.key(attacker.ability) === 'adaptability') stab = AE.adaptabilityStab(isOriginalSTAB, 'teraMatch');
             } else if (isOriginalSTAB) {
                 stab = 1.5;
             }
         } else if (isOriginalSTAB) {
-            stab = (attacker.ability === 'Adaptability') ? 2.0 : 1.5;
+            stab = (AE.key(attacker.ability) === 'adaptability') ? AE.adaptabilityStab(isOriginalSTAB, 'none') : 1.5;
         }
         return stab;
     }
 
     function checkAbilityImmunity(attacker, defender, move, moveType, typeMod, field) {
-        const ab = (defender.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const atkAb = (attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const breaksAbility = atkAb === 'moldbreaker' || atkAb === 'teravolt' || atkAb === 'turboblaze';
-        if (breaksAbility) return false;
-
-        if (defender.ability === 'Wonder Guard' && typeMod <= 1 && moveType !== 'None') return true;
-        if (defender.ability === 'Levitate' && moveType === 'Ground' && !field.gravity) return true;
-        if (defender.ability === 'Flash Fire' && moveType === 'Fire') return true;
-        if ((defender.ability === 'Water Absorb' || defender.ability === 'Storm Drain') && moveType === 'Water') return true;
-        if ((defender.ability === 'Volt Absorb' || defender.ability === 'Lightning Rod') && moveType === 'Electric') return true;
-        if (defender.ability === 'Sap Sipper' && moveType === 'Grass') return true;
-        if (defender.ability === 'Earth Eater' && moveType === 'Ground') return true;
-        if (defender.ability === 'Well-Baked Body' && moveType === 'Fire') return true;
-
-        // Tag-based move immunities
-        if (ab === 'bulletproof' && MoveIndex.isBallBomb(move)) return true;
-        if (ab === 'soundproof' && MoveIndex.isSound(move)) return true;
-        if (ab === 'windrider' && MoveIndex.isWind(move)) return true;
-
-        return false;
+        return AE.isImmune({
+            ...AE.describeMove(move),
+            atkKey: AE.key(attacker.ability),
+            defKey: AE.key(defender.ability),
+            moveType, typeMod, field
+        });
     }
 
     /** Round half down (Showdown / in-game pokeRound). */
@@ -170,8 +158,6 @@
         if (stab === 2.25) return 9216;
         return Math.round(stab * 4096);
     }
-
-    const TOXIC_BOOST_MULT = 2; // Pokémon Champions: Toxic Boost doubles physical damage when poisoned
 
     /**
      * Apply random → STAB → type → burn → chained final mods (Showdown order).
@@ -244,7 +230,7 @@
             let typeMod = getTypeModifier(moveType, getDefenderTypes(defender));
             if (field.gravity && moveType === 'Ground' && typeMod === 0) typeMod = 1;
             const protectedTarget = defenderSide?.protect
-                && !((attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'unseenfist' && MoveIndex.isContact(move));
+                && AE.protectBypass(AE.key(attacker.ability), MoveIndex.isContact(move)) !== 1;
             if (protectedTarget || typeMod === 0 || checkAbilityImmunity(attacker, defender, move, moveType, typeMod, field)) {
                 res.effectKind = 'failed';
                 res.effectLabel = protectedTarget ? 'Blocked by Protect' : 'No effect';
@@ -317,11 +303,7 @@
             }
             let targetAttack = getBoostValue(defender.stats.atk || 0, defender.boosts?.atk || 0);
             const targetItem = itemsActiveFor(defender, field) ? (defender.item || '').toLowerCase() : '';
-            if (targetAbility === 'hugepower' || targetAbility === 'purepower') targetAttack *= 2;
-            if (targetAbility === 'hustle') targetAttack = Math.floor(targetAttack * 1.5);
-            if (targetAbility === 'guts' && defender.status !== 'Healthy') targetAttack = Math.floor(targetAttack * 1.5);
-            if (targetAbility === 'toxicboost' && /poison/i.test(defender.status || '')) targetAttack *= TOXIC_BOOST_MULT;
-            if (targetAbility === 'slowstart') targetAttack = Math.floor(targetAttack * 0.5);
+            targetAttack = AE.attackStat(targetAbility, targetAttack, defender, false);
             if (targetItem === 'choice band') targetAttack = pokeRound(of32(targetAttack * 6144) / 4096);
 
             const restored = applyBigRoot(targetAttack, attacker, field);
@@ -340,11 +322,8 @@
             res.actualHealPercentMin = (hpChange * 100 / attackerMaxHp).toFixed(1);
             res.actualHealPercentMax = res.actualHealPercentMin;
             res.hpAfter = attackerHp + hpChange;
-            const blocksAttackDrop = targetAbility === 'clearbody'
-                || targetAbility === 'hypercutter'
-                || targetAbility === 'whitesmoke'
-                || targetAbility === 'fullmetalbody';
-            res.targetAttackChange = targetAbility === 'contrary' ? 1 : (blocksAttackDrop ? 0 : -1);
+            const blocksAttackDrop = AE.constants.STAT_DROP_BLOCKERS.includes(targetAbility);
+            res.targetAttackChange = AE.constants.STAT_DROP_REVERSERS.includes(targetAbility) ? 1 : (blocksAttackDrop ? 0 : -1);
             res.bigRootBoosted = itemsActiveFor(attacker, field) && (attacker.item || '').toLowerCase() === 'big root';
             res.rolls = [];
             return res;
@@ -419,31 +398,13 @@
 
         const atkAb = (attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const defAb = (defender.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const breaksAbility = atkAb === 'moldbreaker' || atkAb === 'teravolt' || atkAb === 'turboblaze';
+        const breaksAbility = AE.ignoresTargetAbility(atkAb);
 
-        if (atkAb === 'hugepower' || atkAb === 'purepower') {
-            if (!isSpecial) rawAtk *= 2;
-        }
-        if (atkAb === 'guts' && attacker.status !== 'Healthy') {
-            if (!isSpecial) rawAtk = Math.floor(rawAtk * 1.5);
-        }
-        // Toxic Boost: physical attacks deal 2x while the user is Poisoned / Badly Poisoned
-        if (atkAb === 'toxicboost' && !isSpecial && /poison/i.test(attacker.status || '')) {
-            rawAtk = rawAtk * TOXIC_BOOST_MULT;
-        }
-        if (atkAb === 'hustle' && !isSpecial) {
-            rawAtk = Math.floor(rawAtk * 1.5);
-        }
-        if (atkAb === 'slowstart') {
-            if (!isSpecial) rawAtk = Math.floor(rawAtk * 0.5);
-        }
-        // Defensive ability stat mods (pre-boost)
+        // Attacker ability stat mods (Huge Power, Guts, Toxic Boost, ...): see ATTACK_STAT
+        rawAtk = AE.attackStat(atkAb, rawAtk, attacker, isSpecial);
+        // Defensive ability stat mods (pre-boost): see DEFENSE_STAT
         if (!breaksAbility) {
-            if (defAb === 'furcoat' && !isSpecial) rawDef = Math.floor(rawDef * 2);
-            if (defAb === 'marvelscale' && defender.status !== 'Healthy' && !isSpecial) {
-                rawDef = Math.floor(rawDef * 1.5);
-            }
-            if (defAb === 'icescales' && isSpecial) rawDef = Math.floor(rawDef * 2);
+            rawDef = AE.defenseStat(defAb, rawDef, defender, isSpecial);
         }
 
         const itemsActive = itemsActiveFor(attacker, field);
@@ -476,43 +437,11 @@
             bpMods.push(Math.round(abilityBoost * 4096));
         }
         if (attackerSide.helpingHand) bpMods.push(6144);
-        // Supreme Overlord: BP × (1.0–1.5) from fainted allies (capped at 5)
-        if (atkAb === 'supremeoverlord') {
-            const fallen = Math.min(5, Math.max(0, parseInt(attacker.alliesFainted, 10) || 0));
-            if (fallen > 0) {
-                const powMod = [4096, 4506, 4915, 5325, 5734, 6144];
-                bpMods.push(powMod[fallen]);
-            }
-        }
-        // Flash Fire (activated): 1.5× Fire moves
-        if (atkAb === 'flashfire' && attacker.abilityActive && moveType === 'Fire') {
-            bpMods.push(6144);
-        }
-        // Electromorphosis (charged): 2× Electric moves (Charge effect)
-        if (atkAb === 'electromorphosis' && attacker.abilityActive && moveType === 'Electric') {
-            bpMods.push(8192);
-        }
-        // Offensive ability BP mods
-        if (atkAb === 'technician' && basePower <= 60) bpMods.push(6144);
-        if (atkAb === 'toughclaws' && MoveIndex.isContact(move)) bpMods.push(5325);
-        if (atkAb === 'ironfist' && MoveIndex.isPunching(move)) bpMods.push(4915);
-        if (atkAb === 'strongjaw' && MoveIndex.isBiting(move)) bpMods.push(6144);
-        if (atkAb === 'sharpness' && MoveIndex.isSlicing(move)) bpMods.push(6144);
-        if (atkAb === 'megalauncher' && MoveIndex.isPulse(move)) bpMods.push(6144);
-        {
-            const mk = (move.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            const recklessMoves = new Set(['takedown', 'doubleedge', 'submission', 'struggle', 'volttackle', 'flareblitz', 'bravebird', 'woodhammer', 'headsmash', 'wildcharge', 'headcharge', 'lightofruin', 'wavecrash', 'chloroblast', 'jumpkick', 'highjumpkick', 'axekick']);
-            if (atkAb === 'reckless' && recklessMoves.has(mk)) bpMods.push(4915);
-            const sheerForceCommon = new Set(['ironhead', 'playrough', 'crunch', 'scald', 'flamethrower', 'thunderbolt', 'icebeam', 'earthpower', 'darkpulse', 'shadowball', 'sludgebomb', 'dragonpulse', 'airslash', 'rockslide', 'waterfall', 'poisonjab', 'zenheadbutt', 'firepunch', 'thunderpunch', 'icepunch']);
-            if (atkAb === 'sheerforce' && sheerForceCommon.has(mk)) bpMods.push(5325);
-        }
-        if (atkAb === 'steelyspirit' || attackerSide.steelySpirit) {
-            if (moveType === 'Steel') bpMods.push(6144);
-        }
-        if (atkAb === 'waterbubble' && moveType === 'Water') bpMods.push(8192);
-        if (atkAb === 'dragonsmaw' && moveType === 'Dragon') bpMods.push(6144);
-        if (atkAb === 'transistor' && moveType === 'Electric') bpMods.push(5325);
-        if (atkAb === 'rockypayload' && moveType === 'Rock') bpMods.push(6144);
+        // Ability BP mods (Technician, Tough Claws, Supreme Overlord, ...): see BASE_POWER
+        bpMods.push(...AE.basePowerMods({
+            ...AE.describeMove(move),
+            atkKey: atkAb, attacker, attackerSide, moveType, basePower
+        }));
 
         if (BC.getTerrainModifier) {
             const grounded = typeof BC.isGrounded === 'function' ? BC.isGrounded(attacker, field) : true;
@@ -596,30 +525,22 @@
         // Final (post-type) modifiers chained in 4096 fixed-point
         const finalMods = [];
         const defSide = defender.id === 1 ? field.side1 : field.side2;
+        const abilityCtx = {
+            ...AE.describeMove(move),
+            atkKey: atkAb, defKey: defAb, attacker, defender, attackerSide, field,
+            moveType, typeMod, isSpecial, isCrit,
+            defenderFullHp: (defender.hpPercent ?? 100) >= 100
+        };
 
         if (!breaksAbility) {
-            if (typeMod > 1 && (defAb === 'filter' || defAb === 'solidrock' || defAb === 'prismarmor')) {
-                finalMods.push(3072);
-            }
-            if ((defender.hpPercent ?? 100) >= 100 && (defAb === 'multiscale' || defAb === 'shadowshield')) {
-                finalMods.push(2048);
-            }
-            if (defAb === 'fluffy' && MoveIndex.isContact(move)) finalMods.push(2048);
-            if (defAb === 'fluffy' && moveType === 'Fire') finalMods.push(8192);
-            if (defAb === 'punkrock' && MoveIndex.isSound(move)) finalMods.push(2048);
-            if ((defAb === 'thickfat' || defAb === 'heatproof') && (moveType === 'Fire' || (defAb === 'thickfat' && moveType === 'Ice'))) {
-                if (defAb === 'thickfat') finalMods.push(2048);
-                if (defAb === 'heatproof' && moveType === 'Fire') finalMods.push(2048);
-            }
-            if (defAb === 'waterbubble' && moveType === 'Fire') finalMods.push(2048);
-            if (defAb === 'dryskin' && moveType === 'Fire') finalMods.push(5120);
+            // Target ability damage mods (Filter, Multiscale, Fluffy, ...): see DEFENDER_FINAL
+            finalMods.push(...AE.defenderFinalMods(abilityCtx));
             if (defSide.friendGuard) finalMods.push(3072);
         }
-        if (atkAb === 'neuroforce' && typeMod > 1) finalMods.push(5120);
-        if (atkAb === 'punkrock' && MoveIndex.isSound(move)) finalMods.push(5325);
-        if (atkAb === 'sniper' && isCrit) finalMods.push(6144);
+        // Attacker ability damage mods (Neuroforce, Punk Rock, Sniper): see ATTACKER_FINAL
+        finalMods.push(...AE.attackerFinalMods(abilityCtx));
 
-        if (!isCrit && atkAb !== 'infiltrator') {
+        if (!isCrit && !AE.ignoresScreens(atkAb)) {
             if (isSpecial && (defSide.lightScreen || defSide.auroraVeil)) {
                 finalMods.push(field.format === 'Doubles' ? 2732 : 2048);
             }
@@ -642,7 +563,7 @@
         }
 
         const finalMod = chainMods(finalMods);
-        const applyBurn = attacker.status === 'Burned' && !isSpecial && atkAb !== 'guts';
+        const applyBurn = attacker.status === 'Burned' && !isSpecial && !AE.ignoresBurnDrop(atkAb);
 
         let rolls = [];
         for (let i = 0; i < 16; i++) {
@@ -652,7 +573,7 @@
         // Parental Bond: second hit at 25% (Gen 7+). Skip multi-hit / status moves.
         const multiInfo = MoveIndex.getMultiHitInfo(move.name);
         if (atkAb === 'parentalbond' && category !== 'Status' && !multiInfo) {
-            rolls = rolls.map(r => r + Math.floor(r * 0.25));
+            rolls = rolls.map(r => r + Math.floor(r * AE.constants.PARENTAL_BOND_SECOND_HIT));
         }
 
         const hitCount = BC.resolveHitCount(move, attacker);
@@ -663,11 +584,12 @@
         // Protect / Detect interactions
         if (defSide.protect) {
             const isContact = MoveIndex.isContact(move);
-            if (atkAb === 'unseenfist' && isContact) {
-                // Full damage through Protect on contact moves
-            } else if (atkAb === 'piercingdrill' && isContact) {
-                // 1/4 damage through Protect on contact moves
-                rolls = rolls.map(r => Math.floor(r / 4));
+            // Unseen Fist / Piercing Drill: part of the damage gets through on contact moves
+            const through = AE.protectBypass(atkAb, isContact);
+            if (through === 1) {
+                // Full damage through Protect
+            } else if (through > 0) {
+                rolls = rolls.map(r => Math.floor(r * through));
             } else {
                 rolls = rolls.map(() => 0);
             }

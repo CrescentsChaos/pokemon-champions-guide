@@ -1,3 +1,18 @@
+# Ability effects: one editable file
+
+- New `js/battle/ability-effects.js` holds every ability the damage calc handles, as small tables with a
+  how-to-edit header. Each ability is one line, for example
+  `technician: [{ mult: 1.5, when: c => c.basePower <= 60 }]`. Multipliers are plain decimals (1.3, 0.75).
+- Tables: `ATTACK_STAT`, `DEFENSE_STAT`, `BASE_POWER`, `DEFENDER_FINAL`, `ATTACKER_FINAL`, `IMMUNITIES`,
+  `LOW_HP_BOOST`, `NORMAL_TO_TYPE` (-ate abilities), `FORCE_TYPE`, plus constants for Adaptability, Parental Bond,
+  Mold Breaker, Infiltrator, Unseen Fist / Piercing Drill and Strength Sap.
+- `damage-core.js` and `move-power.js` now read from that file instead of long `if (ability === ...)` chains.
+  Results are unchanged (checked against the previous code on 46,200 ability / move / status / field combinations).
+- New script tag `../js/battle/ability-effects.js` (after `move-index.js`) in builds, calc, compare, counter and
+  teambuilder pages, and in `scripts/test-damage-calc.js`.
+- Not in the file (still elsewhere, listed in its header): Quick Feet, Protosynthesis / Quark Drive, Magic Guard,
+  Ruin abilities, Skill Link, Heavy / Light Metal, weather-setting abilities.
+
 # Toxic Boost in the damage calc + compact team builder editor
 
 Unzip over the project root (overwrites existing files).
@@ -9,7 +24,7 @@ Unzip over the project root (overwrites existing files).
 
 ## Toxic Boost
 - `js/battle/damage-core.js`: Toxic Boost doubles the user's Attack for physical moves while Poisoned or Badly Poisoned
-  (`TOXIC_BOOST_MULT`, one constant to change). Special moves, Burned and healthy users are unaffected.
+  (now one line in `js/battle/ability-effects.js`: `toxicboost` in `ATTACK_STAT`). Special moves, Burned and healthy users are unaffected.
   Strength Sap also reads the target's boosted Attack.
 - `js/analysis.js`: Toxic Boost now counts as 2x (was 1.5x) in the role/threat estimate. Guts stays 1.5x.
 - `scripts/test-damage-calc.js`: Toxic Boost tests (poisoned, badly poisoned, special, burned, no ability).

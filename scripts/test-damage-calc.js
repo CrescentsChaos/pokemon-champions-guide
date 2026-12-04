@@ -22,6 +22,7 @@ function loadScript(relativePath) {
 [
     'js/battle/type-chart.js',
     'js/battle/move-index.js',
+    'js/battle/ability-effects.js',
     'js/battle/stat-modifiers.js',
     'js/battle/move-power.js',
     'js/battle/field-effects.js',

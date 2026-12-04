@@ -77,36 +77,26 @@
         }
 
         if (moveType === 'Normal' || (moveType || '').toLowerCase() === 'normal') {
-            const ab = (attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (ab === 'pixilate') { moveType = 'Fairy'; abilityBoost = 1.2; }
-            else if (ab === 'aerilate') { moveType = 'Flying'; abilityBoost = 1.2; }
-            else if (ab === 'refrigerate') { moveType = 'Ice'; abilityBoost = 1.2; }
-            else if (ab === 'galvanize') { moveType = 'Electric'; abilityBoost = 1.2; }
-            else if (ab === 'dragonize') { moveType = 'Dragon'; abilityBoost = 1.2; }
+            // -ate abilities (Pixilate, Aerilate, ...): see NORMAL_TO_TYPE in ability-effects.js
+            const ate = BC.AbilityEffects.tables.NORMAL_TO_TYPE[BC.AbilityEffects.key(attacker.ability)];
+            if (ate) { moveType = ate.type; abilityBoost = ate.mult; }
         }
 
         // If the UI already shows the -ate result type (e.g. Fairy) but the catalog
         // move is Normal, still apply the 1.2× BP boost so damage matches Showdown.
         const catalogType = (moveRecord?.type || move.type || '').toLowerCase();
         if (abilityBoost === 1 && catalogType === 'normal') {
-            const ab = (attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            const ateMap = {
-                pixilate: 'Fairy', aerilate: 'Flying', refrigerate: 'Ice',
-                galvanize: 'Electric', dragonize: 'Dragon'
-            };
-            const ateType = ateMap[ab];
-            if (ateType && (moveType === ateType || (moveType || '').toLowerCase() === ateType.toLowerCase())) {
-                moveType = ateType;
-                abilityBoost = 1.2;
+            const ate = BC.AbilityEffects.tables.NORMAL_TO_TYPE[BC.AbilityEffects.key(attacker.ability)];
+            if (ate && (moveType === ate.type || (moveType || '').toLowerCase() === ate.type.toLowerCase())) {
+                moveType = ate.type;
+                abilityBoost = ate.mult;
             }
         }
 
-        const abKey = (attacker.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (abKey === 'liquidvoice' && MoveIndex.isSound(move.name)) {
-            moveType = 'Water';
-        }
-        if (abKey === 'normalize') {
-            moveType = 'Normal';
+        // Abilities that rewrite the type outright (Liquid Voice, Normalize): see FORCE_TYPE
+        const forced = BC.AbilityEffects.tables.FORCE_TYPE[BC.AbilityEffects.key(attacker.ability)];
+        if (forced && (!forced.when || forced.when({ isSound: MoveIndex.isSound(move.name) }))) {
+            moveType = forced.type;
         }
 
         return { moveType, basePower, abilityBoost };
@@ -237,10 +227,9 @@
         if (attacker.hpPercent <= 33.33) {
             const typeResolved = resolveMoveType(attacker, move, moveRecord, (attacker.item || '').toLowerCase(), field);
             const moveType = typeResolved.moveType;
-            if (attacker.ability === 'Overgrow' && moveType === 'Grass') basePower = Math.floor(basePower * 1.5);
-            if (attacker.ability === 'Blaze' && moveType === 'Fire') basePower = Math.floor(basePower * 1.5);
-            if (attacker.ability === 'Torrent' && moveType === 'Water') basePower = Math.floor(basePower * 1.5);
-            if (attacker.ability === 'Swarm' && moveType === 'Bug') basePower = Math.floor(basePower * 1.5);
+            // Overgrow / Blaze / Torrent / Swarm: see LOW_HP_BOOST in ability-effects.js
+            const pinch = BC.AbilityEffects.lowHpMult(BC.AbilityEffects.key(attacker.ability), moveType, attacker.hpPercent);
+            if (pinch !== 1) basePower = Math.floor(basePower * pinch);
         }
 
         return basePower;
