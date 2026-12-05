@@ -6658,7 +6658,10 @@
         "id": "765",
         "pokemon": "Dondozo",
         "build": "Dondozo @ Leftovers\nAbility: Unaware\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Protect\n- Wave Crash\n- Earthquake\n- Order Up",
-        "synergy": ["766","764"],
+        "synergy": [
+            "766",
+            "764"
+        ],
         "format": "Doubles",
         "isMeta": false
     },
@@ -6669,6 +6672,16 @@
         "synergy": [
             "765",
             "764"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "767",
+        "pokemon": "Zangoose",
+        "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Facade\n- Fake Out\n- Detect",
+        "synergy": [
+            "287"
         ],
         "format": "Doubles",
         "isMeta": false
