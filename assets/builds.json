@@ -6681,7 +6681,11 @@
         "pokemon": "Zangoose",
         "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Facade\n- Fake Out\n- Detect",
         "synergy": [
-            "287","173","487","568","768"
+            "287",
+            "173",
+            "487",
+            "568",
+            "768"
         ],
         "format": "Doubles",
         "isMeta": false
@@ -6690,7 +6694,33 @@
         "id": "768",
         "pokemon": "Kingambit",
         "build": "Kingambit @ Assault Vest\nAbility: Defiant  \nLevel: 50  \nTera Type: Dark  \nEVs: 32 HP / 15 Atk / 15 Def / 4 SpD\nAdamant Nature  \n- Iron Head  \n- Protect  \n- Low Kick  \n- Sucker Punch",
-        "synergy": ["287","173","487","568","767"],
+        "synergy": [
+            "287",
+            "173",
+            "487",
+            "568",
+            "767"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "769",
+        "pokemon": "Regigigas",
+        "build": "Regigigas @ Leftovers\nAbility: Slow Start\nLevel: 50\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Double-Edge\n- Knock Off\n- Drain Punch\n- Protect",
+        "synergy": [
+            "770"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "770",
+        "pokemon": "Starmie",
+        "build": "Starmie @ Starminite\nAbility: Natural Cure\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Skill Swap\n- Psychic\n- Scald\n- Protect",
+        "synergy": [
+            "769"
+        ],
         "format": "Doubles",
         "isMeta": false
     }
