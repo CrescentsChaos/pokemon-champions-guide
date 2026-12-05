@@ -6617,5 +6617,60 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "761",
+        "pokemon": "Regirock",
+        "build": "Regirock @ Grassy Seed\nAbility: Clear Body\nLevel: 50\nEVs: 25 HP / 30 Def / 10 SpD / 1 Spe\nImpish Nature\n- Rock Slide\n- Body Press\n- Iron Defense\n- Protect",
+        "synergy": [
+            "596"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "762",
+        "pokemon": "Cobalion",
+        "build": "Cobalion @ Grassy Seed\nAbility: Justified\nLevel: 50\nEVs: 21 HP / 31 Def / 8 SpD / 6 Spe\nImpish Nature\n- Body Press\n- Iron Head\n- Iron Defense\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "763",
+        "pokemon": "Latias",
+        "build": "Latias @ Haban Berry\nAbility: Levitate\nLevel: 50\nEVs: 32 HP / 2 Def / 6 SpA / 26 Spe\nTimid Nature\n- Mist Ball\n- Draco Meteor\n- Tailwind\n- Protect",
+        "synergy": [
+            "762"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "764",
+        "pokemon": "Terrakion",
+        "build": "Terrakion @ Life Orb\nAbility: Justified\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Protect\n- Close Combat\n- Rock Slide\n- Poison Jab",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "765",
+        "pokemon": "Dondozo",
+        "build": "Dondozo @ Leftovers\nAbility: Unaware\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Protect\n- Wave Crash\n- Earthquake\n- Order Up",
+        "synergy": ["766","764"],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "766",
+        "pokemon": "Tatsugiri",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Commander\nLevel: 50\nEVs: 32 HP / 1 Def / 6 SpA / 27 Spe\nTimid Nature\n- Dragon Pulse\n- Muddy Water\n- Protect\n- Draco Meteor",
+        "synergy": [
+            "765",
+            "764"
+        ],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
