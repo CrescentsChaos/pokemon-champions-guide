@@ -5725,7 +5725,7 @@
         "build": "Raichu @ Raichunite X  \nAbility: Lightning Rod  \nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature  \n- Fake Out  \n- Volt Tackle  \n- Volt Switch  \n- Encore",
         "synergy": [],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "674",
@@ -6322,7 +6322,7 @@
             "725"
         ],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "727",
@@ -6568,7 +6568,7 @@
         "build": "Regieleki @ Magnet\nAbility: Transistor\nLevel: 50\nEVs: 30 HP / 11 Def / 20 SpA / 1 SpD / 4 Spe\nModest Nature\n- Thunderbolt\n- Screech\n- Electroweb\n- Protect",
         "synergy": [],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "755",
