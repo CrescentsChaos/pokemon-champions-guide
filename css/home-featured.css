@@ -10,7 +10,7 @@
 .home-featured__date::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--primary-red); }
 
 /* ═══ Featured card ═══ */
-.feat { position: relative; display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.5fr); grid-template-areas: "mon body" "actions actions"; gap: 1.6rem 2.2rem; padding: clamp(1.3rem, 3vw, 2rem); border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--shadow-soft); overflow: hidden; }
+.feat { position: relative; display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.5fr); grid-template-areas: "mon body" "calc calc" "actions actions"; gap: 1.6rem 2.2rem; padding: clamp(1.3rem, 3vw, 2rem); border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--shadow-soft); overflow: hidden; }
 .feat::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--primary-red), transparent); opacity: 0.8; }
 .feat__mon { grid-area: mon; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.9rem; }
 .feat__sprite { position: relative; width: 168px; height: 168px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 55%, rgb(var(--accent-rgb) / 0.16), transparent 68%); }
@@ -79,7 +79,7 @@
 #home-toast { text-align: center; max-width: calc(100vw - 2rem); }
 
 @media (max-width: 860px) {
-    .feat { grid-template-columns: 1fr; grid-template-areas: "mon" "body" "actions"; gap: 1.3rem; }
+    .feat { grid-template-columns: 1fr; grid-template-areas: "mon" "body" "calc" "actions"; gap: 1.3rem; }
     .feat__sprite { width: 144px; height: 144px; }
 }
 @media (max-width: 560px) {
@@ -94,3 +94,28 @@
     .tier__chip img { width: 32px; height: 32px; }
 }
 html[data-motion="off"] .feat--loading::after { animation: none; }
+
+/* ═══ Calc this strip (featured card) ═══ */
+.feat__calc { grid-area: calc; display: flex; align-items: center; flex-wrap: wrap; gap: 0.8rem 1.2rem; padding: 0.9rem 1.1rem; border-radius: var(--radius-md); background: rgb(var(--ink-rgb) / 0.05); border: 1px solid var(--glass-border); }
+.feat__vs { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text-muted); font-size: 0.88rem; font-weight: 500; }
+.feat__vs select { padding: 0.45rem 0.7rem; border-radius: var(--radius-sm); border: 1px solid var(--glass-border); background: var(--field-bg); color: var(--text-strong); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; max-width: 100%; }
+.feat__vs select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.feat__calcline { flex: 1 1 240px; margin: 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; min-width: 0; }
+.feat__calcline b { color: var(--text-strong); }
+.feat__ko { color: var(--primary-red); font-weight: 650; }
+.feat__calcbtn { padding: 0.6rem 1.1rem; margin-left: auto; }
+@media (max-width: 560px) { .feat__calcbtn { margin-left: 0; width: 100%; } .feat__vs { width: 100%; } .feat__vs select { flex: 1; } }
+
+/* ═══ Live hero card ═══ */
+.roll__role { min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll__link { display: inline-block; margin-top: 0.7rem; color: var(--primary-red); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+.roll__link[hidden] { display: none; }
+.roll__link::after { content: ' \2192'; }
+@media (hover: hover) { .roll__link:hover { text-decoration: underline; } }
+.roll__link:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+.roll__verdict { text-align: right; }
+
+/* Features section now stands alone: three columns instead of a list beside the old meta panel */
+.home-split--single { display: block; }
+.home-split--single .home-feature-list { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 2.5rem; }
+.home-split--single .home-feature-list li { border-bottom: 1px solid var(--glass-border); }

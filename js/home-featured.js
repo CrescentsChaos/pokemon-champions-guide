@@ -1,14 +1,20 @@
 /**
- * Home page: "Build of the day" + tier list.
+ * Home page: live damage hero, "Build of the day" with Calc this, and the tier list.
  *
  * Data (same files the other pages use):
  *   assets/builds.json        [{ id, pokemon, format, build (Showdown paste), isMeta? }, ...]
  *   assets/top_pokemons.json  { Singles: [names in rank order], Doubles: [...] }
+ *   assets/pokemon.json, assets/moves.json   (for the damage engine)
+ *
+ * The damage numbers come from the same engine as the calculator page (js/battle/*),
+ * using the real spreads from builds.json and Champions stat rules.
  *
  * HOW TO EDIT
  *   - TIERS: how many ranks each tier covers. Ranks come straight from the order in top_pokemons.json.
  *   - FEATURED_TOP_N: builds of Pokémon ranked this high (or tagged isMeta) are eligible for Build of the day.
  *   - CURATED_IDS: optional. Put build ids here to feature only those (e.g. ['12', '48']). Empty = automatic.
+ *   - HERO_ROLLS: how many live matchups the hero card cycles through.
+ *   - THREAT_CHOICES: how many top threats the "vs" menu on the featured card offers.
  */
 (function () {
     'use strict';
@@ -22,6 +28,8 @@
     ];
     var FEATURED_TOP_N = 10;
     var CURATED_IDS = [];
+    var HERO_ROLLS = 4;
+    var THREAT_CHOICES = 8;
 
     var STAT_LABELS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 
@@ -34,6 +42,178 @@
     }
     function isMeta(b) { return b && (b.isMeta === true || b.isMeta === 1 || b.isMeta === 'true'); }
     function fmtKey(b) { return String(b.format || 'Singles').toLowerCase() === 'doubles' ? 'Doubles' : 'Singles'; }
+
+    /* ---------- data: fetched once, shared with the inline stats script in index.html ---------- */
+    function fetchJson(url, fallback) {
+        return fetch(url).then(function (r) {
+            if (!r.ok) throw new Error(url + ' ' + r.status);
+            return r.json();
+        }).catch(function (e) { console.warn('Home: could not load ' + url, e); return fallback; });
+    }
+    window.HomeData = Promise.all([
+        fetchJson('assets/pokemon.json', []),
+        fetchJson('assets/moves.json', []),
+        fetchJson('assets/builds.json', []),
+        fetchJson('assets/top_pokemons.json', {})
+    ]).then(function (r) {
+        var top = r[3] || {};
+        return {
+            pokemon: Array.isArray(r[0]) ? r[0] : [],
+            moves: Array.isArray(r[1]) ? r[1] : [],
+            builds: Array.isArray(r[2]) ? r[2] : [],
+            top: { Singles: Array.isArray(top.Singles) ? top.Singles : [], Doubles: Array.isArray(top.Doubles) ? top.Doubles : [] }
+        };
+    });
+
+    /* ---------- damage engine glue ---------- */
+    var BC = null;          // BattleCalc, once data is loaded and the engine is usable
+    var pokemonMap = {};
+    var movesList = [];
+    var allBuilds = [];
+
+    function initEngine(data) {
+        var g = typeof globalThis !== 'undefined' ? globalThis : window;
+        var bc = g.BattleCalc;
+        if (!bc || !bc.calculateDamage || !bc.buildCalcStateFromSlot || !bc.MoveIndex || typeof g.calculateStat !== 'function') return false;
+        if (!data.pokemon.length || !data.moves.length) return false;
+        try { bc.initMoveIndex(data.moves); } catch (e) { return false; }
+        data.pokemon.forEach(function (p) { pokemonMap[norm(p.Name)] = p; });
+        movesList = data.moves;
+        BC = bc;
+        return true;
+    }
+
+    function permanentForm(species, item) {
+        var it = norm(item), sp = norm(species);
+        var map = {
+            rustedsword: ['zacian', 'zaciancrowned'], rustedshield: ['zamazenta', 'zamazentacrowned'],
+            wellspringmask: ['ogerpon', 'ogerponwellspring'], hearthflamemask: ['ogerpon', 'ogerponhearthflame'],
+            cornerstonemask: ['ogerpon', 'ogerponcornerstone'], adamantcrystal: ['dialga', 'dialgaorigin'],
+            lustrousglobe: ['palkia', 'palkiaorigin'], griseouscore: ['giratina', 'giratinaorigin']
+        };
+        return map[it] && map[it][0] === sp ? map[it][1] : null;
+    }
+    /** Species record for a build, honouring Mega Stones and permanent forms (same rules as the counter tool). */
+    function effectiveData(species, item) {
+        var base = pokemonMap[norm(species)];
+        if (!base) return null;
+        if (item) {
+            var perm = permanentForm(species, item);
+            if (perm && pokemonMap[perm]) return pokemonMap[perm];
+            var it = norm(item);
+            if ((/ite$/.test(it) || /itex$/.test(it) || /itey$/.test(it)) && it !== 'eviolite' && it !== 'meteorite') {
+                var suffix = /itex$/.test(it) ? 'megax' : /itey$/.test(it) ? 'megay' : 'mega';
+                var mega = pokemonMap[norm(species) + suffix];
+                if (mega) return mega;
+            }
+        }
+        return base;
+    }
+
+    function parseSlot(text) {
+        var slot = {
+            item: '', ability: '', level: 50, tera: 'Normal', nature: 'Serious', moves: [],
+            evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
+        };
+        var keyMap = { hp: 'hp', atk: 'atk', def: 'def', spa: 'spa', spatk: 'spa', satk: 'spa', spd: 'spd', spdef: 'spd', sdef: 'spd', spe: 'spe', speed: 'spe' };
+        function spread(str, target) {
+            str.split('/').forEach(function (part) {
+                var m = part.trim().match(/(\d+)\s*([a-zA-Z.]+)/);
+                if (!m) return;
+                var k = keyMap[m[2].toLowerCase().replace('.', '')];
+                if (k) target[k] = parseInt(m[1], 10);
+            });
+        }
+        var lines = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+        if (!lines.length) return slot;
+        var at = lines[0].indexOf('@');
+        if (at > -1) slot.item = lines[0].slice(at + 1).trim();
+        lines.slice(1).forEach(function (line) {
+            var m;
+            if ((m = line.match(/^Ability\s*:\s*(.+)$/i))) slot.ability = m[1].trim();
+            else if ((m = line.match(/^Level\s*:\s*(\d+)/i))) slot.level = parseInt(m[1], 10) || 50;
+            else if ((m = line.match(/^Tera Type\s*:\s*(.+)$/i))) slot.tera = m[1].trim();
+            else if ((m = line.match(/^EVs\s*:\s*(.+)$/i))) spread(m[1], slot.evs);
+            else if ((m = line.match(/^IVs\s*:\s*(.+)$/i))) spread(m[1], slot.ivs);
+            else if (/nature$/i.test(line)) slot.nature = line.replace(/\s*nature$/i, '').trim();
+            else if (line.charAt(0) === '-') slot.moves.push(line.slice(1).trim());
+        });
+        if (typeof coerceEvsForMode === 'function') slot.evs = coerceEvsForMode(slot.evs, true);
+        return slot;
+    }
+
+    function stateFromBuild(build, id) {
+        var slot = parseSlot(build.build);
+        var db = effectiveData(build.pokemon, slot.item);
+        if (!db) return null;
+        try { return BC.buildCalcStateFromSlot(slot, id, db, movesList); } catch (e) { return null; }
+    }
+
+    /** One real calculation: the attacker's strongest move against the defender, default field. */
+    function calcMatchup(atkBuild, defBuild) {
+        if (!BC || !atkBuild || !defBuild) return null;
+        var atk = stateFromBuild(atkBuild, 1), def = stateFromBuild(defBuild, 2);
+        if (!atk || !def || !def.stats.hp) return null;
+        var fmt = fmtKey(atkBuild);
+        var field = BC.getDefaultField(fmt);
+        var best = null;
+        atk.moves.forEach(function (mv, idx) {
+            if (!mv || mv.name === 'None') return;
+            var res;
+            try { res = BC.calculateDamage(atk, def, mv, field); } catch (e) { return; }
+            var max = parseFloat(res.maxPercent) || 0;
+            if (max > 0 && (!best || max > best.max)) {
+                best = { idx: idx, move: mv.name, min: parseFloat(res.minPercent) || 0, max: max, rolls: res.rolls };
+            }
+        });
+        if (best) {
+            var hp = BC.getEffectiveDefenderHp ? BC.getEffectiveDefenderHp(def, field) : def.stats.hp;
+            best.ko = BC.getKOChance(best.rolls, hp);
+        }
+        return { atk: atk, def: def, atkBuild: atkBuild, defBuild: defBuild, fmt: fmt, field: field, best: best };
+    }
+
+    /** Same token format the calculator page reads from #calc=... */
+    function calcLink(m) {
+        function ser(pk) {
+            return {
+                n: pk.name, l: pk.level, a: pk.ability, i: pk.item, nat: pk.nature, t1: pk.type1, t2: pk.type2,
+                tera: false, tt: pk.teraType, st: 'Healthy', hp: 100, af: 0, th: 0, aa: false, ie: true,
+                ev: Object.assign({}, pk.evs), iv: Object.assign({}, pk.ivs), b: Object.assign({}, pk.boosts),
+                m: pk.moves.map(function (mv) { return { n: mv.name, c: !!mv.crit }; }), shiny: false
+            };
+        }
+        var f = m.field;
+        var payload = {
+            v: 1, p1: ser(m.atk), p2: ser(m.def),
+            field: { f: f.format, w: f.weather, t: f.terrain, g: !!f.gravity, mr: !!f.magicRoom, wr: !!f.wonderRoom, tr: !!f.trickRoom, r: Object.assign({}, f.ruins), s1: Object.assign({}, f.side1), s2: Object.assign({}, f.side2) },
+            sm1: m.best ? m.best.idx : -1, sm2: -1, champs: true
+        };
+        var token;
+        try { token = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+        catch (e) { return 'calc/'; }
+        return 'calc/#calc=' + token;
+    }
+
+    function koText(label) {
+        if (!label) return '';
+        var m = label.match(/^([\d.]+)% chance to (\dHKO|OHKO)$/);
+        if (m) return m[1] + '% to ' + m[2];
+        return label === 'No immediate KO' ? '4HKO or worse' : label;
+    }
+    function pct(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+    /** Top threats of a format that have a library build and are not the attacker's own species. */
+    function threatsFor(top, fmt, species, limit) {
+        var out = [];
+        (top[fmt] || []).forEach(function (name, i) {
+            if (out.length >= limit || norm(name) === norm(species)) return;
+            if (!findMetaBuildForSpecies(name, fmt, allBuilds)) return;
+            out.push({ name: name, rank: i + 1 });
+        });
+        return out;
+    }
 
     /* ---------- sprites ---------- */
     function spriteUrl(species) {
@@ -117,6 +297,8 @@
     }
 
     /* ---------- build of the day ---------- */
+    var CTX = { top: { Singles: [], Doubles: [] } };
+
     function dayIndex(len) {
         var d = new Date();
         var key = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
@@ -148,6 +330,7 @@
     }
 
     function renderFeatured(build, top, isDaily) {
+        CTX.top = top;
         var host = $('featured-card');
         if (!host) return;
         var p = parsePaste(build.build);
@@ -155,6 +338,19 @@
         var rank = rankOf(top, build);
         var item = p.item;
         var species = build.pokemon;
+
+        var threats = BC ? threatsFor(CTX.top, fmt, species, THREAT_CHOICES) : [];
+        var calcHtml = threats.length
+            ? '<div class="feat__calc">' +
+                '<label class="feat__vs"><span>Matchup vs</span>' +
+                    '<select id="feat-vs" aria-label="Top threat to calculate against">' +
+                        threats.map(function (t) { return '<option value="' + esc(t.name) + '">#' + t.rank + ' ' + esc(t.name) + '</option>'; }).join('') +
+                    '</select>' +
+                '</label>' +
+                '<p class="feat__calcline" id="feat-calcline" aria-live="polite"></p>' +
+                '<a class="home-btn home-btn--ghost feat__calcbtn" id="feat-calc" href="calc/">Calc this</a>' +
+            '</div>'
+            : '';
 
         var evs = p.evs.map(function (e) {
             return '<li><span>' + esc(e.label) + '</span><b>' + e.value + '</b></li>';
@@ -197,6 +393,7 @@
                     (evs ? '<ul class="feat__evs" aria-label="EV spread">' + evs + '</ul>' : '') +
                 '</div>' +
             '</div>' +
+            calcHtml +
             '<div class="feat__actions">' +
                 '<a class="home-btn home-btn--primary" href="builds/?id=' + encodeURIComponent(build.id) + '">Open in builds</a>' +
                 '<button type="button" class="home-btn home-btn--ghost" data-copy>Copy paste</button>' +
@@ -208,6 +405,22 @@
         var imgs = host.querySelectorAll('img');
         imgs[0].addEventListener('error', function () { spriteError(this); });
         if (imgs[1]) imgs[1].addEventListener('error', function () { itemError(this, item); });
+
+        if (threats.length) {
+            var sel = $('feat-vs');
+            var update = function () {
+                var defBuild = findMetaBuildForSpecies(sel.value, fmt, allBuilds);
+                var m = calcMatchup(build, defBuild);
+                var line = $('feat-calcline'), link = $('feat-calc');
+                if (!m) { line.textContent = 'Could not calculate this matchup.'; link.href = 'calc/'; return; }
+                link.href = calcLink(m);
+                line.innerHTML = m.best
+                    ? '<b>' + esc(m.best.move) + '</b> deals ' + pct(m.best.min) + '–' + pct(m.best.max) + '% to ' + esc(m.defBuild.pokemon) + ' · <span class="feat__ko">' + esc(koText(m.best.ko)) + '</span>'
+                    : 'No damaging move in this set affects ' + esc(m.defBuild.pokemon) + '.';
+            };
+            sel.addEventListener('change', update);
+            update();
+        }
 
         host.querySelector('[data-copy]').addEventListener('click', function () {
             var text = String(build.build).replace(/\r\n/g, '\n').trim() + '\n';
@@ -225,9 +438,10 @@
     function initFeatured(builds, top) {
         var section = $('featured-section');
         var pool = buildPool(builds, top);
-        if (!pool.length) { if (section) section.hidden = true; return; }
+        if (!pool.length) { if (section) section.hidden = true; return pool; }
         var idx = dayIndex(pool.length);
         renderFeatured(pool[idx], top, true);
+        pool._start = idx;
 
         $('featured-card').addEventListener('click', function (e) {
             if (!e.target.closest('[data-shuffle]')) return;
@@ -240,6 +454,7 @@
             var btn = $('featured-card').querySelector('[data-shuffle]');
             if (btn) btn.focus();
         });
+        return pool;
     }
 
     /* ---------- tier list ---------- */
@@ -323,23 +538,105 @@
         select(current);
     }
 
-    /* ---------- boot ---------- */
-    function fetchJson(url) {
-        return fetch(url).then(function (r) {
-            if (!r.ok) throw new Error(url + ' ' + r.status);
-            return r.json();
-        });
+    /* ---------- live hero ---------- */
+    var STATIC_SAMPLES = [
+        { atk: 'Garchomp', def: 'Corviknight', move: 'Earthquake', field: 'Singles', min: 31.4, max: 37.2, verdict: '3HKO' },
+        { atk: 'Dragonite', def: 'Rillaboom', move: 'Ice Spinner', field: 'Doubles', min: 58.6, max: 69.1, verdict: '2HKO' },
+        { atk: 'Kingambit', def: 'Gholdengo', move: 'Sucker Punch', field: 'Singles', min: 84.3, max: 99.4, verdict: 'Possible 2HKO' },
+        { atk: 'Dragapult', def: 'Sinistcha', move: 'Shadow Ball', field: 'Doubles', min: 91.8, max: 108.0, verdict: 'Chance to OHKO' }
+    ];
+
+    /** Matchups for the hero: today's featured build vs #1, then the next builds vs #2, #3, ... */
+    function liveMatchups(pool, top) {
+        var out = [], seen = {};
+        var start = pool._start || 0;
+        for (var step = 0; step < pool.length && out.length < HERO_ROLLS; step++) {
+            var a = pool[(start + step) % pool.length];
+            var fmt = fmtKey(a);
+            if (seen[norm(a.pokemon)]) continue;
+            var list = top[fmt] || [];
+            for (var r = out.length; r < list.length && r < out.length + 6; r++) {
+                if (norm(list[r]) === norm(a.pokemon)) continue;
+                var d = findMetaBuildForSpecies(list[r], fmt, allBuilds);
+                if (!d) continue;
+                var m = calcMatchup(a, d);
+                if (m && m.best) { seen[norm(a.pokemon)] = true; out.push(m); break; }
+            }
+        }
+        return out;
     }
 
-    Promise.all([
-        fetchJson('assets/builds.json').catch(function () { return []; }),
-        fetchJson('assets/top_pokemons.json').catch(function () { return { Singles: [], Doubles: [] }; })
-    ]).then(function (res) {
-        var builds = Array.isArray(res[0]) ? res[0] : [];
-        var top = res[1] || {};
-        top = { Singles: Array.isArray(top.Singles) ? top.Singles : [], Doubles: Array.isArray(top.Doubles) ? top.Doubles : [] };
-        if (builds.length) initFeatured(builds, top);
+    function initHero(matchups) {
+        var maxEl = $('roll-max'), minEl = $('roll-min');
+        if (!maxEl || !minEl) return;
+        var live = matchups.length > 0;
+        var samples = live ? matchups.map(function (m) {
+            return {
+                atk: m.atkBuild.pokemon, def: m.defBuild.pokemon, move: m.best.move, field: m.fmt,
+                min: m.best.min, max: m.best.max, verdict: koText(m.best.ko),
+                atkSub: [m.atk.item !== 'None' ? m.atk.item : '', m.atk.nature].filter(Boolean).join(' · '),
+                defSub: [m.def.item !== 'None' ? m.def.item : '', m.def.nature].filter(Boolean).join(' · '),
+                link: calcLink(m)
+            };
+        }) : STATIC_SAMPLES;
+
+        if (live) {
+            $('roll-chip').textContent = 'Live calc';
+            $('roll-foot').textContent = 'Real spreads from the build library, Champions stat rules, default field.';
+            $('roll-link').hidden = false;
+        }
+
+        var i = 0, raf = 0;
+        var reduced = function () { return document.documentElement.getAttribute('data-motion') === 'off'; };
+
+        function show(s, animate) {
+            $('roll-atk').textContent = s.atk;
+            $('roll-def').textContent = s.def;
+            $('roll-atk-sub').textContent = s.atkSub || 'Attacker';
+            $('roll-def-sub').textContent = s.defSub || 'Defender';
+            $('roll-move').textContent = s.move;
+            document.querySelector('.roll__field').textContent = s.field;
+            $('roll-verdict').textContent = s.verdict;
+            if (s.link) $('roll-link').href = s.link;
+            var remMax = Math.max(0, 100 - s.min), remMin = Math.max(0, 100 - s.max);
+            var dur = animate ? 1100 : 0;
+            maxEl.style.transition = minEl.style.transition = animate ? 'transform 1.1s cubic-bezier(0.22,1,0.36,1)' : 'none';
+            maxEl.style.transform = 'scaleX(' + remMax / 100 + ')';
+            minEl.style.transform = 'scaleX(' + remMin / 100 + ')';
+            var start = performance.now();
+            cancelAnimationFrame(raf);
+            (function tick(now) {
+                var t = dur ? Math.min(1, (now - start) / dur) : 1;
+                var e = 1 - Math.pow(1 - t, 3);
+                $('roll-range').textContent = (s.min * e).toFixed(1) + '% – ' + (s.max * e).toFixed(1) + '%';
+                if (t < 1) raf = requestAnimationFrame(tick);
+            })(start);
+        }
+
+        maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
+        setTimeout(function () { show(samples[0], !reduced()); }, reduced() ? 0 : 500);
+        if (samples.length > 1 && !reduced()) {
+            setInterval(function () {
+                if (document.hidden || reduced()) return;
+                maxEl.style.transition = minEl.style.transition = 'transform 0.35s ease-in';
+                maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
+                setTimeout(function () { i = (i + 1) % samples.length; show(samples[i], true); }, 380);
+            }, 5200);
+        }
+    }
+
+    /* ---------- boot ---------- */
+    window.HomeData.then(function (data) {
+        allBuilds = data.builds;
+        var engine = initEngine(data);
+        var pool = [];
+        if (data.builds.length) pool = initFeatured(data.builds, data.top);
         else if ($('featured-section')) $('featured-section').hidden = true;
-        initTiers(top);
+        initTiers(data.top);
+        var matchups = [];
+        if (engine && pool.length) {
+            try { matchups = liveMatchups(pool, data.top); } catch (e) { console.warn('Home: live hero failed', e); }
+        }
+        initHero(matchups);
     });
 })();

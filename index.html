@@ -65,15 +65,15 @@
                 </ul>
             </div>
 
-            <aside class="roll" aria-label="Example damage calculation" data-seq="2">
+            <aside class="roll" aria-label="Live damage calculation" data-seq="2">
                 <div class="roll__head">
                     <span class="roll__title">Damage roll</span>
-                    <span class="roll__chip">Example</span>
+                    <span class="roll__chip" id="roll-chip">Example</span>
                 </div>
                 <div class="roll__matchup">
-                    <div class="roll__mon"><span class="roll__role">Attacker</span><strong id="roll-atk">Garchomp</strong></div>
+                    <div class="roll__mon"><span class="roll__role" id="roll-atk-sub">Attacker</span><strong id="roll-atk">Garchomp</strong></div>
                     <svg class="roll__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
-                    <div class="roll__mon roll__mon--right"><span class="roll__role">Defender</span><strong id="roll-def">Corviknight</strong></div>
+                    <div class="roll__mon roll__mon--right"><span class="roll__role" id="roll-def-sub">Defender</span><strong id="roll-def">Corviknight</strong></div>
                 </div>
                 <div class="roll__move"><span id="roll-move">Earthquake</span><span class="roll__field">Singles</span></div>
                 <div class="roll__hp" role="img" aria-label="Defender HP after the roll">
@@ -84,7 +84,8 @@
                     <span class="roll__range mono" id="roll-range">0% – 0%</span>
                     <span class="roll__verdict" id="roll-verdict">Calculating</span>
                 </div>
-                <p class="roll__foot">Illustrative values. Open the calculator for exact rolls with your own spreads.</p>
+                <p class="roll__foot" id="roll-foot">Illustrative values. Open the calculator for exact rolls with your own spreads.</p>
+                <a class="roll__link" id="roll-link" href="calc/" hidden>Open this roll in the calculator</a>
             </aside>
         </div>
     </section>
@@ -237,7 +238,7 @@
     </section>
 
     <section class="home-section home-section--alt" aria-labelledby="platform-title">
-        <div class="container home-split">
+        <div class="container home-split home-split--single">
             <div class="fade-in">
                 <h2 id="platform-title">Built for preparation, not guesswork</h2>
                 <p class="home-section__lead">
@@ -266,24 +267,6 @@
                 </ul>
             </div>
 
-            <div class="home-meta-panel fade-in">
-                <h3>Top singles meta</h3>
-                <div class="home-meta-tags" id="meta-tags-singles" aria-live="polite">
-                    <span class="home-meta-tag skeleton">Loading</span>
-                    <span class="home-meta-tag skeleton">Loading</span>
-                    <span class="home-meta-tag skeleton">Loading</span>
-                </div>
-                <h3>Top doubles meta</h3>
-                <div class="home-meta-tags" id="meta-tags-doubles" aria-live="polite">
-                    <span class="home-meta-tag skeleton">Loading</span>
-                    <span class="home-meta-tag skeleton">Loading</span>
-                    <span class="home-meta-tag skeleton">Loading</span>
-                </div>
-                <p class="home-meta-note">
-                    Pick a Pokémon to open the counter tool with that threat loaded, or
-                    <a href="builds/" class="home-meta-link">browse all builds</a>.
-                </p>
-            </div>
         </div>
     </section>
 
@@ -306,6 +289,17 @@
 
     <script src="js/main.js"></script>
     <script src="js/mega-sprites.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/battle/type-chart.js"></script>
+    <script src="js/battle/move-index.js"></script>
+    <script src="js/battle/ability-effects.js"></script>
+    <script src="js/battle/stat-modifiers.js"></script>
+    <script src="js/battle/move-power.js"></script>
+    <script src="js/battle/field-effects.js"></script>
+    <script src="js/battle/damage-core.js"></script>
+    <script src="js/battle/ko-chance.js"></script>
+    <script src="js/battle/pokemon-state.js"></script>
+    <script src="js/damage-calc.js"></script>
     <script src="js/home-featured.js"></script>
     <div class="toast" id="home-toast" role="status" aria-live="polite"></div>
     <script>
@@ -327,24 +321,9 @@
                 requestAnimationFrame(frame);
             }
 
-            function renderMetaTags(containerId, names) {
-                const el = document.getElementById(containerId);
-                if (!el || !names.length) return;
-                el.innerHTML = names.slice(0, 10).map((name, i) => {
-                    const enc = encodeURIComponent(name);
-                    const safe = name.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-                    return `<a href="counter/?species=${enc}" class="home-meta-tag${i < 3 ? ' home-meta-tag--hot' : ''}" style="--i:${i}" title="Find counters for ${safe}">${safe}</a>`;
-                }).join('');
-            }
-
             try {
-                const [pokemon, moves, builds, topMeta] = await Promise.all([
-                    fetch('assets/pokemon.json').then(r => r.json()),
-                    fetch('assets/moves.json').then(r => r.json()),
-                    fetch('assets/builds.json').then(r => r.json()),
-                    fetch('assets/top_pokemons.json').then(r => r.json())
-                ]);
-                // Count up when the stats strip scrolls into view
+                // Shared with js/home-featured.js so each JSON file is fetched once
+                const { pokemon, moves, builds } = await window.HomeData;
                 const strip = document.querySelector('.home-stats__grid');
                 const run = () => {
                     animateStat(document.getElementById('stat-pokemon'), pokemon.length);
@@ -357,62 +336,8 @@
                     }, { threshold: 0.4 });
                     io.observe(strip);
                 } else run();
-
-                renderMetaTags('meta-tags-singles', topMeta.Singles || []);
-                renderMetaTags('meta-tags-doubles', topMeta.Doubles || []);
             } catch (e) {
                 console.warn('Home data load failed', e);
-                document.querySelectorAll('.home-meta-tag.skeleton').forEach(n => n.remove());
-            }
-        })();
-
-        /* Hero: example damage roll that cycles through sample matchups */
-        (function damageRollDemo() {
-            const samples = [
-                { atk: 'Garchomp', def: 'Corviknight', move: 'Earthquake', field: 'Singles', min: 31.4, max: 37.2, verdict: '3HKO' },
-                { atk: 'Dragonite', def: 'Rillaboom', move: 'Ice Spinner', field: 'Doubles', min: 58.6, max: 69.1, verdict: '2HKO' },
-                { atk: 'Kingambit', def: 'Gholdengo', move: 'Sucker Punch', field: 'Singles', min: 84.3, max: 99.4, verdict: 'Possible 2HKO' },
-                { atk: 'Dragapult', def: 'Sinistcha', move: 'Shadow Ball', field: 'Doubles', min: 91.8, max: 108.0, verdict: 'Chance to OHKO' }
-            ];
-            const $ = (id) => document.getElementById(id);
-            const maxEl = $('roll-max'), minEl = $('roll-min');
-            if (!maxEl) return;
-            let i = 0, raf = 0;
-            const reduced = () => document.documentElement.getAttribute('data-motion') === 'off';
-            const fmt = (n) => n.toFixed(1);
-
-            function show(s, animate) {
-                $('roll-atk').textContent = s.atk;
-                $('roll-def').textContent = s.def;
-                $('roll-move').textContent = s.move;
-                document.querySelector('.roll__field').textContent = s.field;
-                $('roll-verdict').textContent = s.verdict;
-                const remMax = Math.max(0, 100 - s.min), remMin = Math.max(0, 100 - s.max);
-                const dur = animate ? 1100 : 0;
-                // HP bars: the light zone is the range of possible remaining HP
-                maxEl.style.transition = minEl.style.transition = animate ? 'transform 1.1s cubic-bezier(0.22,1,0.36,1)' : 'none';
-                maxEl.style.transform = 'scaleX(' + remMax / 100 + ')';
-                minEl.style.transform = 'scaleX(' + remMin / 100 + ')';
-                const start = performance.now();
-                cancelAnimationFrame(raf);
-                (function tick(now) {
-                    const t = dur ? Math.min(1, (now - start) / dur) : 1;
-                    const e = 1 - Math.pow(1 - t, 3);
-                    $('roll-range').textContent = fmt(s.min * e) + '% – ' + fmt(s.max * e) + '%';
-                    if (t < 1) raf = requestAnimationFrame(tick);
-                })(start);
-            }
-
-            // Start full, then drain to the first sample
-            maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
-            setTimeout(() => show(samples[0], !reduced()), reduced() ? 0 : 700);
-            if (!reduced()) {
-                setInterval(() => {
-                    if (document.hidden || reduced()) return;
-                    maxEl.style.transition = minEl.style.transition = 'transform 0.35s ease-in';
-                    maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
-                    setTimeout(() => { i = (i + 1) % samples.length; show(samples[i], true); }, 380);
-                }, 5200);
             }
         })();
     </script>
