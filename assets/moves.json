@@ -27,7 +27,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Double Slap",
@@ -114,7 +117,17 @@
     "tags": [
       "Contact",
       "Punching"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Ice Punch",
@@ -130,7 +143,17 @@
     "tags": [
       "Contact",
       "Punching"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Thunder Punch",
@@ -146,7 +169,17 @@
     "tags": [
       "Contact",
       "Punching"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Scratch",
@@ -188,7 +221,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "ohko"
+      }
+    }
   },
   {
     "name": "Razor Wind",
@@ -203,7 +241,12 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Swords Dance",
@@ -218,7 +261,17 @@
     "damage_class": "Status",
     "tags": [
       "Dance"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Cut",
@@ -278,7 +331,12 @@
     "damage_class": "Status",
     "tags": [
       "Wind"
-    ]
+    ],
+    "effects": {
+      "forceSwitch": {
+        "target": "target"
+      }
+    }
   },
   {
     "name": "Fly",
@@ -293,7 +351,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "air"
+      }
+    }
   },
   {
     "name": "Bind",
@@ -353,7 +417,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Double Kick",
@@ -405,7 +473,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "intended_damage",
+        "onMiss": true
+      }
+    }
   },
   {
     "name": "Rolling Kick",
@@ -420,7 +498,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Sand Attack",
@@ -432,7 +514,17 @@
     "type": "Ground",
     "generation": "Generation I",
     "short_descripton": "Lowers the target's accuracy by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Headbutt",
@@ -447,7 +539,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Horn Attack",
@@ -499,7 +595,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "ohko"
+      }
+    }
   },
   {
     "name": "Tackle",
@@ -529,7 +630,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Wrap",
@@ -559,7 +670,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Thrash",
@@ -589,7 +709,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Tail Whip",
@@ -604,7 +733,17 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Poison Sting",
@@ -616,7 +755,17 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Has a 30% chance to poison the target.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Twineedle",
@@ -635,6 +784,16 @@
         "max": 2,
         "variable": false
       }
+    },
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 20
+        }
+      ]
     }
   },
   {
@@ -669,7 +828,17 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bite",
@@ -684,7 +853,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Growl",
@@ -700,7 +873,17 @@
     "tags": [
       "Sound-Based",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Roar",
@@ -715,7 +898,12 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "forceSwitch": {
+        "target": "target"
+      }
+    }
   },
   {
     "name": "Sing",
@@ -730,7 +918,16 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Supersonic",
@@ -745,7 +942,16 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Sonic Boom",
@@ -757,7 +963,13 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Inflicts 20 points of damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "constant",
+        "value": 20
+      }
+    }
   },
   {
     "name": "Disable",
@@ -787,7 +999,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Ember",
@@ -799,7 +1022,17 @@
     "type": "Fire",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Flamethrower",
@@ -811,7 +1044,17 @@
     "type": "Fire",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Mist",
@@ -874,7 +1117,17 @@
     "type": "Ice",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to freeze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Blizzard",
@@ -890,7 +1143,17 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Psybeam",
@@ -902,7 +1165,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to confuse the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Bubble Beam",
@@ -914,7 +1187,18 @@
     "type": "Water",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to lower the target's Speed by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Aurora Beam",
@@ -926,7 +1210,18 @@
     "type": "Ice",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to lower the target's Attack by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Hyper Beam",
@@ -983,7 +1278,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Low Kick",
@@ -1016,7 +1320,14 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "counter",
+        "category": "physical",
+        "multiplier": 2
+      }
+    }
   },
   {
     "name": "Seismic Toss",
@@ -1031,7 +1342,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "user_level"
+      }
+    }
   },
   {
     "name": "Strength",
@@ -1058,7 +1374,13 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Drains half the damage inflicted to heal the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Mega Drain",
@@ -1070,7 +1392,13 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Drains half the damage inflicted to heal the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Leech Seed",
@@ -1094,7 +1422,23 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Attack and Special Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Razor Leaf",
@@ -1109,7 +1453,10 @@
     "damage_class": "Physical",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Solar Beam",
@@ -1121,7 +1468,13 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Requires a turn to charge before attacking.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "skipWeather": "sun"
+      }
+    }
   },
   {
     "name": "Poison Powder",
@@ -1133,7 +1486,16 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Poisons the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Stun Spore",
@@ -1145,7 +1507,16 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Paralyzes the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Sleep Powder",
@@ -1157,7 +1528,16 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Puts the target to sleep.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Petal Dance",
@@ -1187,7 +1567,17 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Dragon Rage",
@@ -1199,7 +1589,13 @@
     "type": "Dragon",
     "generation": "Generation I",
     "short_descripton": "Inflicts 40 points of damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "constant",
+        "value": 40
+      }
+    }
   },
   {
     "name": "Fire Spin",
@@ -1223,7 +1619,17 @@
     "type": "Electric",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to paralyze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Thunderbolt",
@@ -1235,7 +1641,17 @@
     "type": "Electric",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to paralyze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Thunder Wave",
@@ -1247,7 +1663,16 @@
     "type": "Electric",
     "generation": "Generation I",
     "short_descripton": "Paralyzes the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Thunder",
@@ -1259,7 +1684,17 @@
     "type": "Electric",
     "generation": "Generation I",
     "short_descripton": "Has a 30% chance of paralyzing the target. This move never misses in rain and can hit a target that has the Sky-High status.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Rock Throw",
@@ -1298,7 +1733,12 @@
     "type": "Ground",
     "generation": "Generation I",
     "short_descripton": "Causes a one-hit KO.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "fixedDamage": {
+        "kind": "ohko"
+      }
+    }
   },
   {
     "name": "Dig",
@@ -1313,7 +1753,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "underground"
+      }
+    }
   },
   {
     "name": "Toxic",
@@ -1325,7 +1771,16 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Badly poisons the target, inflicting more damage every turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "toxic",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Confusion",
@@ -1337,7 +1792,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to confuse the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Psychic",
@@ -1349,7 +1814,18 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance of lowering the target's Sp. Def stat by 1 stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Hypnosis",
@@ -1361,7 +1837,16 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Puts the target to sleep.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Meditate",
@@ -1373,7 +1858,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Agility",
@@ -1385,7 +1880,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Speed by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Quick Attack",
@@ -1415,7 +1920,19 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100,
+          "condition": "hit_after_use"
+        }
+      ]
+    }
   },
   {
     "name": "Teleport",
@@ -1439,7 +1956,12 @@
     "type": "Ghost",
     "generation": "Generation I",
     "short_descripton": "Inflicts damage equal to the user's level.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "user_level"
+      }
+    }
   },
   {
     "name": "Mimic",
@@ -1466,7 +1988,17 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Double Team",
@@ -1478,7 +2010,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Raises the user's evasion by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "eva",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Recover",
@@ -1490,7 +2032,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Harden",
@@ -1502,7 +2054,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Minimize",
@@ -1514,7 +2076,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Raises the user's evasion by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "eva",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Smokescreen",
@@ -1526,7 +2098,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Lowers the target's accuracy by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Confuse Ray",
@@ -1538,7 +2120,16 @@
     "type": "Ghost",
     "generation": "Generation I",
     "short_descripton": "Confuses the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Withdraw",
@@ -1550,7 +2141,17 @@
     "type": "Water",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Defense Curl",
@@ -1562,7 +2163,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Raises user's Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Barrier",
@@ -1574,7 +2185,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Defense by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Light Screen",
@@ -1622,7 +2243,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Increases the user's chance to score a critical hit.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "crit",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bide",
@@ -1637,7 +2268,15 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "counter",
+        "category": "any",
+        "multiplier": 2,
+        "delay": 2
+      }
+    }
   },
   {
     "name": "Metronome",
@@ -1706,7 +2345,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Smog",
@@ -1718,7 +2367,17 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Has a 40% chance to poison the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 40,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 40
+        }
+      ]
+    }
   },
   {
     "name": "Sludge",
@@ -1730,7 +2389,17 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Has a 30% chance to poison the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Bone Club",
@@ -1742,7 +2411,11 @@
     "type": "Ground",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to make the target flinch.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10
+    }
   },
   {
     "name": "Fire Blast",
@@ -1754,7 +2427,17 @@
     "type": "Fire",
     "generation": "Generation I",
     "short_descripton": "Has a 10% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Waterfall",
@@ -1769,7 +2452,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Clamp",
@@ -1814,7 +2501,21 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100,
+          "timing": "on_charge"
+        }
+      ],
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Spike Cannon",
@@ -1848,7 +2549,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Amnesia",
@@ -1860,7 +2572,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Special Defense by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Kinesis",
@@ -1872,7 +2594,17 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Lowers the target's accuracy by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Soft Boiled",
@@ -1884,7 +2616,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "High Jump Kick",
@@ -1899,7 +2641,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "intended_damage",
+        "onMiss": true
+      }
+    }
   },
   {
     "name": "Glare",
@@ -1911,7 +2663,16 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Paralyzes the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Dream Eater",
@@ -1923,7 +2684,13 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Only works on sleeping Pokémon.  Drains half the damage inflicted to heal the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Poison Gas",
@@ -1938,7 +2705,16 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Barrage",
@@ -1975,7 +2751,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Lovely Kiss",
@@ -1987,7 +2769,16 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Puts the target to sleep.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Sky Attack",
@@ -1999,7 +2790,14 @@
     "type": "Flying",
     "generation": "Generation I",
     "short_descripton": "User charges for one turn before attacking.  Has a 30% chance to make the target flinch.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30,
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Transform",
@@ -2026,7 +2824,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Dizzy Punch",
@@ -2041,7 +2850,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Spore",
@@ -2053,7 +2872,16 @@
     "type": "Grass",
     "generation": "Generation I",
     "short_descripton": "Puts the target to sleep.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Flash",
@@ -2065,7 +2893,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Lowers the target's accuracy by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Psywave",
@@ -2077,7 +2915,20 @@
     "type": "Psychic",
     "generation": "Generation I",
     "short_descripton": "Inflicts damage between 50% and 150% of the user's level.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "user_level_scaled",
+        "min": [
+          1,
+          2
+        ],
+        "max": [
+          3,
+          2
+        ]
+      }
+    }
   },
   {
     "name": "Splash",
@@ -2101,7 +2952,17 @@
     "type": "Poison",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Defense by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Crabhammer",
@@ -2116,7 +2977,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Explosion",
@@ -2187,7 +3051,25 @@
     "damage_class": "Status",
     "tags": [
       "Healing"
-    ]
+    ],
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          1
+        ],
+        "of": "max_hp"
+      },
+      "status": [
+        {
+          "target": "user",
+          "status": "sleep",
+          "chance": 100,
+          "turns": 2
+        }
+      ]
+    }
   },
   {
     "name": "Rock Slide",
@@ -2202,7 +3084,11 @@
     "damage_class": "Physical",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Hyper Fang",
@@ -2217,7 +3103,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10
+    }
   },
   {
     "name": "Sharpen",
@@ -2229,7 +3119,17 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Raises the user's Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Conversion",
@@ -2253,7 +3153,22 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Has a 20% chance to burn, freeze, or paralyze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "random",
+          "pool": [
+            "burn",
+            "freeze",
+            "paralysis"
+          ],
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Super Fang",
@@ -2268,7 +3183,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "target_current_hp",
+        "fraction": [
+          1,
+          2
+        ]
+      }
+    }
   },
   {
     "name": "Slash",
@@ -2283,7 +3207,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Substitute",
@@ -2295,7 +3222,16 @@
     "type": "Normal",
     "generation": "Generation I",
     "short_descripton": "Transfers 1/4 of the user's max HP into a doll, protecting the user from further damage or status changes until it breaks.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Struggle",
@@ -2310,7 +3246,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Sketch",
@@ -2410,7 +3355,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Snore",
@@ -2425,7 +3380,11 @@
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Curse",
@@ -2437,7 +3396,32 @@
     "type": "Ghost",
     "generation": "Generation Ii",
     "short_descripton": "Ghosts pay half their max HP to hurt the target every turn.  Others decrease Speed but raise Attack and Defense.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100,
+          "condition": "user_not_ghost"
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100,
+          "condition": "user_not_ghost"
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100,
+          "condition": "user_not_ghost"
+        }
+      ]
+    }
   },
   {
     "name": "Flail",
@@ -2482,7 +3466,10 @@
     "damage_class": "Special",
     "tags": [
       "Wind"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Cotton Spore",
@@ -2497,7 +3484,17 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Reversal",
@@ -2542,7 +3539,17 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Protect",
@@ -2554,7 +3561,12 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Prevents any moves from hitting the user this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "full"
+      }
+    }
   },
   {
     "name": "Mach Punch",
@@ -2581,7 +3593,17 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Lowers the target's Speed by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Feint Attack",
@@ -2608,7 +3630,16 @@
     "type": "Fairy",
     "generation": "Generation Ii",
     "short_descripton": "Confuses the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Belly Drum",
@@ -2620,7 +3651,24 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "User pays half its max HP to max out its Attack.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      },
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 12,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Sludge Bomb",
@@ -2635,7 +3683,17 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Mud Slap",
@@ -2647,7 +3705,18 @@
     "type": "Ground",
     "generation": "Generation Ii",
     "short_descripton": "Has a 100% chance to lower the target's accuracy by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Octazooka",
@@ -2662,7 +3731,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Spikes",
@@ -2689,7 +3769,17 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Foresight",
@@ -2744,7 +3834,18 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Detect",
@@ -2756,7 +3857,12 @@
     "type": "Fighting",
     "generation": "Generation Ii",
     "short_descripton": "Prevents any moves from hitting the user this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "full"
+      }
+    }
   },
   {
     "name": "Bone Rush",
@@ -2829,7 +3935,13 @@
     "type": "Grass",
     "generation": "Generation Ii",
     "short_descripton": "Drains half the damage inflicted to heal the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Endure",
@@ -2841,7 +3953,12 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Prevents the user's HP from lowering below 1 this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "survive"
+      }
+    }
   },
   {
     "name": "Charm",
@@ -2853,7 +3970,17 @@
     "type": "Fairy",
     "generation": "Generation Ii",
     "short_descripton": "Lowers the target's Attack by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Rollout",
@@ -2895,7 +4022,24 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Raises the target's Attack by two stages and confuses the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": 2,
+          "chance": 100
+        }
+      ],
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Milk Drink",
@@ -2907,7 +4051,17 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Spark",
@@ -2922,7 +4076,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Fury Cutter",
@@ -2952,7 +4116,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Mean Look",
@@ -2979,7 +4154,17 @@
     "damage_class": "Status",
     "tags": [
       "Mental"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "infatuation",
+          "chance": 100,
+          "condition": "opposite_gender"
+        }
+      ]
+    }
   },
   {
     "name": "Sleep Talk",
@@ -3036,7 +4221,18 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Randomly inflicts damage with power from 40 to 120 or heals the target for 1/4 its max HP.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "heal": {
+        "target": "target",
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "max_hp",
+        "chance": 20
+      }
+    }
   },
   {
     "name": "Frustration",
@@ -3090,7 +4286,17 @@
     "type": "Fire",
     "generation": "Generation Ii",
     "short_descripton": "Has a 50% chance to burn the target.  Lets frozen Pokémon thaw themselves.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 50,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Magnitude",
@@ -3124,7 +4330,17 @@
     "tags": [
       "Contact",
       "Punching"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Megahorn",
@@ -3151,7 +4367,17 @@
     "type": "Dragon",
     "generation": "Generation Ii",
     "short_descripton": "Has a 30% chance to paralyze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Baton Pass",
@@ -3163,7 +4389,13 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Allows the trainer to switch out the user and pass effects along to its replacement.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "forceSwitch": {
+        "target": "user",
+        "passEffects": true
+      }
+    }
   },
   {
     "name": "Encore",
@@ -3223,7 +4455,17 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "eva",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Iron Tail",
@@ -3238,7 +4480,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Metal Claw",
@@ -3253,7 +4506,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Vital Throw",
@@ -3280,7 +4544,35 @@
     "type": "Normal",
     "generation": "Generation Ii",
     "short_descripton": "Heals the user by half its max HP.  Affected by weather.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "weather": {
+          "sun": [
+            2,
+            3
+          ],
+          "rain": [
+            1,
+            4
+          ],
+          "sandstorm": [
+            1,
+            4
+          ],
+          "hail": [
+            1,
+            4
+          ]
+        }
+      }
+    }
   },
   {
     "name": "Synthesis",
@@ -3292,7 +4584,35 @@
     "type": "Grass",
     "generation": "Generation Ii",
     "short_descripton": "Heals the user by half its max HP.  Affected by weather.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "weather": {
+          "sun": [
+            2,
+            3
+          ],
+          "rain": [
+            1,
+            4
+          ],
+          "sandstorm": [
+            1,
+            4
+          ],
+          "hail": [
+            1,
+            4
+          ]
+        }
+      }
+    }
   },
   {
     "name": "Moonlight",
@@ -3304,7 +4624,35 @@
     "type": "Fairy",
     "generation": "Generation Ii",
     "short_descripton": "Heals the user by half its max HP.  Affected by weather.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "weather": {
+          "sun": [
+            2,
+            3
+          ],
+          "rain": [
+            1,
+            4
+          ],
+          "sandstorm": [
+            1,
+            4
+          ],
+          "hail": [
+            1,
+            4
+          ]
+        }
+      }
+    }
   },
   {
     "name": "Hidden Power",
@@ -3334,7 +4682,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Twister",
@@ -3350,7 +4701,11 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Rain Dance",
@@ -3390,7 +4745,18 @@
     "tags": [
       "Contact",
       "Biting"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Mirror Coat",
@@ -3402,7 +4768,14 @@
     "type": "Psychic",
     "generation": "Generation Ii",
     "short_descripton": "Inflicts twice the damage the user received from the last special hit it took.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "counter",
+        "category": "special",
+        "multiplier": 2
+      }
+    }
   },
   {
     "name": "Psych Up",
@@ -3441,7 +4814,42 @@
     "type": "Rock",
     "generation": "Generation Ii",
     "short_descripton": "Has a 10% chance to raise all of the user's stats by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Shadow Ball",
@@ -3456,7 +4864,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Future Sight",
@@ -3483,7 +4902,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Whirlpool",
@@ -3522,7 +4952,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "flinch": 100
+    }
   },
   {
     "name": "Uproar",
@@ -3574,7 +5008,27 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "Recovers 1/4 HP after one Stockpile, 1/2 HP after two Stockpiles, or full HP after three Stockpiles.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "of": "max_hp",
+        "byStockpile": [
+          [
+            1,
+            4
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    }
   },
   {
     "name": "Heat Wave",
@@ -3590,7 +5044,17 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Hail",
@@ -3636,7 +5100,24 @@
     "type": "Dark",
     "generation": "Generation Iii",
     "short_descripton": "Raises the target's Special Attack by one stage and confuses the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ],
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Will-O-Wisp",
@@ -3648,7 +5129,16 @@
     "type": "Fire",
     "generation": "Generation Iii",
     "short_descripton": "Burns the target.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Memento",
@@ -3660,7 +5150,23 @@
     "type": "Dark",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the target's Attack and Special Attack by two stages.  User faints.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -2,
+          "chance": 100
+        },
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Facade",
@@ -3745,7 +5251,17 @@
     "type": "Electric",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Special Defense by one stage.  User's Electric moves have doubled power next turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Taunt",
@@ -3808,7 +5324,19 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "User will recover half its max HP at the end of the next turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "timing": "delayed",
+        "delay": 1
+      }
+    }
   },
   {
     "name": "Assist",
@@ -3832,7 +5360,18 @@
     "type": "Grass",
     "generation": "Generation Iii",
     "short_descripton": "Prevents the user from leaving battle.  User regains 1/16 of its max HP every turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          16
+        ],
+        "of": "max_hp",
+        "timing": "each_turn"
+      }
+    }
   },
   {
     "name": "Superpower",
@@ -3847,7 +5386,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Magic Coat",
@@ -3913,7 +5469,17 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "Target sleeps at the end of the next turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100,
+          "delay": 1
+        }
+      ]
+    }
   },
   {
     "name": "Knock Off",
@@ -3943,7 +5509,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "fixedDamage": {
+        "kind": "match_user_hp"
+      }
+    }
   },
   {
     "name": "Eruption",
@@ -4033,7 +5604,17 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "Has a 30% chance to inflict a status effect which depends upon the terrain.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "terrain_dependent",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Dive",
@@ -4048,7 +5629,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "underwater"
+      }
+    }
   },
   {
     "name": "Arm Thrust",
@@ -4094,7 +5681,17 @@
     "type": "Bug",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Special Attack by three stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 3,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Luster Purge",
@@ -4106,7 +5703,18 @@
     "type": "Psychic",
     "generation": "Generation Iii",
     "short_descripton": "Has a 50% chance to lower the target's Special Defense by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Mist Ball",
@@ -4121,7 +5729,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Feather Dance",
@@ -4133,7 +5752,17 @@
     "type": "Flying",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the target's Attack by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Teeter Dance",
@@ -4148,7 +5777,16 @@
     "damage_class": "Status",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Blaze Kick",
@@ -4163,7 +5801,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "critStage": 1,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Mud Sport",
@@ -4206,7 +5855,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Slack Off",
@@ -4218,7 +5871,17 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Hyper Voice",
@@ -4249,7 +5912,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "status": [
+        {
+          "target": "target",
+          "status": "toxic",
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Crush Claw",
@@ -4264,7 +5937,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Blast Burn",
@@ -4303,7 +5987,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Astonish",
@@ -4318,7 +6013,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Weather Ball",
@@ -4361,7 +6060,17 @@
     "type": "Dark",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the target's Special Defense by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Air Cutter",
@@ -4377,7 +6086,10 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Overheat",
@@ -4389,7 +6101,18 @@
     "type": "Fire",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the user's Special Attack by two stages after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Odor Sleuth",
@@ -4413,7 +6136,18 @@
     "type": "Rock",
     "generation": "Generation Iii",
     "short_descripton": "Has a 100% chance to lower the target's Speed by one stage.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Silver Wind",
@@ -4425,7 +6159,42 @@
     "type": "Bug",
     "generation": "Generation Iii",
     "short_descripton": "Has a 10% chance to raise all of the user's stats by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Metal Sound",
@@ -4440,7 +6209,17 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Grass Whistle",
@@ -4455,7 +6234,16 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Tickle",
@@ -4467,7 +6255,23 @@
     "type": "Normal",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the target's Attack and Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Cosmic Power",
@@ -4479,7 +6283,23 @@
     "type": "Psychic",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Defense and Special Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Water Spout",
@@ -4509,7 +6329,17 @@
     "type": "Bug",
     "generation": "Generation Iii",
     "short_descripton": "Has a 10% chance to confuse the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Shadow Punch",
@@ -4537,7 +6367,11 @@
     "type": "Psychic",
     "generation": "Generation Iii",
     "short_descripton": "Has a 10% chance to make the target flinch.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10
+    }
   },
   {
     "name": "Sky Uppercut",
@@ -4576,7 +6410,12 @@
     "type": "Ice",
     "generation": "Generation Iii",
     "short_descripton": "Causes a one-hit KO.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "ohko"
+      }
+    }
   },
   {
     "name": "Muddy Water",
@@ -4591,7 +6430,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Bullet Seed",
@@ -4659,7 +6509,17 @@
     "type": "Steel",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Defense by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Block",
@@ -4686,7 +6546,17 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Dragon Claw",
@@ -4726,7 +6596,23 @@
     "type": "Fighting",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Attack and Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bounce",
@@ -4741,7 +6627,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "air"
+      }
+    }
   },
   {
     "name": "Mud Shot",
@@ -4753,7 +6645,18 @@
     "type": "Ground",
     "generation": "Generation Iii",
     "short_descripton": "Has a 100% chance to lower the target's Speed by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Poison Tail",
@@ -4768,7 +6671,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "critStage": 1,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Covet",
@@ -4798,7 +6712,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      },
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Magical Leaf",
@@ -4834,7 +6765,23 @@
     "type": "Psychic",
     "generation": "Generation Iii",
     "short_descripton": "Raises the user's Special Attack and Special Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Leaf Blade",
@@ -4849,7 +6796,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Dragon Dance",
@@ -4864,7 +6814,23 @@
     "damage_class": "Status",
     "tags": [
       "Dance"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Rock Blast",
@@ -4913,7 +6879,17 @@
     "damage_class": "Special",
     "tags": [
       "Pulse"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Doom Desire",
@@ -4937,7 +6913,18 @@
     "type": "Psychic",
     "generation": "Generation Iii",
     "short_descripton": "Lowers the user's Special Attack by two stages after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Roost",
@@ -4949,7 +6936,17 @@
     "type": "Flying",
     "generation": "Generation Iv",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Gravity",
@@ -5003,7 +7000,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Gyro Ball",
@@ -5034,7 +7042,17 @@
     "type": "Psychic",
     "generation": "Generation Iv",
     "short_descripton": "User faints.  Its replacement has its HP fully restored and any major status effect removed.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "replacement",
+        "fraction": [
+          1,
+          1
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Brine",
@@ -5115,7 +7133,17 @@
     "type": "Normal",
     "generation": "Generation Iv",
     "short_descripton": "Raises one of a friendly Pokémon's stats at random by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user_or_ally",
+          "stat": "random",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Metal Burst",
@@ -5127,7 +7155,14 @@
     "type": "Steel",
     "generation": "Generation Iv",
     "short_descripton": "Strikes back at the last Pokémon to hit the user this turn with 1.5× the damage.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "fixedDamage": {
+        "kind": "counter",
+        "category": "any",
+        "multiplier": 1.5
+      }
+    }
   },
   {
     "name": "U-turn",
@@ -5142,7 +7177,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "forceSwitch": {
+        "target": "user"
+      }
+    }
   },
   {
     "name": "Close Combat",
@@ -5157,7 +7197,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Payback",
@@ -5457,7 +7514,18 @@
     "type": "Water",
     "generation": "Generation Iv",
     "short_descripton": "Restores 1/16 of the user's max HP each turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          16
+        ],
+        "of": "max_hp",
+        "timing": "each_turn"
+      }
+    }
   },
   {
     "name": "Magnet Rise",
@@ -5484,7 +7552,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      },
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Force Palm",
@@ -5499,7 +7584,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Aura Sphere",
@@ -5527,7 +7622,17 @@
     "type": "Rock",
     "generation": "Generation Iv",
     "short_descripton": "Raises the user's Speed by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Poison Jab",
@@ -5542,7 +7647,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Dark Pulse",
@@ -5557,7 +7672,11 @@
     "damage_class": "Special",
     "tags": [
       "Pulse"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Night Slash",
@@ -5573,7 +7692,10 @@
     "tags": [
       "Contact",
       "Slicing"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Aqua Tail",
@@ -5615,7 +7737,11 @@
     "type": "Flying",
     "generation": "Generation Iv",
     "short_descripton": "Has a 30% chance to make the target flinch.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "X-Scissor",
@@ -5646,7 +7772,18 @@
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Dragon Pulse",
@@ -5676,7 +7813,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Power Gem",
@@ -5704,7 +7845,13 @@
     "tags": [
       "Contact",
       "Punching"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Vacuum Wave",
@@ -5731,7 +7878,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Energy Ball",
@@ -5746,7 +7904,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Brave Bird",
@@ -5761,7 +7930,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Earth Power",
@@ -5773,7 +7951,18 @@
     "type": "Ground",
     "generation": "Generation Iv",
     "short_descripton": "Has a 10% chance to lower the target's Special Defense by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Switcheroo",
@@ -5812,7 +8001,17 @@
     "type": "Dark",
     "generation": "Generation Iv",
     "short_descripton": "Raises the user's Special Attack by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bullet Punch",
@@ -5870,7 +8069,10 @@
     "tags": [
       "Contact",
       "Slicing"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Thunder Fang",
@@ -5886,7 +8088,18 @@
     "tags": [
       "Contact",
       "Biting"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Ice Fang",
@@ -5902,7 +8115,18 @@
     "tags": [
       "Contact",
       "Biting"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Fire Fang",
@@ -5918,7 +8142,18 @@
     "tags": [
       "Contact",
       "Biting"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "flinch": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Shadow Sneak",
@@ -5948,7 +8183,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Psycho Cut",
@@ -5963,7 +8209,10 @@
     "damage_class": "Physical",
     "tags": [
       "Slicing"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Zen Headbutt",
@@ -5978,7 +8227,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Mirror Shot",
@@ -5990,7 +8243,18 @@
     "type": "Steel",
     "generation": "Generation Iv",
     "short_descripton": "Has a 30% chance to lower the target's accuracy by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Flash Cannon",
@@ -6002,7 +8266,18 @@
     "type": "Steel",
     "generation": "Generation Iv",
     "short_descripton": "Has a 10% chance to lower the target's Special Defense by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Rock Climb",
@@ -6017,7 +8292,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Defog",
@@ -6029,7 +8314,17 @@
     "type": "Flying",
     "generation": "Generation Iv",
     "short_descripton": "Lowers the target's evasion by one stage.  Removes field effects from the enemy field.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "eva",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Trick Room",
@@ -6053,7 +8348,18 @@
     "type": "Dragon",
     "generation": "Generation Iv",
     "short_descripton": "Lowers the user's Special Attack by two stages after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Discharge",
@@ -6068,7 +8374,17 @@
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Lava Plume",
@@ -6083,7 +8399,17 @@
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Leaf Storm",
@@ -6095,7 +8421,18 @@
     "type": "Grass",
     "generation": "Generation Iv",
     "short_descripton": "Lowers the user's Special Attack by two stages after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Power Whip",
@@ -6140,7 +8477,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "critStage": 1,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Gunk Shot",
@@ -6152,7 +8500,17 @@
     "type": "Poison",
     "generation": "Generation Iv",
     "short_descripton": "Has a 30% chance to poison the target.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Iron Head",
@@ -6167,7 +8525,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Magnet Bomb",
@@ -6194,7 +8556,10 @@
     "type": "Rock",
     "generation": "Generation Iv",
     "short_descripton": "Has an increased chance for a critical hit.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Captivate",
@@ -6209,7 +8574,18 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100,
+          "condition": "opposite_gender"
+        }
+      ]
+    }
   },
   {
     "name": "Stealth Rock",
@@ -6254,7 +8630,17 @@
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Judgment",
@@ -6297,7 +8683,18 @@
     "type": "Electric",
     "generation": "Generation Iv",
     "short_descripton": "Has a 70% chance to raise the user's Special Attack by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 70,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 70
+        }
+      ]
+    }
   },
   {
     "name": "Wood Hammer",
@@ -6312,7 +8709,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Aqua Jet",
@@ -6339,7 +8745,10 @@
     "type": "Bug",
     "generation": "Generation Iv",
     "short_descripton": "Has an increased chance for a critical hit.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Defend Order",
@@ -6351,7 +8760,23 @@
     "type": "Bug",
     "generation": "Generation Iv",
     "short_descripton": "Raises the user's Defense and Special Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Heal Order",
@@ -6363,7 +8788,17 @@
     "type": "Bug",
     "generation": "Generation Iv",
     "short_descripton": "Heals the user by half its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Head Smash",
@@ -6378,7 +8813,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Double Hit",
@@ -6424,7 +8868,10 @@
     "type": "Dragon",
     "generation": "Generation Iv",
     "short_descripton": "Has an increased chance for a critical hit.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Lunar Dance",
@@ -6436,7 +8883,17 @@
     "type": "Psychic",
     "generation": "Generation Iv",
     "short_descripton": "User faints, and its replacement is fully healed.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "replacement",
+        "fraction": [
+          1,
+          1
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Crush Grip",
@@ -6481,7 +8938,16 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Seed Flare",
@@ -6493,7 +8959,18 @@
     "type": "Grass",
     "generation": "Generation Iv",
     "short_descripton": "Has a 40% chance to lower the target's Special Defense by two stages.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 40,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -2,
+          "chance": 40
+        }
+      ]
+    }
   },
   {
     "name": "Ominous Wind",
@@ -6505,7 +8982,42 @@
     "type": "Ghost",
     "generation": "Generation Iv",
     "short_descripton": "Has a 10% chance to raise all of the user's stats by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 10
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Shadow Force",
@@ -6520,7 +9032,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "vanished"
+      }
+    }
   },
   {
     "name": "Hone Claws",
@@ -6532,7 +9050,23 @@
     "type": "Dark",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Attack and accuracy by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "acc",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Wide Guard",
@@ -6544,7 +9078,13 @@
     "type": "Rock",
     "generation": "Generation V",
     "short_descripton": "Prevents any multi-target moves from hitting friendly Pokémon this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "multi_target_only",
+        "scope": "team"
+      }
+    }
   },
   {
     "name": "Guard Split",
@@ -6616,7 +9156,17 @@
     "type": "Steel",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Speed by two stages and halves the user's weight.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Rage Powder",
@@ -6679,7 +9229,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "alwaysCrit": true
+    }
   },
   {
     "name": "Flame Burst",
@@ -6706,7 +9259,17 @@
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Quiver Dance",
@@ -6718,7 +9281,29 @@
     "type": "Bug",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Special Attack, Special Defense, and Speed by one stage each.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Heavy Slam",
@@ -6796,7 +9381,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Coil",
@@ -6808,7 +9404,29 @@
     "type": "Poison",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Attack, Defense, and accuracy by one stage each.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "acc",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Low Sweep",
@@ -6823,7 +9441,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Acid Spray",
@@ -6838,7 +9467,18 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Foul Play",
@@ -6979,7 +9619,13 @@
     "type": "Fighting",
     "generation": "Generation V",
     "short_descripton": "Prevents any priority moves from hitting friendly Pokémon this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "priority_only",
+        "scope": "team"
+      }
+    }
   },
   {
     "name": "Ally Switch",
@@ -7003,7 +9649,17 @@
     "type": "Water",
     "generation": "Generation V",
     "short_descripton": "Has a 30% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Shell Smash",
@@ -7015,7 +9671,41 @@
     "type": "Normal",
     "generation": "Generation V",
     "short_descripton": "Raises user's Attack, Special Attack, and Speed by two stages.  Lower user's Defense and Special Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Heal Pulse",
@@ -7030,7 +9720,17 @@
     "damage_class": "Status",
     "tags": [
       "Pulse"
-    ]
+    ],
+    "effects": {
+      "heal": {
+        "target": "target",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Hex",
@@ -7060,7 +9760,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "air"
+      }
+    }
   },
   {
     "name": "Shift Gear",
@@ -7072,7 +9778,23 @@
     "type": "Steel",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Attack by one stage and its Speed by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Circle Throw",
@@ -7087,7 +9809,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "forceSwitch": {
+        "target": "target"
+      }
+    }
   },
   {
     "name": "Incinerate",
@@ -7168,7 +9895,12 @@
     "type": "Fighting",
     "generation": "Generation V",
     "short_descripton": "Inflicts damage equal to the user's remaining HP.  User faints.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "user_current_hp"
+      }
+    }
   },
   {
     "name": "Bestow",
@@ -7192,7 +9924,17 @@
     "type": "Fire",
     "generation": "Generation V",
     "short_descripton": "Has a 100% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Water Pledge",
@@ -7240,7 +9982,12 @@
     "type": "Electric",
     "generation": "Generation V",
     "short_descripton": "User must switch out after attacking.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "forceSwitch": {
+        "target": "user"
+      }
+    }
   },
   {
     "name": "Struggle Bug",
@@ -7255,7 +10002,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bulldoze",
@@ -7270,7 +10028,18 @@
     "damage_class": "Physical",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Frost Breath",
@@ -7282,7 +10051,10 @@
     "type": "Ice",
     "generation": "Generation V",
     "short_descripton": "Always scores a critical hit.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "alwaysCrit": true
+    }
   },
   {
     "name": "Dragon Tail",
@@ -7297,7 +10069,12 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "forceSwitch": {
+        "target": "target"
+      }
+    }
   },
   {
     "name": "Work Up",
@@ -7309,7 +10086,23 @@
     "type": "Normal",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Attack and Special Attack by one stage each.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Electroweb",
@@ -7324,7 +10117,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Wild Charge",
@@ -7339,7 +10143,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Drill Run",
@@ -7354,7 +10167,10 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "critStage": 1
+    }
   },
   {
     "name": "Dual Chop",
@@ -7391,7 +10207,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Horn Leech",
@@ -7406,7 +10226,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Sacred Sword",
@@ -7436,7 +10262,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Heat Crash",
@@ -7466,7 +10303,18 @@
     "type": "Grass",
     "generation": "Generation V",
     "short_descripton": "Has a 50% chance to lower the target's accuracy by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Steamroller",
@@ -7481,7 +10329,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Cotton Guard",
@@ -7493,7 +10345,17 @@
     "type": "Grass",
     "generation": "Generation V",
     "short_descripton": "Raises the user's Defense by three stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 3,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Night Daze",
@@ -7505,7 +10367,18 @@
     "type": "Dark",
     "generation": "Generation V",
     "short_descripton": "Has a 40% chance to lower the target's accuracy by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 40,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "acc",
+          "stages": -1,
+          "chance": 40
+        }
+      ]
+    }
   },
   {
     "name": "Psystrike",
@@ -7554,7 +10427,17 @@
     "damage_class": "Special",
     "tags": [
       "Wind"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Head Charge",
@@ -7569,7 +10452,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Gear Grind",
@@ -7607,7 +10499,17 @@
     "tags": [
       "Ball & Bomb",
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Techno Blast",
@@ -7639,7 +10541,17 @@
     "tags": [
       "Sound-Based",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "sleep",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Secret Sword",
@@ -7666,7 +10578,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Bolt Strike",
@@ -7681,7 +10604,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Blue Flare",
@@ -7693,7 +10626,17 @@
     "type": "Fire",
     "generation": "Generation V",
     "short_descripton": "Has a 20% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Fiery Dance",
@@ -7705,7 +10648,18 @@
     "type": "Fire",
     "generation": "Generation V",
     "short_descripton": "Has a 50% chance to raise the user's Special Attack by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 50
+        }
+      ]
+    }
   },
   {
     "name": "Freeze Shock",
@@ -7717,7 +10671,20 @@
     "type": "Ice",
     "generation": "Generation V",
     "short_descripton": "Requires a turn to charge before attacking.  Has a 30% chance to paralyze the target.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 30
+        }
+      ],
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Ice Burn",
@@ -7729,7 +10696,20 @@
     "type": "Ice",
     "generation": "Generation V",
     "short_descripton": "Requires a turn to charge before attacking.  Has a 30% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ],
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Snarl",
@@ -7745,7 +10725,18 @@
     "tags": [
       "Sound-Based",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Icicle Crash",
@@ -7757,7 +10748,11 @@
     "type": "Ice",
     "generation": "Generation V",
     "short_descripton": "Has a 30% chance to make the target flinch.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "V Create",
@@ -7772,7 +10767,30 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Fusion Flare",
@@ -7823,7 +10841,14 @@
     "type": "Fighting",
     "generation": "Generation Vi",
     "short_descripton": "Protects all friendly Pokémon from damaging moves.  Only works on the first turn after the user is sent out.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "damage_only",
+        "scope": "team",
+        "firstTurnOnly": true
+      }
+    }
   },
   {
     "name": "Belch",
@@ -7847,7 +10872,23 @@
     "type": "Ground",
     "generation": "Generation Vi",
     "short_descripton": "Raises the Attack and Special Attack of all grass Pokémon in battle.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "all_grass",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "all_grass",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Sticky Web",
@@ -7874,7 +10915,19 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 2,
+          "chance": 100,
+          "condition": "user_kos_target"
+        }
+      ]
+    }
   },
   {
     "name": "Phantom Force",
@@ -7889,7 +10942,13 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "invulnerable": "vanished"
+      }
+    }
   },
   {
     "name": "Trick Or Treat",
@@ -7916,7 +10975,23 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Ion Deluge",
@@ -7943,7 +11018,13 @@
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Forests Curse",
@@ -8014,7 +11095,26 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ],
+      "forceSwitch": {
+        "target": "user"
+      }
+    }
   },
   {
     "name": "Topsy Turvy",
@@ -8041,7 +11141,13 @@
     "damage_class": "Special",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        3,
+        4
+      ]
+    }
   },
   {
     "name": "Crafty Shield",
@@ -8053,7 +11159,13 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Protects all friendly Pokémon from non-damaging moves.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "status_only",
+        "scope": "team"
+      }
+    }
   },
   {
     "name": "Flower Shield",
@@ -8065,7 +11177,17 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Raises the Defense of all grass Pokémon in battle.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "all_grass",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Grassy Terrain",
@@ -8116,7 +11238,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Fairy Wind",
@@ -8143,7 +11276,18 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Has a 10% chance to lower the target's Special Attack by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Boomburst",
@@ -8183,7 +11327,21 @@
     "type": "Steel",
     "generation": "Generation Vi",
     "short_descripton": "Blocks damaging attacks and lowers attacking Pokémon's Attack by two stages on contact.  Switches Aegislash to Shield Forme.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "damage_only",
+        "onContact": {
+          "statChanges": [
+            {
+              "target": "attacker",
+              "stat": "atk",
+              "stages": -2
+            }
+          ]
+        }
+      }
+    }
   },
   {
     "name": "Play Nice",
@@ -8195,7 +11353,17 @@
     "type": "Normal",
     "generation": "Generation Vi",
     "short_descripton": "Lowers the target's Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Confide",
@@ -8210,7 +11378,17 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Diamond Storm",
@@ -8225,7 +11403,19 @@
     "damage_class": "Physical",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 50,
+          "condition": "per_target_hit"
+        }
+      ]
+    }
   },
   {
     "name": "Steam Eruption",
@@ -8237,7 +11427,17 @@
     "type": "Water",
     "generation": "Generation Vi",
     "short_descripton": "Has a 30% chance to burn the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Hyperspace Hole",
@@ -8280,7 +11480,18 @@
     "type": "Fire",
     "generation": "Generation Vi",
     "short_descripton": "Has a 100% chance to lower the target's Special Attack by one stage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Spiky Shield",
@@ -8292,7 +11503,21 @@
     "type": "Grass",
     "generation": "Generation Vi",
     "short_descripton": "Blocks damaging attacks and damages attacking Pokémon for 1/8 their max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "damage_only",
+        "onContact": {
+          "damage": {
+            "fraction": [
+              1,
+              8
+            ],
+            "of": "attacker_max_hp"
+          }
+        }
+      }
+    }
   },
   {
     "name": "Aromatic Mist",
@@ -8304,7 +11529,17 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Raises a selected ally's Special Defense by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "ally",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Eerie Impulse",
@@ -8316,7 +11551,17 @@
     "type": "Electric",
     "generation": "Generation Vi",
     "short_descripton": "Lowers the target's Special Attack by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Venom Drench",
@@ -8331,7 +11576,32 @@
     "damage_class": "Status",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100,
+          "condition": "target_poisoned"
+        },
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100,
+          "condition": "target_poisoned"
+        },
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100,
+          "condition": "target_poisoned"
+        }
+      ]
+    }
   },
   {
     "name": "Powder",
@@ -8355,7 +11625,35 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Takes one turn to charge, then raises the user's Special Attack, Special Defense, and Speed by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 2,
+          "chance": 100,
+          "timing": "after_charge"
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 2,
+          "chance": 100,
+          "timing": "after_charge"
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100,
+          "timing": "after_charge"
+        }
+      ],
+      "charge": {
+        "turns": 1
+      }
+    }
   },
   {
     "name": "Magnetic Flux",
@@ -8367,7 +11665,23 @@
     "type": "Electric",
     "generation": "Generation Vi",
     "short_descripton": "Raises the Defense and Special Defense of all friendly Pokémon with plus or minus by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "allies_plus_minus",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "allies_plus_minus",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Happy Hour",
@@ -8442,7 +11756,17 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "Lowers the target's Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Nuzzle",
@@ -8457,7 +11781,17 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Hold Back",
@@ -8502,7 +11836,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Oblivion Wing",
@@ -8514,7 +11859,13 @@
     "type": "Flying",
     "generation": "Generation Vi",
     "short_descripton": "Drains 75% of the damage inflicted to heal the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "drain": [
+        3,
+        4
+      ]
+    }
   },
   {
     "name": "Thousand Arrows",
@@ -8571,7 +11922,16 @@
     "type": "Fairy",
     "generation": "Generation Vi",
     "short_descripton": "User receives 1/2 the damage inflicted in recoil.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Origin Pulse",
@@ -8617,7 +11977,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Hyperspace Fury",
@@ -9088,7 +12465,23 @@
     "type": "Ground",
     "generation": "Generation Vii",
     "short_descripton": "Heals the user for ½ its max HP, or ⅔ during a sandstorm.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "weather": {
+          "sandstorm": [
+            2,
+            3
+          ]
+        }
+      }
+    }
   },
   {
     "name": "First Impression",
@@ -9115,7 +12508,15 @@
     "type": "Poison",
     "generation": "Generation Vii",
     "short_descripton": "Grants the user protection for the rest of the turn and poisons any Pokémon that tries to use a contact move on it.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "full",
+        "onContact": {
+          "status": "poison"
+        }
+      }
+    }
   },
   {
     "name": "Spirit Shackle",
@@ -9173,7 +12574,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Floral Healing",
@@ -9185,7 +12597,23 @@
     "type": "Fairy",
     "generation": "Generation Vii",
     "short_descripton": "Heals the target for ½ its max HP, or ⅔ on Grassy Terrain.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "target",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "terrain": {
+          "grassy": [
+            2,
+            3
+          ]
+        }
+      }
+    }
   },
   {
     "name": "High Horsepower",
@@ -9212,7 +12640,25 @@
     "type": "Grass",
     "generation": "Generation Vii",
     "short_descripton": "Heals the user by the target's current Attack stat and lowers the target's Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          1
+        ],
+        "of": "target_atk_stat"
+      },
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Solar Blade",
@@ -9228,7 +12674,13 @@
     "tags": [
       "Contact",
       "Slicing"
-    ]
+    ],
+    "effects": {
+      "charge": {
+        "turns": 1,
+        "skipWeather": "sun"
+      }
+    }
   },
   {
     "name": "Leafage",
@@ -9264,7 +12716,24 @@
     "type": "Poison",
     "generation": "Generation Vii",
     "short_descripton": "Poisons the target and lowers its Speed by two stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -2,
+          "chance": 100
+        }
+      ],
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Laser Focus",
@@ -9276,7 +12745,18 @@
     "type": "Normal",
     "generation": "Generation Vii",
     "short_descripton": "Guarantees a critical hit with the user's next move.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "crit",
+          "stages": 3,
+          "chance": 100,
+          "duration": "next_move"
+        }
+      ]
+    }
   },
   {
     "name": "Gear Up",
@@ -9288,7 +12768,23 @@
     "type": "Steel",
     "generation": "Generation Vii",
     "short_descripton": "Raises the Attack and Special Attack of all friendly Pokémon with plus or minus by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "allies_plus_minus",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "allies_plus_minus",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Throat Chop",
@@ -9318,7 +12814,17 @@
     "damage_class": "Special",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "heal": {
+        "target": "ally",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Anchor Shot",
@@ -9360,7 +12866,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Fire Lash",
@@ -9375,7 +12892,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Power Trip",
@@ -9444,7 +12972,17 @@
     "type": "Poison",
     "generation": "Generation Vii",
     "short_descripton": "Cures the target of a major status ailment and heals the user for 50% of its max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user",
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Revelation Dance",
@@ -9486,7 +13024,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Instruct",
@@ -9529,7 +13078,18 @@
     "tags": [
       "Sound-Based",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Dragon Hammer",
@@ -9623,7 +13183,16 @@
     "type": "Fairy",
     "generation": "Generation Vii",
     "short_descripton": "Damages the target for 75% of its remaining HP.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "target_current_hp",
+        "fraction": [
+          3,
+          4
+        ]
+      }
+    }
   },
   {
     "name": "Soul Stealing 7 Star Strike",
@@ -9650,7 +13219,17 @@
     "type": "Electric",
     "generation": "Generation Vii",
     "short_descripton": "Has a 100% chance to paralyze the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Pulverizing Pancake",
@@ -9677,7 +13256,41 @@
     "type": "Normal",
     "generation": "Generation Vii",
     "short_descripton": "Raises all of the user's stats by two stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 2,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Genesis Supernova",
@@ -9716,7 +13329,18 @@
     "type": "Fairy",
     "generation": "Generation Vii",
     "short_descripton": "Lowers the user's Special Attack by two stages after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Psychic Fangs",
@@ -9759,7 +13383,18 @@
     "type": "Ghost",
     "generation": "Generation Vii",
     "short_descripton": "Has a 20% chance to lower the target's Defense by one stage.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 20,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Accelerock",
@@ -9789,7 +13424,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Prismatic Laser",
@@ -9855,7 +13501,23 @@
     "type": "Normal",
     "generation": "Generation Vii",
     "short_descripton": "Lowers the target's Attack and Special Attack by one stage.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Zing Zap",
@@ -9870,7 +13532,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Natures Madness",
@@ -9882,7 +13548,16 @@
     "type": "Fairy",
     "generation": "Generation Vii",
     "short_descripton": "Inflicts damage equal to half the target's HP.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "fixedDamage": {
+        "kind": "target_current_hp",
+        "fraction": [
+          1,
+          2
+        ]
+      }
+    }
   },
   {
     "name": "Multi Attack",
@@ -9928,7 +13603,16 @@
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Plasma Fists",
@@ -10037,7 +13721,42 @@
     "tags": [
       "Sound-Based",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Zippy Zap",
@@ -10242,7 +13961,12 @@
     "type": "Normal",
     "generation": "Generation Viii",
     "short_descripton": "Prevents any moves from hitting the user this turn.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "protection": {
+        "class": "full"
+      }
+    }
   },
   {
     "name": "Dynamax Cannon",
@@ -10293,7 +14017,17 @@
     "type": "Normal",
     "generation": "Generation Viii",
     "short_descripton": "The user eats its held Berry and boosts its Defense stat by 2 stages. This move can't be used if the user is not holding a Berry.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "No Retreat",
@@ -10305,7 +14039,41 @@
     "type": "Fighting",
     "generation": "Generation Viii",
     "short_descripton": "This move boosts all the user's stats but prevents the user from switching out or fleeing.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Max Flare",
@@ -10533,7 +14301,18 @@
     "type": "Grass",
     "generation": "Generation Viii",
     "short_descripton": "Inflicts damage and lowers the target's Speed stat by one stage.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Snap Trap",
@@ -10563,7 +14342,17 @@
     "damage_class": "Physical",
     "tags": [
       "Ball & Bomb"
-    ]
+    ],
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Breaking Swipe",
@@ -10579,7 +14368,18 @@
     "tags": [
       "Contact",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Branch Poke",
@@ -10606,7 +14406,18 @@
     "type": "Grass",
     "generation": "Generation Viii",
     "short_descripton": "Lowers the target's Defense by one stage after inflicting damage.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Spirit Break",
@@ -10621,7 +14432,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Strange Steam",
@@ -10633,7 +14455,17 @@
     "type": "Fairy",
     "generation": "Generation Viii",
     "short_descripton": "Has a 20% chance to confuse the target.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "False Surrender",
@@ -10684,7 +14516,16 @@
     "type": "Steel",
     "generation": "Generation Viii",
     "short_descripton": "Inflicts damage, and the user takes damage equal to half of its max HP, rounded up.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Expanding Force",
@@ -10726,7 +14567,26 @@
     "type": "Dragon",
     "generation": "Generation Viii",
     "short_descripton": "Boosts the user's Speed and lowers their Defense by one stage after inflicting damage two to five times in a row.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100,
+          "timing": "after_multihit"
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100,
+          "timing": "after_multihit"
+        }
+      ]
+    }
   },
   {
     "name": "Meteor Beam",
@@ -11140,7 +15000,24 @@
     "type": "Fire",
     "generation": "Generation IX",
     "short_descripton": "Lowers the user's Defense and Special Defense by one stage after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Headlong Rush",
@@ -11155,7 +15032,24 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Barb Barrage",
@@ -11167,7 +15061,17 @@
     "type": "Poison",
     "generation": "Generation IX",
     "short_descripton": "The user attacks by launching countless toxic barbs, which may also poison targets. This move's power is doubled if a target is already poisoned.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Bitter Malice",
@@ -11179,7 +15083,17 @@
     "type": "Ghost",
     "generation": "Generation IX",
     "short_descripton": "The user attacks its target with spine-chilling resentment. This may also leave the target with frostbite. This move's power is doubled if the target has a status condition.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "frostbite",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Bleakwind Storm",
@@ -11195,7 +15109,18 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spe",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Wildbolt Storm",
@@ -11211,7 +15136,17 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "paralysis",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Sandsear Storm",
@@ -11227,7 +15162,17 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Springtide Storm",
@@ -11243,7 +15188,18 @@
     "tags": [
       "Wind",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Ceaseless Edge",
@@ -11285,7 +15241,20 @@
     "type": "Fighting",
     "generation": "Generation IX",
     "short_descripton": "Has a 50% chance of lowering the target's Defense stat by 1 stage and has a 30% chance of making the target flinch. This move has a 1-stage Critical-Hit Ratio Boost.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 50,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 50
+        }
+      ],
+      "flinch": 30,
+      "critStage": 1
+    }
   },
   {
     "name": "Raging Fury",
@@ -11309,7 +15278,17 @@
     "type": "Ghost",
     "generation": "Generation IX",
     "short_descripton": "Has a 30% chance of burning the target. This move's power is doubled if the target has a status condition.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Victory Dance",
@@ -11321,7 +15300,29 @@
     "type": "Fighting",
     "generation": "Generation IX",
     "short_descripton": "The user performs an intense dance to usher in victory, boosting its Attack, Defense, and Speed stats.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Psyshield Bash",
@@ -11336,7 +15337,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Power Shift",
@@ -11363,7 +15375,16 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "damage"
+      }
+    }
   },
   {
     "name": "Flower Trick",
@@ -11375,7 +15396,10 @@
     "type": "Grass",
     "generation": "Generation IX",
     "short_descripton": "This move always results in a critical hit.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "alwaysCrit": true
+    }
   },
   {
     "name": "Chloroblast",
@@ -11387,7 +15411,16 @@
     "type": "Grass",
     "generation": "Generation IX",
     "short_descripton": "The user launches its amassed chlorophyll to inflict damage on the target. This also damages the user.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Mountain Gale",
@@ -11399,7 +15432,11 @@
     "type": "Ice",
     "generation": "Generation IX",
     "short_descripton": "Has a 30% chance of making the target flinch.",
-    "damage_class": "Physical"
+    "damage_class": "Physical",
+    "effects": {
+      "effectChance": 30,
+      "flinch": 30
+    }
   },
   {
     "name": "Esper Wing",
@@ -11411,7 +15448,19 @@
     "type": "Psychic",
     "generation": "Generation IX",
     "short_descripton": "The user slashes the target with aura-enriched wings. This also boosts the user's Speed stat. This move has a heightened chance of landing a critical hit.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ],
+      "critStage": 1
+    }
   },
   {
     "name": "Dire Claw",
@@ -11426,7 +15475,22 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "random",
+          "pool": [
+            "poison",
+            "paralysis",
+            "sleep"
+          ],
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Take Heart",
@@ -11438,7 +15502,23 @@
     "type": "Psychic",
     "generation": "Generation IX",
     "short_descripton": "The user lifts its spirits, curing its own status conditions and boosting its Sp. Atk and Sp. Def stats.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Last Respects",
@@ -11465,7 +15545,17 @@
     "type": "Steel",
     "generation": "Generation IX",
     "short_descripton": "Boosts the user's Defense stat by 2 stages.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 2,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Tidy Up",
@@ -11489,7 +15579,17 @@
     "type": "Psychic",
     "generation": "Generation IX",
     "short_descripton": "The user receives a blessing from the crescent moon, restoring HP and curing status conditions for itself and its ally Pokémon currently in the battle.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user_and_allies",
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Mystical Power",
@@ -11501,7 +15601,18 @@
     "type": "Psychic",
     "generation": "Generation IX",
     "short_descripton": "The user attacks by emitting a mysterious power. This also boosts the user's Sp. Atk stat.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Mortal Spin",
@@ -11517,7 +15628,17 @@
     "tags": [
       "Contact",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Axe Kick",
@@ -11532,7 +15653,25 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp",
+        "onMiss": true
+      },
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Bitter Blade",
@@ -11548,7 +15687,13 @@
     "tags": [
       "Contact",
       "Slicing"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ]
+    }
   },
   {
     "name": "Shed Tail",
@@ -11560,7 +15705,19 @@
     "type": "Dragon",
     "generation": "Generation IX",
     "short_descripton": "The user loses 1/2 of its max HP to create a substitute, then switches out of battle to be replaced by another party Pokémon. The substitute will be hit by moves instead of that Pokémon, and it will vanish when it takes damage equal to 1/4 of the user's max HP.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          2
+        ],
+        "of": "max_hp"
+      },
+      "forceSwitch": {
+        "target": "user"
+      }
+    }
   },
   {
     "name": "Double Shock",
@@ -11639,7 +15796,18 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Ice Spinner",
@@ -11669,7 +15837,21 @@
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "drain": [
+        1,
+        2
+      ],
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Tera Starstorm",
@@ -11696,7 +15878,18 @@
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Thunderclap",
@@ -11743,6 +15936,9 @@
     "battle": {
       "variablePower": "ivy_cudgel",
       "dynamicType": "ivy_cudgel"
+    },
+    "effects": {
+      "critStage": 1
     }
   },
   {
@@ -11773,7 +15969,22 @@
     "type": "Electric",
     "generation": "Generation IX",
     "short_descripton": "The user gains the Charging status on the turn this move is used, then attacks on the following turn. In rain, the user does not gain the Charging status and can attack immediately. The user's Sp. Atk stat is boosted by 1 stage on the turn this move is used.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100,
+          "timing": "on_charge"
+        }
+      ],
+      "charge": {
+        "turns": 1,
+        "skipWeather": "rain"
+      }
+    }
   },
   {
     "name": "Life Dew",
@@ -11785,7 +15996,17 @@
     "type": "Water",
     "generation": "Generation IX",
     "short_descripton": "Restores 1/4 of the max HP of the user and its allies.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "heal": {
+        "target": "user_and_allies",
+        "fraction": [
+          1,
+          4
+        ],
+        "of": "max_hp"
+      }
+    }
   },
   {
     "name": "Twin Beam",
@@ -11838,7 +16059,18 @@
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "confusion",
+          "chance": 100,
+          "condition": "target_stats_raised"
+        }
+      ]
+    }
   },
   {
     "name": "Fickle Beam",
@@ -11878,7 +16110,17 @@
     "tags": [
       "Contact",
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Chilling Water",
@@ -11890,7 +16132,18 @@
     "type": "Water",
     "generation": "Generation IX",
     "short_descripton": "Lowers the target's Attack stat.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "atk",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Trailblaze",
@@ -11905,7 +16158,18 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Raging Bull",
@@ -11935,7 +16199,11 @@
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "flinch": 100
+    }
   },
   {
     "name": "Apple Acid",
@@ -11947,7 +16215,18 @@
     "type": "Grass",
     "generation": "Generation IX",
     "short_descripton": "Lowers the target's Special Defense by one stage after inflicting damage.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spd",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Syrup Bomb",
@@ -11989,7 +16268,12 @@
     "type": "Ice",
     "generation": "Generation IX",
     "short_descripton": "Sets up a snowstorm for 5 turns, then switches the user out.",
-    "damage_class": "Status"
+    "damage_class": "Status",
+    "effects": {
+      "forceSwitch": {
+        "target": "user"
+      }
+    }
   },
   {
     "name": "Rage Fist",
@@ -12020,6 +16304,47 @@
     "damage_class": "Status",
     "tags": [
       "Sound-Based"
-    ]
+    ],
+    "effects": {
+      "recoil": {
+        "fraction": [
+          1,
+          3
+        ],
+        "of": "max_hp"
+      },
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "atk",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "def",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spd",
+          "stages": 1,
+          "chance": 100
+        },
+        {
+          "target": "user",
+          "stat": "spe",
+          "stages": 1,
+          "chance": 100
+        }
+      ]
+    }
   }
 ]
