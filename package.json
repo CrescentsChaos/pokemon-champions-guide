@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "seo": "node scripts/build-seo.js",
+    "test:seo": "node scripts/test-seo.js"
+  },
   "dependencies": {
     "jsdom": "^29.1.1"
   }

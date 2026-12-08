@@ -1,0 +1,6 @@
+{
+  "siteUrl": "https://example.com",
+  "siteName": "Pokemon Champions Guide",
+  "defaultImage": "assets/champions-logo.png",
+  "pokemonPagesChampionsOnly": true
+}

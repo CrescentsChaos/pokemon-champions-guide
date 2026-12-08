@@ -427,7 +427,8 @@
     }
 
     function pageHref() {
-        var subs = ['/guides/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/settings/'];
+        if (window.PCG_ROOT) return window.PCG_ROOT + 'settings/';
+        var subs = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/settings/'];
         var p = window.location.pathname.toLowerCase();
         return (subs.some(function (d) { return p.indexOf(d) !== -1; }) ? '../' : '') + 'settings/';
     }

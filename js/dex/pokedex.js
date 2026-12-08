@@ -272,6 +272,7 @@
                 <a class="dex-btn" href="${D.ASSET_PREFIX}builds/?search=${enc}">Builds</a>
                 <a class="dex-btn" href="${D.ASSET_PREFIX}calc/">Calc</a>
                 <a class="dex-btn" href="${D.ASSET_PREFIX}compare/">Compare</a>
+                ${p.inChampions ? `<a class="dex-btn" href="${D.ASSET_PREFIX}pokemon/${D.pokemonSlug(p.Name)}/">Full page</a>` : ''}
             </div>
             <div class="pkd-layout">
                 <div class="pkd-col pkd-col--main">

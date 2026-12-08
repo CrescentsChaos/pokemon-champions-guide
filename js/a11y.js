@@ -77,7 +77,8 @@
     }
 
     function getPrefix() {
-        const subDirs = ['/guides/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/'];
+        if (window.PCG_ROOT) return window.PCG_ROOT;
+        const subDirs = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/'];
         const isSub = subDirs.some((dir) => window.location.pathname.toLowerCase().includes(dir));
         return isSub ? '../' : '';
     }

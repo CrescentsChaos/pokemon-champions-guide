@@ -3,6 +3,7 @@
  */
 const DexShared = (() => {
     const ASSET_PREFIX = (() => {
+        if (window.PCG_ROOT) return window.PCG_ROOT;
         const sub = ['/pokedex/', '/movedex/', '/abilitydex/', '/itemdex/', '/calc/', '/builds/', '/teambuilder/', '/compare/', '/counter/'];
         return sub.some(d => window.location.pathname.toLowerCase().includes(d)) ? '../' : '';
     })();
@@ -18,6 +19,17 @@ const DexShared = (() => {
     ];
 
     const DAMAGE_CLASSES = ['Physical', 'Special', 'Status'];
+
+    /* Keep in sync with slugify() in scripts/build-seo.js (URLs of the generated pokemon/<slug>/ pages). */
+    function pokemonSlug(name) {
+        return String(name || '')
+            .replace(/\u2640/g, '-f').replace(/\u2642/g, '-m')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/['\u2019.:%]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+    }
 
     function normalizeKey(value) {
         return (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -634,7 +646,7 @@ const DexShared = (() => {
     function sheetBodyClass() { return 'dex-sheet__content'; }
 
     window.DexShared = {
-        ASSET_PREFIX, POKEMON_TYPES, MOVE_TAGS, DAMAGE_CLASSES, TYPE_COLORS,
+        ASSET_PREFIX, pokemonSlug, POKEMON_TYPES, MOVE_TAGS, DAMAGE_CLASSES, TYPE_COLORS,
         normalizeKey, escapeHtml, escapeJs,
         normalizeSpriteName, getSpriteUrl, handleSpriteError,
         getItemSpriteUrl, handleItemError,

@@ -83,9 +83,9 @@
 (function () {
     'use strict';
 
-    var SUB_DIRS = ['/guides/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/settings/'];
+    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/settings/'];
     var path = window.location.pathname.toLowerCase();
-    var prefix = SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; }) ? '../' : '';
+    var prefix = window.PCG_ROOT || (SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; }) ? '../' : '');
 
     function prefersReducedMotion() {
         var root = document.documentElement;
@@ -183,6 +183,7 @@
             '        <h4 class="site-footer__heading">Tools</h4>' +
             '        <ul class="site-footer__list">' +
             '          <li><a href="' + prefix + 'pokedex/">Elite Pokédex</a></li>' +
+            '          <li><a href="' + prefix + 'pokemon/">All Pokémon pages</a></li>' +
             '          <li><a href="' + prefix + 'builds/">Competitive builds</a></li>' +
             '          <li><a href="' + prefix + 'teambuilder/">Team builder</a></li>' +
             '          <li><a href="' + prefix + 'calc/">Damage calculator</a></li>' +
@@ -257,7 +258,7 @@
             var page = link.getAttribute('data-page');
             var match = false;
             if (page === 'home') match = !isSubPage;
-            else if (page === 'pokedex') match = path.indexOf('/pokedex/') !== -1 || isDexAlias;
+            else if (page === 'pokedex') match = path.indexOf('/pokedex/') !== -1 || path.indexOf('/pokemon/') !== -1 || isDexAlias;
             else match = path.indexOf('/' + page + '/') !== -1;
             if (match) {
                 link.classList.add('is-active');
