@@ -2773,7 +2773,7 @@
     {
         "id": "348",
         "pokemon": "Rillaboom",
-        "build": "Rillaboom @ Assault Vest  \nAbility: Grassy Surge  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature  \n- Grassy Glide  \n- Fake Out  \n- U-turn  \n- Wood Hammer",
+        "build": "Rillaboom @ Assault Vest  \nAbility: Grassy Surge  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 HP / 5 Atk / 3 Def / 18 SpD / 8 Spe\nAdamant Nature  \n- Grassy Glide  \n- Fake Out  \n- U-turn  \n- Wood Hammer",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -3327,7 +3327,7 @@
     {
         "id": "415",
         "pokemon": "Basculegion",
-        "build": "Basculegion @ Choice Scarf\nLevel: 50\nAbility: Adaptability\nEVs: 26 Atk / 8 Def / 32 Spe\nTera Type: Water\nJolly Nature\n- Wave Crash\n- Last Respects\n- Flip Turn\n- Aqua Jet",
+        "build": "Basculegion @ Choice Scarf\nLevel: 50\nAbility: Adaptability\nEVs: 21 Atk / 13 Def / 32 Spe\nTera Type: Water\nJolly Nature\n- Wave Crash\n- Last Respects\n- Flip Turn\n- Aqua Jet",
         "synergy": [
             "523",
             "250"
@@ -6846,6 +6846,30 @@
         "pokemon": "Sneasler",
         "build": "Sneasler @ White Herb\nAbility: Unburden\nLevel: 50\nTera Type: Fighting\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Close Combat\n- Gunk Shot\n- Rock Slide\n- Protect",
         "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "781",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Light Clay\nAbility: Snow Warning\nLevel: 50\nEVs: 32 HP / 1 Def / 1 SpA / 32 Spe\nTimid Nature\n- Blizzard\n- Aurora Veil\n- Encore\n- Protect",
+        "synergy": ["783","743","348","415","782"],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "782",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Life Orb\nAbility: Transistor\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nRash Nature\n- Thunderbolt\n- Volt Switch\n- Wild Charge\n- Protect",
+        "synergy": ["781","743","348","415","783"],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "783",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Heatranite\nAbility: Flash Fire\nLevel: 50\nEVs: 32 HP / 23 Def / 5 SpA / 1 SpD / 5 Spe\nModest Nature\n- Heat Wave\n- Earth Power\n- Magma Storm\n- Protect",
+        "synergy": ["781","743","348","415","782"],
         "format": "Doubles",
         "isMeta": false
     }
