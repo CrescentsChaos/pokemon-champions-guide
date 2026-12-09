@@ -4293,7 +4293,7 @@
     {
         "id": "529",
         "pokemon": "Incineroar",
-        "build": "Incineroar @ Sitrus Berry  \nAbility: Intimidate  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature  \n- Flare Blitz  \n- Throat Chop  \n- Parting Shot  \n- Fake Out",
+        "build": "Incineroar @ Sitrus Berry  \nAbility: Intimidate  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 HP / 32 Atk / 2 SpD\nCareful Nature  \n- Flare Blitz  \n- Throat Chop  \n- Parting Shot  \n- Fake Out",
         "synergy": [
             "527"
         ],
@@ -6829,6 +6829,22 @@
         "id": "778",
         "pokemon": "Kingambit",
         "build": "Kingambit @ Life Orb\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Iron Head\n- Protect\n- Low Kick\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "779",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Choice Scarf\nAbility: Rough Skin\nLevel: 50\nTera Type: Steel\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Rock Tomb\n- Stomping Tantrum\n- Dragon Claw\n- Rock Slide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "780",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nLevel: 50\nTera Type: Fighting\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Close Combat\n- Gunk Shot\n- Rock Slide\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
