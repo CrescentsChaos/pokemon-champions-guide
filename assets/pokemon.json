@@ -4091,6 +4091,8 @@
       "Synchronize",
       "Inner Focus"
     ],
+    "Items":["Alakazite","Focus Sash","Life Orb"]
+    ,
     "Moves": [
       "Ally Switch",
       "Attract",
@@ -5067,7 +5069,7 @@
       "Zen Headbutt"
     ],
     "Items": [
-      "Snowbronite"
+      "Slowbronite"
     ],
     "inChampions": true
   },
@@ -5096,7 +5098,8 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 490,
-    "inChampions": true
+    "inChampions": true,
+    "Ability":["Quick Draw","Own Tempo","Regenerator"]
   },
   {
     "id": 81,
@@ -14273,6 +14276,7 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 1,
     "Total_Stats": 700,
+    "inChampions": true,
     "Ability": [
       "Sand Stream"
     ]
@@ -17485,6 +17489,7 @@
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 510,
+    "inChampions": true,
     "Ability": [
       "Pure Power"
     ],
@@ -29492,7 +29497,7 @@
     "Is_Pseudo_Legendary": 0,
     "Total_Stats": 487,
     "inChampions": true,
-    "Ability": [],
+    "Ability": ["Forewarn","Synchronize","Telepathy"],
     "Moves": [
       "Ally Switch",
       "Amnesia",
@@ -31403,7 +31408,7 @@
       "Coaching",
       "Counter",
       "Crunch",
-      "Curuse",
+      "Curse",
       "Dark Pulse",
       "Detect",
       "Dig",
@@ -31518,7 +31523,7 @@
       "Coaching",
       "Counter",
       "Crunch",
-      "Curuse",
+      "Curse",
       "Dark Pulse",
       "Detect",
       "Dig",
