@@ -4591,7 +4591,7 @@
     {
         "id": "561",
         "pokemon": "Farigiraf",
-        "build": "Farigiraf @ Sitrus Berry  \nAbility: Armor Tail  \nLevel: 50  \nTera Type: Normal  \nEVs: 30 HP / 21 Def / 15 SpD\nBold Nature    \n- Trick Room  \n- Psychic  \n- Helping Hand  \n- Dazzling Gleam",
+        "build": "Farigiraf @ Sitrus Berry  \nAbility: Armor Tail  \nLevel: 50  \nTera Type: Normal  \nEVs: 30 HP / 21 Def / 15 SpD\nBold Nature    \n- Trick Room  \n- Psychic Noise \n- Helping Hand  \n- Protect",
         "synergy": [
             "560"
         ],
@@ -4856,7 +4856,7 @@
     {
         "id": "585",
         "pokemon": "Torkoal",
-        "build": "Torkoal @ Charcoal  \nAbility: Drought  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature    \n- Eruption  \n- Heat Wave  \n- Weather Ball  \n- Helping Hand",
+        "build": "Torkoal @ Charcoal  \nAbility: Drought  \nLevel: 50  \nTera Type: Fire  \nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature    \n- Eruption  \n- Heat Wave  \n- Weather Ball  \n- Protect",
         "synergy": [
             "581",
             "582",
@@ -6815,8 +6815,22 @@
         "id": "777",
         "pokemon": "Latias",
         "build": "Latias @ Latiasite\nAbility: Levitate\nLevel: 50\nEVs: 31 HP / 3 Def / 32 Spe\nTimid Nature\n- Mist Ball\n- Dragon Pulse\n- Calm Mind\n- Recover",
-        "synergy": ["264","758","775","756","732"],
+        "synergy": [
+            "264",
+            "758",
+            "775",
+            "756",
+            "732"
+        ],
         "format": "Doubles",
         "isMeta": true
+    },
+    {
+        "id": "778",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Life Orb\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Iron Head\n- Protect\n- Low Kick\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
