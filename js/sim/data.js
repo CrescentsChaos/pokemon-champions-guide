@@ -1,0 +1,97 @@
+/**
+ * Data loader/indexes for the simulator. Pure logic, no DOM, no fetch.
+ * Feed it the parsed JSON arrays from assets/*.json (see Data.create).
+ * UMD: Node (require) and browser (window.Sim.Data).
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory();
+    else { root.Sim = root.Sim || {}; root.Sim.Data = factory(); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+
+    const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    const MEGA_SUFFIX_RE = /-Mega(-[XYZ])?$/;
+    // Data problems the stone description cannot resolve (see docs/missing-moves.md, "Other data issues").
+    // Drampanite's description says "Mega Diancie" (data typo); Floettite says "Mega Eternal Floette".
+    const MEGA_STONE_OVERRIDES = { drampanite: 'Drampa-Mega', floettite: 'Floette-Eternal-Mega' };
+
+    function create(raw, opts) {
+        opts = opts || {};
+        const warnings = [];
+        const D = { warnings, norm };
+
+        // ---- species ----
+        const pokemon = raw.pokemon || [];
+        const speciesByKey = new Map();
+        pokemon.forEach((p) => { speciesByKey.set(norm(p.Name), p); });
+        D.pokemon = pokemon;
+        D.species = (name) => speciesByKey.get(norm(name)) || null;
+        D.isMegaForme = (p) => !!p && MEGA_SUFFIX_RE.test(p.Name);
+        D.baseNameOfForme = (p) => p.Name.replace(MEGA_SUFFIX_RE, '');
+        D.isChampionsSpecies = (p) => !!p && p.inChampions === true;
+
+        // ---- moves (first row wins on duplicate names; warn) ----
+        const movesByKey = new Map();
+        (raw.moves || []).forEach((m) => {
+            const k = norm(m.name);
+            if (movesByKey.has(k)) { warnings.push('Duplicate move row ignored: ' + m.name + ' (id ' + m.id + '); using id ' + movesByKey.get(k).id); return; }
+            movesByKey.set(k, m);
+        });
+        D.moves = raw.moves || [];
+        D.uniqueMoves = Array.from(movesByKey.values()); // duplicates removed (first row wins)
+        D.move = (name) => movesByKey.get(norm(name)) || null;
+        D.moveKey = norm;
+
+        // ---- abilities / items ----
+        const abilitiesByKey = new Map((raw.abilities || []).map((a) => [norm(a.name), a]));
+        const itemsByKey = new Map((raw.items || []).map((i) => [norm(i.name), i]));
+        D.abilities = raw.abilities || [];
+        D.items = raw.items || [];
+        D.ability = (name) => abilitiesByKey.get(norm(name)) || null;
+        D.item = (name) => itemsByKey.get(norm(name)) || null;
+        D.isChampionsItem = (name) => { const i = D.item(name); return !!i && i.inChampions === true; };
+
+        // ---- Mega stones -> forme records ----
+        // stoneKey -> { stone, formes: [formeRecord...] }  (Meowsticite maps to M/F by holder)
+        const megaFormes = pokemon.filter((p) => D.isMegaForme(p) && p.inChampions);
+        const formeByKey = new Map(megaFormes.map((p) => [norm(p.Name), p]));
+        const stoneMap = new Map();
+        D.unresolvedStones = [];
+        D.items.filter((i) => i.inChampions === true).forEach((it) => {
+            const m = /Mega Evolution of Mega (.+?)\.?$/.exec(it.description || '');
+            if (!m) return;
+            const key = norm(it.name);
+            let formeName = MEGA_STONE_OVERRIDES[key];
+            if (!formeName) {
+                const parts = m[1].trim().split(/\s+/);
+                const last = parts[parts.length - 1];
+                if (/^[XYZ]$/.test(last) && parts.length > 1) formeName = parts.slice(0, -1).join('-') + '-Mega-' + last;
+                else formeName = parts.join('-') + '-Mega';
+            }
+            let formes = [];
+            if (formeByKey.has(norm(formeName))) formes = [formeByKey.get(norm(formeName))];
+            else if (norm(formeName) === 'meowsticmega') formes = ['Meowstic-M-Mega', 'Meowstic-F-Mega'].map((n) => formeByKey.get(norm(n))).filter(Boolean);
+            if (!formes.length) { D.unresolvedStones.push(it.name + ' -> ' + formeName); return; }
+            stoneMap.set(key, { stone: it.name, formes });
+        });
+        /** Mega forme record for a holder species + item, or null. Verified: forme's base must be the holder. */
+        D.megaFormeFor = (holderName, itemName) => {
+            const e = stoneMap.get(norm(itemName));
+            if (!e) return null;
+            const holderKey = norm(holderName);
+            for (const f of e.formes) if (norm(D.baseNameOfForme(f)) === holderKey) return f;
+            return null;
+        };
+        D.megaStones = stoneMap;
+
+        // ---- builds / teams ----
+        D.builds = raw.builds || [];
+        D.buildById = new Map(D.builds.map((b) => [String(b.id), b]));
+        D.bestTeams = raw.best_teams || raw.bestTeams || {};
+        D.topPokemons = raw.top_pokemons || raw.topPokemons || {};
+        return D;
+    }
+
+    return { create, norm, MEGA_SUFFIX_RE };
+});

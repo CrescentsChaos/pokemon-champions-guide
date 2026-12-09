@@ -1,7 +1,9 @@
 {
   "scripts": {
     "seo": "node scripts/build-seo.js",
-    "test:seo": "node scripts/test-seo.js"
+    "test:seo": "node scripts/test-seo.js",
+    "test:sim": "node --test tests/sim/*.test.js",
+    "fuzz:sim": "node tests/sim/run-fuzz.js 10000"
   },
   "dependencies": {
     "jsdom": "^29.1.1"
