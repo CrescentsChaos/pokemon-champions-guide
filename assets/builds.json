@@ -383,14 +383,6 @@
         "isMeta": false
     },
     {
-        "id": "46",
-        "pokemon": "Charizard",
-        "build": "Charizard @ Charizardite Y\nAbility: Solar Power\nEVs: 32 SpA / 2 SpD / 32 Spe\nTera Type: Fire\nTimid Nature\n- Heat Wave\n- Scorching Sands\n- Tailwind\n- Protect",
-        "synergy": [],
-        "format": "Doubles",
-        "isMeta": false
-    },
-    {
         "id": "47",
         "pokemon": "Charizard",
         "build": "Charizard @ Charizardite X\nAbility: Blaze\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Dragon Dance\n- Flare Blitz\n- Dragon Claw\n- Earthquake",
@@ -5420,7 +5412,10 @@
         "id": "641",
         "pokemon": "Decidueye-Hisui",
         "build": "Decidueye-Hisui @ Scope Lens  \nAbility: Scrappy  \nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature  \n- Leaf Blade  \n- Triple Arrows  \n- Sucker Punch  \n- Protect",
-        "synergy": [],
+        "synergy": [
+            "642",
+            "643"
+        ],
         "format": "Doubles",
         "isMeta": false
     },
@@ -5429,7 +5424,8 @@
         "pokemon": "Zoroark-Hisui",
         "build": "Zoroark-Hisui @ Choice Scarf  \nAbility: Illusion  \nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature    \n- Shadow Ball  \n- Flamethrower  \n- Icy Wind  \n- Psychic",
         "synergy": [
-            "641"
+            "641",
+            "643"
         ],
         "format": "Doubles",
         "isMeta": false
@@ -5439,7 +5435,9 @@
         "pokemon": "Aurorus",
         "build": "Aurorus @ Sitrus Berry  \nAbility: Snow Warning  \nEVs: 8 Def / 32 SpA / 18 SpD / 8 Spe\nModest Nature    \n- Protect  \n- Blizzard  \n- Ancient Power  \n- Freeze-Dry",
         "synergy": [
-            "642"
+            "642",
+            "131",
+            "641"
         ],
         "format": "Doubles",
         "isMeta": false
@@ -6723,5 +6721,78 @@
         ],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "46",
+        "pokemon": "Torkoal",
+        "build": "Torkoal @ Charcoal\nAbility: Drought\nLevel: 50\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Heat Wave\n- Protect\n- Lava Plume\n- Earth Power",
+        "synergy": [
+            "771",
+            "251",
+            "611"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "771",
+        "pokemon": "Houndoom",
+        "build": "Houndoom @ Houndoominite\nAbility: Flash Fire\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Heat Wave\n- Scorching Sands\n- Dark Pulse\n- Protect",
+        "synergy": [
+            "46",
+            "251",
+            "611"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "772",
+        "pokemon": "Swampert",
+        "build": "Swampert @ Leftovers\nAbility: Torrent\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Icy Wind\n- Flip Turn\n- High Horsepower\n- Protect",
+        "synergy": [
+            "46",
+            "251",
+            "611",
+            "771"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "773",
+        "pokemon": "Latios",
+        "build": "Latios @ Life Orb\nAbility: Levitate\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Draco Meteor\n- Luster Purge\n- Tailwind\n- Protect",
+        "synergy": ["774","775","776"],
+        "format": "Doubles",
+        "isMeta": true
+    },
+    {
+        "id": "774",
+        "pokemon": "Annihilape",
+        "build": "Annihilape @ Sitrus Berry\nAbility: Defiant\nLevel: 50\nEVs: 29 HP / 1 Atk / 30 SpD / 6 Spe\nCareful Nature\n- Drain Punch\n- Rage Fist\n- Bulk Up\n- Protect",
+        "synergy": [
+            "773","775","776"
+        ],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "775",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Assault Vest\nAbility: Grassy Surge\nLevel: 50\nEVs: 30 HP / 15 Atk / 14 SpD / 7 Spe\nAdamant Nature\n- Wood Hammer\n- Grassy Glide\n- High Horsepower\n- Fake Out",
+        "synergy": [
+            "774","773","776"
+        ],
+        "format": "Doubles",
+        "isMeta": true
+    },
+    {
+        "id": "776",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Light Clay\nAbility: Snow Warning\nLevel: 50\nEVs: 29 HP / 7 Def / 1 SpA / 29 Spe\nTimid Nature\n- Blizzard\n- Aurora Veil\n- Encore\n- Disable",
+        "synergy": ["773","775","774"],
+        "format": "Doubles",
+        "isMeta": true
     }
 ]
