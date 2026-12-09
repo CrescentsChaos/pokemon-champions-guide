@@ -4215,7 +4215,7 @@
             "518"
         ],
         "format": "Doubles",
-        "isMeta": true
+        "isMeta": false
     },
     {
         "id": "522",
@@ -6378,7 +6378,7 @@
             "729"
         ],
         "format": "Doubles",
-        "isMeta": false
+        "isMeta": true
     },
     {
         "id": "733",
@@ -6523,8 +6523,12 @@
     {
         "id": "749",
         "pokemon": "Zangoose",
-        "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 Def\nBrave Nature\n- Fake Out\n- Facade\n- Close Combat\n- Knock Off",
-        "synergy": [],
+        "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nLevel: 50\nEVs: 29 HP / 25 Atk / 8 Def / 4 Spe\nAdamant Nature\n- Fake Out\n- Facade\n- Close Combat\n- Knock Off",
+        "synergy": [
+            "724",
+            "615",
+            "696"
+        ],
         "format": "Doubles",
         "isMeta": false
     },
@@ -6763,7 +6767,11 @@
         "id": "773",
         "pokemon": "Latios",
         "build": "Latios @ Life Orb\nAbility: Levitate\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Draco Meteor\n- Luster Purge\n- Tailwind\n- Protect",
-        "synergy": ["774","775","776"],
+        "synergy": [
+            "774",
+            "775",
+            "776"
+        ],
         "format": "Doubles",
         "isMeta": true
     },
@@ -6772,7 +6780,9 @@
         "pokemon": "Annihilape",
         "build": "Annihilape @ Sitrus Berry\nAbility: Defiant\nLevel: 50\nEVs: 29 HP / 1 Atk / 30 SpD / 6 Spe\nCareful Nature\n- Drain Punch\n- Rage Fist\n- Bulk Up\n- Protect",
         "synergy": [
-            "773","775","776"
+            "773",
+            "775",
+            "776"
         ],
         "format": "Doubles",
         "isMeta": false
@@ -6782,7 +6792,9 @@
         "pokemon": "Rillaboom",
         "build": "Rillaboom @ Assault Vest\nAbility: Grassy Surge\nLevel: 50\nEVs: 30 HP / 15 Atk / 14 SpD / 7 Spe\nAdamant Nature\n- Wood Hammer\n- Grassy Glide\n- High Horsepower\n- Fake Out",
         "synergy": [
-            "774","773","776"
+            "774",
+            "773",
+            "776"
         ],
         "format": "Doubles",
         "isMeta": true
@@ -6791,7 +6803,19 @@
         "id": "776",
         "pokemon": "Ninetales-Alola",
         "build": "Ninetales-Alola @ Light Clay\nAbility: Snow Warning\nLevel: 50\nEVs: 29 HP / 7 Def / 1 SpA / 29 Spe\nTimid Nature\n- Blizzard\n- Aurora Veil\n- Encore\n- Disable",
-        "synergy": ["773","775","774"],
+        "synergy": [
+            "773",
+            "775",
+            "774"
+        ],
+        "format": "Doubles",
+        "isMeta": true
+    },
+    {
+        "id": "777",
+        "pokemon": "Latias",
+        "build": "Latias @ Latiasite\nAbility: Levitate\nLevel: 50\nEVs: 31 HP / 3 Def / 32 Spe\nTimid Nature\n- Mist Ball\n- Dragon Pulse\n- Calm Mind\n- Recover",
+        "synergy": ["264","758","775","756","732"],
         "format": "Doubles",
         "isMeta": true
     }
