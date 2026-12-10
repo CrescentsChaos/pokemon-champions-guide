@@ -2170,6 +2170,7 @@
     <script src="../js/main.js"></script>
     <script src="../js/mega-sprites.js"></script>
     <script src="../js/utils.js"></script>
+    <script src="../js/champions-api.js"></script>
     <script src="../js/battle/type-chart.js"></script>
     <script src="../js/battle/move-index.js"></script>
     <script src="../js/battle/ability-effects.js"></script>
@@ -2303,7 +2304,7 @@
                     fetch('../assets/moves.json' + cb).then(r => r.json()),
                     fetch('../assets/items.json' + cb).then(r => r.json()),
                     fetch('../assets/builds.json' + cb).then(r => r.json()).catch(() => []),
-                    fetch('../assets/top_pokemons.json' + cb).catch(() => null),
+                    ChampionsAPI.loadTopPokemons().catch(() => null),
                     fetch('../assets/best_teams.json' + cb).catch(() => null)
                 ]);
                 allPokemon = p;
@@ -2319,11 +2320,7 @@
                         bestTeamsData = await bestTeamsResp.json();
                     } catch (e) { bestTeamsData = { Doubles: {}, Singles: {} }; }
                 }
-                if (topResp) {
-                    try {
-                        globalThis._topPokemonsCache = await topResp.json();
-                    } catch (e) { /* ignore */ }
-                }
+                // topResp is the live ladder; ChampionsAPI already stored it in globalThis._topPokemonsCache
                 m.forEach(mv => { const key = (mv.name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); movesMap[key] = mv; });
                 // load abilities
                 try {

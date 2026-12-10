@@ -263,7 +263,7 @@ function normalizeBuildSpeciesKey(name) {
     return (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-/** Returns Singles/Doubles lists from cached top_pokemons.json (if loaded). */
+/** Returns Singles/Doubles lists from the live ladder cache (ChampionsAPI.loadTopPokemons, if loaded). */
 function getTopPokemonsCache() {
     const cache = (typeof globalThis !== 'undefined' && globalThis._topPokemonsCache)
         || (typeof window !== 'undefined' && window._topPokemonsCache)
@@ -281,7 +281,7 @@ function getTopPokemonsList(format) {
 }
 
 /**
- * 0-based meta rank from top_pokemons.json, or -1 if unlisted.
+ * 0-based live ladder rank (from ChampionsAPI rankings), or -1 if unlisted.
  */
 function getMetaRankFromTop(speciesName, format) {
     const list = getTopPokemonsList(format);

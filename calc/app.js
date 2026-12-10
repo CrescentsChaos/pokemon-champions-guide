@@ -61,8 +61,7 @@ function normalizeSpeciesKey(name) {
 async function loadTopPokemonsForCalc(format) {
     if (!_topPokemonsCache) {
         try {
-            const resp = await fetch('../assets/top_pokemons.json?v=' + Date.now());
-            _topPokemonsCache = await resp.json();
+            _topPokemonsCache = await ChampionsAPI.loadTopPokemons();
         } catch (e) {
             _topPokemonsCache = {};
         }

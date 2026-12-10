@@ -164,7 +164,7 @@
             background: linear-gradient(135deg, #e8c872, #c9a227);
         }
 
-        /* Top-ranked Pokémon (top_pokemons) build that is not tagged meta: quieter than META */
+        /* Top-ranked Pokémon (live ladder) build that is not tagged meta: quieter than META */
         .meta-build-pill.top-build-pill {
             color: rgb(var(--ink-rgb) / 0.85);
             background: rgb(var(--ink-rgb) / 0.12);
@@ -801,6 +801,7 @@
     <script src="../js/main.js"></script>
     <script src="../js/mega-sprites.js"></script>
     <script src="../js/utils.js"></script>
+    <script src="../js/champions-api.js"></script>
     <script src="../js/battle/type-chart.js"></script>
     <script src="../js/battle/move-index.js"></script>
     <script src="../js/battle/ability-effects.js"></script>
@@ -1029,7 +1030,7 @@
                     return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
                 }
                 if (sortKey === 'top') {
-                    // Serial order by top_pokemons rank (#1, #2, ...): every build of a ranked Pokémon,
+                    // Serial order by live ladder rank (#1, #2, ...): every build of a ranked Pokémon,
                     // meta-tagged builds first within each Pokémon. Unranked Pokémon follow.
                     // Singles and Doubles share rank numbers, so they interleave (#1 Singles, #1 Doubles, ...).
                     // "High → Low" reverses the ranked part; unranked builds always stay last.
@@ -1048,7 +1049,7 @@
                     return (parseInt(a.build.id, 10) || 0) - (parseInt(b.build.id, 10) || 0);
                 }
                 if (sortKey === 'meta') {
-                    // isMeta builds first, ordered by top_pokemons.json; others after
+                    // isMeta builds first, ordered by live ladder rank; others after
                     if (a.meta !== b.meta) {
                         return a.meta ? -1 : 1;
                     }
@@ -1161,17 +1162,13 @@
                     fetch('../assets/builds.json'),
                     fetch('../assets/moves.json'),
                     fetch('../assets/items.json'),
-                    fetch('../assets/top_pokemons.json').catch(() => null)
+                    ChampionsAPI.loadTopPokemons().catch(() => null)
                 ]);
                 allPokemon = await pResp.json();
                 allBuilds = await bResp.json();
                 allMoves = await mResp.json();
                 allItems = await iResp.json();
-                if (topResp) {
-                    try {
-                        globalThis._topPokemonsCache = await topResp.json();
-                    } catch (e) { /* ignore */ }
-                }
+                // topResp is the live ladder ({ Singles, Doubles }); ChampionsAPI already stored it in globalThis._topPokemonsCache
                 initMoveIndex(allMoves);
 
                 // load abilities
@@ -1871,7 +1868,7 @@
                 ? (metaNumber != null ? `META #${metaNumber}` : 'META')
                 : `TOP #${topNumber}`;
             const metaPillTitle = isMetaBuild
-                ? (metaNumber != null ? `#${metaNumber} in ${format} meta (top_pokemons)` : 'Tagged meta set (isMeta)')
+                ? (metaNumber != null ? `#${metaNumber} in ${format} live ladder` : 'Tagged meta set (isMeta)')
                 : `#${topNumber} in ${format} top Pokémon (not tagged meta)`;
             const metaPillClass = isMetaBuild ? 'meta-build-pill' : 'meta-build-pill top-build-pill';
             card.className = 'pokemon-card-premium' + (isMetaBuild ? ' pokemon-card-premium--meta' : '');

@@ -154,11 +154,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         try {
-            const topRes = await fetch('../assets/top_pokemons.json?v=' + Date.now());
-            const topCache = await topRes.json();
-            if (typeof globalThis !== 'undefined') globalThis._topPokemonsCache = topCache;
+            await ChampionsAPI.loadTopPokemons();
         } catch (topErr) {
-            console.warn('top_pokemons.json failed to load', topErr);
+            console.warn('Live rankings failed to load', topErr);
         }
 
         const params = new URLSearchParams(window.location.search);

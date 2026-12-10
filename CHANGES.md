@@ -1,3 +1,17 @@
+# Live data: Champions Battle Data API replaces top_pokemons.json
+
+Unzip over the project root (overwrites existing files). No assets needed; `assets/top_pokemons.json` is no longer read.
+
+- New `js/champions-api.js` (`window.ChampionsAPI`): one client for https://championsbattledata.com
+  (see `pokemon_champions_battle_data_api.md`). `/api/rankings` for the ladder, `/api/battle/:format/:name` for usage rows,
+  plus index, metadata, Pokémon record and sprite/type-icon URL helpers.
+- Rankings are mapped to the old `{ Singles: [...], Doubles: [...] }` shape and to the spelling in `assets/pokemon.json`, so meta ranks,
+  the home tier list, builds sorting, counters, calc threat lists, compare and team builder analysis work unchanged.
+- Responses are cached in memory and localStorage (rankings 10 min, usage 30 min). If the API is unreachable the last saved copy is used.
+- Home, Builds, Calc, Compare, Counter, Team Builder and Pokédex load `js/champions-api.js`.
+- Pokédex: new "Live ladder usage" panel (Singles/Doubles tabs, ladder position, top moves, items, abilities, natures, teammates, spreads).
+- Home tier note shows when the ladder data was last updated.
+
 # Builds: serial Top Pokémon sort
 
 - `builds/index.html`: new sort **Top Pokémon (#1 → meta + all builds)**. Builds are listed in `top_pokemons.json`

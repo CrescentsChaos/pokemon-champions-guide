@@ -290,6 +290,7 @@
                     </div>
                 </div>
                 <div class="pkd-col pkd-col--side">
+                    <div class="pkd-panel pkd-panel--live" id="pkd-live" aria-live="polite"><div class="pkd-panel__head"><h3 class="pkd-panel__title">Live ladder usage</h3><span class="pkd-panel__meta">Loading…</span></div></div>
                     <div class="pkd-panel pkd-panel--abilities"><div class="pkd-panel__head"><h3 class="pkd-panel__title">${abilities.length > 1 ? 'Abilities' : 'Ability'}</h3></div><div class="pkd-ability-list">${abilityHtml}</div></div>
                     ${items.length ? `<div class="pkd-panel pkd-panel--items"><div class="pkd-panel__head"><h3 class="pkd-panel__title">Common items</h3></div><div class="pkd-pills">${itemsHtml}</div></div>` : ''}
                     ${teammates.length ? `<div class="pkd-panel pkd-panel--team"><div class="pkd-panel__head"><h3 class="pkd-panel__title">Teammates</h3></div><div class="pkd-pills">${teamHtml}</div></div>` : ''}
@@ -341,6 +342,60 @@
             if (mon) showDetail(mon);
         }));
         modal.open();
+        loadLiveUsage(p);
+    }
+
+    /* ---------- live usage from the Champions Battle Data API (rankings + /api/battle rows) ---------- */
+    const LIVE_SECTIONS = [
+        { cat: 'move', title: 'Moves' },
+        { cat: 'item', title: 'Items' },
+        { cat: 'ability', title: 'Abilities' },
+        { cat: 'nature', title: 'Natures' },
+        { cat: 'teammate', title: 'Teammates' },
+        { cat: 'spread', title: 'Spreads' }
+    ];
+    let liveToken = 0, liveFormat = 'Doubles';
+
+    function liveRows(rows, limit) {
+        return rows.slice(0, limit).map(r => {
+            const pct = Number(r.percentage_value);
+            const label = Number.isFinite(pct) ? pct.toFixed(pct % 1 ? 1 : 0) + '%' : (r.percentage || '');
+            const w = Number.isFinite(pct) ? Math.max(2, Math.min(100, pct)) : 0;
+            return `<li class="pkd-live__row"><span class="pkd-live__name">${D.escapeHtml(String(r.name || ''))}</span><span class="pkd-live__pct">${D.escapeHtml(label)}</span><span class="pkd-live__bar" style="--w:${w}%"></span></li>`;
+        }).join('');
+    }
+
+    async function loadLiveUsage(p) {
+        const panel = $('pkd-live');
+        if (!panel || !window.ChampionsAPI) { if (panel) panel.remove(); return; }
+        const token = ++liveToken;
+        const api = window.ChampionsAPI;
+        const fail = (msg) => {
+            if (token !== liveToken || !$('pkd-live')) return;
+            panel.innerHTML = `<div class="pkd-panel__head"><h3 class="pkd-panel__title">Live ladder usage</h3></div><p class="pkd-empty-note">${D.escapeHtml(msg)}</p>`;
+        };
+        try { await api.loadTopPokemons(); } catch (e) { /* rank badges are optional */ }
+        const results = {};
+        await Promise.all(api.FORMATS.map(async f => {
+            try { results[f] = await api.getUsage(f, p.Name); } catch (e) { results[f] = null; }
+        }));
+        if (token !== liveToken || !$('pkd-live')) return;
+        const have = api.FORMATS.filter(f => results[f] && (results[f].move.length || results[f].item.length || results[f].teammate.length));
+        if (!have.length) { fail('No ladder data for this Pokémon in the current season.'); return; }
+        if (!have.includes(liveFormat)) liveFormat = have[0];
+
+        const render = () => {
+            const u = results[liveFormat];
+            const rank = api.getRankOf(p.Name, liveFormat);
+            const sections = LIVE_SECTIONS.filter(sec => u[sec.cat] && u[sec.cat].length).map(sec => `
+                <section class="pkd-live__sec"><h4>${sec.title}</h4><ul class="pkd-live__list">${liveRows(u[sec.cat], sec.cat === 'spread' ? 3 : 5)}</ul></section>`).join('');
+            panel.innerHTML = `
+                <div class="pkd-panel__head"><h3 class="pkd-panel__title">Live ladder usage</h3><span class="pkd-panel__meta">${D.escapeHtml(api.statusLabel())}</span></div>
+                <div class="pkd-live__tabs" role="group" aria-label="Format">${have.map(f => `<button type="button" class="dex-chip" data-live-format="${f}" aria-pressed="${f === liveFormat}">${f}</button>`).join('')}${rank ? `<span class="pkd-live__rank" title="Ladder position in ${liveFormat}">#${rank} ${liveFormat}</span>` : ''}</div>
+                ${sections}`;
+            panel.querySelectorAll('[data-live-format]').forEach(btn => btn.addEventListener('click', () => { liveFormat = btn.dataset.liveFormat; render(); }));
+        };
+        render();
     }
 
     init();

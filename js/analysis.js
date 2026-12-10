@@ -1379,7 +1379,7 @@ function renderAnalysis(coverage, weaknesses, resistances, roles, activeMons, fo
 // META THREAT MATCHUP ANALYSIS
 // =============================================
 
-// Cache for top_pokemons.json so we only fetch once
+// Live ladder rankings (ChampionsAPI -> /api/rankings), cached so we only ask the API once per page
 let _topPokemonsCache = null;
 let _metaThreatRequestId = 0;
 
@@ -1391,11 +1391,9 @@ async function loadTopPokemonsForFormat(format) {
     if (!_topPokemonsCache && typeof globalThis !== 'undefined' && globalThis._topPokemonsCache) {
         _topPokemonsCache = globalThis._topPokemonsCache;
     }
-    if (!_topPokemonsCache) {
+    if (!_topPokemonsCache || !((_topPokemonsCache.Singles || []).length || (_topPokemonsCache.Doubles || []).length)) {
         try {
-            const resp = await fetch('../assets/top_pokemons.json?v=' + Date.now());
-            _topPokemonsCache = await resp.json();
-            if (typeof globalThis !== 'undefined') globalThis._topPokemonsCache = _topPokemonsCache;
+            _topPokemonsCache = await globalThis.ChampionsAPI.loadTopPokemons();
         } catch (e) {
             _topPokemonsCache = {};
         }
@@ -1549,7 +1547,7 @@ function parseAnalysisBuild(text) {
 
 /**
  * Main meta threat analysis function.
- * Dynamically loads top_pokemons.json, finds the latest build for each threat,
+ * Dynamically loads the live ladder rankings (ChampionsAPI), finds the latest build for each threat,
  * and renders matchup analysis against the player's team.
  */
 async function analyzeMetaThreats(activeMons, format = 'Singles') {

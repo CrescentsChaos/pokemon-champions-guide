@@ -507,7 +507,7 @@
                     <div id="premade-counts" class="premade-counts" aria-live="polite"></div>
                     <div class="premade-filters-row">
                         <input type="search" id="premade-search" class="premade-search" placeholder="Search builds by Pokémon…" autocomplete="off">
-                        <label class="premade-meta-check" title="Show only Pokémon ranked in top_pokemons for the selected format, or tagged isMeta">
+                        <label class="premade-meta-check" title="Show only Pokémon on the live ladder rankings for the selected format, or tagged isMeta">
                             <input type="checkbox" id="premade-meta-only">
                             <span>Meta Pokémon</span>
                         </label>
@@ -560,6 +560,7 @@
     <script src="../js/main.js"></script>
     <script src="../js/mega-sprites.js"></script>
     <script src="../js/utils.js"></script>
+    <script src="../js/champions-api.js"></script>
     <script src="../js/battle/type-chart.js"></script>
     <script src="../js/battle/move-index.js"></script>
     <script src="../js/battle/ability-effects.js"></script>
@@ -1023,7 +1024,7 @@
                     fetch('../assets/pokemon.json').then(res => res.json()),
                     fetch('../assets/moves.json').then(res => res.json()),
                     fetch('../assets/builds.json').then(res => res.json()),
-                    fetch('../assets/top_pokemons.json').then(res => res.json()).catch(() => ({ Singles: [], Doubles: [] }))
+                    ChampionsAPI.loadTopPokemons().catch(() => ({ Singles: [], Doubles: [] }))
                 ]);
                 pokemonDB = pkmn; movesDB = mvs; buildsDB = blds;
                 topPokemons = {
@@ -1619,7 +1620,7 @@
 
             list.sort((a, b) => {
                 if (sort === 'meta') {
-                    // Serial meta order from top_pokemons (#1 first)
+                    // Serial meta order from the live ladder rankings (#1 first)
                     if (a.metaRank !== b.metaRank) return a.metaRank - b.metaRank;
                     return b.score - a.score;
                 }

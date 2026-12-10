@@ -3,14 +3,14 @@
  *
  * Data (same files the other pages use):
  *   assets/builds.json        [{ id, pokemon, format, build (Showdown paste), isMeta? }, ...]
- *   assets/top_pokemons.json  { Singles: [names in rank order], Doubles: [...] }
+ *   ChampionsAPI.loadTopPokemons()  live ladder from /api/rankings: { Singles: [names in rank order], Doubles: [...] }
  *   assets/pokemon.json, assets/moves.json   (for the damage engine)
  *
  * The damage numbers come from the same engine as the calculator page (js/battle/*),
  * using the real spreads from builds.json and Champions stat rules.
  *
  * HOW TO EDIT
- *   - TIERS: how many ranks each tier covers. Ranks come straight from the order in top_pokemons.json.
+ *   - TIERS: how many ranks each tier covers. Ranks come straight from the live ladder order (championsbattledata.com /api/rankings).
  *   - FEATURED_TOP_N: builds of Pokémon ranked this high (or tagged isMeta) are eligible for Build of the day.
  *   - CURATED_IDS: optional. Put build ids here to feature only those (e.g. ['12', '48']). Empty = automatic.
  *   - HERO_ROLLS: how many live matchups the hero card cycles through.
@@ -54,7 +54,7 @@
         fetchJson('assets/pokemon.json', []),
         fetchJson('assets/moves.json', []),
         fetchJson('assets/builds.json', []),
-        fetchJson('assets/top_pokemons.json', {})
+        (window.ChampionsAPI ? window.ChampionsAPI.loadTopPokemons() : Promise.resolve({})).catch(function (e) { console.warn('Home: live rankings unavailable', e); return {}; })
     ]).then(function (r) {
         var top = r[3] || {};
         return {
@@ -529,7 +529,7 @@
         var note = $('tier-note');
         if (note) {
             var prev = 0;
-            note.textContent = 'Tiers follow rank order: ' + TIERS.map(function (t) {
+            note.textContent = (window.ChampionsAPI ? window.ChampionsAPI.statusLabel() + '. ' : '') + 'Tiers follow ladder rank order: ' + TIERS.map(function (t) {
                 var r = t.upTo === Infinity ? 'everything after #' + prev : (prev + 1 === t.upTo ? '#' + t.upTo : '#' + (prev + 1) + ' to #' + t.upTo);
                 prev = t.upTo;
                 return t.label + ' is ' + r;
