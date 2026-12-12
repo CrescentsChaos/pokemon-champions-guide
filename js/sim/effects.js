@@ -58,6 +58,11 @@
         // --- binding (partial trapping) ---
         wrap: { trap: true }, bind: { trap: true }, firespin: { trap: true }, whirlpool: { trap: true }, sandtomb: { trap: true },
         magmastorm: { trap: true }, infestation: { trap: true }, clamp: { trap: true }, snaptrap: { trap: true }, thundercage: { trap: true },
+        safeguard: { target: 'allySide', side: 'safeguard', turns: 5 },
+        selfdestruct: { selfDestruct: true }, explosion: { selfDestruct: true }, mistyexplosion: { selfDestruct: true },
+        thunder: { accWeather: { rain: 'always', sun: 50 } }, hurricane: { accWeather: { rain: 'always', sun: 50 } }, blizzard: { accWeather: { snow: 'always', hail: 'always' } },
+        bleakwindstorm: { accWeather: { rain: 'always' } }, wildboltstorm: { accWeather: { rain: 'always' } }, sandsearstorm: { accWeather: { rain: 'always' } },
+        splash: { target: 'self', noop: 'But nothing happened!' }, celebrate: { target: 'self', noop: 'Congratulations!' }, holdhands: { target: 'adjacentAlly', noop: 'They held hands.' },
         // --- first-turn-only ---
         fakeout: { firstTurnOnly: true },
         firstimpression: { firstTurnOnly: true },

@@ -75,3 +75,15 @@ const usedOrder = (bt) => bt.log.filter((e) => e.kind === 'move' && e.move).map(
 const has = (bt, re) => bt.log.some((e) => e.kind !== 'rng' && re.test(e.text));
 const hp = (bt, side, slotIdx) => bt.sides[side].active[slotIdx].hp;
 module.exports.rig = rig; module.exports.lines = lines; module.exports.usedOrder = usedOrder; module.exports.has = has; module.exports.hp = hp;
+
+const fast = (moves, extra) => slot('Garchomp', Object.assign({ moves, nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }, extra));
+const tank = (name, moves, extra) => slot(name, Object.assign({ moves, evs: { hp: 32, def: 32, spd: 2 } }, extra));
+const filler = () => [slot('Blissey', { moves: ['Tackle'] }), slot('Chansey', { moves: ['Tackle'] })];
+/** A1 = fast attacker, A2 = Snorlax; B1 = target (default Blastoise), B2 = Venusaur. Idle move index 0 on idle mons is Swords Dance. */
+function duel(aMoves, bMoves, o) {
+    o = o || {};
+    const a1 = o.a1 || fast(aMoves); const b1 = o.b1 || tank(o.b1name || 'Blastoise', bMoves || ['Splash', 'Tackle']);
+    const a2 = o.a2 || tank('Snorlax', ['Splash', 'Tackle']), b2 = o.b2 || tank(o.b2name || 'Venusaur', ['Splash', 'Tackle']);
+    return rig(battle([a1, a2, ...filler()], [b1, b2, ...filler()], { seed: o.seed || 1, rules: o.rules }), o.policy, o.intFn);
+}
+Object.assign(module.exports, { fast, tank, filler, duel });

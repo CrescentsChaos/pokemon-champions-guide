@@ -21,7 +21,15 @@
         if (!BC.MoveIndex) throw new Error('BattleCalc.MoveIndex missing');
         BC.MoveIndex.init(data.uniqueMoves);
 
-        const abilityOf = (m) => (m && m.ability) || '';
+        // Abilities BattleCalc does not know, aliased to an equivalent it does know (Eelevate floats like Levitate).
+        // Slow Start's x0.5 only applies while its 5-turn counter runs, so the calc sees no ability afterwards.
+        const ALIAS = { eelevate: 'Levitate' };
+        const abilityOf = (m) => {
+            if (!m || !m.ability || m.abilitySuppressed) return '';
+            const k = norm(m.ability);
+            if (k === 'slowstart' && !m.volatiles.slowStart) return '';
+            return ALIAS[k] || m.ability;
+        };
         const hasAbility = (m, name) => !!m && !m.fainted && norm(m.ability) === norm(name) && !m.abilitySuppressed;
 
         function calcState(mon, battle) {
@@ -32,7 +40,7 @@
                 name: mon.name,
                 level: mon.level,
                 baseStats: { hp: sp.HP, atk: sp.Attack, def: sp.Defense, spa: sp['Sp.Atk'], spd: sp['Sp.Def'], spe: sp.Speed, weight: parseFloat(sp['Weight{kg}']) || 10.0 },
-                stats: { hp: mon.maxHp, atk: mon.stats.atk, def: mon.stats.def, spa: mon.stats.spa, spd: mon.stats.spd, spe: mon.stats.spe },
+                stats: { hp: mon.maxHp, atk: mon.stats.atk, def: mon.stats.def, spa: mon.stats.spa, spd: mon.stats.spd, spe: mon.volatiles.slowStart ? Math.floor(mon.stats.spe / 2) : mon.stats.spe },
                 evs: Object.assign({}, mon.evs), ivs: Object.assign({}, mon.ivs),
                 nature: mon.nature,
                 boosts: { atk: mon.boosts.atk, def: mon.boosts.def, spa: mon.boosts.spa, spd: mon.boosts.spd, spe: mon.boosts.spe },
@@ -93,7 +101,7 @@
             });
             return {
                 format: 'Doubles',
-                weather: fl.weather ? (WEATHER_TO_CALC[fl.weather] || 'None') : 'None',
+                weather: (battle.effectiveWeather ? battle.effectiveWeather() : fl.weather) ? (WEATHER_TO_CALC[battle.effectiveWeather ? battle.effectiveWeather() : fl.weather] || 'None') : 'None',
                 terrain: fl.terrain ? (TERRAIN_TO_CALC[fl.terrain] || 'None') : 'None',
                 gravity: !!fl.gravity, magicRoom: !!fl.magicRoom, wonderRoom: !!fl.wonderRoom, trickRoom: !!fl.trickRoom,
                 ruins,
@@ -103,6 +111,52 @@
 
         function effectiveSpeed(mon, battle) {
             return BC.getEffectiveSpeed(calcState(mon, battle), calcField(battle, { attacker: mon }));
+        }
+
+        const rawKey = (m) => (m && !m.abilitySuppressed ? norm(m.ability) : '');
+        function moveType(battle, user, rec) {
+            const r = BC.resolveMoveType(calcState(user, battle), BC.MoveIndex.createMoveState(rec.name), BC.MoveIndex.get(rec.name), (user.item || '').toLowerCase(), calcField(battle, { attacker: user }));
+            return (r && r.moveType) || rec.type;
+        }
+
+        /**
+         * Effects BattleCalc has no table for, applied to the calc INPUTS (stats / base power) or its OUTPUT rolls.
+         * Listed in docs/sim-coverage.md. Base-power multipliers are applied before the calc's own chain, so rounding can differ
+         * by 1 HP from a game that chains them (documented in docs/sim-assumptions.md).
+         */
+        function adjust(battle, attacker, defender, rec, A, Dn, mv, type) {
+            const aK = rawKey(attacker), dK = rawKey(defender), aI = battle.itemKey(attacker), dI = battle.itemKey(defender);
+            const weather = battle.effectiveWeather ? battle.effectiveWeather() : battle.field.weather;
+            const ally = battle.allyOf ? battle.allyOf(attacker) : null;
+            const mult = (obj, keys, f) => keys.forEach((k) => { obj.stats[k] = Math.floor(obj.stats[k] * f); });
+            if ((aK === 'plus' || aK === 'minus') && ally && ['plus', 'minus'].includes(rawKey(ally))) mult(A, ['spa'], 1.5);
+            if (aK === 'solarpower' && weather === 'sun') mult(A, ['spa'], 1.5);
+            if (aI === 'lightball' && /^Pikachu/.test(attacker.baseRec.Name)) mult(A, ['atk', 'spa'], 2);
+            if (aK === 'stakeout' && defender.enteredTurn === battle.turn) mult(A, ['atk', 'spa'], 2);
+            if (dI === 'assaultvest') mult(Dn, ['spd'], 1.5);
+            if (dK === 'grasspelt' && battle.field.terrain === 'grassy') mult(Dn, ['def'], 1.5);
+            if (attacker.volatiles.slowStart && !abilityOf(attacker)) mult(A, ['atk'], 0.5);
+            if (aK === 'scrappy' && (type === 'Normal' || type === 'Fighting')) { if (Dn.type1 === 'Ghost') Dn.type1 = 'None'; if (Dn.type2 === 'Ghost') Dn.type2 = 'None'; }
+            let bp = 1;
+            if (aK === 'firemane' && type === 'Fire') bp *= 1.5;
+            if (norm(rec.name) === 'venoshock' && (defender.status === 'psn' || defender.status === 'tox')) bp *= 2; // moves.json has no battle metadata for Venoshock, so BattleCalc does not double it
+            if (aK === 'rivalry' && attacker.gender && defender.gender) bp *= attacker.gender === defender.gender ? 1.25 : 0.75;
+            if (aK === 'analytic' && !battle.queue.some((q) => q.type === 'move' && q.mon !== attacker)) bp *= 1.3;
+            if (aK === 'sandforce' && weather === 'sand' && ['Rock', 'Ground', 'Steel'].includes(type)) bp *= 1.3;
+            if (type === 'Fairy' && battle.allActive().some((m) => rawKey(m) === 'fairyaura')) bp *= 4 / 3;
+            if (aI === 'normalgem' && type === 'Normal' && rec.damage_class !== 'Status') bp *= 1.3;
+            if (aI === 'metronome' && attacker.metronome && attacker.metronome.move === rec.name) bp *= 1 + 0.2 * Math.min(5, attacker.metronome.count);
+            const inv = defender.volatiles.invulnerable, k2 = norm(rec.name);
+            if ((inv === 'underground' && ['earthquake', 'bulldoze', 'magnitude'].includes(k2)) || (inv === 'underwater' && ['surf', 'whirlpool'].includes(k2))) bp *= 2;
+            if (bp !== 1 && mv.basePower) mv.basePower = Math.floor(mv.basePower * bp);
+            let post = 1;
+            if (dK === 'auraguard' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
+            if (dK === 'purifyingsalt' && type === 'Ghost') post *= 0.5;
+            // BattleCalc halves a burned attacker's damage even for Facade, which ignores the burn penalty (Guts is already handled by the calc)
+            // Freeze-Dry is super effective on Water, but BattleCalc has no rule for it (moves.json has no battle metadata): x0.5 -> x2 means x4
+            if (norm(rec.name) === 'freezedry' && (Dn.type1 === 'Water' || Dn.type2 === 'Water')) post *= 4;
+            if (norm(rec.name) === 'facade' && attacker.status === 'brn' && aK !== 'guts') post *= 2;
+            return post;
         }
 
         /**
@@ -115,17 +169,24 @@
             if (opts.typeOverride) mv.type = opts.typeOverride;
             const A = calcState(attacker, battle), Dn = calcState(defender, battle);
             const field = calcField(battle, { attacker, defender });
+            const mtype = opts.typeOverride || opts.moveType || moveType(battle, attacker, rec);
+            const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype);
+            const run = () => {
+                const r = BC.calculateDamage(A, Dn, mv, field);
+                if (post !== 1 && r && r.rolls) r.rolls = r.rolls.map((x) => Math.max(1, Math.ceil(x * post - 0.5)));
+                return r;
+            };
             if (opts.soloTarget && BC.MoveIndex.isSpread(rec.name)) {
                 // BattleCalc applies the x0.75 spread reduction whenever a spread move is used in Doubles.
                 // The real rule only applies it when the move actually has several targets, so suppress it here.
                 const orig = BC.MoveIndex.isSpread;
                 BC.MoveIndex.isSpread = () => false;
-                try { return BC.calculateDamage(A, Dn, mv, field); } finally { BC.MoveIndex.isSpread = orig; }
+                try { return run(); } finally { BC.MoveIndex.isSpread = orig; }
             }
-            return BC.calculateDamage(A, Dn, mv, field);
+            return run();
         }
 
-        return { BC, calcState, calcField, effectiveSpeed, damage, hasAbility, STATUS_TO_CALC };
+        return { BC, calcState, calcField, effectiveSpeed, damage, moveType, hasAbility, STATUS_TO_CALC };
     }
     return { create, STATUS_TO_CALC, WEATHER_TO_CALC };
 });
