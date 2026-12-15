@@ -6978,5 +6978,37 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "795",
+        "pokemon": "Charizard",
+        "build": "Charizard @ Charizardite X\nAbility: Blaze\nLevel: 50\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Dragon Dance\n- Flare Blitz\n- Dragon Claw\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "796",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite Z\nAbility: Rough Skin\nLevel: 50\nEVs: 18 HP / 32 SpA / 16 Spe\nModest Nature\n- Dragon Pulse\n- Earth Power\n- Flamethrower\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "797",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Grassy Seed\nAbility: Unburden\nLevel: 50\nEVs: 16 HP / 20 Atk / 30 Spe\nAdamant Nature\n- Dire Claw\n- Close Combat\n- Fake Out\n- Throat Chop",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "798",
+        "pokemon": "Milotic",
+        "build": "Milotic @ Leftovers\nAbility: Competitive\nLevel: 50\nEVs: 32 HP / 32 Def / 2 SpA\nBold Nature\n- Scald\n- Icy Wind\n- Protect\n- Ice Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
