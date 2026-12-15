@@ -6938,5 +6938,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "790",
+        "pokemon": "Greninja",
+        "build": "Greninja @ Greninjite\nAbility: Battle Bond\nLevel: 50\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Water Shuriken\n- Dark Pulse\n- Ice Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "791",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Life Orb\nAbility: Flash Fire\nLevel: 50\nEVs: 29 HP / 11 Def / 20 SpA / 3 SpD / 3 Spe\nModest Nature\n- Heat Wave\n- Flash Cannon\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "792",
+        "pokemon": "Scovillain",
+        "build": "Scovillain @ Scovillainite\nAbility: Moody\nLevel: 50\nEVs: 31 HP / 32 Def / 3 SpA\nBold Nature\n- Leech Seed\n- Rage Powder\n- Protect\n- Fire Spin",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "793",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Focus Sash\nAbility: Snow Warning\nLevel: 50\nTera Type: Ice\nEVs: 32 HP / 2 Def / 32 Spe\nTimid Nature\n- Aurora Veil\n- Freeze-Dry\n- Encore\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "794",
+        "pokemon": "Dragonite",
+        "build": "Dragonite @ Silk Scarf\nAbility: Multiscale\nLevel: 50\nTera Type: Dragon\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Haze\n- Extreme Speed\n- Dragon Claw\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
