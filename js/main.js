@@ -83,7 +83,7 @@
 (function () {
     'use strict';
 
-    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/settings/'];
+    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/simulator/', '/settings/'];
     var path = window.location.pathname.toLowerCase();
     var prefix = window.PCG_ROOT || (SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; }) ? '../' : '');
 
@@ -156,6 +156,7 @@
             '      <a href="' + prefix + 'calc/" data-page="calc">Calc</a>' +
             '      <a href="' + prefix + 'compare/" data-page="compare">Compare</a>' +
             '      <a href="' + prefix + 'counter/" data-page="counter">Counters</a>' +
+            '      <a href="' + prefix + 'simulator/" data-page="simulator">Simulator</a>' +
             '      <a href="' + prefix + 'settings/" data-page="settings">Settings</a>' +
             '    </nav>' +
             '    <div class="header-actions">' +
@@ -189,6 +190,7 @@
             '          <li><a href="' + prefix + 'calc/">Damage calculator</a></li>' +
             '          <li><a href="' + prefix + 'compare/">Compare builds</a></li>' +
             '          <li><a href="' + prefix + 'counter/">Counter tool</a></li>' +
+            '          <li><a href="' + prefix + 'simulator/">Battle simulator</a></li>' +
             '        </ul>' +
             '      </div>' +
             '      <div>' +

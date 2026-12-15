@@ -4,7 +4,7 @@
 const DexShared = (() => {
     const ASSET_PREFIX = (() => {
         if (window.PCG_ROOT) return window.PCG_ROOT;
-        const sub = ['/pokedex/', '/movedex/', '/abilitydex/', '/itemdex/', '/calc/', '/builds/', '/teambuilder/', '/compare/', '/counter/'];
+        const sub = ['/pokedex/', '/movedex/', '/abilitydex/', '/itemdex/', '/calc/', '/builds/', '/teambuilder/', '/compare/', '/counter/', '/simulator/'];
         return sub.some(d => window.location.pathname.toLowerCase().includes(d)) ? '../' : '';
     })();
 

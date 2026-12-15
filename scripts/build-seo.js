@@ -120,6 +120,7 @@ const STATIC_PAGES = [
     { file: 'teambuilder/index.html', url: 'teambuilder/', kind: 'app', label: 'Team Builder' },
     { file: 'compare/index.html', url: 'compare/', kind: 'app', label: 'Compare Builds' },
     { file: 'counter/index.html', url: 'counter/', kind: 'app', label: 'Counter Tool' },
+    { file: 'simulator/index.html', url: 'simulator/', kind: 'app', label: 'Battle Simulator' },
     { file: 'pokedex/index.html', url: 'pokedex/', kind: 'collection', label: 'Pokédex' },
     { file: 'movedex/index.html', url: 'movedex/', kind: 'collection', label: 'Move Dex' },
     { file: 'abilitydex/index.html', url: 'abilitydex/', kind: 'collection', label: 'Ability Dex' },

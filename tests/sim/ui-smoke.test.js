@@ -1,0 +1,78 @@
+'use strict';
+/**
+ * Renders every Simulator screen with a minimal fake DOM and plays whole battles by CLICKING the rendered buttons.
+ * This catches runtime errors and unreachable controls; it is NOT a visual test (no browser is available in the test environment).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadSim } = require('./helpers.js');
+const S = loadSim(); const App = require('../../js/sim/ui/app.js');
+
+class El {
+    constructor(tag) { this.tag = tag; this.children = []; this.attrs = {}; this.listeners = {}; this.className = ''; this._text = ''; this.value = ''; this.checked = false; this.disabled = false; }
+    setAttribute(k, v) { this.attrs[k] = v; if (k === 'disabled') this.disabled = true; }
+    getAttribute(k) { return this.attrs[k]; }
+    appendChild(c) { this.children.push(c); return c; }
+    addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+    set textContent(v) { this.children = []; this._text = String(v); }
+    get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+    focus() { this.focused = true; }
+    querySelector(sel) { const m = /^\[([a-z-]+)\]$/.exec(sel); return m ? walk(this).find((e) => e.attrs && e.attrs[m[1]] !== undefined) || null : null; }
+    click() { if (this.disabled) return; (this.listeners.click || []).forEach((f) => f({ target: this })); if (this.tag === 'input' && this.attrs.type === 'checkbox') { this.checked = !this.checked; (this.listeners.change || []).forEach((f) => f({ target: this })); } }
+}
+class Txt { constructor(t) { this.t = t; } get textContent() { return this.t; } }
+const walk = (e) => [e].concat(...(e.children || []).map((c) => (c.children ? walk(c) : [c])));
+const doc = { createElement: (t) => new El(t), createTextNode: (t) => new Txt(t) };
+const find = (root, pred) => walk(root).filter((e) => e instanceof El && pred(e));
+const buttons = (root, cls) => find(root, (e) => e.tag === 'button' && (e.className || '').split(' ').includes(cls) && !e.disabled);
+const byText = (root, text) => find(root, (e) => e.tag === 'button' && e.textContent.includes(text) && !e.disabled)[0];
+
+function mkApp(mode) {
+    const root = new El('div'); const announce = new El('div'); const downloads = [];
+    const app = new App({ doc, root, announce, env: S.env, data: S.data, library: [{ id: 1, name: 'Test team', paste: 'Garchomp @ Leftovers\nAbility: Rough Skin\n- Protect' }], download: (n, t) => downloads.push([n, t]), win: {} });
+    app.mode = mode; app.seed = 'smoke-' + mode; app.sel.forEach((s) => { s.mode = 'random'; }); app.roll(0); app.roll(1);
+    return { app, root, announce, downloads };
+}
+function playUi(app, root, guard) {
+    let n = 0;
+    while (app.screen !== 'result' && n++ < (guard || 800)) {
+        if (app.screen === 'preview') {
+            if (app.session.mode === 'hotseat' && byText(root, 'show my team')) byText(root, 'show my team').click();
+            for (let k = 0; k < 4; k++) buttons(root, 'sim-pick').filter((b) => b.attrs['aria-pressed'] === 'false')[0].click();
+            find(root, (e) => e.tag === 'button' && e.textContent.startsWith('Confirm'))[0].click();
+        } else if (app.screen === 'battle') {
+            const pass = find(root, (e) => e.tag === 'button' && e.textContent.startsWith('I am '))[0]; if (pass) { pass.click(); continue; }
+            const slots = find(root, (e) => e.tag === 'fieldset' && (e.className || '') === 'sim-slot');
+            for (let i = 0; i < slots.length; i++) {
+                const cur = find(root, (e) => e.tag === 'fieldset' && (e.className || '') === 'sim-slot')[i];
+                const mv = buttons(cur, 'move-btn')[0] || buttons(cur, 'bench-btn')[0]; assert.ok(mv, 'every slot must offer an enabled action');
+                mv.click(); const t = buttons(root, 'target-btn')[0]; if (t) t.click();
+            }
+            const c = buttons(root, 'confirm-btn')[0]; assert.ok(c, 'confirm button must become enabled'); c.click();
+        } else assert.fail('unexpected screen ' + app.screen);
+    }
+    assert.equal(app.screen, 'result', 'battle should end');
+}
+
+test('setup screen renders both pickers, every source mode, and start validates', () => {
+    const { app, root } = mkApp('random'); app.render();
+    assert.ok(root.textContent.includes('Battle setup')); assert.ok(root.textContent.includes('Your team'));
+    ['library', 'saved', 'paste', 'best', 'random'].forEach((m) => { app.sel[0].mode = m; app.render(); assert.ok(root.textContent.length > 100, m); });
+    app.sel[0].mode = 'paste'; app.sel[0].paste = 'nonsense'; app.start(); assert.equal(app.screen, 'setup'); assert.ok(app.errors.length > 0); app.render(); assert.ok(root.textContent.includes('Fix these first'));
+    app.sel[0].mode = 'library'; app.sel[0].ids = [String(S.data.builds.find((b) => S.Team.buildStatus(S.data, b).legal).id)]; app.render();
+    assert.ok(find(root, (e) => e.tag === 'input' && e.attrs.type === 'checkbox' && e.disabled).length > 0, 'illegal builds are shown disabled');
+});
+
+test('full battle vs the random bot, clicking only rendered buttons, ends on the result screen', () => {
+    const { app, root, announce, downloads } = mkApp('random'); app.render(); app.start(); assert.equal(app.screen, 'preview');
+    playUi(app, root); assert.ok(/won!|tie/.test(root.textContent)); assert.ok(announce.textContent.length > 0, 'live region received log text');
+    byText(root, 'Export replay').click(); byText(root, 'Export log').click(); assert.equal(downloads.length, 2); assert.ok(JSON.parse(downloads[0][1]).choices.length > 0);
+    byText(root, 'Watch replay').click(); assert.equal(app.screen, 'replay');
+    while (!app.replayer.atEnd) byText(root, 'Next turn').click(); assert.ok(root.textContent.includes('(end)'));
+    byText(root, 'Previous turn').click(); byText(root, 'To start').click(); assert.equal(app.replayer.turn, 0);
+});
+
+test('hot-seat battle (one person controls both sides) plays through, with damage preview on and a Mega/Tera-capable team', () => {
+    const { app, root } = mkApp('hotseat'); app.tera = true; app.showPreview = true; app.start();
+    playUi(app, root); assert.equal(app.screen, 'result');
+});

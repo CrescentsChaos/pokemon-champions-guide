@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../js/theme-boot.js"></script>
+    <title>Battle Simulator | Pokemon Champions Guide</title>
+    <meta name="description" content="Play out Pokemon Champions Doubles battles: pick teams from the builds library, your saved teams or a PokePaste, preview damage, and replay any battle from its seed.">
+    <link rel="icon" type="image/png" href="../assets/champions-logo.png">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/simulator.css">
+</head>
+
+<body class="sim-page">
+    <main id="main-content" class="sim-wrap">
+        <h1 class="sim-title">Battle Simulator <span class="sim-badge">Doubles</span></h1>
+        <p class="sim-lead">Pick two teams, choose your four, and battle. Every random event uses a seed, so any battle can be replayed exactly.</p>
+        <noscript><p>The simulator needs JavaScript.</p></noscript>
+        <div id="sim-root" aria-live="off"><p id="sim-loading">Loading Pokemon data&hellip;</p></div>
+        <div id="sim-announce" class="sr-only" role="status" aria-live="polite"></div>
+    </main>
+    <script src="../js/main.js"></script>
+    <script src="../js/mega-sprites.js"></script>
+    <script src="../js/dex-shared.js"></script>
+    <script src="../js/utils.js"></script>
+    <script src="../js/battle/type-chart.js"></script>
+    <script src="../js/battle/move-index.js"></script>
+    <script src="../js/battle/ability-effects.js"></script>
+    <script src="../js/battle/stat-modifiers.js"></script>
+    <script src="../js/battle/move-power.js"></script>
+    <script src="../js/battle/field-effects.js"></script>
+    <script src="../js/battle/damage-core.js"></script>
+    <script src="../js/battle/ko-chance.js"></script>
+    <script src="../js/battle/pokemon-state.js"></script>
+    <script src="../js/damage-calc.js"></script>
+    <script src="../js/sim/prng.js"></script>
+    <script src="../js/sim/data.js"></script>
+    <script src="../js/sim/paste.js"></script>
+    <script src="../js/sim/team.js"></script>
+    <script src="../js/sim/calc-bridge.js"></script>
+    <script src="../js/sim/effects.js"></script>
+    <script src="../js/sim/abilities.js"></script>
+    <script src="../js/sim/items.js"></script>
+    <script src="../js/sim/moves.js"></script>
+    <script src="../js/sim/engine.js"></script>
+    <script src="../js/sim/ai/random-bot.js"></script>
+    <script src="../js/sim/ui/viewmodel.js"></script>
+    <script src="../js/sim/ui/app.js"></script>
+    <script src="../js/sim/ui/boot.js"></script>
+</body>
+
+</html>
