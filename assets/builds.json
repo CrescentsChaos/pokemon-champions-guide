@@ -2619,7 +2619,7 @@
     {
         "id": "330",
         "pokemon": "Garchomp",
-        "build": "Garchomp @ Soft Sand  \nAbility: Rough Skin  \nLevel: 50  \nTera Type: Dragon  \nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature  \n- Earthquake  \n- Stomping Tantrum  \n- Stone Edge  \n- Protect",
+        "build": "Garchomp @ Choice Scarf  \nAbility: Rough Skin  \nLevel: 50  \nTera Type: Dragon  \nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature  \n- Earthquake  \n- Stomping Tantrum  \n- Dragon Claw  \n- Rock Slide",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
