@@ -1,16 +1,20 @@
 {
     "Doubles": {
-        "Yamazaki (2026 World Champion)": ["798","799","161","259","800","568"],
+        "Yamazaki's team (2026 World Champion)": ["798","799","161","259","800","568"],
         "Big Six": ["250","251","415","532","356","570"],
         "Rain Team": ["563","520","524","562","614","564"],
-        "Emilio/Raghav Malaviya":["487","743","561","778","585","742"],
+        "Emilio/Raghav Malaviya's team":["487","743","561","778","585","742"],
         "Ian Holdeman":["264","779","529","636","780","745"],
         "Wolfey's Heatran Team":["781","743","348","415","782","783"],
-        "Ian Tal (Nexus #1)":["578","521","784","785","568","259"],
-        "babylay (Synergy Saga S3)":["250","521","575","718","415","259"],
-        "Pachirulo100 (Raichu Rivalry)":["561","786","787","788","743","789"],
-        "Jewelrii (VGC Indigo League #9)":["790","791","775","792","793","794"],
-        "HunterVGC2326 (Chadweezy VGC Champions)":["504","796","721","795","255","797"]
+        "Ian Tal's team (Nexus #1)":["578","521","784","785","568","259"],
+        "babylay's team (Synergy Saga S3)":["250","521","575","718","415","259"],
+        "Pachirulo100's team (Raichu Rivalry)":["561","786","787","788","743","789"],
+        "Jewelrii's team (VGC Indigo League #9)":["790","791","775","792","793","794"],
+        "HunterVGC2326's team (Chadweezy VGC Champions)":["504","796","721","795","255","797"],
+        "gabriel_aragao's team (Battle Frontier Champs Tour) #1":["801","650","802","803","804","582"],
+        "FDS's team (Alpensee Tour #78)":["582","805","259","586","464","250"],
+        "Facundo Herrera's team (Torneo Express)":["806","807","808","809","810","526"],
+        "rainbuckets's team (Hatterene Series #4)":["811","812","813","814","815","563"]
     },
     "Singles": {}
 }

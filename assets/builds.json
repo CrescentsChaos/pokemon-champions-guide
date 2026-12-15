@@ -4869,7 +4869,7 @@
     {
         "id": "586",
         "pokemon": "Swampert",
-        "build": "Swampert @ Swampertite  \nAbility: Torrent  \nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature  \n- Wave Crash  \n- Earthquake  \n- High Horsepower  \n- Protect",
+        "build": "Swampert @ Swampertite  \nAbility: Torrent  \nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature  \n- Wave Crash  \n- Ice Punch  \n- High Horsepower  \n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -7023,6 +7023,126 @@
         "id": "800",
         "pokemon": "Kingambit",
         "build": "Kingambit @ Chople Berry\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Iron Head\n- Kowtow Cleave\n- Low Kick\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "801",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Swords Dance\n- Iron Head\n- Leech Life\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "802",
+        "pokemon": "Kleavor",
+        "build": "Kleavor @ Focus Sash\nAbility: Sharpness\nLevel: 50\nTera Type: Ghost\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Stone Axe\n- X-Scissor\n- Protect\n- Close Combat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "803",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite\nAbility: Cursed Body\nLevel: 50\nEVs: 30 HP / 1 Def / 1 SpA / 28 SpD / 6 Spe\nModest Nature\n- Shadow Ball\n- Sludge Bomb\n- Focus Blast\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "804",
+        "pokemon": "Dragapult",
+        "build": "Dragapult @ Life Orb\nAbility: Infiltrator\nLevel: 50\nTera Type: Dragon\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Draco Meteor\n- Shadow Ball\n- Will-O-Wisp\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "805",
+        "pokemon": "Sylveon",
+        "build": "Sylveon @ Fairy Feather\nAbility: Pixilate\nLevel: 50\nTera Type: Fairy\nEVs: 27 HP / 27 Def / 12 SpA\nQuiet Nature\n- Hyper Voice\n- Calm Mind\n- Weather Ball\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "806",
+        "pokemon": "Gliscor",
+        "build": "Gliscor @ Toxic Orb\nAbility: Poison Heal\nLevel: 50\nEVs: 31 HP / 6 Def / 29 SpD\nAdamant Nature\n- Protect\n- Substitute\n- Swords Dance\n- Earthquake",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "807",
+        "pokemon": "Scolipede",
+        "build": "Scolipede @ Scolipite\nAbility: Speed Boost\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Leech Life\n- Poison Jab\n- Toxic\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "808",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Sitrus Berry\nAbility: Flame Body\nLevel: 50\nTera Type: Water\nEVs: 32 HP / 18 Def / 1 SpA / 1 SpD / 14 Spe\nBold Nature\n- Quiver Dance\n- Heat Wave\n- Giga Drain\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "809",
+        "pokemon": "Eelektross",
+        "build": "Eelektross @ Eelektrossite\nAbility: Levitate\nLevel: 50\nTera Type: Electric\nEVs: 32 HP / 2 Def / 32 SpA\nModest Nature\n- Thunderbolt\n- Giga Drain\n- Flamethrower\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "810",
+        "pokemon": "Vivillon",
+        "build": "Vivillon @ Focus Sash\nAbility: Friend Guard\nLevel: 50\nTera Type: Ghost\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Tailwind\n- Rage Powder\n- Pollen Puff\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "811",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite\nAbility: Cursed Body\nLevel: 50\nTera Type: Ghost\nEVs: 32 HP / 2 SpA / 32 Spe\nTimid Nature\n- Shadow Ball\n- Perish Song\n- Protect\n- Disable",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "812",
+        "pokemon": "Politoed",
+        "build": "Politoed @ Sitrus Berry\nAbility: Drizzle\nLevel: 50\nEVs: 32 HP / 23 Def / 11 SpD\nCalm Nature\n- Weather Ball\n- Helping Hand\n- Protect\n- Perish Song",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "813",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Eject Button\nAbility: Grassy Surge\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 13 Atk / 3 Def / 18 SpD\nSassy Nature\n- Grassy Glide\n- Fake Out\n- U-turn\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "814",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Leftovers\nAbility: Intimidate\nLevel: 50\nEVs: 32 HP / 20 Def / 14 SpD\nRelaxed Nature\n- Protect\n- Flare Blitz\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "815",
+        "pokemon": "Dragapult",
+        "build": "Dragapult @ Life Orb\nAbility: Clear Body\nLevel: 50\nTera Type: Dragon\nEVs: 2 Atk / 32 SpA / 32 Spe\nTimid Nature\n- Protect\n- Draco Meteor\n- Shadow Ball\n- Will-O-Wisp",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
