@@ -7258,5 +7258,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "830",
+        "pokemon": "Delphox",
+        "build": "Delphox @ Delphoxite\nAbility: Blaze\nLevel: 50\nEVs: 11 Def / 24 SpA / 31 Spe\nTimid Nature\n- Heat Wave\n- Psyshock\n- Nasty Plot\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "831",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Rocky Helmet\nAbility: Psychic Surge\nLevel: 50\nEVs: 32 HP / 32 Def / 1 SpA / 1 Spe\nBold Nature\n- Psychic\n- Follow Me\n- Helping Hand\n- Sing",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "832",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Coba Berry\nAbility: Hospitality\nLevel: 50\nEVs: 32 HP / 13 Def / 21 SpD\nBold Nature\n- Protect\n- Life Dew\n- Rage Powder\n- Matcha Gotcha",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "833",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Choice Scarf\nAbility: Rough Skin\nLevel: 50\nTera Type: Steel\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Earthquake\n- Stomping Tantrum\n- Dragon Claw\n- Rock Slide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "834",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nLevel: 50\nTera Type: Fairy\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Moonblast\n- Dazzling Gleam\n- Calm Mind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
