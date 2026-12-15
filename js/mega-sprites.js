@@ -297,10 +297,20 @@
      * @param {string} species  Name as the site stores it ("Charizard-Mega-X", "Tauros-Paldea-Aqua", ...)
      * @param {{shiny?:boolean, item?:string, prefix?:string}} [options]
      *   item: a held Mega Stone / Primal Orb / form item switches the sprite to that form (Charizard + Charizardite X)
+     *   back: true -> Showdown BACK sprites (sprites/ani-back/) for the exact form first, then the normal front chain below
      * @returns {string[]} URLs to try in order
      */
     function spriteChain(species, options) {
         const o = options || {};
+        if (o.back) {
+            spriteChain.lastExact = [];
+            const front = spriteChain(species, Object.assign({}, o, { back: false }));
+            const exact = spriteChain.lastExact || [];
+            const backs = exact.map((u) => u.replace('/sprites/ani/', '/sprites/ani-back/').replace('/sprites/ani-shiny/', '/sprites/ani-back-shiny/'));
+            const out = [];
+            backs.concat(front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
+            return out;
+        }
         const shiny = !!o.shiny;
         const prefix = o.prefix != null ? o.prefix : getAssetPrefix();
         let slug = spriteSlug(species);
@@ -326,14 +336,16 @@
         const out = [];
         const add = (url) => { if (url && out.indexOf(url) < 0) out.push(url); };
 
+        const exactSd = [];
         if (form) {
             add(getLocalMegaSpriteUrl(base, form, prefix));
-            idVariants(base).forEach((v) => add(sd(`${v}-${SD_MEGA_SUFFIX[form] || 'mega'}`)));
+            idVariants(base).forEach((v) => { const u = sd(`${v}-${SD_MEGA_SUFFIX[form] || 'mega'}`); exactSd.push(u); add(u); });
             add(smogon(`${base}-${form}`));
         } else {
-            idVariants(slug).forEach((v) => add(sd(v)));
+            idVariants(slug).forEach((v) => { const u = sd(v); exactSd.push(u); add(u); });
             add(smogon(slug));
         }
+        spriteChain.lastExact = exactSd; // read by the back-sprite branch above (same call stack, synchronous)
 
         // Nothing for this exact form: show the base species rather than a broken image
         idVariants(base).forEach((v) => add(sd(v)));

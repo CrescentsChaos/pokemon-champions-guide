@@ -1,3 +1,6 @@
+## Simulator UI redesign
+- Team sheet and battle screens restyled (see docs/sim-ui.md), back sprites for your side, log pinned on screen.
+
 # Sprites everywhere, simulator header overlap, sprite-only tier list
 
 Unzip over the project root (overwrites existing files).

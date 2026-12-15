@@ -11,13 +11,17 @@
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
     const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    // nature -> [boosted stat, lowered stat]
+    const NATURE = { adamant: ['atk', 'spa'], bold: ['def', 'atk'], brave: ['atk', 'spe'], calm: ['spd', 'atk'], careful: ['spd', 'spa'], gentle: ['spd', 'def'], hasty: ['spe', 'def'], impish: ['def', 'spa'], jolly: ['spe', 'spa'], lax: ['def', 'spd'], lonely: ['atk', 'def'], mild: ['spa', 'def'], modest: ['spa', 'atk'], naive: ['spe', 'spd'], naughty: ['atk', 'spd'], quiet: ['spa', 'spe'], rash: ['spa', 'spd'], relaxed: ['def', 'spe'], sassy: ['spd', 'spe'], timid: ['spe', 'atk'] };
+    const weatherKind = (t) => { t = String(t || '').toLowerCase(); return /rain|drizzle/.test(t) ? 'rain' : /sun|drought/.test(t) ? 'sun' : /sand/.test(t) ? 'sand' : /snow|hail/.test(t) ? 'snow' : 'other'; };
 
     class App {
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
-            this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 6; this.previewPick = []; this.lastLogLen = 0;
+            this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
+            this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
@@ -43,16 +47,16 @@
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
         spriteUrl(name, back, item) {
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '' }); } catch (e) { /* fall through */ } }
+            if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
             if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
-            return 'https://play.pokemonshowdown.com/sprites/gen5' + (back ? '-back' : '') + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.png';
+            return 'https://play.pokemonshowdown.com/sprites/' + (back ? 'ani-back' : 'ani') + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
         }
         /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
         spriteImg(name, attrs, item, back) {
             const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item), alt: '', class: 'sim-sprite' }, attrs || {}));
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '' }));
+            if (MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '', back: !!back }));
             return img;
         }
 
@@ -62,6 +66,7 @@
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
                 : this.screen === 'result' ? this.viewResult() : this.viewReplay();
             this.root.appendChild(view);
+            const lg = this.root.querySelector ? this.root.querySelector('[data-log]') : null; if (lg) lg.scrollTop = lg.scrollHeight;
             const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null; if (af && af.focus) af.focus();
         }
         go(screen) { this.screen = screen; this.render(); }
@@ -135,6 +140,7 @@
             const teams = [0, 1].map((i) => this.teamFor(i));
             teams.forEach((t, i) => { if (!t.validation.ok) t.validation.errors.slice(0, 8).forEach((e) => this.errors.push((i === 0 ? 'Your team: ' : 'Opponent team: ') + e)); });
             if (this.errors.length) { this.say('Teams are not ready: ' + this.errors.length + ' problems.'); this.render(); return; }
+            this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
             const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.ai }); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
@@ -152,18 +158,43 @@
         }
         submit(side, choice) { const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
 
-        // -------------------------------------------------------------- team preview
+        // -------------------------------------------------------------- team preview (team sheet)
+        typeChip(t) { return this.h('span', { class: 'ty type-' + slug(t), title: t, text: String(t).slice(0, 3) }); }
+        sheetDetails(m) {
+            const h = this.h.bind(this); const e = NATURE[String(m.nature || '').toLowerCase()];
+            return h('div', { class: 'sd' }, [
+                h('div', { class: 'sd-item', text: m.item || 'No item' }),
+                h('div', { class: 'sd-abil', text: m.ability || '' }),
+                h('div', { class: 'sd-nat' }, [h('span', { text: m.nature || 'Hardy' }), e ? h('b', { class: 'up', text: ' +' + STAT[e[0]] }) : null, e ? h('b', { class: 'down', text: ' \u2212' + STAT[e[1]] }) : null]),
+                h('ul', { class: 'sd-moves' }, m.moves.map((mv) => h('li', { class: 'sd-move mvt-' + slug(mv.rec && mv.rec.type), text: mv.name })))]);
+        }
+        sheetMon(m, back, hidden) {
+            const h = this.h.bind(this);
+            return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back),
+                h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : m.name }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
+        }
         viewPreview() {
-            const h = this.h.bind(this); const s = this.session; const side = s.humanSides()[0]; const bt = s.battle; const req = bt.getRequest(side);
+            const h = this.h.bind(this); const s = this.session; const side = s.humanSides()[0]; const bt = s.battle; const req = bt.getRequest(side); const foe = 1 - side;
             if (this.pass !== side && s.mode === 'hotseat' && side === 1 && !this.passed1) { return h('section', { class: 'sim-card' }, [h('h2', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name + ' - show my team', () => { this.passed1 = true; this.render(); }, { 'data-autofocus': '1' })]); }
-            const pick = this.previewPick;
-            const cards = req.team.map((m) => {
+            const pick = this.previewPick; const open = this.sheet === 'open';
+            const tab = (label, val) => this.h('button', { type: 'button', class: 'sheet-tab' + (this.sheet === val ? ' on' : ''), 'aria-pressed': this.sheet === val ? 'true' : 'false', on: { click: () => { this.sheet = val; this.render(); } } }, label);
+            const own = bt.sides[side].team.map((m) => {
                 const k = pick.indexOf(m.teamIdx); const on = k >= 0;
-                return h('button', { type: 'button', class: 'sim-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
-                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null,
-                    this.spriteImg(m.species, { loading: 'lazy' }, m.item), h('strong', { text: m.name }), h('span', { class: 'sim-muted', text: (m.item || 'no item') + ' / ' + m.ability }), h('span', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t })))]);
+                return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (on ? ', picked' : ''),
+                    on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
+                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, true, false)]);
             });
-            return h('section', { class: 'sim-card' }, [h('h2', { text: 'Team preview: ' + bt.sides[side].name }), h('p', { text: 'Choose ' + req.bring + ' Pokemon. The first ' + req.leads + ' you pick are your leads.' }), h('div', { class: 'sim-picks' }, cards),
+            const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
+                open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));
+            const hideBox = h('input', { type: 'checkbox', checked: this.hideFoe, 'aria-label': 'Hide opponent team' }); hideBox.addEventListener('change', () => { this.hideFoe = hideBox.checked; this.render(); });
+            return h('section', { class: 'sheet' }, [
+                h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Team sheet mode' }, [tab('Open team sheet', 'open'), tab('Closed team sheet', 'closed')]),
+                h('h2', { class: 'sr-only', text: 'Team preview: ' + bt.sides[side].name }),
+                h('div', { class: 'sheet-cols' }, [
+                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag you', text: bt.sides[side].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[side] })]), h('div', { class: 'sheet-grid' }, own)]),
+                    h('div', { class: 'sheet-vs', 'aria-hidden': 'true', text: 'VS' }),
+                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag foe', text: bt.sides[foe].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[foe] }), h('label', { class: 'sim-check sheet-hide' }, [hideBox, ' Hide'])]), h('div', { class: 'sheet-grid' }, foes)])]),
+                h('p', { class: 'sheet-help', text: 'Choose ' + req.bring + ' Pokemon. The first ' + req.leads + ' you pick are your leads.' }),
                 h('div', { class: 'sim-actions' }, [this.btn('Confirm ' + pick.length + ' / ' + req.bring, () => { const order = this.previewPick.slice(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: pick.length !== req.bring, 'data-autofocus': '1' }), this.btn('Back to setup', () => this.go('setup'))])]);
         }
 
@@ -182,66 +213,104 @@
                     h('div', { class: 'sim-muted', text: 'Ability: ' + (m.ability || '???') + '  Item: ' + (m.item || '???') }),
                     m.volatiles.length ? h('div', { class: 'sim-muted', text: m.volatiles.join(', ') }) : null])]);
         }
+
+        /** One Pokemon on the field: name plate (HP bar, tags) above its sprite. Own side shows the back sprite, the foe the front sprite. */
+        fieldUnit(m, isOwn) {
+            const h = this.h.bind(this); if (!m) return h('div', { class: 'bt-unit empty' });
+            const hpClass = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
+            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp : Math.round(m.hpPct) + '%';
+            const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bt-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
+                .concat(m.volatiles.map((v) => h('span', { class: 'bt-tag', text: v })));
+            const sub = (m.item || m.ability) ? h('div', { class: 'bt-sub', text: [m.item, m.ability && !isOwn ? m.ability : null].filter(Boolean).join(' \u00b7 ') || m.ability }) : null;
+            return h('div', { class: 'bt-unit ' + (isOwn ? 'own' : 'foe') + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
+                h('div', { class: 'bt-plate' }, [
+                    h('div', { class: 'bt-plate-head' }, [h('strong', { class: 'bt-name', text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))]),
+                    h('div', { class: 'bt-hp', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, [h('div', { class: 'bt-hp-fill ' + hpClass, style: 'width:' + m.hpPct + '%' }), h('span', { class: 'bt-hp-text', text: hpText })]),
+                    sub]),
+                tags.length ? h('div', { class: 'bt-tags' }, tags) : null,
+                h('div', { class: 'bt-stage' }, [this.spriteImg(m.spriteName, { alt: m.name, class: 'bt-sprite' }, null, isOwn), h('span', { class: 'bt-shadow' })])]);
+        }
+        /** The battle field for a view model: foes on top, own Pokemon (back sprites) at the bottom, weather overlay, team status. */
+        arena(v, own) {
+            const h = this.h.bind(this); const foe = 1 - own;
+            const w = v.badges.field.find((b) => b.kind === 'weather');
+            const ownAll = v.sides[own].active.concat(v.sides[own].bench).filter(Boolean);
+            const foeBench = v.sides[foe].bench.filter(Boolean);
+            return h('div', { class: 'bt-field' + (w ? ' w-' + weatherKind(w.text) : '') }, [
+                w ? h('div', { class: 'bt-weather', title: w.text, text: w.text }) : null,
+                h('div', { class: 'bt-foebench', 'aria-label': 'Opponent reserves' }, foeBench.map((m) => h('div', { class: 'bt-mini' + (m.fainted ? ' ko' : ' q'), title: m.fainted ? m.name + ' (fainted)' : 'Not revealed' }, m.fainted ? this.spriteImg(m.spriteName, { class: 'bt-mini-img', alt: m.name }, null, false) : '?'))),
+                h('div', { class: 'bt-row foe' }, v.sides[foe].active.map((m) => this.fieldUnit(m, false))),
+                h('div', { class: 'bt-row own' }, v.sides[own].active.map((m) => this.fieldUnit(m, true))),
+                h('div', { class: 'bt-team', 'aria-label': 'Your team' }, ownAll.map((m) => h('div', { class: 'bt-mini' + (m.fainted ? ' ko' : ''), title: m.name }, [this.spriteImg(m.spriteName, { class: 'bt-mini-img', alt: m.name }, null, false), h('span', { text: Math.round(m.hpPct) + '%' })])))]);
+        }
+        notes(v) {
+            const h = this.h.bind(this); const items = v.badges.field.map((b) => ({ side: '', text: b.text, kind: b.kind }));
+            v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
+            return items.length ? h('div', { class: 'bt-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'sim-chip field-' + x.kind, text: x.side + x.text }))) : null;
+        }
         viewBattle() {
             const h = this.h.bind(this); const s = this.session; const bt = s.battle; const viewer = this.viewer(); const v = VM.battleView(bt, viewer);
-            const sideBlock = (i, own) => h('div', { class: 'sim-side ' + (own ? 'own' : 'foe') }, [h('h3', { text: v.sides[i].name + (v.sides[i].megaUsed ? ' (Mega used)' : '') }), h('div', { class: 'sim-actives' }, v.sides[i].active.map((m) => this.monCard(m, own))),
-                v.badges.sides[i].length ? h('div', { class: 'sim-badges' }, v.badges.sides[i].map((b) => h('span', { class: 'sim-chip', text: b }))) : null,
-                h('div', { class: 'sim-muted', text: 'Bench: ' + (v.sides[i].bench.map((m) => m.name + (m.fainted ? ' (fainted)' : '')).join(', ') || 'none') })]);
-            const top = h('div', { class: 'sim-top' }, [h('strong', { text: 'Turn ' + v.turn }), ' ', h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }), ' ', v.badges.field.map((b) => h('span', { class: 'sim-chip field-' + b.kind, text: b.text })),
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
+            const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('strong', { class: 'bt-turn', text: 'Turn ' + v.turn }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
                 h('span', { class: 'sim-spacer' }), (() => { const c = h('input', { type: 'checkbox', checked: this.showPreview, 'aria-label': 'Damage preview' }); c.addEventListener('change', () => { this.showPreview = c.checked; this.render(); }); return h('label', { class: 'sim-check' }, [c, ' Damage preview']); })(),
-                this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Concede', () => this.go('setup'))]);
-            const arena = h('div', { class: 'sim-arena' }, [sideBlock(1, false), sideBlock(0, true)]);
-            const hum = s.humanSides(); let panel;
-            if (!hum.length) panel = h('p', { text: 'Waiting…' });
+                this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
+            let panel;
+            if (!hum.length) panel = h('p', { text: 'Waiting\u2026' });
             else if (s.mode === 'hotseat' && this.pass !== hum[0] && hum[0] === 1 && bt.pending.type !== 'preview') panel = h('div', {}, [h('h3', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name, () => { this.pass = 1; this.render(); }, { 'data-autofocus': '1' })]);
             else panel = this.viewChoice(hum[0]);
             if (this.pass !== null && hum[0] === 0) this.pass = null;
-            return h('div', { class: 'sim-screen' }, [top, arena, h('section', { class: 'sim-card sim-panel', 'aria-label': 'Your choices' }, panel), this.viewLog(bt)]);
+            return h('div', { class: 'sim-screen sim-bt' }, [top, h('div', { class: 'bt-grid' }, [
+                h('div', { class: 'bt-main' }, [this.arena(v, own), h('section', { class: 'sim-panel bt-panel', 'aria-label': 'Your choices' }, panel)]),
+                h('aside', { class: 'bt-side', 'aria-label': 'Battle log and field' }, [this.notes(v), this.viewLog(bt)])])]);
         }
 
         viewChoice(side) {
             const h = this.h.bind(this); const bt = this.session.battle; const req = bt.getRequest(side);
-            if (!req) return h('p', { text: 'Waiting…' });
+            if (!req) return h('p', { text: 'Waiting\u2026' });
             const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null });
             const flash = this.flash ? h('p', { class: 'sim-error', role: 'alert', text: this.flash }) : null;
+            const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
             if (req.type === 'switch') {
                 const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'sim-row-btns' }, req.bench.map((b) => {
                     const used = d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
-                    return this.btn(b.name + ' (' + b.hp + '/' + b.maxHp + ')', () => { d.slots[k] = { teamIdx: b.teamIdx }; this.render(); }, { class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false' });
+                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { text: b.name + ' (' + b.hp + '/' + b.maxHp + ')' })]);
                 }))]));
                 const ready = req.slots.every((_, k) => d.slots[k] || k >= req.count);
                 return h('div', {}, [h('h3', { text: bt.sides[side].name + ': choose replacements' }), flash, rows, this.btn('Confirm', () => this.submit(side, req.slots.map((_, k) => (d.slots[k] ? d.slots[k].teamIdx : null))), { class: 'sim-btn primary confirm-btn', disabled: !ready, 'data-autofocus': '1' })]);
             }
             const previews = this.showPreview ? req.active.map((a, slot) => (a ? VM.movePreviews(bt, bt.sides[side].active[slot]) : null)) : [];
+            const n = req.active.filter(Boolean).length;
             const slotsUi = req.active.map((a, slot) => {
                 if (!a) return null; const dec = d.slots[slot];
-                const head = h('legend', { text: a.name + ' (' + a.hp + '/' + a.maxHp + ' HP)' + (a.trapped ? ' - trapped' : '') });
+                const head = h('legend', { class: 'ch-q' }, [h('span', { text: 'What does ' }), h('strong', { text: a.name }), h('span', { text: ' do?' }), a.trapped ? h('span', { class: 'sim-tag', text: 'trapped' }) : null]);
                 if (a.forced) return h('fieldset', { class: 'sim-slot' }, [head, this.btn('Continue with ' + (a.forced.move || 'locked move'), () => { d.slots[slot] = { kind: 'forced' }; this.render(); }, { class: 'sim-btn move-btn' + (dec ? ' sel' : '') })]);
                 const moves = a.moves.map((m) => {
                     const sel = dec && dec.kind === 'move' && dec.moveIndex === m.index;
                     const pv = previews[slot] ? previews[slot][m.index] : null;
                     const pvText = pv && pv.targets.length ? pv.targets.map((t) => (t.preview ? (t.preview.immune ? 'no effect' : t.preview.fixed ? 'fixed damage' : t.preview.minPct + '-' + t.preview.maxPct + '%' + (t.preview.koChance > 0 ? ' (KO ' + Math.round(t.preview.koChance * 100) + '%)' : '')) : '')).filter(Boolean).join(' | ') : '';
-                    return this.h('button', { type: 'button', class: 'sim-btn move-btn' + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || '', on: { click: () => this.pickMove(d, slot, a, m) } }, [
-                        h('span', { class: 'sim-type type-' + slug(m.type), text: m.type }), ' ', h('strong', { text: m.name }), h('span', { class: 'sim-muted', text: ' ' + m.category + (m.power ? ' ' + m.power + ' BP' : '') + (m.accuracy ? ' ' + m.accuracy + '%' : ' --') + '  PP ' + m.pp + '/' + m.maxPp }),
+                    return this.h('button', { type: 'button', class: 'sim-btn move-btn mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || '', on: { click: () => this.pickMove(d, slot, a, m) } }, [
+                        h('strong', { class: 'mv-name', text: m.name }), h('span', { class: 'mv-meta' }, [h('span', { text: m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power : '') }), h('span', { class: 'mv-pp', text: m.pp + '/' + m.maxPp + ' PP' })]),
                         m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null, pvText ? h('span', { class: 'sim-pv', text: pvText }) : null]);
                 });
                 if (a.struggle) moves.push(this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; this.render(); }, { class: 'sim-btn move-btn' }));
-                const targets = d.pendingTarget && d.pendingTarget.slot === slot ? h('div', { class: 'sim-row-btns', role: 'group', 'aria-label': 'Choose a target' }, d.pendingTarget.move.targets.map((t) => {
+                const targets = d.pendingTarget && d.pendingTarget.slot === slot ? h('div', { class: 'sim-row-btns ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'sim-muted', text: 'Target:' })].concat(d.pendingTarget.move.targets.map((t) => {
                     const m = bt.sides[t.side].active[t.slot]; const lbl = (t.side === side ? 'Ally ' : 'Foe ') + (m ? m.name : 'slot ' + (t.slot + 1));
                     return this.btn(lbl, () => { d.slots[slot] = { kind: 'move', moveIndex: d.pendingTarget.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; this.render(); }, { class: 'sim-btn target-btn', 'data-autofocus': '1' });
-                })) : null;
-                const toggles = h('div', { class: 'sim-row-btns' }, [
-                    a.canMega ? this.mkToggle('Mega Evolve (' + a.megaForme + ')', d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
-                    a.canTera ? this.mkToggle('Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null]);
-                const sw = h('div', { class: 'sim-row-btns', role: 'group', 'aria-label': 'Switch ' + a.name }, req.bench.map((b) => {
+                }))) : null;
+                const mkBig = (label, sub, on, set) => this.h('button', { type: 'button', class: 'sim-btn big-toggle' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => set(!on) } }, [h('b', { text: label }), h('span', { text: sub })]);
+                const toggles = (a.canMega || a.canTera) ? h('div', { class: 'ch-toggles' }, [
+                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
+                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null]) : null;
+                const sw = req.bench.map((b) => {
                     const chosen = dec && dec.kind === 'switch' && dec.teamIdx === b.teamIdx; const used = d.slots.some((x, j) => j !== slot && x && x.kind === 'switch' && x.teamIdx === b.teamIdx);
-                    return this.btn('Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')', () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; this.render(); }, { class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch' });
-                }));
-                const status = h('p', { class: 'sim-muted', text: dec ? 'Selected: ' + this.describe(a, dec, bt, side) : 'Choose a move or a switch.' });
-                return h('fieldset', { class: 'sim-slot' }, [head, h('div', { class: 'sim-moves' }, moves), targets, toggles, h('details', {}, [h('summary', { text: 'Switch out' }), sw]), status]);
+                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',
+                        on: { click: () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: 'Switch \u00b7 ' + b.hp + '/' + b.maxHp })])]);
+                });
+                const status = h('p', { class: 'sim-muted ch-status', text: dec ? 'Selected: ' + this.describe(a, dec, bt, side) : 'Choose a move or a switch.' });
+                return h('fieldset', { class: 'sim-slot' }, [head, h('div', { class: 'ch-grid' }, [h('div', { class: 'sim-moves' }, moves), h('div', { class: 'ch-side' }, [sw, toggles])]), targets, status]);
             });
             const ready = req.active.every((a, slot) => !a || d.slots[slot]);
-            return h('div', {}, [h('h3', { text: bt.sides[side].name + ': choose actions' }), flash, slotsUi, h('div', { class: 'sim-actions' }, [
+            return h('div', {}, [flash, h('div', { class: 'ch-slots n' + n }, slotsUi), h('div', { class: 'sim-actions' }, [
                 this.btn('Confirm turn', () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn', disabled: !ready }),
                 this.btn('Clear choices', () => { this.draft = null; this.render(); })])]);
         }
@@ -256,10 +325,11 @@
             const mv = dec.moveIndex === -1 ? 'Struggle' : a.moves[dec.moveIndex].name; const t = dec.target ? bt.sides[dec.target.side].active[dec.target.slot] : null;
             return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '');
         }
+        /** Battle log: the newest turn is always at the bottom of a scroll box that stays on screen (sticky sidebar). */
         viewLog(bt) {
             const h = this.h.bind(this); const turns = VM.logByTurn(bt, false); const shown = this.logLimit ? turns.slice(-this.logLimit) : turns;
-            return h('section', { class: 'sim-card sim-log', 'aria-label': 'Battle log' }, [h('h3', { text: 'Battle log' }), turns.length > shown.length ? this.btn('Show all turns', () => { this.logLimit = 0; this.render(); }) : null,
-                h('div', { class: 'sim-log-body', role: 'log' }, shown.map((g) => h('div', { class: 'sim-turn' }, [h('h4', { text: g.turn ? 'Turn ' + g.turn : 'Start' }), h('ul', {}, g.lines.map((l) => h('li', { class: 'log-' + l.kind, text: l.text })))])))]);
+            return h('section', { class: 'sim-log bt-log', 'aria-label': 'Battle log' }, [h('div', { class: 'bt-log-head' }, [h('h3', { text: 'Battle log' }), turns.length > shown.length ? this.btn('Show all turns', () => { this.logLimit = 0; this.render(); }, { class: 'sim-btn small' }) : (this.logLimit === 0 && turns.length > 3 ? this.btn('Latest turns only', () => { this.logLimit = 3; this.render(); }, { class: 'sim-btn small' }) : null)]),
+                h('div', { class: 'sim-log-body', role: 'log', 'data-log': '1', tabindex: '0' }, shown.map((g, i) => h('div', { class: 'sim-turn' + (i === shown.length - 1 ? ' latest' : '') }, [h('h4', { text: g.turn ? 'Turn ' + g.turn : 'Start' }), h('ul', {}, g.lines.map((l) => h('li', { class: 'log-' + l.kind, text: l.text })))])))]);
         }
 
         // -------------------------------------------------------------- result / replay
@@ -274,10 +344,10 @@
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
         viewReplay() {
             const h = this.h.bind(this); const r = this.replayer; const bt = r.battle; const v = VM.battleView(bt, null);
-            const side = (i) => h('div', { class: 'sim-side' }, [h('h3', { text: v.sides[i].name }), h('div', { class: 'sim-actives' }, v.sides[i].active.map((m) => this.monCard(m, i === 0)))]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('p', { class: 'sim-muted', text: 'Seed ' + r.replay.seed }),
-                h('div', { class: 'sim-arena' }, [side(1), side(0)]), h('div', { class: 'sim-actions' }, [this.btn('To start', () => { r.toTurn(0); this.render(); }), this.btn('Previous turn', () => { r.toTurn(Math.max(0, bt.turn - 1)); this.render(); }, { disabled: bt.turn <= 0 }),
-                    this.btn('Next turn', () => { r.stepTurn(); this.render(); }, { disabled: r.atEnd, class: 'sim-btn primary', 'data-autofocus': '1' }), this.btn('To end', () => { r.finish(); this.render(); }, { disabled: r.atEnd }), this.btn('Back to setup', () => this.go('setup'))])]), this.viewLog(r.battle)]);
+            return h('div', { class: 'sim-screen sim-bt' }, [h('div', { class: 'bt-bar' }, [h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed })]),
+                h('div', { class: 'bt-grid' }, [h('div', { class: 'bt-main' }, [this.arena(v, 0), h('div', { class: 'sim-actions' }, [this.btn('To start', () => { r.toTurn(0); this.render(); }), this.btn('Previous turn', () => { r.toTurn(Math.max(0, bt.turn - 1)); this.render(); }, { disabled: bt.turn <= 0 }),
+                    this.btn('Next turn', () => { r.stepTurn(); this.render(); }, { disabled: r.atEnd, class: 'sim-btn primary', 'data-autofocus': '1' }), this.btn('To end', () => { r.finish(); this.render(); }, { disabled: r.atEnd }), this.btn('Back to setup', () => this.go('setup'))])]),
+                    h('aside', { class: 'bt-side', 'aria-label': 'Battle log' }, [this.notes(v), this.viewLog(r.battle)])])]);
         }
     }
     function require_validate(app, slots) { return require_team().validateTeam(app.data, slots); }

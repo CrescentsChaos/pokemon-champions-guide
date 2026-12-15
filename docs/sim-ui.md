@@ -15,3 +15,10 @@
 
 ## NOT verified
 No browser was available in the build environment, so the **visual layout, colors, sprite loading, 360px-width appearance, keyboard focus order in a real browser and the screenshots** are untested. Please open the standalone file and tell me what looks wrong. The heuristic AI is stage 3.
+
+## Showdown-style UI (team sheet + battle)
+- **Team sheet** (team preview): Open/Closed team sheet tabs, YOU vs opponent, 2x3 cards with item, ability, nature (+/-) and colour-coded moves; click your cards to pick 4 (first 2 lead). Closed sheet hides the opponent's sets; "Hide" also hides their sprites.
+- **Battle:** foes on top (front sprites), your Pokemon at the bottom (back sprites from `sprites/ani-back/`, falling back to the normal front sprite), name plates with HP bar, stat-stage tags, weather overlay, reserves and team HP in the corners.
+- **Choices:** per Pokemon "What does X do?" with type-coloured move buttons, switch buttons with sprites, big MEGA / TERA toggles.
+- **Log:** always on screen. Desktop: sticky right column. Narrow screens: pinned to the bottom. It shows the latest 3 turns (newest at the bottom, auto-scrolled); "Show all turns" expands it.
+- `MegaSprites.spriteChain(name, { back: true })` returns the back-sprite URLs first, then the unchanged front chain.
