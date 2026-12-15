@@ -2008,7 +2008,7 @@
     {
         "id": "254",
         "pokemon": "Maushold",
-        "build": "Maushold @ Chople Berry  \nAbility: Friend Guard  \nLevel: 50  \nTera Type: Normal  \nEVs: 32 HP / 2 SpD / 32 Spe\nTimid Nature    \n- Super Fang  \n- Taunt  \n- Follow Me  \n- Protect",
+        "build": "Maushold @ Chople Berry  \nAbility: Friend Guard  \nLevel: 50  \nTera Type: Normal  \nEVs: 32 HP / 2 SpD / 32 Spe\nJolly Nature    \n- Super Fang  \n- Taunt  \n- Follow Me  \n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -5035,7 +5035,7 @@
     {
         "id": "603",
         "pokemon": "Gholdengo",
-        "build": "Gholdengo @ Focus Sash  \nAbility: Good as Gold  \nEVs: 2 HP / 32 SpA / 32 Spe  \n- Protect  \n- Nasty Plot  \n- Shadow Ball  \n- Make It Rain",
+        "build": "Gholdengo @ Focus Sash  \nAbility: Good as Gold  \nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature  \n- Protect  \n- Nasty Plot  \n- Shadow Ball  \n- Make It Rain",
         "synergy": [
             "602"
         ],
@@ -7159,6 +7159,46 @@
         "id": "817",
         "pokemon": "Torkoal",
         "build": "Torkoal @ Charcoal\nAbility: Drought\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Eruption\n- Weather Ball\n- Helping Hand\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "818",
+        "pokemon": "Gholdengo",
+        "build": "Gholdengo @ Grassy Seed\nAbility: Good as Gold\nLevel: 50\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Nasty Plot\n- Shadow Ball\n- Make It Rain",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "819",
+        "pokemon": "Lucario",
+        "build": "Lucario @ Lucarionite Z\nAbility: Steadfast\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Aura Sphere\n- Nasty Plot\n- Detect\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "820",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Life Orb\nAbility: Grassy Surge\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 5 Atk / 3 Def / 18 SpD / 8 Spe\nAdamant Nature\n- Grassy Glide\n- Fake Out\n- U-turn\n- Wood Hammer",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "821",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Choice Scarf\nAbility: Snow Warning\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Blizzard\n- Freeze-Dry\n- Encore\n- Icy Wind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "822",
+        "pokemon": "Dragonite",
+        "build": "Dragonite @ Dragoninite\nAbility: Multiscale\nLevel: 50\nEVs: 17 HP / 25 SpA / 24 Spe\nModest Nature\n- Protect\n- Dragon Pulse\n- Thunderbolt\n- Heat Wave",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
