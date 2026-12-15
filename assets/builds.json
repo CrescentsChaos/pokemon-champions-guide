@@ -6906,5 +6906,37 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "786",
+        "pokemon": "Pelipper",
+        "build": "Pelipper @ Life Orb\nAbility: Drizzle\nLevel: 50\nTera Type: Stellar\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Hurricane\n- Weather Ball\n- Tailwind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "787",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Leech Life\n- Iron Head\n- Protect\n- Drill Run",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "788",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Leftovers\nAbility: Stamina\nLevel: 50\nTera Type: Steel\nEVs: 32 HP / 1 SpA / 29 SpD / 4 Spe\nBold Nature\n- Snarl\n- Electro Shot\n- Dragon Pulse\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "789",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Shuca Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Flare Blitz\n- Darkest Lariat\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
