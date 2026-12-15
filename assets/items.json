@@ -1817,5 +1817,10 @@
         "name": "Glimmoranite",
         "description": "Enables the Mega Evolution of Mega Glimmora.",
         "inChampions": true
+    },
+    {
+        "name": "Alakazite",
+        "description": "Enables the Mega Evolution of Mega Alakazam.",
+        "inChampions": true
     }
 ]

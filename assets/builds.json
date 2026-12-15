@@ -7202,5 +7202,61 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "823",
+        "pokemon": "Alakazam",
+        "build": "Alakazam @ Alakazite\nAbility: Magic Guard\nLevel: 50\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Expanding Force\n- Dazzling Gleam\n- Speed Swap\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "824",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Psychic Seed\nAbility: Psychic Surge\nLevel: 50\nEVs: 32 HP / 32 Def / 1 SpA / 1 Spe\nBold Nature\n- Skill Swap\n- Follow Me\n- Helping Hand\n- Trick Room",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "825",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Miracle Seed\nAbility: Grassy Surge\nLevel: 50\nEVs: 8 HP / 32 Atk / 26 Spe\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- Knock Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "826",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Flare Blitz\n- Protect\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "827",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nLevel: 50\nTera Type: Fairy\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Calm Mind\n- Moonblast\n- Draining Kiss\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "828",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Miracle Seed\nAbility: Grassy Surge\nLevel: 50\nEVs: 32 HP / 5 Atk / 3 Def / 18 SpD / 8 Spe\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- U-turn",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "829",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Grassy Seed\nAbility: Flame Body\nLevel: 50\nTera Type: Water\nEVs: 20 HP / 11 Def / 2 SpA / 1 SpD / 32 Spe\nTimid Nature\n- Struggle Bug\n- Overheat\n- Rage Powder\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
