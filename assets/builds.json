@@ -7298,5 +7298,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "835",
+        "pokemon": "Slowbro",
+        "build": "Slowbro @ Slowbronite\nAbility: Regenerator\nLevel: 50\nEVs: 32 HP / 32 SpA / 2 SpD\nModest Nature\n- Trick Room\n- Expanding Force\n- Scald\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "836",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Psychic Seed\nAbility: Psychic Surge\nLevel: 50\nTera Type: Fairy\nEVs: 32 HP / 32 Def / 2 SpD\nBold Nature\n- Follow Me\n- Trick Room\n- Helping Hand\n- Terrain Pulse",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "837",
+        "pokemon": "Hydreigon",
+        "build": "Hydreigon @ Choice Scarf\nAbility: Levitate\nLevel: 50\nTera Type: Dark\nEVs: 9 HP / 25 SpA / 32 Spe\nModest Nature\n- Earth Power\n- Dark Pulse\n- Draco Meteor\n- Snarl",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "838",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Sitrus Berry\nAbility: Liquid Voice\nLevel: 50\nTera Type: Water\nEVs: 32 HP / 7 Def / 25 SpA / 2 SpD\nModest Nature\n- Hyper Voice\n- Moonblast\n- Protect\n- Calm Mind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "839",
+        "pokemon": "Aegislash",
+        "build": "Aegislash @ Kasib Berry\nAbility: Stance Change\nLevel: 50\nTera Type: Steel\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Poltergeist\n- Iron Head\n- Wide Guard\n- King's Shield",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
