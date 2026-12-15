@@ -1269,7 +1269,7 @@
     {
         "id": "161",
         "pokemon": "Sneasler",
-        "build": "Sneasler @ Focus Sash\nLevel: 50\nAbility: Unburden\nEVs: 2 HP / 32 Atk / 32 Spe\nTera Type: Stellar\nJolly Nature\n- Dire Claw\n- Close Combat\n- Fake Out\n- Rock Slide",
+        "build": "Sneasler @ Focus Sash\nLevel: 50\nAbility: Unburden\nEVs: 2 HP / 32 Atk / 32 Spe\nTera Type: Stellar\nJolly Nature\n- Dire Claw\n- Close Combat\n- Fake Out\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -6999,6 +6999,30 @@
         "id": "797",
         "pokemon": "Milotic",
         "build": "Milotic @ Leftovers\nAbility: Competitive\nLevel: 50\nEVs: 32 HP / 32 Def / 2 SpA\nBold Nature\n- Scald\n- Icy Wind\n- Protect\n- Ice Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "798",
+        "pokemon": "Dragonite",
+        "build": "Dragonite @ Dragoninite\nAbility: Multiscale\nLevel: 50\nEVs: 11 HP / 32 SpA / 23 Spe\nModest Nature\n- Protect\n- Dragon Pulse\n- Extreme Speed\n- Heat Wave",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "799",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nLevel: 50\nEVs: 10 HP / 19 Def / 5 SpA / 32 Spe\nTimid Nature\n- Moonblast\n- Dazzling Gleam\n- Light of Ruin\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "800",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Chople Berry\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Iron Head\n- Kowtow Cleave\n- Low Kick\n- Sucker Punch",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
