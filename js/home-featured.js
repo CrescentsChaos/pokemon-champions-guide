@@ -10,7 +10,7 @@
  * using the real spreads from builds.json and Champions stat rules.
  *
  * HOW TO EDIT
- *   - TIERS: how many ranks each tier covers. Ranks come straight from the live ladder order (championsbattledata.com /api/rankings).
+ *   - TIERS / TIER_LIMIT: how many ranks each tier covers, and how many Pokémon the list shows per format (30). Ranks come straight from the live ladder order (championsbattledata.com /api/rankings).
  *   - FEATURED_TOP_N: builds of Pokémon ranked this high (or tagged isMeta) are eligible for Build of the day.
  *   - CURATED_IDS: optional. Put build ids here to feature only those (e.g. ['12', '48']). Empty = automatic.
  *   - HERO_ROLLS: how many live matchups the hero card cycles through.
@@ -23,9 +23,9 @@
         { label: 'S', name: 'Top threats', upTo: 5 },
         { label: 'A', name: 'Strong picks', upTo: 12 },
         { label: 'B', name: 'Solid', upTo: 22 },
-        { label: 'C', name: 'Situational', upTo: 35 },
-        { label: 'D', name: 'Fringe', upTo: Infinity }
+        { label: 'C', name: 'Situational', upTo: 30 }
     ];
+    var TIER_LIMIT = 30;     // Pokémon shown per format in the tier list (keep equal to the last tier's upTo)
     var FEATURED_TOP_N = 10;
     var CURATED_IDS = [];
     var HERO_ROLLS = 4;
@@ -215,31 +215,60 @@
         return out;
     }
 
-    /* ---------- sprites ---------- */
-    function spriteUrl(species) {
-        if (typeof MegaSprites !== 'undefined') {
-            var suffix = MegaSprites.megaFormSuffixFromSpecies(species);
-            if (suffix) {
-                var local = MegaSprites.getLocalMegaSpriteUrl(species, suffix);
-                if (local) return local;
-            }
-        }
-        var clean = String(species || '').toLowerCase().replace(/ /g, '-').replace(/\./g, '').replace(/[^a-z0-9-]/g, '');
-        return 'https://play.pokemonshowdown.com/sprites/ani/' + clean + '.gif';
+    /* ---------- sprites (same resolver + fallback order as the Builds page: js/mega-sprites.js) ---------- */
+    var SUBSTITUTE = 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
+    function spriteOpts(item) { return { item: item && String(item).toLowerCase() !== 'none' ? item : '' }; }
+    function spriteUrl(species, item) {
+        if (typeof MegaSprites !== 'undefined' && MegaSprites.spriteUrl) return MegaSprites.spriteUrl(species, spriteOpts(item));
+        return 'https://play.pokemonshowdown.com/sprites/ani/' + String(species || '').toLowerCase().replace(/ /g, '-').replace(/\./g, '').replace(/[^a-z0-9-]/g, '') + '.gif';
+    }
+    function spriteError(img, species, item) {
+        if (typeof MegaSprites !== 'undefined' && MegaSprites.spriteError) { MegaSprites.spriteError(img, species, spriteOpts(item)); return; }
+        if (img.dataset.failed) { img.style.visibility = 'hidden'; return; }
+        img.dataset.failed = '1';
+        img.src = SUBSTITUTE;
+    }
+    /** <img> for a Pokémon with the full fallback chain attached. */
+    function spriteEl(species, item, cls, size) {
+        var img = document.createElement('img');
+        if (cls) img.className = cls;
+        img.alt = species || '';
+        img.decoding = 'async';
+        if (size) { img.width = size; img.height = size; }
+        img.addEventListener('error', function () { spriteError(img, species, item); });
+        img.src = spriteUrl(species, item);
+        return img;
     }
     function itemUrl(item) {
         if (!item || String(item).toLowerCase() === 'none') return '';
         return 'https://www.serebii.net/itemdex/sprites/sv/' + String(item).toLowerCase().replace(/[^a-z0-9-]/g, '') + '.png';
     }
-    function spriteError(img) {
-        if (img.dataset.failed) { img.style.visibility = 'hidden'; return; }
-        img.dataset.failed = '1';
-        img.src = 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
-    }
     function itemError(img, item) {
         if (img.dataset.failed || !item) { img.style.display = 'none'; return; }
         img.dataset.failed = '1';
         img.src = 'https://www.serebii.net/itemdex/sprites/' + String(item).toLowerCase().replace(/[^a-z0-9]/g, '') + '.png';
+    }
+    function itemEl(item, cls, size) {
+        var src = itemUrl(item);
+        if (!src) return null;
+        var img = document.createElement('img');
+        img.className = cls;
+        img.alt = item;
+        img.title = item;
+        img.decoding = 'async';
+        img.width = size; img.height = size;
+        img.addEventListener('error', function () { itemError(img, item); });
+        img.src = src;
+        return img;
+    }
+    /** Sprite with its held item badge, for a build (calc builds on the hero card and the matchup strip). */
+    function buildSpriteInto(host, species, item) {
+        if (!host) return;
+        host.textContent = '';
+        if (!species) return;
+        host.appendChild(spriteEl(species, item, 'mon__sprite', 64));
+        var it = itemEl(item && String(item).toLowerCase() !== 'none' ? item : '', 'mon__item', 24);
+        if (it) host.appendChild(it);
     }
 
     /* ---------- paste parsing (display only) ---------- */
@@ -347,6 +376,7 @@
                         threats.map(function (t) { return '<option value="' + esc(t.name) + '">#' + t.rank + ' ' + esc(t.name) + '</option>'; }).join('') +
                     '</select>' +
                 '</label>' +
+                '<span class="feat__foe" id="feat-foe" aria-hidden="true"></span>' +
                 '<p class="feat__calcline" id="feat-calcline" aria-live="polite"></p>' +
                 '<a class="home-btn home-btn--ghost feat__calcbtn" id="feat-calc" href="calc/">Calc this</a>' +
             '</div>'
@@ -370,7 +400,7 @@
         host.innerHTML =
             '<div class="feat__mon">' +
                 '<div class="feat__sprite">' +
-                    '<img src="' + esc(spriteUrl(species)) + '" alt="' + esc(species) + '" width="120" height="120" decoding="async">' +
+                    '<img src="' + esc(spriteUrl(species, item)) + '" alt="' + esc(species) + '" width="120" height="120" decoding="async">' +
                     (itemUrl(item) ? '<img class="feat__item" src="' + esc(itemUrl(item)) + '" alt="' + esc(item) + '" width="32" height="32" decoding="async">' : '') +
                 '</div>' +
                 '<div class="feat__id">' +
@@ -403,7 +433,7 @@
             '</div>';
 
         var imgs = host.querySelectorAll('img');
-        imgs[0].addEventListener('error', function () { spriteError(this); });
+        imgs[0].addEventListener('error', function () { spriteError(this, species, item); });
         if (imgs[1]) imgs[1].addEventListener('error', function () { itemError(this, item); });
 
         if (threats.length) {
@@ -412,6 +442,7 @@
                 var defBuild = findMetaBuildForSpecies(sel.value, fmt, allBuilds);
                 var m = calcMatchup(build, defBuild);
                 var line = $('feat-calcline'), link = $('feat-calc');
+                buildSpriteInto($('feat-foe'), m ? m.defBuild.pokemon : sel.value, m ? m.def.item : '');
                 if (!m) { line.textContent = 'Could not calculate this matchup.'; link.href = 'calc/'; return; }
                 link.href = calcLink(m);
                 line.innerHTML = m.best
@@ -472,7 +503,7 @@
     function renderTiers(top, format) {
         var host = $('tier-rows');
         if (!host) return;
-        var names = (top[format] || []).filter(Boolean);
+        var names = (top[format] || []).filter(Boolean).slice(0, TIER_LIMIT);
         var rows = tierRows(names);
         if (!rows.length) {
             host.innerHTML = '<p class="tier__empty">No ranking data for ' + esc(format) + ' yet.</p>';
@@ -480,10 +511,9 @@
         }
         host.innerHTML = rows.map(function (r) {
             var chips = r.items.map(function (it) {
-                return '<a class="tier__chip" href="builds/?search=' + encodeURIComponent(it.name) + '" title="#' + it.rank + ' · See ' + esc(it.name) + ' builds">' +
-                    '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="40" height="40" loading="lazy" decoding="async">' +
-                    '<span class="tier__name">' + esc(it.name) + '</span>' +
-                    '<span class="tier__rank">#' + it.rank + '</span>' +
+                var label = esc(it.name) + ', #' + it.rank + ' ' + format + '. See builds';
+                return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(it.name) + '" aria-label="' + label + '">' +
+                    '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="64" height="64" loading="lazy" decoding="async" data-species="' + esc(it.name) + '">' +
                 '</a>';
             }).join('');
             return '<div class="tier__row tier__row--' + r.tier.label.toLowerCase() + '">' +
@@ -492,7 +522,7 @@
             '</div>';
         }).join('');
         host.querySelectorAll('img').forEach(function (img) {
-            img.addEventListener('error', function () { spriteError(this); });
+            img.addEventListener('error', function () { spriteError(this, this.getAttribute('data-species')); });
         });
     }
 
@@ -514,7 +544,7 @@
             if (panel) panel.setAttribute('aria-labelledby', 'tier-tab-' + format.toLowerCase());
             renderTiers(top, format);
             var count = $('tier-count');
-            if (count) count.textContent = (top[format] || []).length + ' ranked Pokémon';
+            if (count) count.textContent = 'Top ' + Math.min(TIER_LIMIT, (top[format] || []).length) + ' ' + format.toLowerCase();
         }
 
         tabs.forEach(function (t, i) {
@@ -530,7 +560,7 @@
         if (note) {
             var prev = 0;
             note.textContent = (window.ChampionsAPI ? window.ChampionsAPI.statusLabel() + '. ' : '') + 'Tiers follow ladder rank order: ' + TIERS.map(function (t) {
-                var r = t.upTo === Infinity ? 'everything after #' + prev : (prev + 1 === t.upTo ? '#' + t.upTo : '#' + (prev + 1) + ' to #' + t.upTo);
+                var r = prev + 1 === t.upTo ? '#' + t.upTo : '#' + (prev + 1) + ' to #' + t.upTo;
                 prev = t.upTo;
                 return t.label + ' is ' + r;
             }).join(', ') + '.';
@@ -574,6 +604,7 @@
             return {
                 atk: m.atkBuild.pokemon, def: m.defBuild.pokemon, move: m.best.move, field: m.fmt,
                 min: m.best.min, max: m.best.max, verdict: koText(m.best.ko),
+                atkItem: m.atk.item, defItem: m.def.item,
                 atkSub: [m.atk.item !== 'None' ? m.atk.item : '', m.atk.nature].filter(Boolean).join(' · '),
                 defSub: [m.def.item !== 'None' ? m.def.item : '', m.def.nature].filter(Boolean).join(' · '),
                 link: calcLink(m)
@@ -592,6 +623,8 @@
         function show(s, animate) {
             $('roll-atk').textContent = s.atk;
             $('roll-def').textContent = s.def;
+            buildSpriteInto($('roll-atk-sprite'), s.atk, s.atkItem);
+            buildSpriteInto($('roll-def-sprite'), s.def, s.defItem);
             $('roll-atk-sub').textContent = s.atkSub || 'Attacker';
             $('roll-def-sub').textContent = s.defSub || 'Defender';
             $('roll-move').textContent = s.move;

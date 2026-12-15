@@ -1,3 +1,30 @@
+# Sprites everywhere, simulator header overlap, sprite-only tier list
+
+Unzip over the project root (overwrites existing files).
+
+## One sprite resolver (`js/mega-sprites.js`)
+- New `MegaSprites.spriteChain / spriteUrl / spriteError / bindSprite`. One ordered list of URLs per Pokémon, walked on `onerror`,
+  in the same order the Builds page uses: local mega GIF -> Showdown animated -> Smogon -> base species -> substitute.
+- Showdown file names are built correctly: `Charizard-Mega-X` -> `charizard-megax`, `Tauros-Paldea-Aqua` -> `tauros-paldeaaqua`,
+  `Mr. Mime-Galar` -> `mrmime-galar`, `Urshifu-Rapid-Strike` -> `urshifu-rapidstrike`. Every split point is tried, so unusual names still resolve.
+- `item` option: a Mega Stone / Primal Orb / form item (Rusted Sword, Ogerpon masks, ...) shows that form (Charizard + Charizardite X -> Mega Charizard X).
+- Accents, ♀/♂, `Zygarde-10%` and "Mega Charizard X" word order are normalised. `/simulator/` and `/settings/` added to the asset-prefix list.
+
+## Pokédex, Movedex, Abilitydex, Itemdex (`js/dex-shared.js`)
+- `getSpriteUrl` / `handleSpriteError` / `spriteImgHtml` now use the resolver (old chain kept as a fallback if `mega-sprites.js` is missing).
+
+## Home
+- Hero damage roll: attacker and defender sprites with their held-item badges (mega form when the item is a Mega Stone).
+- "Build of the day": the matchup strip shows the defender's sprite and item; the main sprite uses the same resolver.
+- Meta tier list: sprites only (no pill, name or number; name stays in the tooltip and `aria-label`), 30 Pokémon per format.
+  Tiers are now S #1-5, A #6-12, B #13-22, C #23-30 (`TIERS` / `TIER_LIMIT` in `js/home-featured.js`).
+
+## Simulator
+- `.sim-wrap` clears the fixed site header (`padding-top: calc(var(--header-h) + 1.5rem)`), so the title no longer sits under the logo and nav.
+- Sprites use the resolver with the full fallback chain (battle cards, team preview) and no longer use pixelated scaling.
+- Setup cards show a sprite strip of the selected team.
+- `scripts/build-sim-standalone.js` includes `js/mega-sprites.js`. Rerun `npm run build:sim-standalone` once `assets/` is present.
+
 # Live data: Champions Battle Data API replaces top_pokemons.json
 
 Unzip over the project root (overwrites existing files). No assets needed; `assets/top_pokemons.json` is no longer read.

@@ -56,14 +56,22 @@
         const path = (typeof location !== 'undefined' && location.pathname) ? location.pathname.toLowerCase() : '';
         const nested = [
             '/pokedex/', '/movedex/', '/abilitydex/', '/itemdex/',
-            '/calc/', '/builds/', '/teambuilder/', '/compare/', '/counter/'
+            '/calc/', '/builds/', '/teambuilder/', '/compare/', '/counter/', '/simulator/', '/settings/'
         ];
+        if (typeof window !== 'undefined' && window.PCG_ROOT != null) return window.PCG_ROOT;
         return nested.some(d => path.includes(d)) ? '../' : '';
     }
 
     function cleanSpeciesSlug(species) {
-        return (species || '')
+        let name = String(species || '')
+            .replace(/\u2640/g, 'f').replace(/\u2642/g, 'm')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .toLowerCase()
+            .trim();
+        // "Mega Charizard X" -> "Charizard-Mega-X"
+        const lead = name.match(/^mega[ -](.+?)(?:[ -]([xyz]))?$/);
+        if (lead) name = lead[1] + '-mega' + (lead[2] ? '-' + lead[2] : '');
+        return name
             .replace(/ /g, '-')
             .replace(/\./g, '')
             .replace(/'/g, '')
@@ -217,8 +225,163 @@
         return true;
     }
 
+
+    /* ------------------------------------------------------------------
+     * Full sprite resolver (used by Pokedex, Home, Simulator, Movedex, ...)
+     * One ordered list of URLs per species. The first one is the <img> src and every
+     * onerror moves to the next, the same order the Builds page falls back in:
+     *   local mega GIF -> Showdown animated (all id spellings) -> Smogon -> base species -> substitute
+     * ------------------------------------------------------------------ */
+    const SUBSTITUTE_URL = 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
+    const SD_MEGA_SUFFIX = { mega: 'mega', 'mega-x': 'megax', 'mega-y': 'megay', 'mega-z': 'megaz', primal: 'primal' };
+
+    // Showdown names whose in-game form is the default one
+    const SPRITE_ALIASES = {
+        'giratina-altered': 'giratina',
+        'mimikyu-disguised': 'mimikyu',
+        'meowstic-m': 'meowstic',
+        'darmanitan-standard': 'darmanitan',
+        'aegislash-shield': 'aegislash',
+        'basculin-red-striped': 'basculin'
+    };
+
+    // Items that change the species on the card (Mega Stones are handled by megaFormSuffixFromItem)
+    const ITEM_FORMS = {
+        rustedsword: ['zacian', 'zacian-crowned'],
+        rustedshield: ['zamazenta', 'zamazenta-crowned'],
+        wellspringmask: ['ogerpon', 'ogerpon-wellspring'],
+        hearthflamemask: ['ogerpon', 'ogerpon-hearthflame'],
+        cornerstonemask: ['ogerpon', 'ogerpon-cornerstone'],
+        adamantcrystal: ['dialga', 'dialga-origin'],
+        lustrousglobe: ['palkia', 'palkia-origin'],
+        griseouscore: ['giratina', 'giratina-origin']
+    };
+
+    function spriteSlug(species) {
+        const slug = cleanSpeciesSlug(species)
+            .replace(/%/g, '')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '');
+        return SPRITE_ALIASES[slug] || slug;
+    }
+
+    /**
+     * Showdown file names put a hyphen only between the species and its forme, and drop every other one:
+     * tauros-paldea-aqua -> tauros-paldeaaqua, mr-mime-galar -> mrmime-galar, tapu-koko -> tapukoko.
+     * We cannot tell where the species ends, so every split point is tried, most likely first.
+     */
+    const MULTI_WORD_FIRST = ['mr', 'mime', 'type', 'tapu', 'iron', 'great', 'scream', 'brute', 'flutter', 'slither', 'sandy', 'roaring', 'walking', 'raging', 'gouging', 'wo', 'chien', 'ting', 'chi', 'ho', 'porygon', 'jangmo', 'hakamo', 'kommo'];
+
+    function idVariants(slug) {
+        const parts = slug.split('-').filter(Boolean);
+        if (parts.length < 2) return [slug];
+        const out = [];
+        const add = (v) => { if (v && out.indexOf(v) < 0) out.push(v); };
+        // Species whose own name has several words (Mr. Mime-Galar -> mrmime-galar): split after the second word first
+        const order = [];
+        for (let k = 1; k < parts.length; k++) order.push(k);
+        if (MULTI_WORD_FIRST.indexOf(parts[0]) > -1 && order.length > 1) order.push(order.shift());
+        order.forEach((k) => add(parts.slice(0, k).join('') + '-' + parts.slice(k).join('')));
+        add(parts.join('-'));
+        add(parts.join(''));
+        return out;
+    }
+
+    function itemMatchesSpecies(item, slug) {
+        const stone = String(item || '').toLowerCase().replace(/[^a-z]/g, '').replace(/ite[xyz]?$/, '').replace(/orb$/, '');
+        const sp = slug.replace(/[^a-z]/g, '');
+        return stone.length >= 3 && sp.slice(0, 4) === stone.slice(0, 4);
+    }
+
+    /**
+     * @param {string} species  Name as the site stores it ("Charizard-Mega-X", "Tauros-Paldea-Aqua", ...)
+     * @param {{shiny?:boolean, item?:string, prefix?:string}} [options]
+     *   item: a held Mega Stone / Primal Orb / form item switches the sprite to that form (Charizard + Charizardite X)
+     * @returns {string[]} URLs to try in order
+     */
+    function spriteChain(species, options) {
+        const o = options || {};
+        const shiny = !!o.shiny;
+        const prefix = o.prefix != null ? o.prefix : getAssetPrefix();
+        let slug = spriteSlug(species);
+        if (!slug) return [SUBSTITUTE_URL];
+
+        let form = megaFormSuffixFromSpecies(slug);
+        let base = form ? stripMegaSuffix(slug) : slug;
+
+        if (!form && o.item) {
+            const it = String(o.item).toLowerCase().replace(/[^a-z0-9]/g, '');
+            const itemForm = megaFormSuffixFromItem(o.item);
+            if (itemForm && itemMatchesSpecies(o.item, slug)) {
+                form = itemForm;
+            } else if (ITEM_FORMS[it] && ITEM_FORMS[it][0] === slug) {
+                slug = base = ITEM_FORMS[it][1];
+            }
+        }
+
+        const folder = shiny ? 'ani-shiny' : 'ani';
+        const smogonFolder = shiny ? 'xy-shiny' : 'xy';
+        const sd = (id) => `https://play.pokemonshowdown.com/sprites/${folder}/${id}.gif`;
+        const smogon = (id) => `https://www.smogon.com/dex/media/sprites/${smogonFolder}/${id}.gif`;
+        const out = [];
+        const add = (url) => { if (url && out.indexOf(url) < 0) out.push(url); };
+
+        if (form) {
+            add(getLocalMegaSpriteUrl(base, form, prefix));
+            idVariants(base).forEach((v) => add(sd(`${v}-${SD_MEGA_SUFFIX[form] || 'mega'}`)));
+            add(smogon(`${base}-${form}`));
+        } else {
+            idVariants(slug).forEach((v) => add(sd(v)));
+            add(smogon(slug));
+        }
+
+        // Nothing for this exact form: show the base species rather than a broken image
+        idVariants(base).forEach((v) => add(sd(v)));
+        const parts = base.split('-');
+        if (parts.length > 1 && parts[0].length > 3) add(sd(parts[0]));
+        return out;
+    }
+
+    function spriteUrl(species, options) {
+        return spriteChain(species, options)[0];
+    }
+
+    /**
+     * <img onerror> handler: moves to the next URL in the chain, then to the substitute sprite.
+     * The chain is rebuilt from the same arguments, so inline attributes only need species (and shiny/item).
+     */
+    function spriteError(img, species, options) {
+        if (!img || !img.dataset) return;
+        const chain = spriteChain(species, options);
+        const next = (parseInt(img.dataset.spIdx, 10) || 0) + 1;
+        if (next < chain.length) {
+            img.dataset.spIdx = String(next);
+            img.src = chain[next];
+            return;
+        }
+        img.onerror = null;
+        img.dataset.spDead = '1';
+        img.src = SUBSTITUTE_URL;
+    }
+
+    /** Set src + error handling on an <img> in one call (for code that builds elements, not HTML strings). */
+    function bindSprite(img, species, options) {
+        if (!img) return img;
+        img.dataset.spIdx = '0';
+        delete img.dataset.spDead;
+        img.addEventListener('error', function () { spriteError(img, species, options); });
+        img.src = spriteUrl(species, options);
+        return img;
+    }
+
     const api = {
         LOCAL_MEGA_SPRITES,
+        SUBSTITUTE_URL,
+        spriteSlug,
+        spriteChain,
+        spriteUrl,
+        spriteError,
+        bindSprite,
         getAssetPrefix,
         megaFormSuffixFromItem,
         megaFormSuffixFromUrl,

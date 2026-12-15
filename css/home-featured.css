@@ -41,7 +41,7 @@
 .feat__shuffle { margin-left: auto; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.9rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font: inherit; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: color var(--dur-fast), background-color var(--dur-fast); }
 .feat__shuffle svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .feat__shuffle:hover { color: var(--text-strong); background: rgb(var(--ink-rgb) / 0.06); } }
-.feat__shuffle:focus-visible, .feat .home-btn:focus-visible, .tier__chip:focus-visible, .tier__tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.feat__shuffle:focus-visible, .feat .home-btn:focus-visible, .tier__mon:focus-visible, .tier__tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* skeleton while loading */
 .feat--loading { min-height: 330px; }
@@ -67,11 +67,11 @@
 .tier__label b { font-family: var(--font-display); font-size: 2.2rem; line-height: 1; font-weight: 800; }
 .tier__label span { font-size: 0.72rem; font-weight: 600; opacity: 0.92; letter-spacing: 0.02em; }
 .tier__row--b .tier__label, .tier__row--c .tier__label { color: #14110a; }
-.tier__chips { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; align-content: center; }
-.tier__chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.75rem 0.25rem 0.35rem; border-radius: var(--radius-pill); border: 1px solid var(--glass-border); background: rgb(var(--ink-rgb) / 0.04); color: var(--text-main); text-decoration: none; font-size: 0.92rem; font-weight: 550; transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), background-color var(--dur-fast); }
-.tier__chip img { width: 40px; height: 40px; object-fit: contain; }
-.tier__rank { color: var(--text-faint); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
-@media (hover: hover) { .tier__chip:hover { transform: translateY(-2px); border-color: var(--tc, var(--border-strong)); background: rgb(var(--ink-rgb) / 0.08); } }
+.tier__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.7rem 0.75rem; align-content: center; }
+/* Tier list shows sprites only: no pill, name or rank number (the name is in the tooltip and the aria-label) */
+.tier__mon { display: grid; place-items: center; width: 76px; height: 76px; border-radius: var(--radius-md); text-decoration: none; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast); }
+.tier__mon img { max-width: 64px; max-height: 64px; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.3)); pointer-events: none; }
+@media (hover: hover) { .tier__mon:hover { transform: translateY(-3px); background: rgb(var(--ink-rgb) / 0.07); } }
 .tier__empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--text-muted); border: 1px dashed var(--glass-border); border-radius: var(--radius-md); }
 .tier__note { margin: 1rem 0 0; color: var(--text-faint); font-size: 0.85rem; }
 
@@ -89,9 +89,9 @@
     .tier__row { grid-template-columns: 64px minmax(0, 1fr); }
     .tier__label span { display: none; }
     .tier__label b { font-size: 1.8rem; }
-    .tier__chips { padding: 0.6rem; gap: 0.4rem; }
-    .tier__chip { font-size: 0.85rem; }
-    .tier__chip img { width: 32px; height: 32px; }
+    .tier__chips { padding: 0.5rem; gap: 0.2rem; }
+    .tier__mon { width: 56px; height: 56px; }
+    .tier__mon img { max-width: 48px; max-height: 48px; }
 }
 html[data-motion="off"] .feat--loading::after { animation: none; }
 
@@ -119,3 +119,15 @@ html[data-motion="off"] .feat--loading::after { animation: none; }
 .home-split--single { display: block; }
 .home-split--single .home-feature-list { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 2.5rem; }
 .home-split--single .home-feature-list li { border-bottom: 1px solid var(--glass-border); }
+
+/* ═══ Sprites on calc builds: hero damage roll + matchup strip ═══ */
+.mon { position: relative; display: block; flex: none; width: 76px; height: 76px; margin-bottom: 0.3rem; }
+.mon:empty { visibility: hidden; }
+.roll__mon--right .mon { align-self: flex-end; }
+.mon__sprite { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 9px rgb(0 0 0 / 0.35)); }
+.mon__item { position: absolute; right: -4px; bottom: -2px; width: 26px; height: 26px; padding: 2px; border-radius: 50%; background: var(--bg-elevated); border: 1px solid var(--glass-border); object-fit: contain; }
+.roll__mon--right .mon__item { right: auto; left: -4px; }
+.feat__foe { display: inline-flex; flex: none; }
+.feat__foe .mon { width: 56px; height: 56px; margin: 0; }
+.feat__foe .mon__item { width: 22px; height: 22px; }
+@media (max-width: 560px) { .mon { width: 64px; height: 64px; } .feat__foe .mon { width: 48px; height: 48px; } }

@@ -40,10 +40,20 @@
         _add(e, c) { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) { c.forEach((x) => this._add(e, x)); return; } e.appendChild(typeof c === 'string' || typeof c === 'number' ? this.doc.createTextNode(String(c)) : c); }
         btn(text, onClick, attrs) { return this.h('button', Object.assign({ type: 'button', class: 'sim-btn', on: { click: onClick } }, attrs || {}), text); }
         say(text) { if (this.announceEl) this.announceEl.textContent = text; }
-        spriteUrl(name, back) {
+        /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
+        spriteUrl(name, back, item) {
+            const MS = this.win.MegaSprites;
+            if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '' }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
             if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
             return 'https://play.pokemonshowdown.com/sprites/gen5' + (back ? '-back' : '') + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.png';
+        }
+        /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
+        spriteImg(name, attrs, item, back) {
+            const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item), alt: '', class: 'sim-sprite' }, attrs || {}));
+            const MS = this.win.MegaSprites;
+            if (MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '' }));
+            return img;
         }
 
         // -------------------------------------------------------------- render dispatch
@@ -115,7 +125,8 @@
                 fill(); body = h('div', {}, [f, h('p', { class: 'sim-muted', text: s.ids.length + ' / 6 chosen' }), list]);
             }
             const t = this.teamFor(i); const v = t.validation;
-            const summary = h('div', { class: 'sim-summary' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none',
+            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const summary = h('div', { class: 'sim-summary' }, [strip, h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none',
                 v.ok ? h('p', { class: 'sim-ok', text: 'Legal' }) : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null)]);
             return h('section', { class: 'sim-card' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel]), body, summary]);
         }
@@ -150,7 +161,7 @@
                 const k = pick.indexOf(m.teamIdx); const on = k >= 0;
                 return h('button', { type: 'button', class: 'sim-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
                     on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null,
-                    h('img', { src: this.spriteUrl(m.species), alt: '', class: 'sim-sprite', loading: 'lazy' }), h('strong', { text: m.name }), h('span', { class: 'sim-muted', text: (m.item || 'no item') + ' / ' + m.ability }), h('span', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t })))]);
+                    this.spriteImg(m.species, { loading: 'lazy' }, m.item), h('strong', { text: m.name }), h('span', { class: 'sim-muted', text: (m.item || 'no item') + ' / ' + m.ability }), h('span', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t })))]);
             });
             return h('section', { class: 'sim-card' }, [h('h2', { text: 'Team preview: ' + bt.sides[side].name }), h('p', { text: 'Choose ' + req.bring + ' Pokemon. The first ' + req.leads + ' you pick are your leads.' }), h('div', { class: 'sim-picks' }, cards),
                 h('div', { class: 'sim-actions' }, [this.btn('Confirm ' + pick.length + ' / ' + req.bring, () => { const order = this.previewPick.slice(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: pick.length !== req.bring, 'data-autofocus': '1' }), this.btn('Back to setup', () => this.go('setup'))])]);
@@ -161,7 +172,7 @@
             const h = this.h.bind(this); if (!m) return h('div', { class: 'sim-mon empty', text: 'empty' });
             const hpClass = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
             return h('div', { class: 'sim-mon' + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
-                h('img', { src: this.spriteUrl(m.spriteName, own), alt: m.name, class: 'sim-sprite' }),
+                this.spriteImg(m.spriteName, { alt: m.name }, null, own),
                 h('div', { class: 'sim-mon-info' }, [
                     h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
                     h('div', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t }))),

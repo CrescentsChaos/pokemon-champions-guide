@@ -1,6 +1,6 @@
 /* Battle Simulator tab. Uses the site's theme tokens (css/theme.css) with safe fallbacks. */
-.sim-wrap { max-width: 1100px; margin: 0 auto; padding: 1rem 1rem 3rem; }
-.sim-title { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .5rem 0; }
+.sim-wrap { max-width: 1100px; margin: 0 auto; padding: calc(var(--header-h, 68px) + 1.5rem) 1rem 3rem; }
+.sim-title { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0 0 .5rem; }
 .sim-badge { font-size: .7rem; padding: .15rem .5rem; border-radius: 999px; background: var(--primary-red, #e53935); color: #fff; letter-spacing: .04em; text-transform: uppercase; }
 .sim-lead, .sim-muted { color: var(--text-muted, rgba(var(--ink-rgb, 20, 20, 30), .7)); }
 .sim-muted { font-size: .85rem; }
@@ -28,7 +28,7 @@
 .sim-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
 .sim-pick { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; background: var(--card-bg, rgba(127, 127, 127, .1)); color: inherit; border: 1px solid var(--glass-border, rgba(127, 127, 127, .35)); border-radius: 12px; padding: .6rem; cursor: pointer; text-align: left; font: inherit; }
 .sim-order { position: absolute; top: .4rem; right: .5rem; background: var(--primary-red, #e53935); color: #fff; border-radius: 8px; padding: .05rem .45rem; font-size: .72rem; }
-.sim-sprite { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.sim-sprite { width: 72px; height: 72px; object-fit: contain; image-rendering: auto; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
 .sim-type { display: inline-block; margin: .1rem .2rem .1rem 0; padding: .05rem .5rem; border-radius: 999px; font-size: .7rem; color: #fff; background: #777; text-transform: capitalize; }
 .type-normal { background: #8d8d7b; } .type-fire { background: #e8601c; } .type-water { background: #3b7bd6; } .type-electric { background: #d9a400; color: #222; } .type-grass { background: #4c9a3c; }
 .type-ice { background: #4fb7b7; } .type-fighting { background: #b2362a; } .type-poison { background: #8e3d99; } .type-ground { background: #b99a47; } .type-flying { background: #7d8fe0; }
@@ -59,5 +59,11 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (min-width: 900px) { .sim-arena { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .sim-grid2 { grid-template-columns: 1fr; } .sim-actives { grid-template-columns: 1fr; } .sim-sprite { width: 56px; height: 56px; } .sim-btn { min-height: 44px; } }
-@media (max-width: 380px) { .sim-wrap { padding: .5rem .5rem 2rem; } .sim-card { padding: .7rem; } .sim-moves { grid-template-columns: 1fr; } }
+@media (max-width: 380px) { .sim-wrap { padding: calc(var(--header-h, 68px) + 1rem) .5rem 2rem; } .sim-card { padding: .7rem; } .sim-moves { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .sim-hp-fill { transition: none; } * { scroll-behavior: auto !important; } }
+
+/* Team preview strip on the setup cards: one sprite per Pokemon (mega form when a Mega Stone is held) */
+.sim-team-sprites { display: flex; flex-wrap: wrap; gap: .1rem; margin: .5rem 0 .2rem; }
+.sim-team-mon { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; background: rgba(127, 127, 127, .08); }
+.sim-team-mon .sim-sprite { width: 56px; height: 56px; }
+@media (max-width: 380px) { .sim-team-mon { width: 52px; height: 52px; } .sim-team-mon .sim-sprite { width: 46px; height: 46px; } }

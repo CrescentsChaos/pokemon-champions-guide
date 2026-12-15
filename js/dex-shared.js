@@ -53,21 +53,23 @@ const DexShared = (() => {
         return clean;
     }
 
-    function getSpriteUrl(name, shiny = false) {
-        if (typeof MegaSprites !== 'undefined') {
-            const formSuffix = MegaSprites.megaFormSuffixFromSpecies(name);
-            if (formSuffix) {
-                const local = MegaSprites.getLocalMegaSpriteUrl(name, formSuffix);
-                if (local) return local;
-            }
+    function getSpriteUrl(name, shiny = false, item = '') {
+        // Same resolver and fallback order as the Builds page (local mega GIF -> Showdown -> Smogon -> base species)
+        if (typeof MegaSprites !== 'undefined' && MegaSprites.spriteUrl) {
+            return MegaSprites.spriteUrl(name, { shiny, item, prefix: ASSET_PREFIX });
         }
         const clean = normalizeSpriteName(name);
         const base = shiny ? 'ani-shiny' : 'ani';
         return `https://play.pokemonshowdown.com/sprites/${base}/${clean}.gif`;
     }
 
-    function handleSpriteError(img, species, shiny = false) {
-        if (!species || img.dataset.fallbackState === 'dead') return;
+    function handleSpriteError(img, species, shiny = false, item = '') {
+        if (!species) return;
+        if (typeof MegaSprites !== 'undefined' && MegaSprites.spriteError) {
+            MegaSprites.spriteError(img, species, { shiny, item, prefix: ASSET_PREFIX });
+            return;
+        }
+        if (img.dataset.fallbackState === 'dead') return;
 
         const clean = normalizeSpriteName(species);
         const isMegaURL = img.src && (img.src.includes('mega') || img.src.includes('primal')) && !img.src.includes('assets/');
@@ -182,10 +184,11 @@ const DexShared = (() => {
         ).join('')}</div>`;
     }
 
-    function spriteImgHtml(name, className = 'dex-sprite', shiny = false) {
+    function spriteImgHtml(name, className = 'dex-sprite', shiny = false, item = '') {
         const safe = escapeHtml(name);
-        const js = escapeJs(name);
-        return `<img src="${getSpriteUrl(name, shiny)}" alt="${safe}" class="${className}" loading="lazy" decoding="async" onerror="DexShared.handleSpriteError(this,'${js}',${shiny})">`;
+        const js = escapeHtml(escapeJs(name));
+        const jsItem = escapeHtml(escapeJs(item));
+        return `<img src="${escapeHtml(getSpriteUrl(name, shiny, item))}" alt="${safe}" class="${className}" loading="lazy" decoding="async" onerror="DexShared.handleSpriteError(this,'${js}',${shiny},'${jsItem}')">`;
     }
 
     function spriteCellHtml(name, title) {
