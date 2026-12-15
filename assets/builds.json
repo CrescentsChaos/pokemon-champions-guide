@@ -7146,5 +7146,21 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "816",
+        "pokemon": "Typhlosion-Hisui",
+        "build": "Typhlosion-Hisui @ Choice Scarf\nAbility: Blaze\nLevel: 50\nTera Type: Fire\nEVs: 32 SpA / 2 SpD / 32 Spe\nTimid Nature\n- Eruption\n- Heat Wave\n- Infernal Parade\n- Overheat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "817",
+        "pokemon": "Torkoal",
+        "build": "Torkoal @ Charcoal\nAbility: Drought\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Eruption\n- Weather Ball\n- Helping Hand\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
