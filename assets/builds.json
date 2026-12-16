@@ -6000,7 +6000,7 @@
     {
         "id": "698",
         "pokemon": "Staraptor",
-        "build": "Staraptor @ Staraptite  \nAbility: Intimidate  \nLevel: 50  \nEVs: 31 HP / 5 Atk / 1 Def / 29 Spe  \nJolly Nature  \n- Tailwind  \n- Close Combat  \n- Brave Bird  \n- Protect",
+        "build": "Staraptor @ Staraptite  \nAbility: Intimidate  \nLevel: 50  \nEVs: 4 HP / 28 Atk / 2 SpD / 32 Spe  \nJolly Nature  \n- Tailwind  \n- Close Combat  \n- Brave Bird  \n- Protect",
         "synergy": [
             "615"
         ],
@@ -7543,6 +7543,38 @@
         "id": "865",
         "pokemon": "Mudsdale",
         "build": "Mudsdale @ Life Orb\nAbility: Inner Focus\nLevel: 50\nTera Type: Water\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Close Combat\n- High Horsepower\n- Heavy Slam\n- Rock Slide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "866",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Assault Vest\nAbility: Flash Fire\nLevel: 50\nTera Type: Grass\nEVs: 32 HP / 16 Def / 14 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Earth Power\n- Power Gem\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "867",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Light Clay\nAbility: Snow Warning\nLevel: 50\nEVs: 10 HP / 24 SpA / 8 SpD / 24 Spe\nTimid Nature\n- Blizzard\n- Freeze-Dry\n- Hypnosis\n- Aurora Veil",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "868",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nLevel: 50\nEVs: 32 HP / 20 Def / 14 SpD\nCalm Nature\n- Trick Room\n- Psychic\n- Helping Hand\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "869",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Dragon Fang\nAbility: Dragon's Maw\nLevel: 50\nTera Type: Steel\nEVs: 2 HP / 30 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Earth Power\n- Draco Meteor\n- Dragon Energy",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
