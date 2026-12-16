@@ -12,7 +12,7 @@
         var library = []; try { library = JSON.parse(localStorage.getItem('pkm_library') || '[]'); } catch (e) { library = []; }
         function download(name, text, type) { var b = new Blob([text], { type: type || 'text/plain' }); var u = URL.createObjectURL(b); var l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000); }
         var app = new Sim.App({ doc: document, root: root, announce: document.getElementById('sim-announce'), env: { BC: window.BattleCalc, calculateStat: window.calculateStat }, data: data, library: library, download: download,
-            reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, ai: (Sim.HeuristicAI || null) });
+            reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, ai: (Sim.HybridAI || Sim.HeuristicAI || null) });
         window.simApp = app; app.render();
     }).catch(fail);
 })();

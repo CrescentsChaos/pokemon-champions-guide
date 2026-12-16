@@ -62,15 +62,17 @@
         /** Let bots answer every request they are asked. Called after any change. */
         autoPlay() {
             let guard = 0;
+            if (this.thinking) return;
             while (!this.battle.ended && this.battle.pending && guard++ < 50) {
                 const p = this.battle.pending; const botTurn = p.sides.filter((s) => this.botSide(s) && p.got[s] === undefined);
                 if (!botTurn.length) break;
+                if (this.thinking) break;
                 botTurn.forEach((s) => {
                     let c = null;
                     if (this.mode === 'ai' && this.ai) c = this.ai.choose(this.battle, s, (n) => this.botRng.int(n));
                     if (c == null) c = RandomBot.chooseRandom(this.battle, s, (n) => this.botRng.int(n));
-                    const r = this.battle.choose(s, c);
-                    if (!r.ok) throw new Error('bot choice rejected: ' + r.error);
+                    const apply = (x) => { const r = this.battle.choose(s, x); if (!r.ok) throw new Error('bot choice rejected: ' + r.error); };
+                    if (typeof c.then === 'function') { this.thinking = true; c.then((x) => { this.thinking = false; apply(x); this.autoPlay(); if (this.onBot) this.onBot(); }); } else apply(c);
                 });
             }
         }
@@ -188,7 +190,7 @@
     class BatchRun {
         constructor(env, data, o) {
             if (!o.ai || typeof o.ai.choose !== 'function') throw new Error('The Heuristic AI is not loaded');
-            this.env = env; this.data = data; this.ai = o.ai; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
+            this.env = env; this.data = data; this.ai = (globalThis.Sim && globalThis.Sim.HeuristicAI) || o.ai; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
             this.team = { name: (o.team && o.team.name) || 'Your team', slots: o.team.slots };
             this.opps = (o.opponents || []).filter((x) => x && x.slots && x.slots.length);
             if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
