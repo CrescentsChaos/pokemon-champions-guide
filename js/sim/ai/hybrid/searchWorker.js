@@ -5,7 +5,7 @@ function features(W, s) {
   const sum = (side, f) => s.on[side].reduce((a, i) => a + (s.hp[side][i] > 0 ? f(W.units[side][i], i) : 0), 0);
   const hp = (side) => s.hp[side].reduce((a, b) => a + b, 0);
   const best = (side) => sum(side, (u, i) => Math.max(0, ...u.moves.map((m, k) => Math.max(0, ...s.on[1 - side].map((t) => (s.hp[1 - side][t] > 0 ? W.dmg[side][i][k][t] : 0))))));
-  const fast = sum(0, (u) => s.on[1].filter((t) => u.spe > W.units[1][t].spe).length) - sum(1, (u) => s.on[0].filter((t) => u.spe > W.units[0][t].spe).length);
+  const fast = sum(0, (u) => s.on[1].filter((t) => s.hp[1][t] > 0 && u.spe > W.units[1][t].spe).length) - sum(1, (u) => s.on[0].filter((t) => s.hp[0][t] > 0 && u.spe > W.units[0][t].spe).length);
   return [hp(0) - hp(1), alive(s, 0) - alive(s, 1), fast / 4, sum(0, (u) => u.boost) - sum(1, (u) => u.boost), best(0) - best(1)];
 }
 function value(W, s) {
@@ -77,4 +77,4 @@ function search(worlds, state, ms) {
   return { mine, p: solve(M, 300).p };
 }
 if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: search(d.worlds, d.state, d.ms) }); };
-if (typeof module !== 'undefined') module.exports = { search };
+if (typeof module !== 'undefined') module.exports = { search, features, setNet: (n) => (net = n) };

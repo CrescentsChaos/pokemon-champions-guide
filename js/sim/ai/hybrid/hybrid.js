@@ -1,6 +1,7 @@
 (function (g) {
   const S = g.Sim, src = document.currentScript.src, norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const trackers = new WeakMap(), pending = new Map(); let worker, priors, seq = 0;
+  const trackers = new WeakMap(), pending = new Map(); let worker, priors, net = null, seq = 0;
+  fetch(new URL('weights.json', src)).then((r) => r.json()).then((n) => (net = n)).catch(() => {});
   fetch(new URL('priors.json', src)).then((r) => r.json()).then((p) => (priors = p)).catch(() => {});
   try { worker = new Worker(new URL('searchWorker.js', src)); worker.onmessage = (e) => { const f = pending.get(e.data.id); if (f) f(e.data.result); }; worker.onerror = () => (worker = null); } catch (e) { worker = null; }
   const SPREAD = /All (adjacent )?(foes|opponents|other)/i;
@@ -48,7 +49,8 @@
   function choose(bt, side, rand) {
     const fallback = () => S.HeuristicAI.choose(bt, side, rand), req = bt.getRequest(side);
     if (!req || !priors || bt.rules.leads !== 2) return fallback();
-    let T = trackers.get(bt); if (!T) trackers.set(bt, (T = new S.BeliefTracker(priors)));
+    let both = trackers.get(bt); if (!both) trackers.set(bt, (both = []));
+    const T = both[side] || (both[side] = new S.BeliefTracker(priors));
     try {
       if (req.type === 'preview') return req.team.length === 6 && req.bring === 4 ? preview(bt, side, req, T, rand) : fallback();
       T.update(bt, side);
@@ -67,7 +69,7 @@
           });
           done(slots.includes(undefined) ? fallback() : { decisions: slots });
         });
-        worker.postMessage({ id, worlds, state, ms: 200 });
+        worker.postMessage({ id, worlds, state, net, ms: g.HYBRID_MS || 200 });
       });
     } catch (e) { console.warn('Hybrid AI fell back:', e); return fallback(); }
   }
