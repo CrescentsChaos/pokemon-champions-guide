@@ -64,7 +64,9 @@
     const slotOf = (side, list) => [0, 1].map((k) => { const i = list.indexOf(bt.sides[side].active[k]); return i >= 0 && list[i].hp > 0 ? i : null; });
     const wxNow = bt.effectiveWeather(), cond = (side) => bt.sides[side].cond, scr = (c) => ({ P: !!(c.reflect || c.auroraVeil), S: !!(c.lightScreen || c.auroraVeil) });
     const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))),
-      wx: FL().weather ? { w: wxNow, t: wxNow ? bt.field.weatherTurns || 1 : 0 } : { w: null, t: 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}] };
+      wx: FL().weather ? { w: wxNow, t: wxNow ? bt.field.weatherTurns || 1 : 0 } : { w: null, t: 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}],
+      // read by the value features only (searchWorker.features): public status conditions and the turns left on Trick Room
+      stat: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status]).filter(([, v]) => v))), trT: Number(bt.field.trickRoom) || 0, trAt: null, twAt: [null, null] };
     let x = 1 + bt.turn * 7919; const rand = () => ((x = (x * 48271) % 2147483647) / 2147483647);
     const mr = mine.map((m) => m.moves.map((v) => v.rec)), fr = theirs.map((m) => foeMoves(bt, m, T.get(m).moves, T));
     const worlds = Array.from({ length: 6 }, () => {
@@ -76,7 +78,7 @@
       // damage to the user's own partner from moves that hit every Pokemon (Earthquake & co.): [side][attacker][move][partner]
       const allTbl = (units, recs, atk, tgt) => atk.map((a, i) => recs[i].map((r, k) => (units[i].moves[k] && units[i].moves[k].all ? tgt.map((o, j) => (j === i ? 0 : dmg(bt, a, o, r))) : null)));
       const dA0 = allTbl(mu, mr, mine, mine), dA1 = allTbl(tu, fr, hs, hs);
-      return { dmgA: [dA0, dA1], tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: FL().weather ? wxNow : null, scr0: [scr(cond(me)), scr(cond(1 - me))], units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
+      return { dmgA: [dA0, dA1], tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: FL().weather ? wxNow : null, scr0: [scr(cond(me)), scr(cond(1 - me))], scrT: [me, 1 - me].map((k) => ({ P: Math.max(Number(cond(k).reflect) || 0, Number(cond(k).auroraVeil) || 0), S: Math.max(Number(cond(k).lightScreen) || 0, Number(cond(k).auroraVeil) || 0) })), units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
     });
     // what each Pokemon used last (for Encore) as indices into its move list
     mine.forEach((m, i) => { const l = worlds[0].units[0][i].lastMove; if (l >= 0) state.last[0][i] = l; });
@@ -168,7 +170,7 @@
           });
           done(slots.includes(undefined) ? fallback() : { decisions: slots });
         });
-        worker.postMessage({ id, worlds, state, net, ms: g.HYBRID_MS || 200 });
+        worker.postMessage({ id, worlds, state, net, ms: g.HYBRID_MS || 200, nodes: g.HYBRID_NODES == null ? null : g.HYBRID_NODES }); // HYBRID_NODES (tests / training only): deterministic compute budget
       });
     } catch (e) { console.warn('Hybrid AI fell back:', e); return fallback(); }
   }

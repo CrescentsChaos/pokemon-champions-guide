@@ -30,16 +30,47 @@ function speed(W, s, side, i) {
 }
 const quicker = (s, a, b) => (s.tr ? a < b : a > b);
 /** Share of on-field matchups where side 0 moves first, from -1 to 1. */
-function edge(W, s) {
-  let e = 0;
-  for (const i of s.on[0]) for (const t of s.on[1]) if (s.hp[0][i] > 0 && s.hp[1][t] > 0) { const a = speed(W, s, 0, i), b = speed(W, s, 1, t); e += quicker(s, a, b) ? 1 : quicker(s, b, a) ? -1 : 0; }
+function edge(W, s, normalOrder) { // normalOrder: ignore Trick Room (who is faster when it is not up)
+  let e = 0; const q = normalOrder ? (a, b) => a > b : (a, b) => quicker(s, a, b);
+  for (const i of s.on[0]) for (const t of s.on[1]) if (s.hp[0][i] > 0 && s.hp[1][t] > 0) { const a = speed(W, s, 0, i), b = speed(W, s, 1, t); e += q(a, b) ? 1 : q(b, a) ? -1 : 0; }
   return e / 4;
 }
+/** Turns of Tailwind left for a side in state s (a Tailwind set during the search has 3 left after its own turn). */
+const twLeft = (W, s, side) => { const w0 = (W.tw && W.tw[side]) || 0; return s.tail && s.tail[side] && !w0 ? Math.max(0, 3 - (s.ply - (s.twAt && s.twAt[side] != null ? s.twAt[side] : s.ply))) : Math.max(0, w0 - (s.ply || 0)); };
+/** Turns of Trick Room left in state s (0 when it is not up). Root value from the game (s.trT), 4 after a Trick Room set during the search. */
+const trLeft = (s) => (!s.tr ? 0 : s.trAt != null ? Math.max(0, 4 - (s.ply - s.trAt)) : Math.max(0, (s.trT == null ? 3 : s.trT) - (s.ply || 0)));
+/** Turns of a screen (c = 'P' Reflect-like, 'S' Light-Screen-like) left for a side. */
+const scrLeft = (W, s, side, c) => (s.scr && s.scr[side][c] > 0 ? 4 : Math.max(0, ((W.scrT && W.scrT[side] && W.scrT[side][c]) || (W.scr0 && W.scr0[side][c] ? 3 : 0)) - (s.ply || 0)));
+const STATUS_KEY = { par: 'par', brn: 'brn', slp: 'slp', frz: 'slp', psn: 'psn', tox: 'psn' };
+/** How much of status k (par | brn | slp | psn) Pokemon i of a side has: the status it came with (s.stat, public), plus what the search inflicts (s.par, s.brn). */
+function statusOf(s, side, i, k) {
+  const st = s.stat && s.stat[side] && s.stat[side][i]; let v = st && STATUS_KEY[st] === k ? 1 : 0;
+  if (k === 'par' && s.par && s.par[side][i]) v = 1;
+  if (k === 'brn' && s.brn && s.brn[side][i]) v = Math.max(v, s.brn[side][i]);
+  return v;
+}
+const WXI = { rain: 0, sun: 1, sand: 2, snow: 3, hail: 3 };
+/** Feature order: the first five are the original ones (an old 5-input net still works on them), the rest are new. Everything is from side 0's point of view,
+ *  except Trick Room / weather indicators, which are about the field. Only things both players can see (or the model's own bookkeeping) go in. */
+const FEATURE_NAMES = ['hp', 'alive', 'speedEdge', 'boosts', 'bestDamage', 'tailwindLeft', 'trickRoomLeft', 'trickRoomXslow', 'par', 'brn', 'slpFrz', 'psn', 'screens', 'rain', 'sun', 'sand', 'snow', 'weatherDep', 'protectedLast'];
+const NFEAT = FEATURE_NAMES.length;
 function features(W, s) {
   const sum = (side, f) => s.on[side].reduce((a, i) => a + (s.hp[side][i] > 0 ? f(W.units[side][i], i) : 0), 0);
   const hp = (side) => s.hp[side].reduce((a, b) => a + b, 0);
   const best = (side) => sum(side, (u, i) => Math.max(0, ...u.moves.map((m, k) => Math.max(0, ...s.on[1 - side].map((t) => (s.hp[1 - side][t] > 0 ? W.dmg[side][i][k][t] : 0))))));
-  return [hp(0) - hp(1), alive(s, 0) - alive(s, 1), edge(W, s), sum(0, (u) => u.boost) - sum(1, (u) => u.boost), best(0) - best(1)];
+  const x = [hp(0) - hp(1), alive(s, 0) - alive(s, 1), edge(W, s), sum(0, (u) => u.boost) - sum(1, (u) => u.boost), best(0) - best(1)];
+  const tr = trLeft(s) / 5;
+  x.push((twLeft(W, s, 0) - twLeft(W, s, 1)) / 4, tr, tr * edge(W, s, true)); // Trick Room x (side 0 is the faster side in normal order): negative weight = Trick Room helps the slower side
+  const stat = (side, k) => s.hp[side].reduce((a, h, i) => (h > 0 ? a + statusOf(s, side, i, k) * (s.on[side].includes(i) ? 1 : 0.3) : a), 0); // field counts fully, bench 30%
+  ['par', 'brn', 'slp', 'psn'].forEach((k) => x.push((stat(0, k) - stat(1, k)) / 2));
+  const scr = (side) => ['P', 'S'].reduce((a, c) => a + Math.min(5, scrLeft(W, s, side, c)) / 5, 0);
+  x.push((scr(0) - scr(1)) / 2);
+  const w = wxOf(s), tf = w ? Math.min(1, Math.max(0, s.wx.t || 0) / 5) : 0, wi = w == null ? -1 : WXI[w] == null ? -1 : WXI[w];
+  for (let k = 0; k < 4; k++) x.push(k === wi ? tf : 0);
+  x.push(w ? Math.max(-2, Math.min(2, (depTeam(W, s, 0, w) - depTeam(W, s, 1, w)) * tf)) / 2 : 0); // who profits from the weather that is up, scaled by how long it lasts
+  const prot = (side) => s.on[side].reduce((a, i) => a + (i != null && s.hp[side][i] > 0 && s.guard && s.guard[side][i] ? 1 : 0), 0);
+  x.push((prot(0) - prot(1)) / 2); // Protected last turn: it cannot be relied on again
+  return x;
 }
 /** Damage of one attack in the state s: the world's table is for the weather that was up when it was built, so correct for the weather now,
  *  a burn on the attacker, Atk/SpA drops, screens put up during the search, and the charge turn of two-turn moves. */
@@ -88,7 +119,8 @@ function value(W, s) {
   const h = x[0] + 1.2 * x[1] + 0.8 * x[2] + 0.1 * x[3] + 0.35 * x[4]; // x[1] doubles as switch preservation
   const x2 = leafExtra(W, s);
   if (!net) return h + x2;
-  const out = net.layers.reduce((v, l, n) => l.w.map((row, i) => { const z = row.reduce((a, w, j) => a + w * v[j], l.b[i]); return n < net.layers.length - 1 ? Math.max(0, z) : z; }), x);
+  const nin = net.layers[0].w[0].length, xin = nin === x.length ? x : nin < x.length ? x.slice(0, nin) : x.concat(Array(nin - x.length).fill(0)); // an older, smaller net reads the leading features only
+  const out = net.layers.reduce((v, l, n) => l.w.map((row, i) => { const z = row.reduce((a, w, j) => a + w * v[j], l.b[i]); return n < net.layers.length - 1 ? Math.max(0, z) : z; }), xin);
   return 0.5 * h + 0.5 * out[0] + x2;
 }
 const allyOn = (s, side, i) => { const j = s.on[side].find((k) => k != null && k !== i && s.hp[side][k] > 0); return j == null ? null : j; };
@@ -175,7 +207,7 @@ function switchIn(W, s, side, slot, b) {
 function step(W, s0, mine, theirs) {
   const cp = (a) => [0, 1].map((k) => ({ ...(a && a[k]) }));
   const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
-    wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
+    wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
   all.forEach(({ a, side }) => { if (a.to !== undefined) switchIn(W, s, side, a.slot, a.to); if (a.protect && !s0.guard[side][a.i]) s.guard[side][a.i] = true; });
   const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
@@ -195,8 +227,8 @@ function step(W, s0, mine, theirs) {
     s.moved[side + ':' + a.i] = true; s.used[side][a.i] = true; s.last[side][a.i] = a.mi;
     const act = s0.par && s0.par[side][a.i] ? 0.75 : 1; // full paralysis, as expected value
     if (m.draw) { draw[side] = { i: a.i, powder: m.draw === 'powder' }; continue; }
-    if (m.tail) { s.tail[side] = true; continue; }
-    if (m.room) { s.tr = !s0.tr; continue; }
+    if (m.tail) { s.tail[side] = true; s.twAt[side] = s.ply; continue; }
+    if (m.room) { s.tr = !s0.tr; s.trAt = s.tr ? s.ply : null; continue; }
     if (m.wx) { setWx(s, m.wx, 5); continue; }
     if (m.scr) { (m.scr === 'B' ? ['P', 'S'] : [m.scr]).forEach((c) => { s.scr[side][c] = 5; }); continue; }
     if (m.heal) {
@@ -229,6 +261,7 @@ function step(W, s0, mine, theirs) {
     if (m.pivot && landed && s.hp[side][a.i] > 0) { const slot = s.on[side].indexOf(a.i), b = pickBench(W, s, side); if (slot >= 0 && b >= 0) switchIn(W, s, side, slot, b); } // U-turn & co.
   }
   [0, 1].forEach((side) => s.on[side].forEach((i) => { if (i != null && s.hp[side][i] > 0 && s.brn[side][i]) s.hp[side][i] = Math.max(0, s.hp[side][i] - s.brn[side][i] / 16); })); // burn chip
+  if (s.tr && trLeft(s) <= 0) { s.tr = false; s.trAt = null; } // Trick Room runs out at the end of its last turn
   if (s.wx.w) { s.wx.t--; if (s.wx.t <= 0) s.wx = { w: null, t: 0 }; } // weather counts down at the end of the turn
   s.on.forEach((on, side) => on.forEach((i, slot) => { if (i != null && s.hp[side][i] <= 0) { const b = s.hp[side].findIndex((h, j) => h > 0 && !on.includes(j)); if (b >= 0) on[slot] = b; } }));
   return s;
@@ -245,15 +278,15 @@ function solve(M, iters) { // regret matching for a zero-sum matrix; returns ave
   return { p, q, v: M.reduce((a, row, i) => a + p[i] * row.reduce((b, x, j) => b + x * q[j], 0), 0) };
 }
 function fin(mine, M) { const r = solve(M, 300); return { mine, p: r.p, u: M.map((row) => row.reduce((a, v, j) => a + v * r.q[j], 0)) }; } // u: value of each root action against the opponent's equilibrium mix
-function search(worlds, state, ms) {
-  const t0 = Date.now(), mine = actions(worlds[0], state, 0, 10);
+function search(worlds, state, ms, nodes) { // nodes (optional): deepen at most this many cells instead of watching the clock, so a game is reproducible and both players get the same compute
+  let cells = 0; const t0 = Date.now(), mine = actions(worlds[0], state, 0, 10);
   const theirs = worlds.map((W) => actions(W, state, 1, 8));
   const M = mine.map((a) => theirs[0].map((_, j) => worlds.reduce((t, W, w) => t + value(W, step(W, state, a, theirs[w][j] || theirs[w][0])), 0) / worlds.length));
   // deepen the most promising cells first until the budget is spent
   const first = solve(M, 100).p;
   const order = mine.map((_, i) => i).sort((a, b) => first[b] - first[a]);
   for (const i of order) for (let j = 0; j < M[i].length; j++) {
-    if (Date.now() - t0 > ms) return fin(mine, M);
+    if (nodes != null ? cells++ >= nodes : Date.now() - t0 > ms) return fin(mine, M);
     M[i][j] = worlds.reduce((t, W, w) => {
       const s = step(W, state, mine[i], theirs[w][j] || theirs[w][0]);
       if (!alive(s, 0) || !alive(s, 1)) return t + value(W, s);
@@ -263,5 +296,5 @@ function search(worlds, state, ms) {
   }
   return fin(mine, M);
 }
-if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: search(d.worlds, d.state, d.ms) }); };
-if (typeof module !== 'undefined') module.exports = { search, features, leafExtra, step, actions, value, setNet: (n) => (net = n) };
+if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: search(d.worlds, d.state, d.ms, d.nodes) }); };
+if (typeof module !== 'undefined') module.exports = { search, features, FEATURE_NAMES, NFEAT, leafExtra, step, actions, value, setNet: (n) => (net = n) };
