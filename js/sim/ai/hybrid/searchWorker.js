@@ -1,17 +1,30 @@
 /* Abstract 2-ply simultaneous search. world = { units:[[...mine],[...theirs]], dmg[side][attacker][move][target] } */
 let net = null; // { layers:[{w:[[..]],b:[..]}] } distilled value net over features(); null = heuristic only
 const alive = (s, side) => s.hp[side].filter((h) => h > 0).length;
+function speed(W, s, side, i) {
+  let v = W.units[side][i].spe * ((s.mul && s.mul[side][i]) || 1);
+  const left = (W.tw && W.tw[side]) || 0;
+  if (s.tail && s.tail[side] && !left) v *= 2; // set during this search
+  if (left === 1 && s.ply > 0) v /= 2; // ran out after the first turn
+  return v;
+}
+const quicker = (s, a, b) => (s.tr ? a < b : a > b);
+/** Share of on-field matchups where side 0 moves first, from -1 to 1. */
+function edge(W, s) {
+  let e = 0;
+  for (const i of s.on[0]) for (const t of s.on[1]) if (s.hp[0][i] > 0 && s.hp[1][t] > 0) { const a = speed(W, s, 0, i), b = speed(W, s, 1, t); e += quicker(s, a, b) ? 1 : quicker(s, b, a) ? -1 : 0; }
+  return e / 4;
+}
 function features(W, s) {
   const sum = (side, f) => s.on[side].reduce((a, i) => a + (s.hp[side][i] > 0 ? f(W.units[side][i], i) : 0), 0);
   const hp = (side) => s.hp[side].reduce((a, b) => a + b, 0);
   const best = (side) => sum(side, (u, i) => Math.max(0, ...u.moves.map((m, k) => Math.max(0, ...s.on[1 - side].map((t) => (s.hp[1 - side][t] > 0 ? W.dmg[side][i][k][t] : 0))))));
-  const fast = sum(0, (u) => s.on[1].filter((t) => s.hp[1][t] > 0 && u.spe > W.units[1][t].spe).length) - sum(1, (u) => s.on[0].filter((t) => s.hp[0][t] > 0 && u.spe > W.units[0][t].spe).length);
-  return [hp(0) - hp(1), alive(s, 0) - alive(s, 1), fast / 4, sum(0, (u) => u.boost) - sum(1, (u) => u.boost), best(0) - best(1)];
+  return [hp(0) - hp(1), alive(s, 0) - alive(s, 1), edge(W, s), sum(0, (u) => u.boost) - sum(1, (u) => u.boost), best(0) - best(1)];
 }
 function value(W, s) {
   if (!alive(s, 1)) return alive(s, 0) ? 10 : 0; if (!alive(s, 0)) return -10;
   const x = features(W, s);
-  const h = x[0] + 1.2 * x[1] + 0.25 * x[2] + 0.1 * x[3] + 0.35 * x[4]; // x[1] doubles as switch preservation
+  const h = x[0] + 1.2 * x[1] + 0.8 * x[2] + 0.1 * x[3] + 0.35 * x[4]; // x[1] doubles as switch preservation
   if (!net) return h;
   const out = net.layers.reduce((v, l, n) => l.w.map((row, i) => { const z = row.reduce((a, w, j) => a + w * v[j], l.b[i]); return n < net.layers.length - 1 ? Math.max(0, z) : z; }), x);
   return 0.5 * h + 0.5 * out[0];
@@ -22,9 +35,13 @@ function actions(W, s, side, k) {
     if (i == null || s.hp[side][i] <= 0) return [{ p: 0, none: true }];
     const out = [];
     W.units[side][i].moves.forEach((m, mi) => {
+      if (m.off) return;
       if (m.protect) return out.push({ slot, i, mi, protect: true, p: s.guard[side][i] ? -1 : 0.25 });
+      if (m.draw) return out.push({ slot, i, mi, p: s.on[side].some((j, k) => k !== slot && j != null && s.hp[side][j] > 0) ? 0.9 : -1 });
+      if (m.tail) return out.push({ slot, i, mi, p: (s.tail && s.tail[side]) || (W.tw && W.tw[side]) ? -1 : 1.2 });
+      if (m.room) return out.push({ slot, i, mi, p: (side ? -1 : 1) * edge(W, s) < 0 ? 1.3 : -1 });
       const ts = s.on[foe].map((t, ts) => ({ t, ts })).filter((x) => x.t != null && s.hp[foe][x.t] > 0);
-      (m.spread ? ts.slice(0, 1) : ts).forEach((x) => { const d = W.dmg[side][i][mi][x.t]; out.push({ slot, i, mi, ts: x.ts, p: d + (d >= s.hp[foe][x.t] ? 0.5 : 0) }); });
+      (m.spread ? ts.slice(0, 1) : ts).forEach((x) => { const d = W.dmg[side][i][mi][x.t]; out.push({ slot, i, mi, ts: x.ts, p: d + (d >= s.hp[foe][x.t] ? 0.5 : 0) + (m.slow ? 0.4 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) }); });
     });
     s.hp[side].forEach((h, b) => { if (h > 0 && !s.on[side].includes(b)) out.push({ slot, i, to: b, p: 0.1 }); });
     return out.length ? out : [{ p: 0, none: true }];
@@ -34,16 +51,34 @@ function actions(W, s, side, k) {
   return joint.sort((x, y) => y.p - x.p).slice(0, k);
 }
 function step(W, s0, mine, theirs) {
-  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}] };
+  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1 };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
   all.forEach(({ a, side }) => { if (a.to !== undefined) s.on[side][a.slot] = a.to; if (a.protect && !s0.guard[side][a.i]) s.guard[side][a.i] = true; });
-  const rank = ({ a, side }) => W.units[side][a.i].moves[a.mi].pri * 1e4 + W.units[side][a.i].spe;
-  all.filter((x) => x.a.mi !== undefined && !x.a.protect).sort((x, y) => rank(y) - rank(x)).forEach(({ a, side }) => {
-    const foe = 1 - side, m = W.units[side][a.i].moves[a.mi]; if (s.hp[side][a.i] <= 0) return;
+  const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
+  const pri = ({ a, side }) => W.units[side][a.i].moves[a.mi].pri;
+  // re-pick the next mover each time, so speed drops apply within the same turn
+  const first = (x, y) => pri(x) > pri(y) || (pri(x) === pri(y) && quicker(s0, speed(W, s, x.side, x.a.i), speed(W, s, y.side, y.a.i)));
+  const draw = [null, null]; // who is pulling single-target attacks this turn
+  while (queue.length) {
+    const next = queue.reduce((best, x) => (first(x, best) ? x : best));
+    queue.splice(queue.indexOf(next), 1);
+    const { a, side } = next;
+    const foe = 1 - side, m = W.units[side][a.i].moves[a.mi]; if (s.hp[side][a.i] <= 0) continue;
+    const act = s0.par && s0.par[side][a.i] ? 0.75 : 1; // full paralysis, as expected value
+    if (m.draw) { draw[side] = { i: a.i, powder: m.draw === 'powder' }; continue; }
+    if (m.tail) { s.tail[side] = true; continue; }
+    if (m.room) { s.tr = !s0.tr; continue; }
     let ts = m.spread ? s.on[foe] : [s.on[foe][a.ts]];
     if (!m.spread && !(s.hp[foe][ts[0]] > 0)) ts = [s.on[foe][1 - a.ts]]; // retarget, as the game does
-    ts.forEach((t) => { if (s.hp[foe][t] > 0 && !s.guard[foe][t]) s.hp[foe][t] = Math.max(0, s.hp[foe][t] - W.dmg[side][a.i][a.mi][t] * m.acc); });
-  });
+    const d = draw[foe];
+    if (d && !m.spread && s.hp[foe][d.i] > 0 && !W.units[side][a.i].ignoreDraw && !(d.powder && W.units[side][a.i].noPowder)) ts = [d.i];
+    ts.forEach((t) => { if (s.hp[foe][t] > 0 && !s.guard[foe][t]) s.hp[foe][t] = Math.max(0, s.hp[foe][t] - W.dmg[side][a.i][a.mi][t] * m.acc * act);
+      if (s.hp[foe][t] > 0 && !s.guard[foe][t]) {
+        if (m.slow) s.mul[foe][t] = (s.mul[foe][t] || 1) * (1 - m.acc / 3);
+        if (m.para && !W.units[foe][t].noPar && !s.par[foe][t]) { s.par[foe][t] = true; s.mul[foe][t] = (s.mul[foe][t] || 1) / 2; }
+      }
+    });
+  }
   s.on.forEach((on, side) => on.forEach((i, slot) => { if (i != null && s.hp[side][i] <= 0) { const b = s.hp[side].findIndex((h, j) => h > 0 && !on.includes(j)); if (b >= 0) on[slot] = b; } }));
   return s;
 }

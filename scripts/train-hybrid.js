@@ -73,15 +73,31 @@ function train(data) { // 5-8-1 ReLU net, plain SGD, target = outcome * 5
   return { layers: [a, o] };
 }
 
-async function winRate(net) { // same seeds and matchups for every net, sides alternate
+function forkJob(args) {
+  return new Promise((resolve, reject) => {
+    const kid = cp.fork(__filename, args);
+    let got = null; kid.on('message', (m) => (got = m));
+    kid.on('exit', () => (got ? resolve(got) : reject(new Error('a game process crashed'))));
+  });
+}
+
+async function winRate(net) {
+  const file = path.join(os.tmpdir(), 'hybrid-eval-' + process.pid + '.json');
+  fs.writeFileSync(file, JSON.stringify(net));
+  const parts = await Promise.all(Array.from({ length: JOBS }, (_, j) => forkJob(['--eval', file, String(j), String(JOBS), String(EVAL)])));
+  const n = parts.reduce((a, p) => a + p.n, 0);
+  return n ? parts.reduce((a, p) => a + p.score, 0) / n : 0;
+}
+
+async function evalSlice(net, first, step, total) { // same seeds and matchups for every net, sides alternate
   let score = 0, n = 0;
-  for (let i = 0; i < EVAL; i++) {
+  for (let i = first; i < total; i += step) {
     const side = i % 2, k = Math.floor(i / 2), pair = [teams[k % teams.length], teams[(k * 7 + 3) % teams.length]];
     const agents = side ? ['heuristic', 'hybrid'] : ['hybrid', 'heuristic'];
     try { const g = await play('eval:' + k, pair, agents, net, false); n++; score += g.winner === side ? 1 : g.winner === 'tie' ? 0.5 : 0; }
     catch (e) { console.log('eval error:', e.message); }
   }
-  return n ? score / n : 0;
+  return { score, n };
 }
 
 async function selfPlay(old) {
@@ -108,6 +124,11 @@ function trainGpu(data) {
   await new Promise((r) => setTimeout(r, 100)); // priors load
   const file = path.join(dir, 'weights.json');
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const at = process.argv.indexOf('--eval');
+  if (at > 0) {
+    const [f, first, step, total] = process.argv.slice(at + 1);
+    return process.send(await evalSlice(JSON.parse(fs.readFileSync(f, 'utf8')), +first, +step, +total), () => process.exit(0));
+  }
   if (CHILD) return process.send(await selfPlay(old), () => process.exit(0));
   console.log(`playing ${GAMES} games on ${JOBS} CPU processes`);
   const parts = await Promise.all(Array.from({ length: JOBS }, (_, j) => new Promise((resolve, reject) => {
@@ -119,7 +140,10 @@ function trainGpu(data) {
   const data = parts.flat();
   console.log('positions', data.length);
   if (data.length < 200) throw new Error('too few positions to train on');
-  const net = GPU ? trainGpu(data) : train(data), before = await winRate(old), after = await winRate(net);
+  console.log('fitting the network');
+  const net = GPU ? trainGpu(data) : train(data);
+  console.log(`evaluating ${EVAL} games per version on ${JOBS} CPU processes`);
+  const before = await winRate(old), after = await winRate(net);
   console.log(`win rate vs heuristic: current ${(100 * before).toFixed(1)}%, new ${(100 * after).toFixed(1)}%`);
   if (after > before) { fs.writeFileSync(file, JSON.stringify(net)); console.log('saved', file); }
   else console.log('no improvement, weights.json left unchanged');

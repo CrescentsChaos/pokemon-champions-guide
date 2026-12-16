@@ -6,7 +6,8 @@
   try { worker = new Worker(new URL('searchWorker.js', src)); worker.onmessage = (e) => { const f = pending.get(e.data.id); if (f) f(e.data.result); }; worker.onerror = () => (worker = null); } catch (e) { worker = null; }
   const SPREAD = /All (adjacent )?(foes|opponents|other)/i;
   const dmg = (bt, a, d, rec) => { try { const r = rec.power && bt.bridge.damage(bt, a, d, rec, {}); return r && r.rolls ? r.rolls.reduce((x, y) => x + y, 0) / r.rolls.length / d.maxHp : 0; } catch (e) { return 0; } };
-  const unit = (bt, m, recs) => ({ spe: bt.effectiveSpeed(m), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves: recs.map((r) => ({ protect: /^(protect|detect)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) })) });
+  const unit = (bt, m, recs) => ({ ignoreDraw: /^(stalwart|propellertail)$/.test(norm(m.ability)), noPowder: bt.typesOf(m).includes('Grass') || norm(m.ability) === 'overcoat' || norm(m.item) === 'safetygoggles', noPar: !!m.status || bt.typesOf(m).some((t) => t === 'Electric' || t === 'Ground'), spe: bt.effectiveSpeed(m), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves: recs.map((r) => ({ off: m.moveActions > 0 && firstTurnOnly(bt, r), draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) })) });
+  const firstTurnOnly = (bt, r) => { const i = bt.moveInfo(r); return !!((i.hand && i.hand.firstTurnOnly) || (i.eff && i.eff.protection && i.eff.protection.firstTurnOnly)); };
   function foeMoves(bt, m, seen) {
     const sp = m.speciesRec, cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
     const pool = (sp.Moves || []).map((n) => bt.data.move(n)).filter(Boolean);
@@ -19,13 +20,13 @@
     const theirs = shown.slice(), hidden = Math.max(0, bt.rules.bring - bt.faintedCount(1 - me) - shown.length);
     // unseen reserves count as healthy unknowns so the value function does not think the game is nearly won
     const slotOf = (side, list) => [0, 1].map((k) => { const i = list.indexOf(bt.sides[side].active[k]); return i >= 0 && list[i].hp > 0 ? i : null; });
-    const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], guard: [{}, {}] };
+    const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))) };
     let x = 1 + bt.turn * 7919; const rand = () => ((x = (x * 48271) % 2147483647) / 2147483647);
     const worlds = Array.from({ length: 6 }, () => {
       const hs = theirs.map((m) => T.standIn(bt, m, T.sample(m, rand)));
       const mr = mine.map((m) => m.moves.map((v) => v.rec)), fr = theirs.map((m) => foeMoves(bt, m, T.get(m).moves));
       const blank = { spe: 0, boost: 0, moves: [] };
-      return { units: [mine.map((m, i) => unit(bt, m, mr[i])), hs.map((s, i) => unit(bt, s, fr[i])).concat(Array(hidden).fill(blank))],
+      return { tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], units: [mine.map((m, i) => unit(bt, m, mr[i])), hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i])).concat(Array(hidden).fill(blank))],
         dmg: [mine.map((m, i) => mr[i].map((r) => hs.map((h) => dmg(bt, m, h, r)).concat(Array(hidden).fill(0)))), hs.map((h, i) => fr[i].map((r) => mine.map((m) => dmg(bt, h, m, r))))] };
     });
     return { worlds, state, mine };
@@ -56,6 +57,8 @@
       T.update(bt, side);
       if (req.type !== 'move' || !worker || req.active.some((a) => a && (a.forced || a.struggle ))) return fallback();
       const { worlds, state, mine } = build(bt, side, T), roll = rand(1e6) / 1e6;
+      // never consider moves the game has disabled (Choice lock, no PP, Taunt)
+      req.active.forEach((a, k) => { const i = state.on[0][k]; if (a && i != null) a.moves.forEach((v, mi) => { if (v.disabledReason) worlds.forEach((W) => (W.units[0][i].moves[mi].off = true)); }); });
       return new Promise((resolve) => {
         const id = ++seq, done = (c) => { clearTimeout(timer); pending.delete(id); resolve(c); }, timer = setTimeout(() => done(fallback()), 1500);
         pending.set(id, (res) => {
