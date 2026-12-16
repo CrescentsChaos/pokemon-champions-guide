@@ -1042,7 +1042,15 @@ function syncAbilityBoostUI(pk) {
     const btn = document.getElementById(`p${pk.id}-ability-boost`);
     if (!btn) return;
     const ab = (pk.ability || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const boostable = ab === 'flashfire' || ab === 'electromorphosis';
+    const TOGGLES = {
+        flashfire: ['Boosted', 'Fired', 'Flash Fire activated — Fire moves ×1.5'],
+        electromorphosis: ['Boosted', 'Charged', 'Electromorphosis charged — Electric moves ×2'],
+        stancechange: ['Shield', 'Blade', 'Aegislash in Blade Forme (when defending; it is always Blade when attacking)'],
+        zerotohero: ['Zero', 'Hero', 'Palafin in Hero Form'],
+        hungerswitch: ['Full Belly', 'Hangry', 'Hangry Mode: Aura Wheel is Dark'],
+        specialorder: ['Idle', 'Ordered', 'Special Order: +1 Sp. Atk'],
+    };
+    const boostable = !!TOGGLES[ab];
     btn.style.display = boostable ? '' : 'none';
     if (!boostable) {
         pk.abilityActive = false;
@@ -1050,12 +1058,8 @@ function syncAbilityBoostUI(pk) {
         return;
     }
     btn.classList.toggle('active', !!pk.abilityActive);
-    btn.textContent = pk.abilityActive
-        ? (ab === 'flashfire' ? 'Fired' : 'Charged')
-        : 'Boosted';
-    btn.title = ab === 'flashfire'
-        ? 'Flash Fire activated — Fire moves ×1.5'
-        : 'Electromorphosis charged — Electric moves ×2';
+    btn.textContent = pk.abilityActive ? TOGGLES[ab][1] : TOGGLES[ab][0];
+    btn.title = TOGGLES[ab][2];
 }
 
 function toggleItemEnabled(id) {

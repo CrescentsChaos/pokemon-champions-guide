@@ -38,6 +38,8 @@
             if (movesByKey.has(k)) { warnings.push('Duplicate move row ignored: ' + m.name + ' (id ' + m.id + '); using id ' + movesByKey.get(k).id); return; }
             movesByKey.set(k, m);
         });
+        // moves.json rows sometimes give a single object where the engine expects an array (e.g. Aqua Step statChanges): wrap them
+        (raw.moves || []).forEach((m) => { const e = m && m.effects; if (!e) return; ['statChanges', 'status'].forEach((k) => { if (e[k] !== undefined && e[k] !== null && !Array.isArray(e[k])) e[k] = [e[k]]; }); });
         D.moves = raw.moves || [];
         D.uniqueMoves = Array.from(movesByKey.values()); // duplicates removed (first row wins)
         D.move = (name) => movesByKey.get(norm(name)) || null;

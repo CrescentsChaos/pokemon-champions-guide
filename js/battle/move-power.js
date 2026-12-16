@@ -50,6 +50,11 @@
             }
         }
 
+        // Aura Wheel: Electric in Full Belly Mode, Dark in Hangry Mode (Hunger Switch "Active" = Hangry)
+        if (dynamicType === 'aura_wheel') {
+            moveType = (BC.AbilityEffects.key(attacker.ability) === 'hungerswitch' && attacker.abilityActive) ? 'Dark' : 'Electric';
+        }
+
         if (dynamicType === 'weather_ball') {
             const w = weatherFlags(field || { weather: 'None' }, attacker);
             if (w.isSun) { moveType = 'Fire'; basePower = 100; }
@@ -111,7 +116,11 @@
 
         if (variablePower === 'hp_ratio') {
             const moveKey = (move.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (moveKey === 'crushgrip' || moveKey === 'wringout') {
+            if (moveKey === 'hardpress') {
+                // Hard Press: 100 x target HP fraction (1-100)
+                const hpRatio = Math.max(0, Math.min(1, (defender.hpPercent ?? 100) / 100));
+                basePower = Math.max(1, Math.floor(100 * hpRatio));
+            } else if (moveKey === 'crushgrip' || moveKey === 'wringout') {
                 const hpRatio = Math.max(0, Math.min(1, (defender.hpPercent ?? 100) / 100));
                 basePower = Math.max(1, Math.floor(120 * hpRatio) + 1);
             } else {

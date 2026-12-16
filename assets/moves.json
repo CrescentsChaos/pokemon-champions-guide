@@ -5081,14 +5081,7 @@
     "damage_class": "Status",
     "tags": [
       "Mental"
-    ],
-    "battle": {
-      "multiHit": {
-        "min": 2,
-        "max": 2,
-        "variable": false
-      }
-    }
+    ]
   },
   {
     "name": "Flatter",
@@ -15759,14 +15752,7 @@
     "type": "Steel",
     "generation": "Generation IX",
     "short_descripton": "This move can't be used twice in a row.",
-    "damage_class": "Physical",
-    "battle": {
-      "multiHit": {
-        "min": 2,
-        "max": 2,
-        "variable": false
-      }
-    }
+    "damage_class": "Physical"
   },
   {
     "name": "Kowtow Cleave",
@@ -15913,14 +15899,7 @@
     "type": "Normal",
     "generation": "Generation IX",
     "short_descripton": "The user unleashes the full brunt of its spirit from a full moon that shines as red as blood. This move can't be used twice in a row.",
-    "damage_class": "Special",
-    "battle": {
-      "multiHit": {
-        "min": 2,
-        "max": 2,
-        "variable": false
-      }
-    }
+    "damage_class": "Special"
   },
   {
     "name": "Ivy Cudgel",
@@ -16807,13 +16786,15 @@
     "tags": [
       "Contact"
     ],
-    "effects": {"statChanges":
-      {
+    "effects": {
+      "statChanges": [
+        {
           "target": "user",
           "stat": "spe",
           "stages": 1,
           "chance": 100
         }
+      ]
     }
   }
 ]

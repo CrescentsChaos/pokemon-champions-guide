@@ -12,7 +12,7 @@
     else { root.Sim = root.Sim || {}; root.Sim.Moves = factory(); }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
-    const IMPL = {}, AFTER_HIT = {}, BEFORE = {}, POST = {}, UNIMPL = {};
+    const IMPL = {}, AFTER_HIT = {}, BEFORE = {}, POST = {}, UNIMPL = {}, POWER = {}, HITS = {}, DELAYED = {};
     const S = (key, target, run) => { IMPL[key] = { target, run }; };
     const SCREENS = ['reflect', 'lightScreen', 'auroraVeil'];
     const stage = (b, m, ks) => ks.reduce((o, k) => { o[k] = m.boosts[k]; return o; }, {});
@@ -79,9 +79,25 @@
         if (!opts.length) return b._fail(u);
         const m = opts[b.random(opts.length, 'Sleep Talk move')]; b._useMove(u, m.rec, null, { nested: true }); return true;
     });
-    S('stockpile', 'self', (b, u) => { const n = u.volatiles.stockpile || 0; if (n >= 3) return b._fail(u); u.volatiles.stockpile = n + 1; b.addLog('volatile', u.name + ' stockpiled ' + (n + 1) + '!'); b.boost(u, { def: 1, spd: 1 }, u, 'Stockpile'); return true; });
-    ['transform', 'conversion2', 'electrify', 'simplebeam', 'forestscurse', 'trickortreat'].forEach((k) => { UNIMPL[k] = { transform: 'copying a Pokemon is not implemented', conversion2: 'resistance-based type picking is not implemented', electrify: 'move-type override is not implemented',
-        simplebeam: 'the Simple ability has no behavior in this simulator', forestscurse: 'a third type cannot be represented in BattleCalc state', trickortreat: 'a third type cannot be represented in BattleCalc state' }[k]; });
+    S('stockpile', 'self', (b, u) => {
+        const n = u.volatiles.stockpile || 0; if (n >= 3) return b._fail(u);
+        u.volatiles.stockpile = n + 1; const sb = (u.volatiles.stockpileBoosts = u.volatiles.stockpileBoosts || { def: 0, spd: 0 });
+        b.addLog('volatile', u.name + ' stockpiled ' + (n + 1) + '!');
+        const d0 = u.boosts.def, s0 = u.boosts.spd; b.boost(u, { def: 1, spd: 1 }, u, 'Stockpile');
+        sb.def += u.boosts.def - d0; sb.spd += u.boosts.spd - s0; return true;
+    });
+    const endStockpile = (b, u) => { const sb = u.volatiles.stockpileBoosts; delete u.volatiles.stockpile; delete u.volatiles.stockpileBoosts; if (sb && (sb.def || sb.spd)) { b.boost(u, { def: -sb.def, spd: -sb.spd }, u, 'Stockpile ended', { noTriggers: true }); } };
+    S('swallow', 'self', (b, u) => {
+        const n = u.volatiles.stockpile; if (!n) return b._fail(u);
+        const frac = [0.25, 0.5, 1][n - 1];
+        const healed = b.heal(u, Math.max(1, Math.floor(u.maxHp * frac)), u.name + ' swallowed and regained health!');
+        endStockpile(b, u);
+        if (!healed) return b._fail(u, 'But it failed! (HP is full or healing is blocked)');
+        return true;
+    });
+    BEFORE.spitup = (b, u) => (u.volatiles.stockpile ? null : 'But it failed!');
+    POWER.spitup = (b, u) => 100 * (u.volatiles.stockpile || 1);
+    POST.spitup = (b, u) => { if (u.volatiles.stockpile) endStockpile(b, u); };
 
     S('curse', 'self', (b, u, t) => {
         if (!b.hasType(u, 'Ghost')) { b.boost(u, { atk: 1, def: 1, spe: -1 }, u, 'Curse'); return true; }
@@ -133,15 +149,145 @@
     };
     ['outrage', 'thrash', 'petaldance', 'ragingfury'].forEach((k) => { POST[k] = rampage; });
 
-    // moves whose extra rule is not implemented (logged at use)
-    const U = (k, why) => { UNIMPL[k] = why; };
-    U('fling', 'power and effect depend on the held item'); U('beatup', 'one hit per conscious party member'); U('futuresight', 'delayed damage two turns later'); U('uproar', 'multi-turn lock and sleep prevention');
-    U('beakblast', 'charging contact burn'); U('syrupbomb', 'Syrupy status'); U('spitup', 'Stockpile-based power'); U('swallow', 'Stockpile-based healing'); U('orderup', 'Tatsugiri commander boosts');
-    U('snipeshot', 'data text says it sets Reflect, which differs from the main series; not implemented until confirmed'); U('stompingtantrum', 'doubles after a failed move; failure tracking not implemented'); U('temperflare', 'doubles after a failed move; failure tracking not implemented');
-    U('payback', 'doubled if the target already moved'); U('assurance', 'doubled if the target was already damaged'); U('avalanche', 'doubled if the user was damaged first'); U('bugbite', 'steals and eats the target Berry'); U('pluck', 'steals and eats the target Berry');
-    U('flyingpress', 'dual-type (Fighting + Flying) effectiveness'); U('fickleBeam'.toLowerCase(), '30% chance of doubled power'); U('gigatonhammer', 'cannot be used twice in a row (the data also marks it multi-hit)');
+
+
+    // ------------------------------------------------------------------ previously unimplemented status moves
+    const NO_TYPE_CHANGE_ABILITIES = new Set(['multitype', 'rkssystem']);
+    S('transform', 'normal', (b, u, t) => (b.transformInto(u, t) ? true : b._fail(u)));
+    S('conversion2', 'normal', (b, u, t) => {
+        const last = t.lastMove && t.lastMove !== 'Struggle' ? b.data.move(t.lastMove) : null;
+        if (!last || !last.type) return b._fail(u);
+        const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+        const opts = TYPES.filter((x) => !u.types.includes(x) && b.env.BC.getTypeModifier(last.type, [x]) < 1);
+        if (!opts.length || u.terastallized) return b._fail(u);
+        const ty = opts[b.random(opts.length, 'Conversion 2 type')]; u.types = [ty]; u.addedType = null;
+        b.addLog('volatile', u.name + ' became ' + ty + ' type!'); return true;
+    });
+    S('electrify', 'normal', (b, u, t) => { if (t.movedThisTurn) return b._fail(u); t.volatiles.electrify = true; b.addLog('volatile', t.name + "'s moves have been electrified!"); return true; });
+    const UNSIMPLE = new Set(['simple', 'truant', 'multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile', 'zenmode', 'commander', 'zerotohero', 'hungerswitch']);
+    S('simplebeam', 'normal', (b, u, t) => {
+        const k = b.abilityKey(t); if (k === 'simple' || UNSIMPLE.has(k)) return b._fail(u);
+        t.ability = 'Simple'; t.abilitySuppressed = false; b.addLog('ability', t.name + ' acquired Simple!'); return true;
+    });
+    const addType = (ty) => (b, u, t) => {
+        if (t.terastallized || b.hasType(t, ty)) return b._fail(u);
+        t.addedType = ty; b.addLog('volatile', t.name + ' had the ' + ty + ' type added to its typing!'); return true;
+    };
+    S('forestscurse', 'normal', addType('Grass')); S('trickortreat', 'normal', addType('Ghost'));
+    S('magicpowder', 'normal', (b, u, t) => {
+        if (t.terastallized || (t.types.length === 1 && t.types[0] === 'Psychic' && !t.addedType)) return b._fail(u);
+        t.types = ['Psychic']; t.addedType = null; b.addLog('volatile', t.name + ' transformed into the Psychic type!'); return true;
+    });
+    S('octolock', 'normal', (b, u, t) => {
+        if (t.volatiles.octolock || b.hasType(t, 'Ghost')) return b._fail(u);
+        t.volatiles.octolock = { source: u }; t.volatiles.trapped = { source: u }; b.addLog('volatile', t.name + ' can no longer escape because of Octolock!'); return true;
+    });
+    S('courtchange', 'field', (b) => {
+        const KEYS = ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb', 'reflect', 'lightScreen', 'auroraVeil', 'tailwind', 'safeguard'];
+        const a = b.sides[0].cond, c = b.sides[1].cond;
+        KEYS.forEach((k) => { const x = a[k], y = c[k]; if (y === undefined) delete a[k]; else a[k] = y; if (x === undefined) delete c[k]; else c[k] = x; });
+        b.addLog('field', 'The side conditions of both sides were swapped!'); return true;
+    });
+    const NO_COPY = () => require_abilities().NO_COPY;
+    let _ab = null; const require_abilities = () => _ab || (_ab = (typeof module === 'object' && module.exports ? require('./abilities.js') : root.Sim.Abilities));
+    S('doodle', 'normal', (b, u, t) => {
+        const k = b.abilityKey(t); if (!t.ability || NO_COPY().has(k)) return b._fail(u);
+        [u, b.allyOf(u)].filter(Boolean).forEach((m) => { if (!NO_COPY().has(b.abilityKey(m))) { m.ability = t.ability; m.abilitySuppressed = false; } });
+        b.addLog('ability', 'The ability of ' + u.name + ' and its ally became ' + t.ability + '!'); return true;
+    });
+    S('dragoncheer', 'adjacentAlly', (b, u, t) => {
+        if (t === u || t.volatiles.dragonCheer) return b._fail(u);
+        t.volatiles.dragonCheer = true; t.critStage = Math.min(3, t.critStage + (b.hasType(t, 'Dragon') ? 2 : 1)); b.addLog('volatile', t.name + ' is getting pumped!'); return true;
+    });
+    S('teatime', 'field', (b) => {
+        const eaters = b.allActive().filter((m) => m.item && !m.itemConsumed && /Berry$/.test(m.item) && !m.itemSuppressed);
+        if (!eaters.length) return b._fail(b.currentActor || b.allActive()[0]);
+        eaters.forEach((m) => { const it = m.item; b.consumeItem(m, 'eaten'); b.eatBerryNow(m, it); });
+        return true;
+    });
+    S('revivalblessing', 'self', (b, u) => {
+        const dead = b.sides[u.side].bring.filter((m) => m.fainted);
+        if (!dead.length) return b._fail(u);
+        const m = dead[0]; // the simulator does not prompt for a choice: the first fainted party member (in bring order) is revived
+        m.fainted = false; m.hp = Math.max(1, Math.floor(m.maxHp / 2)); m.status = null; m.statusTurns = 0; m.toxicN = 0;
+        b.addLog('heal', m.name + ' was revived and is ready to fight again! (' + m.hp + '/' + m.maxHp + ' HP)'); return true;
+    });
+    S('healblock', 'normal', (b, u, t) => { if (t.volatiles.healBlock) return b._fail(u); t.volatiles.healBlock = { turns: 5 }; b.addLog('volatile', t.name + ' was prevented from healing!'); return true; });
+    S('acupressure', 'self', (b, u) => {
+        const ks = ['atk', 'def', 'spa', 'spd', 'spe', 'acc', 'eva'].filter((k) => u.boosts[k] < 6); if (!ks.length) return b._fail(u);
+        const k = ks[b.random(ks.length, 'Acupressure stat')]; b.boost(u, { [k]: 2 }, u, 'Acupressure'); return true;
+    });
+
+    // ------------------------------------------------------------------ damaging moves: power / hits decided by the engine
+    const doubled = (cond) => (b, u, t, i, c) => (cond(b, u, t, i, c) ? (i.rec.power || 0) * 2 : null);
+    POWER.assurance = doubled((b, u, t) => t.damagedTurn === b.turn);
+    POWER.payback = doubled((b, u, t) => t.movedThisTurn);
+    POWER.avalanche = doubled((b, u) => u.damagedTurn === b.turn); POWER.revenge = POWER.avalanche;
+    POWER.stompingtantrum = doubled((b, u) => u.prevMoveFailed); POWER.temperflare = POWER.stompingtantrum;
+    POWER.bittermalice = doubled((b, u, t) => !!t.status);
+    POWER.ficklebeam = (b, u, t, i, c) => { if (c.hitIndex > 0 && u.volatiles._fickle) return u.volatiles._fickle; const dbl = b.randomChance(3, 10, 'Fickle Beam doubles its power'); if (dbl) b.addLog('hit', "Fickle Beam's power doubled!"); u.volatiles._fickle = dbl ? i.rec.power * 2 : i.rec.power; return u.volatiles._fickle; };
+    const aliveParty = (b, u) => b.sides[u.side].bring.filter((m) => m === u || (!m.fainted && !m.status));
+    HITS.beatup = (b, u) => aliveParty(b, u).length;
+    POWER.beatup = (b, u, t, i, c) => { const m = aliveParty(b, u)[c.hitIndex || 0]; return 5 + Math.floor(((m && m.baseRec.Attack) || 50) / 10); };
+    BEFORE.round = (b, u) => { u.volatiles.roundBoost = b.roundTurn === b.turn; b.roundTurn = b.turn; b.queue.filter((a) => a.type === 'move' && a.mon !== u && a.rec && a.rec.name === 'Round').forEach((a) => { a.forcedPriority = 99; }); return null; };
+    DELAYED.futuresight = true; DELAYED.doomdesire = true;
+
+    // Fling: power and effect by held item
+    const FLING_POWER = { ironball: 130, hardstone: 100, rarebone: 100, stickybarb: 80, assaultvest: 80, razorclaw: 80, rockyhelmet: 60, poisonbarb: 70, eviolite: 40, ...{} };
+    ['choiceband', 'choicescarf', 'choicespecs', 'leftovers', 'focussash', 'airballoon', 'whiteherb', 'mentalherb', 'mirrorherb', 'powerherb', 'adrenalineorb', 'clearamulet'].forEach((k) => { FLING_POWER[k] = 10; });
+    const flingable = (b, u) => { const k = b.itemKey(u); return k && !b.data.megaStones.has(k) && !['boosterenergy', 'abilityshield', 'rustedsword', 'rustedshield'].includes(k); };
+    BEFORE.fling = (b, u) => {
+        if (!flingable(b, u)) return 'But it failed!';
+        const k = b.itemKey(u); const power = FLING_POWER[k] || (/berry$/.test(k) ? 10 : 30);
+        u.volatiles.flingItem = { item: u.item, key: k, power }; b.consumeItem(u, 'flung'); return null;
+    };
+    POWER.fling = (b, u) => (u.volatiles.flingItem ? u.volatiles.flingItem.power : 30);
+    AFTER_HIT.fling = (b, u, t, i, o) => {
+        const f = u.volatiles.flingItem; delete u.volatiles.flingItem; if (!f || o.hitSub || t.fainted) return;
+        if (f.key === 'lightball') b.setStatus(t, 'par', u, 'Fling', { quiet: true });
+        else if (f.key === 'flameorb') b.setStatus(t, 'brn', u, 'Fling', { quiet: true });
+        else if (f.key === 'toxicorb') b.setStatus(t, 'tox', u, 'Fling', { quiet: true });
+        else if (f.key === 'poisonbarb') b.setStatus(t, 'psn', u, 'Fling', { quiet: true });
+        else if (['kingsrock', 'razorfang'].includes(f.key)) { if (!t.movedThisTurn) t.volatiles.flinch = true; }
+        else if (f.key === 'mentalherb') { ['infatuation', 'taunt', 'encore', 'torment', 'disable'].forEach((x) => { delete t.volatiles[x]; }); }
+        else if (f.key === 'whiteherb') { Object.keys(t.boosts).forEach((x) => { if (t.boosts[x] < 0) t.boosts[x] = 0; }); }
+        else if (/berry$/.test(f.key)) { b.addLog('item', t.name + ' ate the flung ' + f.item + '!'); b.eatBerryNow(t, f.item); }
+    };
+    const stealBerry = (b, u, t, i, o) => {
+        if (o.hitSub || t.fainted || !t.item || t.itemConsumed || !/Berry$/.test(t.item) || b.abilityKey(t) === 'stickyhold') return;
+        const it = t.item; t.item = ''; t.itemConsumed = false; b.addLog('item', u.name + ' stole and ate ' + t.name + "'s " + it + '!');
+        if (b.canEatBerry(u)) { u.ateBerry = true; b.eatBerryNow(u, it); }
+    };
+    AFTER_HIT.bugbite = stealBerry; AFTER_HIT.pluck = stealBerry;
+
+    // ------------------------------------------------------------------ new-generation extras
+    AFTER_HIT.saltcure = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted && !t.volatiles.saltCure) { t.volatiles.saltCure = true; b.addLog('volatile', t.name + ' is being salt cured!'); } };
+    AFTER_HIT.syrupbomb = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted && !t.volatiles.syrupy) { t.volatiles.syrupy = { turns: 3, source: u }; b.addLog('volatile', t.name + ' got covered in sticky syrup!'); } };
+    AFTER_HIT.psychicnoise = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted) { t.volatiles.healBlock = { turns: 2 }; b.addLog('volatile', t.name + ' was prevented from healing!'); } };
+    POST.glaiverush = (b, u, i, anyHit) => { if (!u.fainted) { u.volatiles.glaiveRush = true; b.addLog('volatile', u.name + ' is wide open!'); } };
+    AFTER_HIT.orderup = (b, u) => {
+        if (u.fainted || !u.volatiles.commanded) return;
+        const tat = b.allActive().find((m) => m.volatiles.commanding === u.uid); if (!tat) return;
+        const f = /Droopy/i.test(tat.baseRec.Name) ? { def: 1 } : /Stretchy/i.test(tat.baseRec.Name) ? { spe: 1 } : { atk: 1 };
+        b.boost(u, f, u, 'Order Up');
+    };
+    AFTER_HIT.snipeshot = (b, u) => { const c = b.sides[u.side].cond; if (!c.reflect) { c.reflect = b.itemKey(u) === 'lightclay' ? 8 : 5; b.addLog('field', 'Reflect raised ' + b.sideName(u.side) + "'s Defense!"); } }; // as the data text says
+    POST.uproar = (b, u, i, anyHit, ctx) => {
+        if (u.fainted) return; const f = u.volatiles.forced;
+        if (!anyHit) { if (f && f.kind === 'rampage') delete u.volatiles.forced; delete u.volatiles.uproar; return; }
+        if (!f || f.kind !== 'rampage') {
+            u.volatiles.forced = { kind: 'rampage', move: i.rec.name, turns: 1 + b.random(4, 'Uproar length (2-5 turns)'), target: ctx.target || null }; u.volatiles.uproar = { turns: 5 };
+            b.addLog('volatile', u.name + ' caused an uproar!'); b.allActive().forEach((m) => { if (m.status === 'slp') b.cureStatus(m, m.name + ' woke up in the uproar!'); }); return;
+        }
+        f.turns--; if (f.turns <= 0) { delete u.volatiles.forced; delete u.volatiles.uproar; b.addLog('volatile', u.name + ' calmed down.'); }
+    };
+
+    // rules that live elsewhere (calc rule, engine hook or plain data) - registered so they count as implemented
+    ['hardpress', 'flyingpress', 'jetpunch'].forEach((k) => CALC.add(k)); // BattleCalc (variable power / dual type) and moves.json priority
+    POST.beakblast = () => {};      // the heating-up flag is set at turn start and the burn is applied in engine _runHitHooks
+    POST.gigatonhammer = () => {};  // the "not twice in a row" rule is in engine _moveRestriction
 
     // handled by the bridge adjusters (BattleCalc has no table for them): see calc-bridge.js adjust()
     ['venoshock'].forEach((k) => CALC.add(k));
-    return { IMPL, AFTER_HIT, BEFORE, POST, CALC, UNIMPL };
+    return { IMPL, AFTER_HIT, BEFORE, POST, CALC, UNIMPL, POWER, HITS, DELAYED };
 });

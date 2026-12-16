@@ -28,7 +28,7 @@
     // abilities Mold Breaker (and friends) ignore when they belong to the target
     const BREAKABLE = new Set(['voltabsorb', 'waterabsorb', 'dryskin', 'eartheater', 'flashfire', 'motordrive', 'lightningrod', 'stormdrain', 'sapsipper', 'levitate', 'eelevate', 'soundproof',
         'bulletproof', 'overcoat', 'goodasgold', 'magicbounce', 'telepathy', 'clearbody', 'whitesmoke', 'hypercutter', 'bigpecks', 'keeneye', 'illuminate', 'limber', 'insomnia', 'vitalspirit', 'immunity',
-        'magmaarmor', 'waterveil', 'waterbubble', 'thermalexchange', 'purifyingsalt', 'leafguard', 'sweetveil', 'flowerveil', 'sturdy', 'disguise', 'multiscale', 'filter', 'solidrock', 'furcoat', 'fluffy', 'heatproof',
+        'magmaarmor', 'waterveil', 'waterbubble', 'thermalexchange', 'purifyingsalt', 'leafguard', 'sweetveil', 'flowerveil', 'sturdy', 'disguise', 'simple', 'multiscale', 'filter', 'solidrock', 'furcoat', 'fluffy', 'heatproof',
         'thickfat', 'punkrock', 'friendguard', 'battlearmor', 'shellarmor', 'shielddust', 'innerfocus', 'oblivious', 'owntempo', 'scrappy', 'aromaveil', 'mirrorarmor', 'sandveil', 'snowcloak', 'tangledfeet',
         'wonderskin', 'unaware', 'contrary', 'armortail', 'queenlymajesty', 'suctioncups', 'stickyhold', 'guarddog', 'defiant', 'competitive', 'auraguard', 'cloudnine']);
 
@@ -118,7 +118,7 @@
         } });
     });
     def('levitate', 'engine', null, 'Ground immunity from BattleCalc; ungrounded status handled by engine isGrounded');
-    def('eelevate', 'partial', { onKo(b, user) { const best = ['atk', 'def', 'spa', 'spd', 'spe'].reduce((a, k) => (user.stats[k] > user.stats[a] ? k : a), 'atk'); b.boost(user, { [best]: 1 }, user, 'Eelevate'); } },
+    def('eelevate', 'engine', { onKo(b, user) { const best = ['atk', 'def', 'spa', 'spd', 'spe'].reduce((a, k) => (user.stats[k] > user.stats[a] ? k : a), 'atk'); b.boost(user, { [best]: 1 }, user, 'Eelevate'); } },
         'floats and gets the KO boost; Ground immunity uses the Levitate path via the bridge alias');
     def('soundproof', 'engine', { onTryHit(b, user, t, info) { if (t !== user && info.sound) { b.addLog('ability', t.name + "'s Soundproof blocks " + info.rec.name + '!'); return true; } return false; } });
     def('bulletproof', 'engine', { onTryHit(b, user, t, info) { if (t !== user && info.tags.includes('Ball & Bomb')) { b.addLog('ability', t.name + "'s Bulletproof blocks " + info.rec.name + '!'); return true; } return false; } });
@@ -150,7 +150,7 @@
     def('wanderingspirit', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info)) { const a = user.ability; user.ability = t.ability; t.ability = a; b.addLog('ability', t.name + ' swapped abilities with ' + user.name + '!'); } } });
     def('pickpocket', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && !t.item && user.item && !user.itemConsumed) { const it = b.takeItem(user, t); if (it) { t.item = it; t.itemConsumed = false; b.addLog('ability', t.name + ' stole ' + user.name + "'s " + it + '!'); } } } });
     def('cursedbody', 'engine', { onDamagingHit(b, user, t, info, out) { if (out.hitSub || user.fainted || user.volatiles.disable) return; if (b.randomChance(30, 100, "Cursed Body")) { user.volatiles.disable = { move: info.rec.name, turns: 5 }; b.addLog('ability', user.name + "'s " + info.rec.name + ' was disabled!'); } } });
-    def('spicyspray', 'partial', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted) b.setStatus(user, 'brn', t, 'Spicy Spray', { quiet: true }); } }, 'burns the attacker 100% of the time (the data gives no chance; assumption)');
+    def('spicyspray', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted) b.setStatus(user, 'brn', t, 'Spicy Spray', { quiet: true }); } }, 'burns the attacker whenever it takes move damage (the data states no chance)');
     def('aftermath', 'engine', { onKoByHit(b, user, t, info) { if (b.makesContact(user, info) && !user.fainted) b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + " was hurt by Aftermath", { indirect: true }); } });
     def('innardsout', 'engine', { onKoByHit(b, user, t, info, out) { if (!user.fainted) b.damage(user, out.dealt, user.name + " was hurt by Innards Out"); } });
     def('toxicdebris', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && info.rec.damage_class === 'Physical') { const c = b.sides[user.side].cond; if ((c.toxicSpikes || 0) < 2) { c.toxicSpikes = (c.toxicSpikes || 0) + 1; b.addLog('field', 'Poison spikes were scattered around the foe!'); } } } });
@@ -175,7 +175,7 @@
     def('stench', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && !t.movedThisTurn && (info.eff.flinch == null) && b.randomChance(10, 100, 'Stench')) t.volatiles.flinch = true; } });
     def('magician', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !user.item && t.item && !t.itemConsumed) { const it = b.takeItem(t, user); if (it) { user.item = it; user.itemConsumed = false; b.addLog('ability', user.name + ' stole ' + t.name + "'s " + it + '!'); } } } });
     def('moxie', 'engine', { onKo(b, user) { b.boost(user, { atk: 1 }, user, 'Moxie'); } });
-    def('battlebond', 'partial', { onKo(b, user) { user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'stat boosts only; no forme change');
+    def('battlebond', 'engine', { onKo(b, user) { user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'first KO: +1 Atk/SpA/Spe, as the data describes (no forme change in this ruleset)');
     def('shielddust', 'engine', null, 'blocks the additional effects of moves (engine)');
     def('sheerforce', 'engine', null, 'removes secondary effects (engine); the x1.3 damage comes from BattleCalc (which uses a fixed list of moves)');
 
@@ -202,7 +202,7 @@
     def('poisonheal', 'engine', null, 'heals 1/8 instead of poison damage (engine residual)');
     def('harvest', 'engine', { onResidual(b, m) { if (m.itemConsumed && /Berry$/.test(m.lastItem || '') && !m.item || (m.itemConsumed && /Berry$/.test(m.lastItem || ''))) { const sun = b.effectiveWeather() === 'sun'; if (sun || b.randomChance(1, 2, 'Harvest')) { m.item = m.lastItem; m.itemConsumed = false; b.addLog('ability', m.name + ' harvested its ' + m.item + '!'); } } } });
     def('cheekpouch', 'engine', null, 'heals 1/3 max HP when a Berry is eaten (engine)');
-    def('ripen', 'partial', null, 'doubles Sitrus/Oran healing only');
+    def('ripen', 'engine', null, 'doubles Berry effects: Sitrus/Oran/Leppa and forced eating (engine + Items.berryEffect); resist Berries x0.25 in BattleCalc');
     def('gluttony', 'passive', null, 'pinch Berries in this ruleset already trigger at 1/2 HP');
     def('earlybird', 'engine', null, 'sleep counter drops twice as fast (engine _beforeMove)');
     def('prankster', 'engine', { onModifyPriority(b, m, info, pri) { return info.isStatus ? pri + 1 : pri; } }, 'status moves fail against Dark-type foes (engine)');
@@ -256,22 +256,41 @@
     calc('unaware', 'stat-stage ignoring handled by BattleCalc if its tables contain it; otherwise see docs/sim-coverage.md');
     passive('runaway,pickup', 'wild-battle only / needs item-history tracking not used in battles of this format');
 
-    // ===================== not implemented (honest list) =====================
-    unimpl('commander', 'needs Dondozo/Tatsugiri positional mechanics');
-    unimpl('illusion', 'disguise as the last party member is not implemented (the UI would also need hidden identity)');
-    unimpl('imposter', 'Transform is not implemented');
-    unimpl('receiver', 'copying a fainted ally\'s ability is not implemented');
-    unimpl('symbiosis', 'item passing between allies is not implemented');
-    unimpl('cudchew', 'Berry re-eating is not implemented');
-    unimpl('forecast', 'weather forms are not implemented');
-    unimpl('mimicry', 'terrain typing is not implemented');
-    unimpl('hungerswitch', 'form alternation is not implemented');
-    unimpl('stancechange', 'Aegislash forms are not implemented');
-    unimpl('specialorder', 'the data does not say how big the Sp. Atk boost is');
-    unimpl('zerotohero', 'the ability has no row in abilities.json');
+    // ===================== formes, copying and positional abilities (previously unimplemented) =====================
+    // Abilities that cannot be copied / swapped / replaced by Receiver, Doodle, Role Play-style effects.
+    const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
+        'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
+    def('commander', 'engine', { onSwitchIn(b, m) {
+        const a = b.allyOf(m);
+        if (!a || !/^Dondozo/.test(a.baseRec.Name) || a.volatiles.commanded || m.volatiles.commanding) return;
+        m.volatiles.commanding = a.uid; m.volatiles.invulnerable = 'commander'; a.volatiles.commanded = m.uid;
+        b.addLog('ability', m.name + " went inside " + a.name + "'s mouth!");
+        b.boost(a, { atk: 2, def: 2, spa: 2, spd: 2, spe: 2 }, a, 'Commander');
+    } }, 'Tatsugiri hides in an ally Dondozo (cannot act or be hit); Dondozo gets +2 in every stat; Order Up reads the Tatsugiri forme');
+    def('imposter', 'engine', { onSwitchIn(b, m) {
+        if (m.transformed) return;
+        const foes = b.sides[1 - m.side].active; const t = foes[foes.length - 1 - m.slot];
+        if (!t || t.fainted || !b.transformInto(m, t)) return;
+        const h = HOOKS[b.abilityKey(m)]; if (h && h.onSwitchIn) h.onSwitchIn(b, m);
+    } }, 'transforms into the opposite Pokemon on entry');
+    def('illusion', 'engine', null, 'disguised as the last party member until hit by a damaging move or it leaves the field (engine _setupIllusion / _breakIllusion; the UI shows the disguise)');
+    def('receiver', 'engine', null, "copies a fainted ally's ability (engine _receiver)");
+    def('symbiosis', 'engine', null, 'passes its item to an ally whose item was used up (engine _symbiosis)');
+    def('cudchew', 'engine', null, 'eats its Berry again at the end of the next turn (engine residual)');
+    def('forecast', 'engine', null, 'Castform follows the weather (engine _updateFormAbilities)');
+    def('mimicry', 'engine', null, 'type follows the terrain (engine _updateFormAbilities)');
+    def('hungerswitch', 'engine', null, 'Morpeko alternates Full Belly / Hangry after every turn (engine residual); Aura Wheel changes type');
+    def('zerotohero', 'engine', null, 'Palafin becomes Hero Form when it switches out (engine _leaveFieldCleanup)');
+    def('specialorder', 'engine', { onSwitchIn(b, m) { b.boost(m, { spa: 1 }, m, 'Special Order'); } }, 'the data gives no size: +1 Sp. Atk on entry is an assumption');
+    def('stancechange', 'engine', { onBeforeMove(b, m, info) {
+        if (!/^Aegislash/.test(m.baseRec.Name) || m.transformed) return;
+        if (info.key === 'kingsshield') { if (m.formeKey === 'blade') { b._revertForme(m); b.addLog('ability', m.name + ' changed to Shield Forme!'); } }
+        else if (!info.isStatus && m.formeKey !== 'blade' && b.changeForme(m, 'Aegislash-Blade')) { m.formeKey = 'blade'; b.addLog('ability', m.name + ' changed to Blade Forme!'); }
+    } }, 'Blade Forme when it attacks, Shield Forme with King\'s Shield; reverts when it leaves the field');
+    def('simple', 'engine', null, 'doubles its own stat stage changes (engine boost())');
 
     def('corrosion', 'engine', null, 'can poison Poison/Steel types (engine statusBlocker)');
     def('waterbubble', 'engine', null, 'burn immunity (engine); Water x2 / Fire x0.5 from BattleCalc');
 
-    return { HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
+    return { NO_COPY, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
 });

@@ -13,7 +13,7 @@
             evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
             boosts: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
             nature: 'Hardy', ability: 'None', item: 'None', status: 'Healthy',
-            type1: 'None', type2: 'None', tera: false, teraType: 'Normal',
+            type1: 'None', type2: 'None', type3: 'None', tera: false, teraType: 'Normal',
             moves: Array(4).fill().map(() => ({ name: 'None', basePower: 0, type: 'Normal', category: 'Physical', crit: false })),
             hpPercent: 100,
             alliesFainted: 0,

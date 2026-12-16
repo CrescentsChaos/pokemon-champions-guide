@@ -63,6 +63,7 @@
         thunder: { accWeather: { rain: 'always', sun: 50 } }, hurricane: { accWeather: { rain: 'always', sun: 50 } }, blizzard: { accWeather: { snow: 'always', hail: 'always' } },
         bleakwindstorm: { accWeather: { rain: 'always' } }, wildboltstorm: { accWeather: { rain: 'always' } }, sandsearstorm: { accWeather: { rain: 'always' } },
         splash: { target: 'self', noop: 'But nothing happened!' }, celebrate: { target: 'self', noop: 'Congratulations!' }, holdhands: { target: 'adjacentAlly', noop: 'They held hands.' },
+        populationbomb: { perHitAccuracy: true },
         // --- first-turn-only ---
         fakeout: { firstTurnOnly: true },
         firstimpression: { firstTurnOnly: true },

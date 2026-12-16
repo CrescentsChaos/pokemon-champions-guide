@@ -11,7 +11,7 @@
     'use strict';
     const norm = DataMod.norm;
 
-    const STATUS_TO_CALC = { brn: 'Burned', par: 'Paralyzed', psn: 'Poisoned', tox: 'Badly Poisoned', slp: 'Asleep', frz: 'Frozen' };
+    const STATUS_TO_CALC = { brn: 'Burned', par: 'Paralyzed', psn: 'Poisoned', tox: 'Badly Poisoned', slp: 'Asleep', frz: 'Frozen', frb: 'Frostbitten' };
     const WEATHER_TO_CALC = { sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow', hail: 'Hail', harshsun: 'Harsh Sun', heavyrain: 'Heavy Rain' };
     const TERRAIN_TO_CALC = { electric: 'Electric', grassy: 'Grassy', misty: 'Misty', psychic: 'Psychic' };
 
@@ -50,6 +50,7 @@
                 status: mon.status ? STATUS_TO_CALC[mon.status] : 'Healthy',
                 type1: mon.types[0] || 'None',
                 type2: mon.types[1] || 'None',
+                type3: (mon.addedType && !mon.types.includes(mon.addedType)) ? mon.addedType : 'None', // Forest's Curse / Trick-or-Treat
                 tera: !!mon.terastallized,
                 teraType: mon.terastallized ? mon.teraType : (mon.teraType || 'Normal'),
                 hpPercent: mon.maxHp > 0 ? (mon.hp * 100) / mon.maxHp : 0,
@@ -116,7 +117,10 @@
         const rawKey = (m) => (m && !m.abilitySuppressed ? norm(m.ability) : '');
         function moveType(battle, user, rec) {
             const r = BC.resolveMoveType(calcState(user, battle), BC.MoveIndex.createMoveState(rec.name), BC.MoveIndex.get(rec.name), (user.item || '').toLowerCase(), calcField(battle, { attacker: user }));
-            return (r && r.moveType) || rec.type;
+            const t = (r && r.moveType) || rec.type;
+            // Electrify makes the user's next move Electric (applied after the -ate abilities, as in the main series)
+            if (user.volatiles && user.volatiles.electrify) return 'Electric';
+            return t;
         }
 
         /**
@@ -167,10 +171,13 @@
             opts = opts || {};
             const mv = BC.MoveIndex.createMoveState(rec.name, { crit: !!opts.crit, hits: opts.hits });
             if (opts.typeOverride) mv.type = opts.typeOverride;
+            if (attacker.volatiles && attacker.volatiles.electrify && !opts.typeOverride) mv.type = 'Electric'; // Electrify
+            if (opts.basePower != null) mv.basePower = opts.basePower; // moves whose power the engine decides (Spit Up, Assurance, Beat Up...)
+            if (opts.roundBoosted) mv.roundBoosted = true;
             const A = calcState(attacker, battle), Dn = calcState(defender, battle);
             const field = calcField(battle, { attacker, defender });
             const mtype = opts.typeOverride || opts.moveType || moveType(battle, attacker, rec);
-            const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype);
+            const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype) * (opts.postMult || 1);
             const run = () => {
                 const r = BC.calculateDamage(A, Dn, mv, field);
                 if (post !== 1 && r && r.rolls) r.rolls = r.rolls.map((x) => Math.max(1, Math.ceil(x * post - 0.5)));

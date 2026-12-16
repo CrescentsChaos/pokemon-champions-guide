@@ -79,7 +79,23 @@
     }
     many('sitrusberry,oranberry,lumberry,persimberry,leppaberry,cheriberry,chestoberry,pechaberry,rawstberry,aspearberry', 'engine', 'eaten by Items.update (Unnerve and Klutz respected)');
 
+    const STAT_BERRY = { liechiberry: 'atk', ganlonberry: 'def', salacberry: 'spe', petayaberry: 'spa', apicotberry: 'spd' };
+    /** Applies a Berry's effect to `m` without consuming anything (Teatime, Bug Bite, Pluck, Fling, Cud Chew). Ripen doubles it. */
+    function berryEffect(b, m, k) {
+        const ripen = b.abilityKey(m) === 'ripen' ? 2 : 1;
+        if (b.abilityKey(m) === 'cheekpouch') b.heal(m, Math.max(1, Math.floor(m.maxHp / 3)), m.name + ' restored HP (Cheek Pouch)');
+        if (k === 'sitrusberry') b.heal(m, Math.floor(m.maxHp / 4) * ripen, m.name + ' restored HP with its Sitrus Berry');
+        else if (k === 'oranberry') b.heal(m, 10 * ripen, m.name + ' restored HP with its Oran Berry');
+        else if (CURE_BERRY[k]) { if (CURE_BERRY[k].includes(m.status)) b.cureStatus(m, m.name + "'s berry cured its status!"); }
+        else if (k === 'lumberry') { if (m.status) b.cureStatus(m, m.name + "'s Lum Berry cured its status!"); delete m.volatiles.confusion; }
+        else if (k === 'persimberry') { if (m.volatiles.confusion) { delete m.volatiles.confusion; b.addLog('item', m.name + ' snapped out of its confusion!'); } }
+        else if (k === 'leppaberry') { const mv = m.moves.find((x) => x.pp < x.maxPp); if (mv) { mv.pp = Math.min(mv.maxPp, mv.pp + 10 * ripen); b.addLog('item', m.name + "'s " + mv.name + ' regained PP!'); } }
+        else if (STAT_BERRY[k]) b.boost(m, { [STAT_BERRY[k]]: ripen }, m, 'Berry');
+        else if (k === 'starfberry') { const ks = ['atk', 'def', 'spa', 'spd', 'spe'].filter((x) => m.boosts[x] < 6); if (ks.length) b.boost(m, { [ks[b.random(ks.length, 'Starf Berry stat')]]: 2 * ripen }, m, 'Starf Berry'); }
+        return true;
+    }
+
     // items that appear in Champions play but whose mechanics are not implemented
     def('fling_', 'passive', null, ''); delete STATUS.fling_;
-    return { HOOKS, STATUS, RESIST_BERRY, CURE_BERRY, update };
+    return { HOOKS, STATUS, RESIST_BERRY, CURE_BERRY, update, berryEffect };
 });

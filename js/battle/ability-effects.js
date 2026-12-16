@@ -152,6 +152,7 @@
     const IMMUNITIES = {
         wonderguard:   c => c.typeMod <= 1 && c.moveType !== 'None',     // only super-effective hits land
         levitate:      c => c.moveType === 'Ground' && !c.field.gravity,
+        eelevate:      c => c.moveType === 'Ground' && !c.field.gravity,
         flashfire:     immuneToType('Fire'),
         wellbakedbody: immuneToType('Fire'),
         waterabsorb:   immuneToType('Water'),
@@ -300,11 +301,65 @@
         return ADAPTABILITY_STAB.normal;
     }
 
+    /* ------------------------------------------------------------------
+     * FORMS - abilities that change the holder's stats / types in the calc.
+     *   Stance Change (Aegislash)  attacking with a damaging move = Blade Forme; as a target = Shield Forme
+     *                              unless the "Active" toggle (Blade) is on
+     *   Zero to Hero (Palafin)     "Active" toggle = Hero Form
+     *   Battle Bond (Greninja)     "Active" toggle = Ash-Greninja
+     *   Forecast (Castform)        type follows the weather
+     *   Mimicry                    type follows the terrain
+     *   Special Order              "Active" toggle = +1 Sp. Atk (the data does not give the size; main-series style +1 assumed)
+     *   Commander                  the Dondozo side flag `commanded` = Tatsugiri inside: +2 to every stat
+     * Base stats are the new form's; the holder's IVs / EVs / nature / level are kept.
+     * If the page already uses a separate form entry (name contains Blade, Shield, Hero or Ash) nothing is changed.
+     * ------------------------------------------------------------------ */
+    const FORMS = {
+        stancechange: { species: /^Aegislash/, skip: /Blade|Shield/i, blade: { atk: 140, def: 50, spa: 140, spd: 50, spe: 60 }, shield: { atk: 50, def: 140, spa: 50, spd: 140, spe: 60 } },
+        zerotohero:   { species: /^Palafin/, skip: /Hero/i, hero: { atk: 160, def: 97, spa: 106, spd: 87, spe: 100 } },
+        battlebond:   { species: /^Greninja/, skip: /Ash/i, ash: { atk: 145, def: 67, spa: 153, spd: 71, spe: 132 } },
+    };
+    const WEATHER_TYPE = { Sun: 'Fire', 'Harsh Sun': 'Fire', Rain: 'Water', 'Heavy Rain': 'Water', Snow: 'Ice', Hail: 'Ice' };
+    const TERRAIN_TYPE = { Electric: 'Electric', Grassy: 'Grass', Misty: 'Fairy', Psychic: 'Psychic' };
+    const STAT_KEYS = ['atk', 'def', 'spa', 'spd', 'spe'];
+
+    function withBaseStats(pk, base) {
+        const champs = (typeof isChampionsEvMode === 'function') ? isChampionsEvMode() : true;
+        const stats = Object.assign({}, pk.stats);
+        STAT_KEYS.forEach(k => {
+            if (typeof calculateStat === 'function') stats[k] = calculateStat(base[k], (pk.ivs || {})[k], (pk.evs || {})[k], pk.level || 50, pk.nature || 'Hardy', k, champs);
+            else if (pk.baseStats && pk.baseStats[k]) stats[k] = Math.floor(pk.stats[k] * base[k] / pk.baseStats[k]);
+        });
+        return Object.assign({}, pk, { stats, baseStats: Object.assign({}, pk.baseStats, base) });
+    }
+
+    /** Returns the Pokemon as the calc should see it (a copy when a form / type rule applies, the same object otherwise). */
+    function applyForms(pk, role, move, field) {
+        if (!pk) return pk;
+        const ab = key(pk.ability); let out = pk;
+        const f = FORMS[ab];
+        if (f && f.species.test(pk.name || '') && !(f.skip && f.skip.test(pk.name || ''))) {
+            if (ab === 'stancechange') {
+                const category = move && (move.category || (BC.MoveIndex.get(move.name) || {}).category);
+                const blade = role === 'attacker' ? (category && category !== 'Status') : !!pk.abilityActive;
+                out = withBaseStats(out, blade ? f.blade : f.shield);
+            } else if (pk.abilityActive) out = withBaseStats(out, f.hero || f.ash);
+        }
+        if (ab === 'forecast' && /^Castform/.test(pk.name || '') && !pk.tera) {
+            const t = WEATHER_TYPE[field && field.weather] || 'Normal'; out = Object.assign({}, out, { type1: t, type2: 'None', type3: 'None' });
+        }
+        if (ab === 'mimicry' && !pk.tera && field && TERRAIN_TYPE[field.terrain]) out = Object.assign({}, out, { type1: TERRAIN_TYPE[field.terrain], type2: 'None', type3: 'None' });
+        const side = field && (pk.id === 1 ? field.side1 : field.side2);
+        if (side && side.commanded && /^Dondozo/.test(pk.name || '')) out = Object.assign({}, out, { boosts: Object.assign({}, out.boosts, { atk: Math.min(6, (out.boosts.atk || 0) + 2), def: Math.min(6, (out.boosts.def || 0) + 2), spa: Math.min(6, (out.boosts.spa || 0) + 2), spd: Math.min(6, (out.boosts.spd || 0) + 2), spe: Math.min(6, (out.boosts.spe || 0) + 2) }) });
+        if (ab === 'specialorder' && pk.abilityActive) out = Object.assign({}, out, { boosts: Object.assign({}, out.boosts, { spa: Math.min(6, (out.boosts.spa || 0) + 1) }) });
+        return out;
+    }
+
     BC.AbilityEffects = {
-        key, toMod,
+        key, toMod, applyForms,
         tables: {
             ATTACK_STAT, DEFENSE_STAT, BASE_POWER, BASE_POWER_FROM_SIDE, DEFENDER_FINAL, ATTACKER_FINAL,
-            IMMUNITIES, LOW_HP_BOOST, NORMAL_TO_TYPE, FORCE_TYPE,
+            IMMUNITIES, LOW_HP_BOOST, NORMAL_TO_TYPE, FORCE_TYPE, FORMS,
         },
         constants: {
             IGNORES_TARGET_ABILITY, IGNORES_SCREENS, ADAPTABILITY_STAB, PARENTAL_BOND_SECOND_HIT,

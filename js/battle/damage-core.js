@@ -84,7 +84,8 @@
     }
 
     function getDefenderTypes(defender) {
-        let defTypes = [defender.type1, defender.type2].filter(t => t && t !== 'None');
+        let defTypes = [defender.type1, defender.type2, defender.type3].filter(t => t && t !== 'None');
+        defTypes = defTypes.filter((t, i) => defTypes.indexOf(t) === i); // an added type never doubles up (Forest's Curse on a Grass type)
         if (defender.tera && defender.teraType !== 'Stellar') {
             defTypes = [defender.teraType];
         }
@@ -93,7 +94,7 @@
 
     function calculateStab(attacker, moveType) {
         let stab = 1.0;
-        const isOriginalSTAB = (moveType === attacker.type1 || moveType === attacker.type2);
+        const isOriginalSTAB = (moveType === attacker.type1 || moveType === attacker.type2 || (!!attacker.type3 && moveType === attacker.type3));
 
         if (attacker.tera) {
             if (attacker.teraType === 'Stellar') {
@@ -333,11 +334,18 @@
     }
 
     function calculateDamage(attacker, defender, move, field) {
+        // Form / type rules of abilities (Stance Change, Zero to Hero, Battle Bond, Forecast, Mimicry, Commander, Special Order)
+        attacker = AE.applyForms(attacker, 'attacker', move, field);
+        defender = AE.applyForms(defender, 'defender', move, field);
         const res = { move: move.name, attackerId: attacker.id, minPercent: 0, maxPercent: 0, rolls: [0] };
 
         const moveRecord = MoveIndex.get(move.name);
         const level = attacker.level;
-        const category = normalizeMoveCategory(move.category || moveRecord?.category);
+        let category = normalizeMoveCategory(move.category || moveRecord?.category);
+        // Tera Blast: physical when the user's Attack (with stages) beats its Sp. Atk, but only while Terastallized
+        if ((move.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'terablast' && attacker.tera) {
+            category = BC.getBoostValue(attacker.stats.atk, attacker.boosts.atk) > BC.getBoostValue(attacker.stats.spa, attacker.boosts.spa) ? 'Physical' : 'Special';
+        }
         const isSpecial = category === 'Special';
         const mechanicMoveKey = (move.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const targetsPhysicalDefense = mechanicMoveKey === 'psyshock'
@@ -389,10 +397,10 @@
             rawAtk = applyParadoxBoost(attacker, rawAtk, 'def', field, attackerSide);
         }
 
-        if (field.weather === 'Snow' && (defender.type1 === 'Ice' || defender.type2 === 'Ice' || (defender.tera && defender.teraType === 'Ice')) && !isSpecial) {
+        if (field.weather === 'Snow' && getDefenderTypes(defender).includes('Ice') && !isSpecial) {
             rawDef = Math.floor(rawDef * 1.5);
         }
-        if (field.weather === 'Sand' && (defender.type1 === 'Rock' || defender.type2 === 'Rock' || (defender.tera && defender.teraType === 'Rock')) && isSpecial) {
+        if (field.weather === 'Sand' && getDefenderTypes(defender).includes('Rock') && isSpecial) {
             rawDef = Math.floor(rawDef * 1.5);
         }
 
@@ -402,6 +410,7 @@
 
         // Attacker ability stat mods (Huge Power, Guts, Toxic Boost, ...): see ATTACK_STAT
         rawAtk = AE.attackStat(atkAb, rawAtk, attacker, isSpecial);
+        if (attacker.status === 'Frostbitten' && isSpecial) rawAtk = Math.floor(rawAtk / 2); // Frostbite halves Sp. Atk
         // Defensive ability stat mods (pre-boost): see DEFENSE_STAT
         if (!breaksAbility) {
             rawDef = AE.defenseStat(defAb, rawDef, defender, isSpecial);
@@ -512,6 +521,7 @@
             typeMod = defender.tera ? 2.0 : 1.0;
         } else {
             typeMod = getTypeModifier(moveType, defTypes);
+            if (mechanicMoveKey === 'flyingpress') typeMod *= getTypeModifier('Flying', defTypes); // Fighting + Flying
             if (field.gravity && moveType === 'Ground' && typeMod === 0) {
                 typeMod = 1.0;
             }
@@ -555,13 +565,15 @@
         // Type-resist berries (halve SE damage of matching type; Chilan = any Normal)
         if (defItemsActive && defenderItem && RESIST_BERRIES[defenderItem]) {
             const berryType = RESIST_BERRIES[defenderItem];
+            const berryMod = defAb === 'ripen' ? 1024 : 2048; // Ripen doubles a Berry's effect: x0.25 instead of x0.5
             if (defenderItem === 'chilan berry') {
-                if (moveType === 'Normal') finalMods.push(2048);
+                if (moveType === 'Normal') finalMods.push(berryMod);
             } else if (typeMod > 1 && moveType === berryType) {
-                finalMods.push(2048);
+                finalMods.push(berryMod);
             }
         }
 
+        if (defender.wideOpen) finalMods.push(8192); // Glaive Rush: the user takes double damage until it acts again
         const finalMod = chainMods(finalMods);
         const applyBurn = attacker.status === 'Burned' && !isSpecial && !AE.ignoresBurnDrop(atkAb);
 

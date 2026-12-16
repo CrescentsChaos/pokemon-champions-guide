@@ -6,7 +6,8 @@
     const { getTypeModifier } = BC;
 
     function getDefenderTypes(defender) {
-        let types = [defender.type1, defender.type2].filter(t => t && t !== 'None');
+        let types = [defender.type1, defender.type2, defender.type3].filter(t => t && t !== 'None');
+        types = types.filter((t, i) => types.indexOf(t) === i);
         if (defender.tera && defender.teraType !== 'Stellar') types = [defender.teraType];
         return types;
     }

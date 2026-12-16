@@ -123,12 +123,12 @@
         if (!m) return null;
         const own = viewerSide == null || m.side === viewerSide; const rv = own ? { ability: true, item: true } : revealed(bt, m);
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, name: m.name, species: m.speciesRec.Name, spriteName: m.speciesRec.Name, mega: m.mega,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, name: m.name, species: (!own && m.displaySpecies) || m.speciesRec.Name, spriteName: (!own && m.displaySpecies) || m.speciesRec.Name, mega: m.mega,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
-            types: bt.typesOf(m).slice(), terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null,
+            types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null,
             ability: rv.ability ? m.ability : null, item: rv.item ? (m.itemConsumed ? '(' + m.item + ' used)' : m.item) : null,
-            volatiles: Object.keys(m.volatiles).filter((k) => !['forced', 'choiceLock', 'abilityActive'].includes(k)),
+            volatiles: Object.keys(m.volatiles).filter((k) => !['forced', 'choiceLock', 'abilityActive', 'stockpileBoosts', 'flingItem', '_fickle'].includes(k)),
             moves: own ? m.moves.map((x) => ({ name: x.name, pp: x.pp, maxPp: x.maxPp })) : undefined
         };
     }

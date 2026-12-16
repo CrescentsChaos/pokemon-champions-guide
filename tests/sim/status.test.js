@@ -237,13 +237,10 @@ test('stat stages cap at +6 with a message', () => {
     assert.equal(bt.sides[0].active[0].boosts.atk, 6); assert.ok(has(bt, /won't go any higher/));
 });
 
-test('unimplemented effects are never silent: moves, abilities', () => {
-    const bt = duel(['Transform', 'Fling'], null, { a1: fast(['Transform', 'Fling'], { ability: 'Illusion' }) });
+test('unimplemented effects are never silent: a move with no handler is logged and fails', () => {
+    const bt = duel(['Mist', 'Tackle'], null, {});
     turn(bt, A(0), B0());
-    assert.ok(has(bt, /\[Unimplemented move\] Transform/)); assert.ok(has(bt, /But it failed/));
-    assert.ok(bt.unimplemented.some((u) => u.kind === 'ability' && u.name === 'Illusion'));
-    turn(bt, [mv(1, T(1, 0)), mv(0)], B0());
-    assert.ok(has(bt, /\[Unimplemented move\] Fling/));
+    assert.ok(has(bt, /\[Unimplemented move\] Mist/)); assert.ok(bt.unimplemented.some((u) => u.kind === 'move' && u.name === 'Mist'));
 });
 
 test('Terastallization is off by default and togglable in rules', () => {
