@@ -22,7 +22,7 @@ globalThis.Worker = class {
     this.onmessage({ data: { id: d.id, result: W.search(d.worlds, d.state, d.ms) } });
   }
 };
-require(path.join(dir, 'beliefTracker.js')); require(path.join(dir, 'hybrid.js'));
+require(path.join(dir, 'usage.js')); require(path.join(dir, 'beliefTracker.js')); require(path.join(dir, 'hybrid.js'));
 
 const L = (f) => JSON.parse(fs.readFileSync(path.join(root, 'assets', f + '.json'), 'utf8'));
 const builds = new Map(L('builds').map((b) => [String(b.id), b]));

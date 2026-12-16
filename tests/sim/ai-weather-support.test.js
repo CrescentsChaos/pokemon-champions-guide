@@ -84,8 +84,8 @@ console.log('ALL OK');
 // ---------------- counter-lead model: opponent plans, weather war, Mega abilities, public-only species profile
 {
   const sp = (Name, Ability, Moves) => ({ Name, Ability, Moves });
-  const torkoal = A.speciesProfile(sp('Torkoal', ['Drought'], ['Eruption', 'Protect'])), ninetales = A.speciesProfile(sp('Ninetales', ['Flash Fire', 'Drought'], ['Fake Out']));
-  assert.equal(torkoal.setter, 'sun'); assert.equal(torkoal.setterStrength, 1); assert.equal(ninetales.setterStrength, 0.5);
+  const torkoal = A.speciesProfile(sp('Torkoal', ['Drought'], ['Eruption', 'Protect']), {}), ninetales = A.speciesProfile(sp('Ninetales', ['Flash Fire', 'Drought'], ['Fake Out']), {});
+  assert.equal(torkoal.setter, 'sun'); assert.equal(torkoal.setterStrength, 1); assert.equal(ninetales.setterStrength, 0.85);
   const peli = (spe) => ({ prof: pelipper, spe });
   // Drizzle (Speed 65) vs Drought (Speed 20): the slower setter activates last and keeps its weather
   const w1 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 20 }], false), w2 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 120 }], false), w3 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 20 }], true);
@@ -111,3 +111,25 @@ console.log('ALL OK');
   console.log('COUNTER-LEAD OK');
 }
 
+
+// ---------------- Intimidate-style entry drops: who profits, who suffers (by ability behaviour only, no species names)
+{
+  const dat = { ability: (n) => ({ Sneer: { name: 'Sneer', description: 'Lowers the Speed of all opposing foes when it enters battle.' }, Stubborn: { name: 'Stubborn', description: 'Not affected by Intimidate.' } })[n] || null };
+  const R = (ab) => A.dropReactionOf(dat, ab), entry = A.entryDropOf(dat, 'Intimidate');
+  assert.deepEqual(entry, { atk: -1 });
+  const v = (ab, phys) => A.dropOutcome(R(ab), phys, entry);
+  const table = { 'physical, no reaction': v('Blaze', 1), 'special, no reaction': v('Blaze', 0), 'Defiant physical': v('Defiant', 1), 'Competitive special': v('Competitive', 0), 'Contrary physical': v('Contrary', 1),
+    'Clear Body physical': v('Clear Body', 1), 'Mirror Armor physical': v('Mirror Armor', 1), 'Guard Dog physical': v('Guard Dog', 1), 'Hyper Cutter physical': v('Hyper Cutter', 1), 'Competitive PHYSICAL (wasted)': v('Competitive', 1), 'text-detected blocker': v('Stubborn', 1) };
+  Object.keys(table).forEach((k) => console.log('  ' + k.padEnd(32), table[k].toFixed(2)));
+  assert(table['physical, no reaction'] < -0.2 && Math.abs(table['special, no reaction']) < 0.06);
+  ['Defiant physical', 'Competitive special', 'Contrary physical', 'Guard Dog physical'].forEach((k) => assert(table[k] > 0.3, k));
+  ['Clear Body physical', 'Hyper Cutter physical', 'text-detected blocker'].forEach((k) => assert(Math.abs(table[k]) < 1e-9, k));
+  assert(table['Mirror Armor physical'] > 0.2 && table['Competitive PHYSICAL (wasted)'] < table['Competitive special']);
+  // a foe species with an entry-drop ability is predicted to run it; a pair without one is not
+  const intimSp = A.speciesProfile({ Name: 'X', Ability: ['Blaze', 'Intimidate'], Moves: ['Fake Out'] }, { ability: () => null }), plain = A.speciesProfile({ Name: 'Y', Ability: ['Pressure'], Moves: [] }, { ability: () => null });
+  const ent = A.entryOf([intimSp, plain]); assert(ent && ent.p >= 0.85 && ent.map.atk === -1); assert.equal(A.entryOf([plain, plain]), null);
+  // a lead pair is ranked by expected output change: with Intimidate likely, Defiant+Competitive leads beat two plain physical attackers
+  const score = (leads) => leads.reduce((x, [ab, ph]) => x + A.dropOutcome(R(ab), ph, ent.map), 0) * ent.p;
+  assert(score([['Defiant', 1], ['Competitive', 0]]) > score([['Blaze', 1], ['Blaze', 1]]) + 0.8);
+  console.log('INTIMIDATE-RESPONSE OK');
+}

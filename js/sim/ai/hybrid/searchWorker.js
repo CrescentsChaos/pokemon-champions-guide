@@ -43,9 +43,9 @@ function features(W, s) {
 }
 /** Damage of one attack in the state s: the world's table is for the weather that was up when it was built, so correct for the weather now,
  *  a burn on the attacker, Atk/SpA drops, screens put up during the search, and the charge turn of two-turn moves. */
-function hitDmg(W, s, side, i, mi, t) {
-  const u = W.units[side][i], m = u.moves[mi], foe = 1 - side;
-  let d = W.dmg[side][i][mi][t]; if (!(d > 0)) return 0;
+function hitDmg(W, s, side, i, mi, t, ally) { // ally: the target is the user's own partner (table W.dmgA)
+  const u = W.units[side][i], m = u.moves[mi], foe = ally ? side : 1 - side;
+  let d = ally ? (W.dmgA && W.dmgA[side][i][mi] ? W.dmgA[side][i][mi][t] : 0) : W.dmg[side][i][mi][t]; if (!(d > 0)) return 0;
   const w = wxOf(s);
   if (m.ty) d *= wxm(m.ty, w) / wxm(m.ty, W.wx0);
   if (s.brn && s.brn[side][i] && m.cat === 'P' && !u.guts) d *= 1 - 0.5 * s.brn[side][i];
@@ -145,8 +145,11 @@ function actions(W, s, side, k) {
       }
       (m.spread ? ts.slice(0, 1) : ts).forEach((x) => {
         if (m.sup) return out.push({ slot, i, mi, ts: x.ts, p: supP(W, s, side, i, m, foe, x.t) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) + (m.slow ? 0.4 : 0) });
-        const d = hitDmg(W, s, side, i, mi, x.t) * accIn(s, m);
-        out.push({ slot, i, mi, ts: x.ts, p: d + (d >= s.hp[foe][x.t] ? 0.5 : 0) + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
+        let d = hitDmg(W, s, side, i, mi, x.t) * accIn(s, m), ko = d >= s.hp[foe][x.t] ? 0.5 : 0;
+        if (m.spread) { d = 0; ko = 0; ts.forEach((y) => { const e = hitDmg(W, s, side, i, mi, y.t) * accIn(s, m); d += e; if (e >= s.hp[foe][y.t]) ko += 0.5; }); } // a spread move is worth what it does to every foe
+        if (m.all) { const al = allyOn(s, side, i); if (al != null) { const e = hitDmg(W, s, side, i, mi, al, true) * accIn(s, m), w = W.units[side][al].worth || 1; d -= 1.1 * Math.min(e, s.hp[side][al]) * w; if (e >= s.hp[side][al]) ko -= 0.7 * w; } } // ... minus what it does to the partner
+        if (m.sd) d -= (u.worth || 1) * s.hp[side][i] * 0.9; // Explosion & co.: the user faints
+        out.push({ slot, i, mi, ts: x.ts, p: d + ko + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
       });
     });
     s.hp[side].forEach((h, b) => {
@@ -221,6 +224,8 @@ function step(W, s0, mine, theirs) {
         if (m.fo && !s.moved[foe + ':' + t]) s.flinch[foe][t] = true; // Fake Out: the target loses its move
       }
     });
+    if (m.all && !m.sup) { const al = allyOn(s, side, a.i); if (al != null && !s.guard[side][al]) s.hp[side][al] = Math.max(0, s.hp[side][al] - hitDmg(W, s, side, a.i, a.mi, al, true) * accIn(s, m) * act); } // the partner is hit too
+    if (m.sd) { s.hp[side][a.i] = 0; continue; } // Explosion & co.: the user faints
     if (m.pivot && landed && s.hp[side][a.i] > 0) { const slot = s.on[side].indexOf(a.i), b = pickBench(W, s, side); if (slot >= 0 && b >= 0) switchIn(W, s, side, slot, b); } // U-turn & co.
   }
   [0, 1].forEach((side) => s.on[side].forEach((i) => { if (i != null && s.hp[side][i] > 0 && s.brn[side][i]) s.hp[side][i] = Math.max(0, s.hp[side][i] - s.brn[side][i] / 16); })); // burn chip
@@ -237,8 +242,9 @@ function solve(M, iters) { // regret matching for a zero-sum matrix; returns ave
     u.forEach((x, i) => { R[i] += x - v; P[i] += p[i]; }); w.forEach((x, j) => { C[j] += v - x; Q[j] += q[j]; });
   }
   const p = P.map((x) => x / iters), q = Q.map((x) => x / iters);
-  return { p, v: M.reduce((a, row, i) => a + p[i] * row.reduce((b, x, j) => b + x * q[j], 0), 0) };
+  return { p, q, v: M.reduce((a, row, i) => a + p[i] * row.reduce((b, x, j) => b + x * q[j], 0), 0) };
 }
+function fin(mine, M) { const r = solve(M, 300); return { mine, p: r.p, u: M.map((row) => row.reduce((a, v, j) => a + v * r.q[j], 0)) }; } // u: value of each root action against the opponent's equilibrium mix
 function search(worlds, state, ms) {
   const t0 = Date.now(), mine = actions(worlds[0], state, 0, 10);
   const theirs = worlds.map((W) => actions(W, state, 1, 8));
@@ -247,7 +253,7 @@ function search(worlds, state, ms) {
   const first = solve(M, 100).p;
   const order = mine.map((_, i) => i).sort((a, b) => first[b] - first[a]);
   for (const i of order) for (let j = 0; j < M[i].length; j++) {
-    if (Date.now() - t0 > ms) return { mine, p: solve(M, 300).p };
+    if (Date.now() - t0 > ms) return fin(mine, M);
     M[i][j] = worlds.reduce((t, W, w) => {
       const s = step(W, state, mine[i], theirs[w][j] || theirs[w][0]);
       if (!alive(s, 0) || !alive(s, 1)) return t + value(W, s);
@@ -255,7 +261,7 @@ function search(worlds, state, ms) {
       return t + solve(A.map((a) => B.map((b) => value(W, step(W, s, a, b)))), 40).v;
     }, 0) / worlds.length;
   }
-  return { mine, p: solve(M, 300).p };
+  return fin(mine, M);
 }
 if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: search(d.worlds, d.state, d.ms) }); };
 if (typeof module !== 'undefined') module.exports = { search, features, leafExtra, step, actions, value, setNet: (n) => (net = n) };
