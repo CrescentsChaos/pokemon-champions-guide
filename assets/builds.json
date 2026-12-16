@@ -4048,7 +4048,7 @@
     {
         "id": "502",
         "pokemon": "Milotic",
-        "build": "Milotic @ Leftovers  \nAbility: Competitive  \nEVs: 32 HP / 2 SpA / 32 SpD\nCalm Nature    \n- Muddy Water  \n- Coil  \n- Hypnosis  \n- Recover",
+        "build": "Milotic @ Sitrus Berry  \nAbility: Competitive  \nEVs: 32 HP / 2 SpA / 32 SpD\nCalm Nature    \n- Muddy Water  \n- Coil  \n- Hypnosis  \n- Recover",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
