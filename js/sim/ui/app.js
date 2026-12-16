@@ -395,11 +395,12 @@
             const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
             if (req.type === 'switch') {
                 const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'sim-row-btns' }, req.bench.map((b) => {
-                    const used = d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
-                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { text: b.name + ' (' + b.hp + '/' + b.maxHp + ')' })]);
+                    const short = req.count < req.slots.length; // fewer Pokemon left than empty slots: picking one moves it, nothing is locked
+                    const used = !short && d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
+                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { if (short) d.slots = [null, null]; d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { text: b.name + ' (' + b.hp + '/' + b.maxHp + ')' })]);
                 }))]));
-                const ready = req.slots.every((_, k) => d.slots[k] || k >= req.count);
-                return h('div', {}, [h('h3', { text: bt.sides[side].name + ': choose replacements' }), flash, rows, this.btn('Confirm', () => this.submit(side, req.slots.map((_, k) => (d.slots[k] ? d.slots[k].teamIdx : null))), { class: 'sim-btn primary confirm-btn', disabled: !ready, 'data-autofocus': '1' })]);
+                const ready = req.slots.filter((_, k) => d.slots[k]).length === req.count;
+                return h('div', {}, [h('h3', { text: bt.sides[side].name + ': choose replacements' }), flash, req.count < req.slots.length ? h('p', { class: 'sim-muted', text: 'Only one Pokemon left: choose which slot it goes into.' }) : null, rows, this.btn('Confirm', () => this.submit(side, req.slots.map((_, k) => (d.slots[k] ? d.slots[k].teamIdx : null))), { class: 'sim-btn primary confirm-btn', disabled: !ready, 'data-autofocus': '1' })]);
             }
             const previews = this.showPreview ? req.active.map((a, slot) => (a ? VM.movePreviews(bt, bt.sides[side].active[slot]) : null)) : [];
             const n = req.active.filter(Boolean).length;
