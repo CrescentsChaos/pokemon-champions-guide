@@ -231,3 +231,11 @@ button.sheet-cell { cursor: pointer; }
 .sim-batch-results progress { width: 100%; }
 .sim-matchlist { max-height: 14rem; overflow: auto; font-size: .85rem; padding-left: 1.4rem; }
 @media (max-width: 640px) { .sim-batch-results { overflow-x: auto; } .sim-table { font-size: .85rem; } }
+
+.sim-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.sim-chart { margin: 0; min-width: 0; }
+.sim-chart figcaption { font-weight: 700; margin-bottom: .4rem; }
+.sim-chart-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(40px, 1fr) auto; gap: .5rem; align-items: center; font-size: .85rem; padding: .15rem 0; }
+.sim-chart-name { overflow-wrap: anywhere; }
+.sim-chart-track { height: .6rem; border-radius: 6px; background: rgba(127, 127, 127, .25); overflow: hidden; }
+@media (max-width: 640px) { .sim-charts { grid-template-columns: 1fr; } }

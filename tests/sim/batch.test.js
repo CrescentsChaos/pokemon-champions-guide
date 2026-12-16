@@ -36,7 +36,7 @@ test('batch: reproducible from the seed; different seed differs; n is clamped; s
     const a = mkRun({ n: 8 }); a.step(1e9); const b = mkRun({ n: 8 }); while (!b.finished) b.step(0);
     assert.deepEqual(a.matches, b.matches);
     const c = mkRun({ n: 8, seed: 'other' }); c.step(1e9); assert.notDeepEqual(a.matches.map((m) => m.turns), c.matches.map((m) => m.turns));
-    assert.equal(mkRun({ n: 99999 }).total, VM.MAX_BATCH); assert.equal(mkRun({ n: 0 }).total, 1); assert.equal(mkRun({ n: 'x' }).total, 1);
+    assert.equal(mkRun({ n: 99999 }).total, 99999); assert.equal(mkRun({ n: 0 }).total, 1); assert.equal(mkRun({ n: 'x' }).total, 1);
     const d = mkRun({ n: 5 }); assert.equal(d.step(0), 1); assert.equal(d.done, 1);
 });
 
@@ -76,4 +76,12 @@ test('batch UI: one chosen best team; cancel stops early; bad team and missing A
     assert.equal(bad.app.batch.running, false); assert.match(bad.app.batch.error, /Your team is not ready/);
     const noAi = mkApp(false); noAi.app.startBatch(); assert.match(noAi.app.batch.error, /not loaded/);
     assert.ok(noAi.root.textContent.includes('not loaded'));
+});
+
+test('batch: team statistics add up and random seeds differ per battle', () => {
+    const run = mkRun({ n: 8, randomSeeds: true }); run.step(1e9);
+    assert.equal(new Set(run.matches.map((m) => m.seed)).size, 8);
+    const mine = run.teamStats[0]; const sum = (k) => mine.mons.reduce((s, m) => s + m[k], 0);
+    assert.equal(mine.games, 8); assert.equal(sum('led'), 16); assert.equal(sum('brought'), 32); assert.equal(sum('benched'), 16);
+    assert.ok(sum('dealt') > 0 && sum('taken') > 0);
 });

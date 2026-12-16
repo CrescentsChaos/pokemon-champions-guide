@@ -178,7 +178,7 @@
 
 
     // ------------------------------------------------------------------ batch simulation (AI vs AI)
-    const MAX_BATCH = 1000;
+    const MATCH_LOG_LIMIT = 300; // match records kept for the on-screen list; totals cover every match
     /**
      * Plays `n` headless battles between one team and a list of opponent teams, the AI on both sides.
      * Match i faces opponent (i mod k); our side alternates every full round so seat order cancels out.
@@ -193,7 +193,9 @@
             this.opps = (o.opponents || []).filter((x) => x && x.slots && x.slots.length);
             if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
             if (!this.opps.length) throw new Error('No opponent teams to play against');
-            this.total = Math.max(1, Math.min(MAX_BATCH, Math.floor(Number(o.n)) || 1));
+            this.total = Math.max(1, Math.floor(Number(o.n)) || 1); this.randomSeeds = !!o.randomSeeds; this.firstError = null;
+            const blank = (name, slots) => ({ name, games: 0, mons: slots.map((s) => ({ name: s.species, brought: 0, led: 0, benched: 0, wins: 0, dealt: 0, taken: 0, kos: 0 })), pairs: {} });
+            this.teamStats = [blank(this.team.name + ' (yours)', this.team.slots)].concat(this.opps.map((x) => blank(x.name, x.slots)));
             this.done = 0; this.matches = [];
             this.rows = this.opps.map((x) => ({ name: x.name, played: 0, wins: 0, losses: 0, ties: 0, errors: 0, turns: 0 }));
         }
@@ -201,7 +203,7 @@
         playOne(i) {
             const k = this.opps.length; const oi = i % k; const opp = this.opps[oi]; const ourSide = Math.floor(i / k) % 2;
             const teams = []; teams[ourSide] = { name: 'You', slots: this.team.slots }; teams[1 - ourSide] = { name: opp.name, slots: opp.slots };
-            const seed = this.seed + ':' + i; const rngs = [0, 1].map((side) => new PRNG('batch:' + seed + ':' + side));
+            const seed = this.randomSeeds ? randomSeed() : this.seed + ':' + i; const rngs = [0, 1].map((side) => new PRNG('batch:' + seed + ':' + side));
             const row = this.rows[oi]; const rec = { index: i, opponent: opp.name, ourSide, seed, outcome: 'error', turns: 0, error: null };
             try {
                 const bt = new Engine.Battle(this.env, this.data, { seed, rules: this.rules, teams }); let guard = 0;
@@ -216,10 +218,27 @@
                     });
                 }
                 rec.turns = bt.turn; rec.outcome = bt.winner === 'tie' ? 'tie' : bt.winner === ourSide ? 'win' : 'loss';
+                this.collect(this.teamStats[0], bt, ourSide); this.collect(this.teamStats[1 + oi], bt, 1 - ourSide);
             } catch (e) { rec.error = e && e.message ? e.message : String(e); }
             row.played++; row.turns += rec.turns;
             if (rec.outcome === 'win') row.wins++; else if (rec.outcome === 'loss') row.losses++; else if (rec.outcome === 'tie') row.ties++; else row.errors++;
-            this.matches.push(rec); this.done++; return rec;
+            if (rec.error && !this.firstError) this.firstError = rec.error;
+            if (this.matches.length < MATCH_LOG_LIMIT) this.matches.push(rec);
+            this.done++; return rec;
+        }
+        /** Adds one finished battle to a team's lead / bench / damage totals. Damage is in % of the target's max HP. */
+        collect(ts, bt, side) {
+            const s = bt.sides[side]; const won = bt.winner === side ? 1 : 0; const leads = s.bring.slice(0, bt.rules.leads);
+            ts.games++;
+            s.team.forEach((m) => {
+                const x = ts.mons[m.teamIdx];
+                if (!s.bring.includes(m)) { x.benched++; return; }
+                x.brought++; x.wins += won; if (leads.includes(m)) x.led++;
+                x.dealt += m.statDealt || 0; x.taken += m.statTaken || 0; x.kos += m.statKos || 0;
+            });
+            const key = leads.map((m) => m.teamIdx).sort((a, b) => a - b).join('+');
+            const p = ts.pairs[key] || (ts.pairs[key] = { name: key.split('+').map((k) => ts.mons[+k].name).join(' + '), games: 0, wins: 0 });
+            p.games++; p.wins += won;
         }
         /** Play matches until the time budget (ms) is used up or the batch is finished; returns how many were played. */
         step(budgetMs) {
@@ -233,7 +252,7 @@
             const rate = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.wins / ok : 0; };
             const avg = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.turns / ok : 0; };
             return { total: this.total, done: this.done, finished: this.finished, overall: Object.assign({ winRate: rate(t), avgTurns: avg(t) }, t),
-                rows: this.rows.map((r) => Object.assign({ winRate: rate(r), avgTurns: avg(r) }, r)), firstError: (this.matches.find((m) => m.error) || {}).error || null };
+                rows: this.rows.map((r) => Object.assign({ winRate: rate(r), avgTurns: avg(r) }, r)), firstError: this.firstError };
         }
     }
 
@@ -261,5 +280,5 @@
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, MAX_BATCH, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });

@@ -22,7 +22,7 @@
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
-            this.batch = { n: 100, opp: 'all', run: null, running: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
+            this.batch = { n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
@@ -155,14 +155,15 @@
         renderBatch() { if (this.batchEl) this.fillBatch(this.batchEl); }
         fillBatch(el) {
             const h = this.h.bind(this); const b = this.batch; el.textContent = '';
-            const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, max: VM.MAX_BATCH, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
-            nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? Math.min(VM.MAX_BATCH, v) : 1; });
+            const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
+            nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? v : 1; });
+            const rnd = h('input', { type: 'checkbox', checked: b.randomSeeds, disabled: b.running }); rnd.addEventListener('change', () => { b.randomSeeds = rnd.checked; });
             const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent best teams', disabled: b.running }, [h('option', { value: 'all', text: 'All best teams (matches split evenly)' })].concat(this.best.map((t, k) => h('option', { value: String(k), text: t.name }))));
             oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
-            const go = b.running ? this.btn('Cancel', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
+            const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
                 h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the Heuristic AI on both sides. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
-                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches (1-' + VM.MAX_BATCH + ') ', nIn]), h('label', { class: 'sim-field' }, ['Opponents ', oppSel]), go])];
+                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel]), go])];
             if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'The Heuristic AI is not loaded on this page.' }));
             else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No best teams are available to play against.' }));
             if (b.error) kids.push(h('p', { class: 'sim-error', role: 'alert', text: b.error }));
@@ -176,12 +177,41 @@
             const head = h('tr', {}, ['Opponent', 'Played', 'Won', 'Lost', 'Tied', 'Win rate', 'Avg turns'].map((t) => h('th', { scope: 'col', text: t })));
             const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(sm.overall.winRate) + ' of its matches.' : '') });
             const prog = h('progress', { max: sm.total, value: sm.done, 'aria-label': 'Batch progress' });
-            const list = b.run.matches.slice(0, 300).map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
+            const list = b.run.matches.map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
             return h('div', { class: 'sim-batch-results' }, [status, sm.finished ? null : prog,
                 h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all best teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
                 b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' best team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
-                h('details', {}, [h('summary', { text: 'Every match (first 300)' }), h('ol', { class: 'sim-matchlist' }, list)])]);
+                this.viewBatchStats(b),
+                (() => { const d = h('details', { open: b.listOpen }, [h('summary', { text: 'Every match (first 300)' }), h('ol', { class: 'sim-matchlist' }, list)]); d.addEventListener('toggle', () => { b.listOpen = !!d.open; }); return d; })()]);
+        }
+        chart(title, items, fmt, max) {
+            const h = this.h.bind(this); const top = max || Math.max(1e-9, ...items.map((x) => x.value));
+            return h('figure', { class: 'sim-chart' }, [h('figcaption', { text: title })].concat(items.slice().sort((a, c) => c.value - a.value).map((x) => h('div', { class: 'sim-chart-row' }, [
+                h('span', { class: 'sim-chart-name', title: x.name, text: x.name }), h('span', { class: 'sim-chart-track', 'aria-hidden': 'true' }, h('span', { class: 'sim-bar-fill', style: 'width:' + (x.value / top * 100).toFixed(1) + '%' })), h('span', { class: 'sim-chart-val', text: fmt(x) })]))));
+        }
+        viewBatchStats(b) {
+            const h = this.h.bind(this); const all = b.run.teamStats; const ts = all[b.statsTeam] || all[0];
+            if (!ts.games) return null;
+            const sel = h('select', { class: 'sim-input', 'aria-label': 'Statistics for team' }, all.map((t, k) => h('option', { value: String(k), text: t.name })));
+            sel.value = String(all.indexOf(ts)); sel.addEventListener('change', () => { b.statsTeam = +sel.value; this.renderBatch(); });
+            const pct = (v) => Math.round(v * 100) + '%';
+            const items = (value, extra) => ts.mons.map((m) => Object.assign({ name: m.name, value: value(m), m }, extra));
+            const per = (k) => items((m) => (m.brought ? m[k] / m.brought : 0));
+            const rate = (k) => items((m) => m[k] / ts.games);
+            const count = (k) => (x) => pct(x.value) + ' (' + x.m[k] + ')';
+            const pairs = Object.values(ts.pairs).sort((a, c) => c.games - a.games).slice(0, 5).map((p) => ({ name: p.name, value: p.games / ts.games, p }));
+            return h('div', { class: 'sim-stats' }, [h('h4', { text: 'Team statistics' }), h('label', { class: 'sim-field' }, ['Team ', sel]),
+                h('p', { class: 'sim-muted', text: ts.games + ' games. Damage is in % of the target\'s max HP (100 = one full health bar), averaged over games the Pokemon was brought. Damage dealt and KOs count move hits only.' }),
+                h('div', { class: 'sim-charts' }, [
+                    this.chart('Most common lead pairs', pairs, (x) => pct(x.value) + ' \u00b7 won ' + pct(x.p.wins / x.p.games), 1),
+                    this.chart('Led the match', rate('led'), count('led'), 1),
+                    this.chart('Not taken to the match', rate('benched'), count('benched'), 1),
+                    this.chart('Avg damage dealt', per('dealt'), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought')),
+                    this.chart('Avg damage taken', per('taken'), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought')),
+                    this.chart('Avg KOs', per('kos'), (x) => (x.m.brought ? x.value.toFixed(2) : 'never brought')),
+                    this.chart('Win rate when brought', per('wins'), (x) => (x.m.brought ? pct(x.value) : 'never brought'), 1),
+                ])]);
         }
         startBatch() {
             const b = this.batch; b.error = '';
@@ -203,7 +233,7 @@
             b.run.step(budgetMs); if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
             this.renderBatch(); return !b.running;
         }
-        tickBatch() { if (!this.stepBatch(40)) this.scheduleBatch(); }
+        tickBatch() { if (!this.stepBatch(250)) this.scheduleBatch(); }
         cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; } this.say('Batch cancelled.'); this.renderBatch(); }
 
         // -------------------------------------------------------------- flow

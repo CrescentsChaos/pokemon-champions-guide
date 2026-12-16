@@ -613,6 +613,7 @@
             if (opts && opts.indirect && this.abilityKey(mon) === 'magicguard') return 0;
             const dealt = Math.min(mon.hp, amount);
             mon.hp -= dealt;
+            mon.statTaken = (mon.statTaken || 0) + dealt / mon.maxHp * 100;
             if (text) this.addLog('damage', text + ' (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid, amount: dealt });
             if (mon.hp <= 0) this.faint(mon);
             return dealt;
@@ -1481,7 +1482,9 @@
                 else if (this.itemKey(t) === 'focusband' && this.randomChance(1, 10, 'Focus Band')) { amount = t.hp - 1; this.addLog('item', t.name + ' hung on using its Focus Band!'); }
             }
             const dealt = Math.min(t.hp, amount);
-            t.hp -= dealt; t.timesHit++; if (dealt > 0) { t.damagedTurn = this.turn; (t.hitLog = t.hitLog || []).push({ turn: this.turn, amount: dealt, category: String(info.rec.damage_class).toLowerCase(), from: user.uid }); }
+            t.hp -= dealt; t.timesHit++;
+            t.statTaken = (t.statTaken || 0) + dealt / t.maxHp * 100;
+            if (t.side !== user.side) { user.statDealt = (user.statDealt || 0) + dealt / t.maxHp * 100; if (t.hp <= 0 && dealt > 0) user.statKos = (user.statKos || 0) + 1; } if (dealt > 0) { t.damagedTurn = this.turn; (t.hitLog = t.hitLog || []).push({ turn: this.turn, amount: dealt, category: String(info.rec.damage_class).toLowerCase(), from: user.uid }); }
             this.addLog('damage', t.name + ' lost ' + dealt + ' HP! (' + t.hp + '/' + t.maxHp + ' HP)', { mon: t.uid, amount: dealt });
             if (t.hp <= 0) this.faint(t);
             else if (before > t.maxHp / 2 && t.hp <= t.maxHp / 2) { const h = Abilities.HOOKS[this.abilityKey(t)]; if (h && h.onHalfHp) h.onHalfHp(this, t); }
