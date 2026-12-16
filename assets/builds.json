@@ -7826,5 +7826,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "901",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nLevel: 50\nEVs: 32 HP / 18 Def / 16 SpD\nQuiet Nature\n- Trick Room\n- Expanding Force\n- Hyper Voice\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "902",
+        "pokemon": "Indeedee",
+        "build": "Indeedee @ Choice Scarf\nAbility: Psychic Surge\nLevel: 50\nEVs: 1 HP / 32 SpA / 11 SpD / 22 Spe\nTimid Nature\n- Expanding Force\n- Hyper Voice\n- Protect\n- Trick",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "903",
+        "pokemon": "Lucario",
+        "build": "Lucario @ Lucarionite Z\nAbility: Inner Focus\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Aura Sphere\n- Steel Beam\n- Detect\n- Copycat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "904",
+        "pokemon": "Sylveon",
+        "build": "Sylveon @ Choice Specs\nAbility: Pixilate\nLevel: 50\nTera Type: Fairy\nEVs: 32 HP / 1 Def / 32 SpA / 1 SpD\nModest Nature\n- Hyper Voice\n- Copycat\n- Moonblast\n- Hyper Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "905",
+        "pokemon": "Manectric",
+        "build": "Manectric @ Focus Sash\nAbility: Lightning Rod\nLevel: 50\nEVs: 1 Def / 32 SpA / 1 SpD / 32 Spe\nSerious Nature\n- Protect\n- Thunderbolt\n- Thunder Wave\n- Snarl",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
