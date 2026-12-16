@@ -7786,5 +7786,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "896",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite Z\nAbility: Rough Skin\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Protect\n- Draco Meteor\n- Dragon Pulse\n- Power Gem",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "897",
+        "pokemon": "Regice",
+        "build": "Regice @ Sitrus Berry\nAbility: Clear Body\nLevel: 50\nEVs: 32 HP / 2 Def / 32 SpA\nModest Nature\n- Blizzard\n- Mirror Coat\n- Flash Cannon\n- Focus Blast",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "898",
+        "pokemon": "Regice",
+        "build": "Regice @ Choice Specs\nAbility: Clear Body\nLevel: 50\nEVs: 32 HP / 12 Def / 20 SpA / 2 Spe\nTimid Nature\n- Blizzard\n- Thunderbolt\n- Ice Beam\n- Focus Blast",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "899",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Shuca Berry\nAbility: Flash Fire\nLevel: 50\nEVs: 19 HP / 20 SpA / 27 Spe\nModest Nature\n- Heat Wave\n- Substitute\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "900",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Assault Vest\nAbility: Rough Skin\nLevel: 50\nTera Type: Steel\nEVs: 14 HP / 20 Atk / 32 Spe\nAdamant Nature\n- Poison Jab\n- Stomping Tantrum\n- Dragon Claw\n- Rock Tomb",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
