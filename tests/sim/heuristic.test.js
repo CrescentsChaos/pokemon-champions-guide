@@ -146,6 +146,10 @@ test('heuristic AI: Protect is never used twice in a row by the same Pokemon', (
     const b = [H.slot('Garchomp', { moves: ['Tackle', 'Splash'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }), H.slot('Garchomp', { moves: ['Tackle', 'Splash'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }), ...H.filler()];
     const bt = H.rig(H.battle(a, b)); const last = [null, null];
     for (let t = 0; t < 6 && !bt.ended; t++) {
+        if ([0, 1].some((si) => { const r = bt.getRequest(si); return !r || r.type !== 'move'; })) { // a faint: only replacements are due
+            [0, 1].forEach((si) => { if (bt.getRequest(si)) assert.ok(bt.choose(si, AI.choose(bt, si, () => 0)).ok); });
+            continue;
+        }
         const c = AI.choose(bt, 0, () => 0);
         c.forEach((d, k) => { if (!d || d.kind !== 'move') { last[k] = null; return; } const p = /protect/i.test(bt.sides[0].active[k].moves[d.moveIndex].name); assert.ok(!(p && last[k]), 'Protect twice, turn ' + t); last[k] = p; });
         H.turn(bt, c, [H.mv(0, H.T(0, 0)), H.mv(0, H.T(0, 1))]);

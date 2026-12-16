@@ -317,6 +317,7 @@
         s.ability = f.kn.ability || ''; s.baseAbility = s.ability; s.item = f.kn.item || '';
         s.types = b.typesOf(m).slice(); s.terastallized = m.terastallized; s.teraType = m.terastallized ? m.teraType : null;
         s.status = m.status; s.boosts = Object.assign({}, m.boosts); s.enteredTurn = m.enteredTurn; s.moveActions = m.moveActions; s.activeTurns = m.activeTurns;
+        if (m.volatiles && m.volatiles.unburden) s.volatiles.unburden = true;
         s.hp = Math.max(1, Math.round(s.maxHp * (m.hp / m.maxHp))); // only the health-bar ratio is taken from the real Pokemon
         return s;
     }
@@ -335,14 +336,75 @@
     const hpFrac = (m) => m.hp / m.maxHp;
     const isDamaging = (rec) => rec.damage_class !== 'Status' && rec.power != null;
     const priorityOf = (rec) => rec.priority || 0;
-    const speedOf = (ctx, m) => ctx.pb.effectiveSpeed(m);
+    const speedOf = (ctx, m) => ctx.pb.effectiveSpeed(m) * ((ctx.megaSpe && ctx.megaSpe.get(m)) || 1);
     /** Does speed a beat speed b (Trick Room reverses; ties count half)? */
     function outspeeds(ctx, sa, sb) { if (sa === sb) return 0.5; const tr = !!ctx.battle.field.trickRoom; return (tr ? sa < sb : sa > sb) ? 1 : 0; }
     const isPrank = (mon, rec) => norm(mon.ability) === 'prankster' && rec.damage_class === 'Status';
     function actsBefore(ctx, u, rec, foe) {
-        const pu = priorityOf(rec) + (isPrank(u, rec) ? 1 : 0); if (pu > 0) return 1; if (pu < 0) return 0;
+        const pu = prioOf(ctx, u, rec); if (pu > 0) return 1; if (pu < 0) return 0;
         return outspeeds(ctx, speedOf(ctx, u), speedOf(ctx, foe.atk));
     }
+    // ================================================================== speed control
+    // Turn order = priority bracket, then effective Speed (Trick Room reverses it). effectiveSpeed already covers Tailwind, paralysis,
+    // stages, Choice Scarf / Iron Ball and weather / Unburden-style abilities. Since Gen 8 order is recalculated mid-turn ("Dynamic
+    // Speed"), so a Tailwind or speed drop used first helps a partner that has not moved yet (see dynamicBonus).
+    const SPEED_MOVES = ['tailwind', 'trickroom'];
+    const TR_SLOW = 90; // a level-50 Speed this low wants Trick Room
+    /** Move priority including abilities and items that change it (Prankster, Gale Wings, Stall...). */
+    const prioOf = (ctx, mon, rec) => Math.round(ctx.pb._movePriority({ mon, rec }));
+    /** 'hard' = the team is built around Trick Room, 'soft' = Trick Room is a second mode (TailRoom), null = none. Own team only. */
+    function trMode(team) {
+        if (!team.some((m) => m.moves.some((v) => norm(v.name) === 'trickroom'))) return null;
+        return team.filter((m) => m.stats.spe <= TR_SLOW).length >= Math.ceil(team.length * 0.6) ? 'hard' : 'soft';
+    }
+    /** Share (0..1) of matchups in which my side moves first. Active Pokemon count fully, my back half as much. */
+    function speedEdge(ctx, tr, myMult, foeMult) {
+        const side = ctx.battle.sides[ctx.me]; let n = 0, total = 0;
+        side.bring.filter((m) => !m.fainted).forEach((m) => {
+            const w = side.active.includes(m) ? 1 : 0.5; const a = speedOf(ctx, m) * (myMult || 1);
+            ctx.foes.forEach((f) => { const b = speedOf(ctx, f.atk) * (foeMult || 1); n += w * (a === b ? 0.5 : (tr ? a < b : a > b) ? 1 : 0); total += w; });
+        });
+        return total ? n / total : 0.5;
+    }
+    function tailwindValue(ctx) {
+        const trLeft = Math.min(3, ctx.battle.field.trickRoom || 0); // turns of the next three in which Trick Room would turn Tailwind against me
+        const gain = (tr) => speedEdge(ctx, tr, 2) - speedEdge(ctx, tr);
+        return 60 * (gain(true) * trLeft + gain(false) * (3 - trLeft)) / 3;
+    }
+    /** Setting Trick Room, or reversing the one that is up. */
+    function trickRoomValue(ctx) {
+        const left = ctx.battle.field.trickRoom || 0; const d = speedEdge(ctx, !left) - speedEdge(ctx, !!left);
+        if (left) return 55 * d * Math.min(1, (left - 1) / 2); // about to expire on its own: not worth a move
+        return 55 * d * (ctx.trMode === 'hard' && d > 0 ? 1.35 : 1) + (ctx.trMode === 'hard' && d > 0 ? 8 : 0);
+    }
+    /** Net number of my active Pokemon that start (+) or stop (-) moving before foe f once its Speed is multiplied by mult. */
+    function orderFlips(ctx, f, mult) {
+        const b = ctx.battle, tr = !!b.field.trickRoom, fs = speedOf(ctx, f.atk);
+        const first = (a, c) => (a === c ? 0.5 : (tr ? a < c : a > c) ? 1 : 0);
+        return b.sides[ctx.me].active.filter((m) => m && !m.fainted).reduce((x, m) => x + first(speedOf(ctx, m), fs * mult) - first(speedOf(ctx, m), fs), 0);
+    }
+    /** How likely this foe is to set Tailwind / Trick Room that is not already up (revealed move, else its public move pool). */
+    function speedSetterChance(ctx, f) {
+        const open = SPEED_MOVES.filter((k) => !(k === 'tailwind' ? ctx.battle.sides[ctx.foeSide].cond.tailwind : ctx.battle.field.trickRoom));
+        if (hasRevealed(f, open)) return 1;
+        return f.kn.moves.size < 4 && poolHas(f.real.speciesRec, open) ? 0.4 : 0;
+    }
+    /** Extra value when c changes the turn order before partner p moves, letting p act ahead of a foe it would otherwise follow. */
+    function dynamicBonus(ctx, c, p) {
+        if (!c.speedFx || !p || p.tag !== 'attack' || p.prio !== 0) return 0;
+        const tr = !!ctx.battle.field.trickRoom; const beats = (a, b) => (tr ? a < b : a > b);
+        const mine = speedOf(ctx, p.u.mon), me = speedOf(ctx, c.u.mon);
+        const cPrio = c.rec ? prioOf(ctx, c.u.mon, c.rec) : 0;
+        if (!(cPrio > 0 || (cPrio === 0 && beats(me, mine)))) return 0; // c must resolve before p
+        let bonus = 0;
+        p.hits.forEach((h) => {
+            if (!h.p) return; const fs = speedOf(ctx, h.f.atk);
+            const after = beats(mine * (c.speedFx.mine || 1), fs * (c.speedFx.foe && c.speedFx.slots.includes(h.f.slot) ? c.speedFx.foe : 1));
+            if (!beats(mine, fs) && after) bonus = Math.max(bonus, h.p * (8 + 35 * Math.min(1, h.ko))); // a KO before it acts denies its move
+        });
+        return bonus;
+    }
+
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
@@ -397,13 +459,14 @@
         const n = mine.length;
         mine.forEach((u) => {
             u.inc = 0; u.pKill = 0; u.thr = {};
-            let live = 1;
+            let live = 1, liveAll = 1;
             ctx.foes.forEach((f) => {
                 const t = threat(ctx, f, u.mon); u.thr[f.uid] = t;
                 const aim = n > 1 ? 0.5 : 0.85; u.inc += aim * t.frac;
+                liveAll *= 1 - aim * Math.min(1, t.ko) * 0.9;
                 if (outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, u.mon)) >= 0.5) live *= 1 - aim * Math.min(1, t.ko) * 0.9;
             });
-            u.pKill = 1 - live;
+            u.pKill = 1 - live; u.pKillAll = 1 - liveAll; // pKillAll: for negative-priority moves such as Trick Room
             u.pFake = ctx.foes.reduce((s, f) => s + (f.real.moveActions === 0 && (hasRevealed(f, ['fakeout']) || (!f.kn.moves.size && poolHas(f.real.speciesRec, ['fakeout']))) ? 0.35 : 0), 0);
         });
     }
@@ -426,7 +489,7 @@
         ctx.foes.forEach((f) => {
             const hit = alive.filter((m) => threat(ctx, f, m).frac >= 0.6).length / Math.max(1, alive.length);
             const boosts = ['atk', 'spa', 'spe'].reduce((x, k) => x + Math.max(0, f.real.boosts[k] || 0), 0);
-            f.danger = 1 + DANGER * hit + 0.12 * Math.min(4, boosts);
+            f.danger = 1 + DANGER * hit + 0.12 * Math.min(4, boosts) + 0.2 * speedSetterChance(ctx, f);
         });
     }
 
@@ -452,7 +515,7 @@
 
     function damagingCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push) {
         const mon = u.mon; const spread = inf.spread; const type = ctx.pb.moveTypeOf(mon, rec); const acc = accOf(ctx, rec);
-        const prio = priorityOf(rec); const live = ctx.foes;
+        const prio = prioOf(ctx, mon, rec); const live = ctx.foes;
         const mults = (() => { let m = 1; const d = rec.short_descripton || '';
             if (/recharge|cannot move on the next turn|can't move on the next turn/i.test(d)) m *= 0.55;
             if (inf.eff.charge) m *= (inf.eff.charge.skipWeather && ctx.pb.effectiveWeather() === inf.eff.charge.skipWeather ? 1 : 0.6); // Electro Shot / Solar Beam skip the charge turn in their weather
@@ -461,7 +524,7 @@
         if (inf.hand.selfDestruct) selfPart -= hpFrac(mon) < 0.35 ? 5 : hpFrac(mon) * 70;
         const sec = (f, c, acc2) => { // secondary effects, in score points
             let s = 0; const e = inf.eff;
-            if (inf.key === 'fakeout' && FLAGS.support) s += 8 + 70 * Math.min(1, f.threatTotal || 0.4); // the flinch denies the target's whole turn
+            if (inf.key === 'fakeout' && FLAGS.support) s += 8 + 70 * Math.min(1, f.threatTotal || 0.4) + 22 * speedSetterChance(ctx, f); // the flinch denies the target's whole turn
             (e.statChanges || []).forEach((g) => { const ch = (g.chance == null ? 100 : g.chance) / 100;
                 if (g.target === 'target' && g.stages < 0) s += debuffValue(ctx, mon, f, g) * ch;
                 if (g.target === 'user') s += (g.stages < 0 ? 2.5 : 3) * g.stages * ch; });
@@ -482,7 +545,9 @@
             let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
             if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += Math.min(45, pivotValue(ctx, mine, u)) * 0.5; // U-turn / Flip Turn / Volt Switch: damage now, then a free switch
             if (!hits.length || hits.every((h) => h.p === 0)) selfP -= 25; // blocked / immune everywhere
-            push({ kind: 'move', moveIndex: mq.index, target, self: selfP, hits, tag: 'attack', exp, prio, rec });
+            const drop = (inf.eff.statChanges || []).find((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0 && (g.chance == null || g.chance >= 100));
+            const slots = hits.filter((h) => h.p > 0.5).map((h) => h.f.slot);
+            push({ kind: 'move', moveIndex: mq.index, target, self: selfP, hits, tag: 'attack', exp, prio, rec, speedFx: drop && slots.length ? { foe: stageMult(-1), slots } : null });
         };
         if (spread || inf.target === 'allAdjacent') {
             const solo = live.length < 2;
@@ -503,10 +568,13 @@
     }
 
     function debuffValue(ctx, user, f, g) {
-        const sp = f.real.speciesRec; const st = Math.abs(g.stages); const tr = !!ctx.battle.field.trickRoom;
+        const sp = f.real.speciesRec; const st = Math.abs(g.stages);
         if (g.stat === 'atk') return (sp.Attack >= sp['Sp.Atk'] ? 13 : 3) * st;
         if (g.stat === 'spa') return (sp['Sp.Atk'] > sp.Attack ? 13 : 3) * st;
-        if (g.stat === 'spe') { if (tr) return 2; const flips = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, user)) >= 0.5; return (flips ? 16 : 5) * st; }
+        if (g.stat === 'spe') { // worth what it does to the turn order; under Trick Room it helps THEM
+            const cur = f.real.boosts.spe || 0; const flips = orderFlips(ctx, f, stageMult(Math.max(-6, cur - st)) / stageMult(cur));
+            return flips ? 14 * flips : ctx.battle.field.trickRoom ? -3 : 3 * st;
+        }
         if (g.stat === 'def' || g.stat === 'spd') return 5 * st;
         return 3 * st;
     }
@@ -515,7 +583,7 @@
         const grounded = !t.includes('Flying');
         if (F.terrain === 'misty' && grounded) return 0; if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
         const sp = f.real.speciesRec; const phys = sp.Attack >= sp['Sp.Atk'];
-        if (status === 'slp') return 55; if (status === 'par') { if (t.includes('Electric') || (norm(rec.name) === 'thunderwave' && t.includes('Ground'))) return 0; return 30 + (sp.Speed >= 80 ? 8 : 0); }
+        if (status === 'slp') return 55; if (status === 'par') { if (t.includes('Electric') || (norm(rec.name) === 'thunderwave' && t.includes('Ground'))) return 0; return Math.max(4, 26 + 12 * orderFlips(ctx, f, 0.5)); }
         if (status === 'brn') { const ab = norm(f.kn.ability || ''); if (t.includes('Fire') || ['guts', 'magicguard', 'waterveil', 'waterbubble', 'flareboost'].includes(ab)) return 0; return phys ? 24 + 34 * Math.min(1, f.threatTotal == null ? 0.5 : f.threatTotal) : 9; } if (status === 'psn' || status === 'tox') return t.includes('Poison') || t.includes('Steel') ? 0 : 18;
         if (status === 'confusion') return 12; return 6;
     }
@@ -532,7 +600,9 @@
             const pAtk = ctx.foes.map((f) => (f.kn.lastMove && info(ctx, ctx.data.move(f.kn.lastMove) || rec).eff.protection ? 0.95 : 0.78));
             const risk = ctx.foes.reduce((sum, f, i) => sum + pAtk[i] * (u.thr[f.uid] ? u.thr[f.uid].frac : 0) * (ctx.foes.length > 1 && mine.length > 1 ? 0.5 : 0.85), 0);
             let v = 3 + 42 * Math.min(1, risk) * (0.8 + 0.4 * (1 - hpFrac(mon))) + 30 * u.pKill + (u.pFake > 0 ? 25 * u.pFake : 0); // protecting only delays damage, so it is worth well under the damage it avoids
-            if (F.trickRoom && !oursTR(ctx, mine)) v += 10; if (ctx.battle.sides[1 - ctx.me].cond.tailwind) v += 8;
+            const foeTW = ctx.battle.sides[1 - ctx.me].cond.tailwind || 0; // stalling is worth most as their speed control runs out
+            if (F.trickRoom && speedEdge(ctx, true) < speedEdge(ctx, false)) v += F.trickRoom <= 2 ? 20 : 10;
+            if (foeTW) v += foeTW <= 2 ? 16 : 8;
             if (firstTurn && ctx.foes.some((f) => f.real.moveActions === 0 && hasRevealed(f, ['fakeout']))) v += 15;
             if (ctx.battle.sides[ctx.me].team.some((m) => m !== mon && !m.fainted)) v += 0.6 * KEEP * u.pKill * worth(ctx, mon);
             add(null, v, 'protect'); return;
@@ -542,12 +612,11 @@
         // (damaging; handled in damagingCandidates, special value added there via flinch)
         // ---- speed control
         if (key === 'tailwind') {
-            if (myCond.tailwind) return; const flips = speedFlips(ctx, mine, 2);
-            add(null, flips * 26 * (F.trickRoom ? 0.2 : 1) * (1 - u.pKill * 0.7) + (b.turn <= 2 ? 6 : 0), 'speed'); return;
+            if (myCond.tailwind) return; const v = tailwindValue(ctx);
+            add(null, v * (1 - u.pKill * 0.7) + (b.turn <= 2 && v > 0 ? 6 : 0), 'speed', { speedFx: { mine: 2 } }); return;
         }
         if (key === 'trickroom') {
-            const before = orderScore(ctx, mine, !!F.trickRoom), after = orderScore(ctx, mine, !F.trickRoom);
-            add(null, Math.max(-5, (after - before) * 11) * (1 - u.pKill * 0.8) - (u.pFake > 0 ? 10 : 0), 'speed'); return;
+            add(null, Math.max(-20, trickRoomValue(ctx)) * (1 - u.pKillAll * 0.8) - (u.pFake > 0 ? 10 : 0), 'speed'); return;
         }
         // ---- doubles support
         if (key === 'helpinghand') { if (allyReal) add({ side: ctx.me, slot: allyReal.slot }, 0, 'hh'); return; }
@@ -619,13 +688,6 @@
         add(targets.length && targets[0] && targets[0].side === ctx.foeSide ? targets[0] : null, 2, 'misc');
     }
     const bestPower = (mon, cat) => Math.max(0, ...mon.moves.filter((m) => m.rec.damage_class === cat && isDamaging(m.rec)).map((m) => m.rec.power || 0));
-    /** Pairs (my mon, foe) where I move first under the given room state. */
-    function orderScore(ctx, mine, tr) {
-        let sc = 0;
-        mine.forEach((u) => ctx.foes.forEach((f) => { const a = speedOf(ctx, u.mon), b = speedOf(ctx, f.atk); sc += a === b ? 0.5 : (tr ? a < b : a > b) ? 1 : 0; }));
-        return sc;
-    }
-    const oursTR = (ctx, mine) => orderScore(ctx, mine, true) >= orderScore(ctx, mine, false);
     /** How many (my mon, foe) pairs flip from "foe first" to "me first" if my speed doubles (Tailwind) - weighted by my mons counted. */
     function speedFlips(ctx, group, mult) {
         let n = 0;
@@ -679,6 +741,7 @@
         real.forEach((c) => { total += c.self; });
         // Helping Hand / redirection depend on what the partner does
         real.forEach((c) => {
+            total += dynamicBonus(ctx, c, real.find((x) => x !== c));
             const p = real.find((x) => x !== c); const attack = p && p.tag === 'attack' ? p.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0) : 0;
             if (c.tag === 'hh') total += p && p.tag === 'attack' ? 0.5 * attack - 4 : -25;
             if (c.tag === 'redirect' && p) total += p.tag === 'attack' ? 0.2 * attack + 8 : p.tag === 'setup' || p.tag === 'speed' ? 18 : 0;
@@ -706,6 +769,11 @@
 
     function chooseMove(ctx, req) {
         const mine = req.active.map((a, i) => (a ? { req: a, slot: i, mon: ctx.battle.sides[ctx.me].active[i] } : null)).filter(Boolean);
+        ctx.megaSpe = new Map(); ctx.trMode = trMode(ctx.battle.sides[ctx.me].team);
+        mine.forEach((u) => { // Mega Evolution changes Speed before anyone moves
+            const f = u.req.canMega && u.req.megaForme && ctx.data.species(u.req.megaForme);
+            if (f) ctx.megaSpe.set(u.mon, (+f.Speed + 36) / (+u.mon.speciesRec.Speed + 36));
+        });
         analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
         const slotsOut = [null, null]; const perSlot = [];
         mine.forEach((u) => {
@@ -798,8 +866,13 @@
             if (weak >= 3) s -= 18 * (weak - 2); else if (weak >= 2 && res === 0) s -= 5; if (res >= 2) s += 2;
         });
         const trs = set.filter((o) => o.tr).length; const slow = set.filter((o) => o.spe <= 85 && o.off >= 100).length;
-        if (trs) s += 6 * Math.min(2, slow); else s -= 2 * Math.max(0, slow - 2);
-        if (trs > 1) s -= 8 * (trs - 1); if (set.filter((o) => o.fakeout).length > 1) s -= 6; if (set.filter((o) => o.mega).length > 1) s -= 4;
+        if (ctx.trMode === 'hard') { // bring a setter and the Pokemon that want it; Speed is not a virtue here
+            s += trs ? 8 + 8 * slow : -30;
+            s += set.reduce((x, o) => x + (o.spe <= TR_SLOW ? 0.2 * Math.max(0, 140 - 2 * o.spe) : 0), 0);
+        } else {
+            if (trs) s += 6 * Math.min(2, slow); else s -= 2 * Math.max(0, slow - 2);
+            if (trs > 1) s -= 8 * (trs - 1);
+        } if (set.filter((o) => o.fakeout).length > 1) s -= 6; if (set.filter((o) => o.mega).length > 1) s -= 4;
         if (set.filter((o) => o.off >= 110).length < 2) s -= 10;
         return s;
     }
@@ -811,6 +884,7 @@
                 if (x.fakeout && attacker(y)) s += 14; if ((x.tailwind || x.tr) && attacker(y)) s += 10; if (x.redirect && (attacker(y) || y.setup)) s += 10; if (x.hh && attacker(y)) s += 4;
             });
             if ((p.tailwind || p.tr) && (q.tailwind || q.tr)) s -= 10; if (p.intimidate || q.intimidate) s += 5;
+            if (ctx.trMode === 'hard' && (p.tr || q.tr)) s += 16 + (p.fakeout || q.fakeout || p.redirect || q.redirect ? 12 : 0);
             if (p.tr && q.tr) s -= 12; if (p.mega && !p.fakeout && !p.tailwind && q.mega) s -= 3;
         }
         return s;
@@ -832,7 +906,7 @@
         t.foes = foes; return t;
     }
     function choosePreview(ctx, req) {
-        const team = ctx.battle.sides[ctx.me].team; const all = team.map((m) => analyseOwn(ctx, m));
+        const team = ctx.battle.sides[ctx.me].team; ctx.trMode = trMode(team); const all = team.map((m) => analyseOwn(ctx, m));
         const k = Math.min(req.bring, all.length); const L = Math.min(req.leads, k);
         const table = matchTable(ctx, all); const idx = new Map(all.map((o, i) => [o, i])); const nf = table[0].length;
         // ---- what the opponent can show: public species data -> likely brings and openings (counter-lead model)
@@ -854,6 +928,12 @@
             let cover = 0;
             for (let j = 0; j < nf; j++) { const v = set.map((o) => T[idx.get(o)][j]).sort((p, q) => q - p); cover += pB[j] * (v[0] + 0.4 * (v.length > 1 ? v[1] : v[0])); }
             const bring = PW.team * teamScore(ctx, set) + PW.cover * cover / pSum + PW.syn * syn; // syn: setter + the teammates that need its weather
+            // soft Trick Room: the second mode is worth bringing against fast or Tailwind teams
+            let room = 0;
+            if (ctx.trMode === 'soft' && set.some((o) => o.tr) && set.some((o) => !o.tr && o.spe <= TR_SLOW)) {
+                const mid = set.map((o) => o.spe).sort((p, q) => p - q)[set.length >> 1];
+                room = 12 * infos.reduce((x, f, j) => x + pB[j] * (f.prof.tw || f.spe > mid ? 1 : 0), 0) / pSum;
+            }
             chooseSubset(set, L).forEach((leads) => {
                 const lp = leads.map((o) => o.arch), bp = set.filter((o) => !leads.includes(o)).map((o) => o.arch);
                 const li = leads.map((o) => idx.get(o)), si = set.map((o) => idx.get(o));
@@ -870,7 +950,7 @@
                     if (ent) drop = ent.p * leads.reduce((x, o) => x + dropOutcome(o.react, o.phys, ent.map), 0);
                     counter += pl.w * (0.6 * hitTheirs + 0.4 * hitMine + 0.4 * back + 1.5 * drop);
                 });
-                options.push({ set, leads, v: bring + PW.lead * leadScore(ctx, leads) + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
+                options.push({ set, leads, v: bring + room + PW.lead * leadScore(ctx, leads) + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
             });
         });
         // weighted pick among the near-best plans, so one matchup does not always open the same way

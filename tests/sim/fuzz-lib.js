@@ -46,7 +46,8 @@ function checkInvariants(bt) {
             m.moves.forEach((mv) => { if (mv.pp < 0 || mv.pp > mv.maxPp) throw new Error('bad PP on ' + m.name + ' ' + mv.name); });
             if (m.slot !== null && side.active[m.slot] !== m) throw new Error('slot/active mismatch ' + m.name);
         });
-        if (side.megaUsed && !side.team.some((m) => m.mega || (m.fainted && m.baseRec !== null))) throw new Error('megaUsed without mega');
+        // a Mega that fainted reverts to base form, and Revival Blessing can bring it back: the log is the record that it happened
+        if (side.megaUsed && !bt.log.some((e) => e.kind === 'mega' && String(e.mon).startsWith(si + ':'))) throw new Error('megaUsed without mega');
     });
 }
 
