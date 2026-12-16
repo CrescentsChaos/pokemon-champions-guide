@@ -7706,5 +7706,69 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "886",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Shuca Berry\nAbility: Flash Fire\nLevel: 50\nEVs: 30 HP / 1 Def / 30 SpA / 1 SpD / 4 Spe\nModest Nature\n- Heat Wave\n- Power Gem\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "887",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Life Orb\nAbility: Liquid Voice\nLevel: 50\nTera Type: Water\nEVs: 14 HP / 1 Def / 32 SpA / 1 SpD / 18 Spe\nModest Nature\n- Hyper Voice\n- Moonblast\n- Protect\n- Haze",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "888",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Magnet\nAbility: Transistor\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Thunderbolt\n- Substitute\n- Electroweb\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "889",
+        "pokemon": "Clefable",
+        "build": "Clefable @ Leftovers  \nAbility: Unaware  \nLevel: 50  \nEVs: 32 HP / 12 Def / 21 SpD / 1 Spe  \nCalm Nature  \n- Moonblast  \n- Flamethrower  \n- Follow Me  \n- Moonlight",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "890",
+        "pokemon": "Dragapult",
+        "build": "Dragapult @ Mirror Herb\nAbility: Clear Body\nLevel: 50\nTera Type: Dragon\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Protect\n- Dragon Darts\n- Phantom Force\n- Acrobatics",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "891",
+        "pokemon": "Scovillain",
+        "build": "Scovillain @ Scovillainite\nAbility: Moody\nLevel: 50\nEVs: 32 HP / 19 Def / 15 SpD\nBold Nature\n- Leech Seed\n- Rage Powder\n- Giga Drain\n- Spicy Extract",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "892",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Focus Sash\nAbility: Snow Warning\nLevel: 50\nTera Type: Ice\nEVs: 5 HP / 3 Def / 32 SpA / 26 Spe\nTimid Nature\n- Aurora Veil\n- Blizzard\n- Moonblast\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "893",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Heatranite\nAbility: Flash Fire\nLevel: 50\nEVs: 14 HP / 18 Def / 5 SpA / 29 Spe\nModest Nature\n- Heat Wave\n- Earth Power\n- Power Gem\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
