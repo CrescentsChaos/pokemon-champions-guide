@@ -28,12 +28,12 @@
       pivot: pivot ? (status ? 'ps' : 'u') : null, dm: status && pivot && dropsAttack ? 2 / 3 : 0 };
   }
   const unit = (bt, m, recs, last) => {
-    const A = AK(), types = bt.typesOf(m), prof = A.profileOf(bt, m.ability, types, recs), ab = norm(m.ability), wxNow = bt.effectiveWeather(), speNow = bt.effectiveSpeed(m);
+    const A = AK(), types = bt.typesOf(m), prof = A.profileOf(bt, A.formAbility(bt.data, m), types, recs), ab = norm(m.ability), wxNow = bt.effectiveWeather(), speNow = bt.effectiveSpeed(m);
     const moves = recs.map((r) => Object.assign({ off: m.moveActions > 0 && firstTurnOnly(bt, r), draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
     const sp = m.speciesRec;
     return { ignoreDraw: /^(stalwart|propellertail)$/.test(ab), noPowder: types.includes('Grass') || ab === 'overcoat' || norm(m.item) === 'safetygoggles', noPar: !!m.status || types.some((t) => t === 'Electric' || t === 'Ground'),
       // spe is the speed WITHOUT a weather doubling; the search re-applies it from the weather it is simulating (Swift Swim etc.)
-      spe: prof.swim && prof.swim === wxNow ? speNow / 2 : speNow, swm: prof.swim, setter: prof.setter && prof.setterStrength >= 1 ? prof.setter : null, prank: prof.prank, hosp: prof.hosp,
+      spe: prof.swim && prof.swim === wxNow ? speNow / 2 : speNow, swm: prof.swim, setter: A.SETTER_ABILITY[ab] || null, // sets weather when it switches in (a Mega-granted ability only counts for dependence, not for this) prank: prof.prank, hosp: prof.hosp,
       dark: types.includes('Dark'), noBrn: !!m.status || types.includes('Fire') || BURN_IMMUNE.test(ab), guts: ab === 'guts', phys: sp.Attack >= sp['Sp.Atk'] ? 1 : 0,
       dep: prof.deps, anti: prof.anti, util: prof.util, supN: moves.filter((v) => v.sup && (v.protect || v.tail || v.room || v.draw || v.scr || v.wx || v.heal || v.taunt || v.enc || v.quash || v.brn)).length,
       lastMove: last == null ? -1 : recs.findIndex((r) => norm(r.name) === norm(last)), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves };
@@ -71,21 +71,40 @@
     return { worlds, state, mine };
   }
   function preview(bt, side, req, T, rand) {
-    const me = bt.sides[side].team, foes = bt.sides[1 - side].team, A = AK();
-    const edge = me.map((m) => foes.map((f) => T.get(f).hyps.slice().sort((a, b) => b.w - a.w).slice(0, 3).reduce((t, h) => {
+    const me = bt.sides[side].team, foes = bt.sides[1 - side].team, A = AK(), nf = foes.length, k = req.bring, L = req.leads;
+    const top3 = (f) => T.get(f).hyps.slice().sort((a, b) => b.w - a.w).slice(0, 3);
+    const edge = me.map((m) => foes.map((f) => top3(f).reduce((t, h) => {
       const s = T.standIn(bt, f, h), out = Math.max(0, ...m.moves.map((v) => dmg(bt, m, s, v.rec))), back = Math.max(0, ...foeMoves(bt, f, new Set()).map((r) => dmg(bt, s, m, r)));
       return t + h.w * (Math.min(1, out) - Math.min(1, back) + (bt.effectiveSpeed(m) > bt.effectiveSpeed(s) ? 0.2 : -0.2));
     }, 0)));
-    // archetype: who sets weather, who needs it, who is pure support (zero damage is not zero value)
-    const prof = me.map((m) => A.profileOf(bt, m.ability, bt.typesOf(m), m.moves.map((v) => v.rec)));
+    // archetype: who sets weather, who needs it (Mega forms count with their Mega ability), who is pure support (zero damage is not zero value)
+    const prof = me.map((m) => A.profileOf(bt, A.formAbility(bt.data, m), bt.typesOf(m), m.moves.map((v) => v.rec)));
+    const spe = me.map((m) => bt.effectiveSpeed(m));
+    // ---- the opponent's likely plans, from public species data only: which four they bring and which two open
+    const fi = foes.map((f) => { const s = T.standIn(bt, f, top3(f)[0]), st = s.stats, pr = A.speciesProfile(f.speciesRec), off = Math.max(st.atk, st.spa), bulk = Math.sqrt(s.maxHp * (st.def + st.spd) / 2);
+      return { score: 0.45 * off + 0.25 * bulk + 0.2 * st.spe + pr.role, prof: pr, off, spe: bt.effectiveSpeed(s), fo: pr.fo, tw: pr.tw || pr.tr, redirect: pr.redirect }; });
+    const model = A.foePlans(fi, Math.min(k, nf), L), pB = model.bring, pSum = pB.reduce((a, b) => a + b, 0) || 1;
     const SYN = 110; // heuristic score points -> this scorer's scale (the softmax below has a 0.15 temperature, so this is a strong preference)
     const pairs = (l) => l.flatMap((a, i) => l.slice(i + 1).map((b) => [a, b])), ids = me.map((_, i) => i), opts = [];
     pairs(ids).forEach((lead) => pairs(ids.filter((i) => !lead.includes(i))).forEach((back) => {
-      const cover = (set) => foes.reduce((t, _, j) => t + Math.max(...set.map((i) => edge[i][j])), 0) / foes.length;
       const all = lead.concat(back), P = (l) => l.map((i) => prof[i]);
+      // answers to the opposing Pokemon that are LIKELY to come, weighted by how likely
+      const cover = (set) => foes.reduce((t, _, j) => t + pB[j] * Math.max(...set.map((i) => edge[i][j])), 0) / pSum;
       const synergy = (A.weatherSynergy(P(all)) + A.leadSynergy(P(lead), P(back))) / SYN;
       const utility = 0.3 * all.reduce((t, i) => t + prof[i].util, 0); // Prankster / Fake Out / screens / pivots / healing are part of what a Pokemon brings
-      opts.push({ o: all, v: cover(lead) + cover(all) + synergy + utility });
+      // counter-lead: against every opening they could plan, can my two answer both of theirs, and who is left for what they hold back?
+      const ourW = lead.map((i) => prof[i]).find((p) => p.setter && p.setterStrength >= 1);
+      let counter = 0;
+      model.plans.forEach((pl) => {
+        const war = A.weatherWar(lead.map((i) => ({ prof: prof[i], spe: spe[i] })), pl.leads.map((j) => ({ prof: fi[j].prof, spe: fi[j].spe })), !!bt.field.trickRoom);
+        const hitTheirs = pl.leads.reduce((x, j) => x + Math.max(...lead.map((i) => edge[i][j])), 0), hitMine = lead.reduce((x, i) => x + Math.max(...pl.leads.map((j) => edge[i][j])), 0);
+        const backs = pl.bring.filter((j) => !pl.leads.includes(j)), left = backs.reduce((x, j) => x + Math.max(...all.map((i) => edge[i][j])), 0) / Math.max(1, backs.length);
+        let wx = 0; // a foe setter that outlasts mine takes the weather my dependents need (and may halve their moves)
+        if (war.w && ourW && war.w !== ourW.setter) wx -= 0.45 * lead.reduce((x, i) => x + (prof[i].setter === ourW.setter ? 0 : prof[i].deps[ourW.setter]), 0);
+        if (war.w && war.side === 1) wx -= 0.3 * lead.reduce((x, i) => x + (prof[i].anti[war.w] || 0), 0);
+        counter += pl.w * (0.6 * hitTheirs + 0.4 * hitMine + 0.4 * left + wx);
+      });
+      opts.push({ o: all, v: cover(lead) + cover(all) + synergy + utility + 0.45 * counter });
     }));
     const top = Math.max(...opts.map((o) => o.v)), w = opts.map((o) => Math.exp((o.v - top) / 0.15));
     let r = rand(1e6) / 1e6 * w.reduce((a, b) => a + b, 0);

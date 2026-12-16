@@ -81,3 +81,33 @@ assert(fo.hp[1][0] === 1 && fo.hp[0][1] < 1); console.log('Fake Out flinch ✓ (
 const res = wk.search([world(null), world(null)], s0, 60); assert(res.p.length === res.mine.length && Math.abs(res.p.reduce((a, b) => a + b, 0) - 1) < 1e-6);
 const top = res.mine[res.p.indexOf(Math.max(...res.p))]; console.log('search top choice:', JSON.stringify(top.a.map((x) => x.to !== undefined ? 'switch->' + x.to : 'move ' + x.mi)));
 console.log('ALL OK');
+// ---------------- counter-lead model: opponent plans, weather war, Mega abilities, public-only species profile
+{
+  const sp = (Name, Ability, Moves) => ({ Name, Ability, Moves });
+  const torkoal = A.speciesProfile(sp('Torkoal', ['Drought'], ['Eruption', 'Protect'])), ninetales = A.speciesProfile(sp('Ninetales', ['Flash Fire', 'Drought'], ['Fake Out']));
+  assert.equal(torkoal.setter, 'sun'); assert.equal(torkoal.setterStrength, 1); assert.equal(ninetales.setterStrength, 0.5);
+  const peli = (spe) => ({ prof: pelipper, spe });
+  // Drizzle (Speed 65) vs Drought (Speed 20): the slower setter activates last and keeps its weather
+  const w1 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 20 }], false), w2 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 120 }], false), w3 = A.weatherWar([peli(65)], [{ prof: torkoal, spe: 20 }], true);
+  console.log('war: slow Torkoal ->', w1.w, '| fast Torkoal ->', w2.w, '| Trick Room ->', w3.w);
+  assert(w1.w === 'sun' && w1.side === 1 && w2.w === 'rain' && w2.side === 0 && w3.w === 'rain');
+  assert.equal(A.weatherWar([{ prof: metagross, spe: 70 }], [{ prof: metagross, spe: 70 }], false).w, null);
+  // foe plans: six foes, they bring four and open two. A sun pair (Torkoal + a Chlorophyll sweeper) with a strong score should be the likely opening
+  const mkI = (score, prof, extra) => Object.assign({ score, prof, off: 110, spe: 80, fo: false, tw: false, redirect: false }, extra || {});
+  const venusaur = A.profileOf(b, 'Chlorophyll', ['Grass'], [mv('Solar Beam', 'Grass', 'Special', 120)]);
+  const infos = [mkI(95, torkoal), mkI(90, venusaur), mkI(70, metagross), mkI(65, sableye), mkI(60, swampert), mkI(55, archaludon)];
+  const { plans, bring } = A.foePlans(infos, 4, 2);
+  const totalW = plans.reduce((a, p) => a + p.w, 0), totalB = bring.reduce((a, b) => a + b, 0);
+  console.log('plans', plans.length, 'sum w', totalW.toFixed(3), 'bring probs', bring.map((x) => x.toFixed(2)).join(' '));
+  assert(Math.abs(totalW - 1) < 1e-9 && Math.abs(totalB - 4) < 1e-9 && plans.length === 15 * 6);
+  const leadP = {}; plans.forEach((p) => { const k = p.leads.slice().sort().join('+'); leadP[k] = (leadP[k] || 0) + p.w; });
+  const best = Object.entries(leadP).sort((x, y) => y[1] - x[1])[0]; console.log('most likely opening', best[0], best[1].toFixed(2));
+  assert(best[0] === '0+1' && bring[0] > bring[5]);
+  // Mega Stone holders count with the Mega ability (Mega Swampert is Swift Swim)
+  const data = { megaFormeFor: (n, item) => (n === 'Swampert' && item === 'Swampertite' ? { Name: 'Swampert-Mega', Ability: ['Swift Swim'] } : null) };
+  assert.equal(A.formAbility(data, { mega: false, item: 'Swampertite', baseRec: { Name: 'Swampert' }, ability: 'Torrent' }), 'Swift Swim');
+  assert.equal(A.formAbility(data, { mega: false, item: 'Leftovers', baseRec: { Name: 'Swampert' }, ability: 'Torrent' }), 'Torrent');
+  assert.equal(A.profileOf(b, 'Swift Swim', ['Water'], []).swim, 'rain');
+  console.log('COUNTER-LEAD OK');
+}
+
