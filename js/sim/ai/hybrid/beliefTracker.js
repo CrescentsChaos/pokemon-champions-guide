@@ -31,7 +31,7 @@
         const foe = m.side !== me;
         if (e.kind === 'move' && e.move) {
           last = { user: m, move: e.move };
-          if (foe) { const b = this.get(m); b.moves.add(e.move); if (norm(e.move) === 'protect') this.condition(b, (h) => (/choice/i.test(h.item) ? 0.03 : 1)); }
+          if (foe) { const b = this.get(m); b.moves.add(e.move); b.last = e.move; if (norm(e.move) === 'protect') this.condition(b, (h) => (/choice/i.test(h.item) ? 0.03 : 1)); }
           const rec = bt.data.move(e.move), prev = order[order.length - 1];
           if (rec && prev && prev.turn === e.turn && prev.pri === (rec.priority || 0) && prev.m.side !== m.side && !bt.field.trickRoom) {
             const them = foe ? m : prev.m, mine = foe ? prev.m : m, faster = !foe, mySpe = bt.effectiveSpeed(mine);

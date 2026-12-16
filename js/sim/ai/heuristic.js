@@ -28,6 +28,106 @@
     const IMMUNITY_ABILITIES = { Ground: ['levitate', 'eartheater'], Fire: ['flashfire', 'wellbakedbody'], Water: ['waterabsorb', 'stormdrain', 'dryskin'], Electric: ['voltabsorb', 'lightningrod', 'motordrive'], Grass: ['sapsipper'] };
     const WEATHER_SETTERS = new Set(['drought', 'drizzle', 'sandstream', 'snowwarning', 'orichalcumpulse', 'desolateland', 'primordialsea']);
 
+    // ================================================================== archetype knowledge: weather + utility (shared with the Hybrid AI)
+    // profileOf() turns an ability + typing + move list into a small profile the preview scorer, the in-battle scorer and the Hybrid
+    // AI's search model all read, so "who sets the weather and who needs it" and "what is a support Pokemon worth" are defined once.
+    const WX_NAMES = ['rain', 'sun', 'sand', 'snow'];
+    const SETTER_ABILITY = { drizzle: 'rain', primordialsea: 'rain', drought: 'sun', desolateland: 'sun', orichalcumpulse: 'sun', sandstream: 'sand', snowwarning: 'snow' };
+    const SETTER_MOVE = { raindance: 'rain', sunnyday: 'sun', sandstorm: 'sand', snowscape: 'snow', hail: 'snow' };
+    const SWIM = { swiftswim: 'rain', chlorophyll: 'sun', sandrush: 'sand', slushrush: 'snow' }; // abilities that double Speed in a weather
+    const WX_ABILITY = {
+        swiftswim: { rain: 1 }, chlorophyll: { sun: 1 }, sandrush: { sand: 1 }, slushrush: { snow: 1 }, solarpower: { sun: 0.5 }, protosynthesis: { sun: 0.4 },
+        sandforce: { sand: 0.4 }, raindish: { rain: 0.2 }, dryskin: { rain: 0.2 }, hydration: { rain: 0.15 }, icebody: { snow: 0.2 }, snowcloak: { snow: 0.15 },
+        sandveil: { sand: 0.15 }, leafguard: { sun: 0.3 }, harvest: { sun: 0.3 }, flowergift: { sun: 0.25 }
+    };
+    // utility value of a move for a Pokemon that may deal no damage at all [value, already counted by analyseOwn's role table]
+    const UTIL_MOVE = {
+        fakeout: [0.22, 1], tailwind: [0.26, 1], trickroom: [0.24, 1], followme: [0.26, 1], ragepowder: [0.26, 1], helpinghand: [0.1, 1], reflect: [0.15, 1], lightscreen: [0.15, 1], auroraveil: [0.2, 1],
+        quash: [0.12, 0], encore: [0.12, 0], taunt: [0.14, 0], willowisp: [0.22, 0], thunderwave: [0.16, 0], glare: [0.16, 0], spore: [0.22, 0], sleeppowder: [0.2, 0], yawn: [0.08, 0],
+        partingshot: [0.2, 0], uturn: [0.08, 0], voltswitch: [0.08, 0], flipturn: [0.08, 0], teleport: [0.05, 0],
+        lifedew: [0.16, 0], healpulse: [0.14, 0], wish: [0.12, 0], recover: [0.07, 0], roost: [0.07, 0], slackoff: [0.07, 0], softboiled: [0.07, 0], milkdrink: [0.07, 0], moonlight: [0.07, 0], morningsun: [0.07, 0], synthesis: [0.07, 0], shoreup: [0.07, 0],
+        wideguard: [0.08, 0], icywind: [0.1, 0], electroweb: [0.1, 0], snarl: [0.1, 0], haze: [0.04, 0]
+    };
+    const UTIL_ABILITY = { intimidate: [0.18, 1], hospitality: [0.15, 0], regenerator: [0.08, 0], friendguard: [0.06, 0], screencleaner: [0.04, 0], prankster: [0, 0] };
+    const wxKey = (w) => (w === 'hail' ? 'snow' : w);
+    function profileOf(b, ability, types, recs) {
+        const ab = norm(ability); const P = { setter: null, setterStrength: 0, deps: { rain: 0, sun: 0, sand: 0, snow: 0 }, anti: { rain: 0, sun: 0, sand: 0, snow: 0 }, util: 0, utilExtra: 0, swim: SWIM[ab] || null, prank: ab === 'prankster', hosp: ab === 'hospitality' };
+        if (SETTER_ABILITY[ab]) { P.setter = SETTER_ABILITY[ab]; P.setterStrength = 1; }
+        const ad = WX_ABILITY[ab]; if (ad) Object.keys(ad).forEach((w) => { P.deps[w] += ad[w]; });
+        let water = 0, fire = 0, util = 0, extra = 0; const seenAcc = new Set();
+        const ua = UTIL_ABILITY[ab]; if (ua) { util += ua[0]; if (!ua[1]) extra += ua[0]; }
+        (recs || []).forEach((r) => {
+            if (!r) return; const k = norm(r.name); let inf = null; try { inf = b.moveInfo(r); } catch (e) { inf = null; }
+            const e = (inf && inf.eff) || {}, h = (inf && inf.hand) || {}; const status = r.damage_class === 'Status' || r.power == null;
+            if (SETTER_MOVE[k] && !P.setter) { P.setter = SETTER_MOVE[k]; P.setterStrength = 0.55; }
+            const aw = h.accWeather || e.accWeather;
+            if (aw) Object.keys(aw).forEach((w) => { const x = wxKey(w); if (aw[w] === 'always' && !seenAcc.has(x)) { seenAcc.add(x); P.deps[x] += 0.35; } }); // Hurricane / Thunder / Blizzard never miss in their weather
+            if (e.charge && e.charge.skipWeather) P.deps[wxKey(e.charge.skipWeather)] += 0.6; // Electro Shot / Solar Beam: one turn instead of two
+            if (!status && (r.power || 0) >= 60) { if (r.type === 'Water') water++; if (r.type === 'Fire') fire++; }
+            const u = UTIL_MOVE[k]; if (u) { const v = u[0] * (P.prank && status ? 1.3 : 1); util += v; if (!u[1]) extra += v; }
+        });
+        P.deps.rain += Math.min(0.55, 0.22 * water); P.deps.sun += Math.min(0.55, 0.22 * fire); // the 1.5x boost
+        P.anti.sun += Math.min(0.4, 0.15 * water); P.anti.rain += Math.min(0.4, 0.15 * fire);
+        P.util = Math.min(1, util); P.utilExtra = Math.min(1, extra); return P;
+    }
+    /** Team Preview bonus (score points) for bringing a weather setter together with the teammates that need that weather. */
+    function weatherSynergy(profs, only) {
+        let s = 0;
+        WX_NAMES.forEach((w) => {
+            if (only && w !== only) return;
+            const best = profs.reduce((x, p) => (p.setter === w ? Math.max(x, p.setterStrength) : x), 0);
+            const others = Math.min(3, profs.reduce((x, p) => (p.setter === w ? x : x + p.deps[w]), 0));
+            if (best > 0 && others >= 0.4) s += best * (60 + 55 * others); // setter + dependents: the whole point of the archetype
+            else if (!best && others >= 1) s -= 14 * others; // dependents with nobody to start the weather
+        });
+        return s;
+    }
+    /** Lead bonus: the setter opens (or at least is in the back to switch in) when dependents lead. */
+    function leadSynergy(leads, back) {
+        let s = 0;
+        WX_NAMES.forEach((w) => {
+            const dep = (l) => Math.min(2, l.reduce((x, p) => (p.setter === w ? x : x + p.deps[w]), 0));
+            const dl = dep(leads), db = dep(back);
+            const inLead = leads.reduce((x, p) => (p.setter === w ? Math.max(x, p.setterStrength) : x), 0), inBack = back.some((p) => p.setter === w);
+            if (inLead > 0 && dl + db >= 0.4) s += inLead * (42 + 30 * dl + 10 * db);
+            else if (!inLead && dl >= 0.4) s -= (inBack ? 22 : 34) * dl; // dependents opening with no weather
+        });
+        return s;
+    }
+    const ARCH = new WeakMap();
+    function archOf(ctx, mon) { let a = ARCH.get(mon); if (!a) { a = profileOf(ctx.battle, mon.ability, ctx.battle.typesOf(mon), mon.moves.map((m) => m.rec)); ARCH.set(mon, a); } return a; }
+    function ownRoster(ctx) { const s = ctx.battle.sides[ctx.me]; return s.bring.filter((m) => !m.fainted).map((m) => ({ m, on: s.active.includes(m), p: archOf(ctx, m) })); }
+    /** How much of my remaining team depends on weather w (field Pokemon count fully, the back 40%). */
+    function depsFor(ctx, w, exclude, key) { const k = wxKey(w); return ownRoster(ctx).reduce((x, r) => (r.m === exclude ? x : x + (r.on ? 1 : 0.4) * (((key || 'deps') === 'deps' ? r.p.deps[k] : r.p.anti[k]) || 0)), 0); }
+    function foeDeps(ctx, w) {
+        return ctx.foes.reduce((x, f) => { const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean); const ab = f.kn.ability ? [f.kn.ability] : list;
+            return x + (ab.length ? ab.reduce((y, a) => y + ((WX_ABILITY[norm(a)] || {})[wxKey(w)] || 0), 0) / ab.length : 0); }, 0);
+    }
+    /** Value (score points) of weather w being up for my team and not theirs. */
+    function weatherGain(ctx, w) {
+        const F = ctx.battle.field; return 30 * depsFor(ctx, w, null) - 10 * depsFor(ctx, w, null, 'anti') - 16 * foeDeps(ctx, w) + (F.weather && F.weather !== w ? 6 : 0);
+    }
+    /** Switching a weather setter in (as a pivot, a forced switch-in or after the weather was overridden): what the new weather is worth. */
+    function setterGain(ctx, bm, outMon) {
+        const bp = archOf(ctx, bm); if (!bp.setter || bp.setterStrength < 1) return 0;
+        const b = ctx.battle, F = b.field, cur = ctx.pb.effectiveWeather(); if (bp.setter === cur) return 0; // re-setting the same weather fails: no reset
+        let g = 40 * depsFor(ctx, bp.setter, outMon) - 10 * depsFor(ctx, bp.setter, outMon, 'anti') - 16 * foeDeps(ctx, bp.setter);
+        if (cur) { g += 10 - 26 * depsFor(ctx, cur, outMon) + 10 * depsFor(ctx, cur, outMon, 'anti') + 8 * foeDeps(ctx, cur); if (F.weatherTurns <= 1) g *= 0.5; }
+        return Math.max(0, g);
+    }
+    function benchAlive(ctx) { const s = ctx.battle.sides[ctx.me]; return s.bring.filter((m) => !m.fainted && !s.active.includes(m)); }
+    /** What a pivot move is worth: getting a threatened Pokemon out, a better matchup, or a setter in. */
+    function pivotValue(ctx, mine, u) {
+        const bench = benchAlive(ctx).filter((m) => m.hp / m.maxHp >= 0.3); if (!bench.length) return 0;
+        let gain = 0; const cur = matchup(ctx, u.mon); bench.forEach((bm) => { gain = Math.max(gain, 8 * Math.max(0, matchup(ctx, bm) - cur) + 0.6 * setterGain(ctx, bm, u.mon)); });
+        return 5 + 26 * Math.min(1, u.inc) + 30 * u.pKill + Math.min(30, gain);
+    }
+    function inWeather(ctx, w, fn) {
+        const pb = ctx.pb, had = Object.prototype.hasOwnProperty.call(pb, 'field'), old = pb.field, oldTag = ctx.wx;
+        pb.field = Object.assign({}, ctx.battle.field, { weather: w, weatherTurns: 5 }); ctx.wx = w;
+        try { return fn(); } finally { if (had) pb.field = old; else delete pb.field; ctx.wx = oldTag; }
+    }
+
     // ================================================================== knowledge from the public log
     function knowledge(battle, me) {
         let K = STATE.get(battle);
@@ -101,7 +201,13 @@
     // ================================================================== small helpers
     const eff = (ctx, type, types) => { const v = ctx.BC.getTypeModifier(type, types); return v == null ? 1 : v; };
     const info = (ctx, rec) => ctx.battle.moveInfo(rec);
-    const accOf = (rec) => (rec.accuracy == null || rec.accuracy > 100 ? 1 : rec.accuracy / 100);
+    /** Accuracy as a fraction, in the weather that is up (Hurricane / Thunder never miss in rain; Blizzard in snow). */
+    const accOf = (ctx, rec) => {
+        let a = rec.accuracy == null || rec.accuracy > 100 ? 1 : rec.accuracy / 100;
+        const w = ctx.pb ? ctx.pb.effectiveWeather() : ctx.battle.effectiveWeather();
+        if (w) { const inf = ctx.battle.moveInfo(rec); const aw = (inf.hand && inf.hand.accWeather) || (inf.eff && inf.eff.accWeather); if (aw && aw[w] !== undefined) a = aw[w] === 'always' ? 1 : aw[w] / 100; }
+        return a;
+    };
     const frac = (x) => (Array.isArray(x) ? x[0] / x[1] : typeof x === 'number' ? x : 0);
     const hpFrac = (m) => m.hp / m.maxHp;
     const isDamaging = (rec) => rec.damage_class !== 'Status' && rec.power != null;
@@ -109,14 +215,15 @@
     const speedOf = (ctx, m) => ctx.pb.effectiveSpeed(m);
     /** Does speed a beat speed b (Trick Room reverses; ties count half)? */
     function outspeeds(ctx, sa, sb) { if (sa === sb) return 0.5; const tr = !!ctx.battle.field.trickRoom; return (tr ? sa < sb : sa > sb) ? 1 : 0; }
+    const isPrank = (mon, rec) => norm(mon.ability) === 'prankster' && rec.damage_class === 'Status';
     function actsBefore(ctx, u, rec, foe) {
-        const pu = priorityOf(rec); if (pu > 0) return 1; if (pu < 0) return 0;
+        const pu = priorityOf(rec) + (isPrank(u, rec) ? 1 : 0); if (pu > 0) return 1; if (pu < 0) return 0;
         return outspeeds(ctx, speedOf(ctx, u), speedOf(ctx, foe.atk));
     }
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
-        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a');
+        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         let out = null;
         try {
@@ -146,7 +253,7 @@
 
     /** Best predicted attack of foe f against my Pokemon d: { frac, ko } (fractions of d's current HP). */
     function threat(ctx, f, d) {
-        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp; if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || ''); if (ctx.cache.has(key)) return ctx.cache.get(key);
         const recs = []; [...f.kn.moves].forEach((n) => { const r = ctx.data.move(n); if (r && isDamaging(r)) recs.push({ r, w: 1 }); });
         const sp = f.real.speciesRec; const cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
         const other = cat === 'Physical' ? 'Special' : 'Physical'; const close = Math.min(sp.Attack, sp['Sp.Atk']) >= 0.85 * Math.max(sp.Attack, sp['Sp.Atk']);
@@ -157,7 +264,7 @@
         recs.forEach(({ r, w }) => {
             const c = calc(ctx, f.atk, d, r, false); if (!c) return;
             const imm = 1 - abilityImmunity(f, ctx.pb.moveTypeOf(f.atk, r));
-            const v = c.mean * accOf(r) * w * imm; if (v > best.frac) best = { frac: v, ko: c.ko * accOf(r) * w * imm };
+            const v = c.mean * accOf(ctx, r) * w * imm; if (v > best.frac) best = { frac: v, ko: c.ko * accOf(ctx, r) * w * imm };
         });
         ctx.cache.set(key, best); return best;
     }
@@ -187,8 +294,8 @@
     /** How much a Pokemon is still worth: the damage it can do to the foes now on the field (0.5 .. 1.5). */
     function worth(ctx, mon) {
         let sum = 0;
-        ctx.foes.forEach((f) => { let off = 0; mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(mv.rec)); }); sum += Math.min(1, off); });
-        return 0.5 + sum / Math.max(1, ctx.foes.length);
+        ctx.foes.forEach((f) => { let off = 0; mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec)); }); sum += Math.min(1, off); });
+        return 0.5 + sum / Math.max(1, ctx.foes.length) + 0.55 * archOf(ctx, mon).util; // a 0-damage Sableye / Sinistcha is still worth protecting
     }
     /** A foe that can remove many of my remaining Pokemon (or has boosted) is a cleaner and should be dealt with first. */
     function dangerOf(ctx) {
@@ -221,11 +328,12 @@
     }
 
     function damagingCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push) {
-        const mon = u.mon; const spread = inf.spread; const type = ctx.pb.moveTypeOf(mon, rec); const acc = accOf(rec);
+        const mon = u.mon; const spread = inf.spread; const type = ctx.pb.moveTypeOf(mon, rec); const acc = accOf(ctx, rec);
         const prio = priorityOf(rec); const live = ctx.foes;
         const mults = (() => { let m = 1; const d = rec.short_descripton || '';
             if (/recharge|cannot move on the next turn|can't move on the next turn/i.test(d)) m *= 0.55;
-            if (inf.eff.charge) m *= 0.6; if (/rampage|for two to three turns|2-3 turns/i.test(d)) m *= 0.85; return m; })();
+            if (inf.eff.charge) m *= (inf.eff.charge.skipWeather && ctx.pb.effectiveWeather() === inf.eff.charge.skipWeather ? 1 : 0.6); // Electro Shot / Solar Beam skip the charge turn in their weather
+            if (/rampage|for two to three turns|2-3 turns/i.test(d)) m *= 0.85; return m; })();
         let selfPart = 0;
         if (inf.hand.selfDestruct) selfPart -= hpFrac(mon) < 0.35 ? 5 : hpFrac(mon) * 70;
         const sec = (f, c, acc2) => { // secondary effects, in score points
@@ -249,7 +357,7 @@
         const finish = (hits, target, extra) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
             let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
-            if (inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += u.inc > 0.6 ? 14 : 4;
+            if (inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += Math.min(45, pivotValue(ctx, mine, u)) * 0.5; // U-turn / Flip Turn / Volt Switch: damage now, then a free switch
             if (!hits.length || hits.every((h) => h.p === 0)) selfP -= 25; // blocked / immune everywhere
             push({ kind: 'move', moveIndex: mq.index, target, self: selfP, hits, tag: 'attack', exp, prio, rec });
         };
@@ -285,7 +393,7 @@
         if (F.terrain === 'misty' && grounded) return 0; if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
         const sp = f.real.speciesRec; const phys = sp.Attack >= sp['Sp.Atk'];
         if (status === 'slp') return 55; if (status === 'par') { if (t.includes('Electric') || (norm(rec.name) === 'thunderwave' && t.includes('Ground'))) return 0; return 30 + (sp.Speed >= 80 ? 8 : 0); }
-        if (status === 'brn') return t.includes('Fire') ? 0 : (phys ? 38 : 14); if (status === 'psn' || status === 'tox') return t.includes('Poison') || t.includes('Steel') ? 0 : 18;
+        if (status === 'brn') { const ab = norm(f.kn.ability || ''); if (t.includes('Fire') || ['guts', 'magicguard', 'waterveil', 'waterbubble', 'flareboost'].includes(ab)) return 0; return phys ? 24 + 34 * Math.min(1, f.threatTotal == null ? 0.5 : f.threatTotal) : 9; } if (status === 'psn' || status === 'tox') return t.includes('Poison') || t.includes('Steel') ? 0 : 18;
         if (status === 'confusion') return 12; return 6;
     }
 
@@ -330,13 +438,14 @@
             if (myCond[h.side]) return; if (h.requires && !['snow', 'hail'].includes(F.weather)) return;
             const phys = ctx.foes.reduce((x, f) => x + (f.real.speciesRec.Attack >= f.real.speciesRec['Sp.Atk'] ? 1 : 0), 0); const nf = ctx.foes.length || 1;
             const share = h.side === 'reflect' ? phys / nf : h.side === 'lightScreen' ? 1 - phys / nf : 1;
-            add(null, (8 + 26 * share) * (1 - u.pKill * 0.6), 'screen'); return;
+            add(null, ((8 + 26 * share) * (1 + 0.5 * Math.min(1, mine.reduce((x, w) => x + w.inc, 0))) + (isPrank(mon, rec) ? 4 : 0)) * (1 - u.pKill * 0.6), 'screen'); return;
         }
         if (h.weather || h.terrain) {
             const cur = h.weather ? F.weather : F.terrain; const want = h.weather || h.terrain; if (cur === want) return;
             let v = 7; const types = mine.map((x) => x.mon.moves.filter((m) => isDamaging(m.rec)).map((m) => m.rec.type));
             const boost = { sun: 'Fire', rain: 'Water', electric: 'Electric', grassy: 'Grass', psychic: 'Psychic' }[want];
             if (boost) mine.forEach((x, i) => { if (types[i].includes(boost)) v += 8; }); if (want === 'sand' || want === 'snow') v += 3;
+            if (h.weather) v = 4 + Math.max(0, weatherGain(ctx, want)) + (isPrank(mon, rec) ? 2 : 0); // dependents (Swift Swim, Electro Shot, 100% Hurricane, the Water boost) are what make the weather worth a turn
             add(null, v * (1 - u.pKill * 0.6), 'field'); return;
         }
         if (h.hazard) { const have = h.hazard === 'spikes' ? myCond.spikes : 0; const fc = b.sides[1 - ctx.me].cond; if ((h.hazard !== 'spikes' && fc[h.hazard]) || (h.hazard === 'spikes' && (fc.spikes || 0) >= 3)) return; add(null, 5 + 5 * ctx.reserve, 'hazard'); return; }
@@ -355,17 +464,27 @@
         // ---- healing
         if (e.heal && (e.heal.target === 'user' || e.heal.target === 'replacement' || e.heal.target === 'user_and_allies') && !e.status) {
             const miss = 1 - hpFrac(mon); const f = frac(e.heal.fraction) || 0.5; const gain = Math.min(f, miss);
-            add(null, gain * 100 * (u.inc > hpFrac(mon) + gain ? 0.5 : 1) * (miss > 0.12 ? 1 : 0), 'heal'); return;
+            const al = e.heal.target === 'user_and_allies' && allyReal ? Math.min(f, 1 - hpFrac(allyReal)) : 0; // Life Dew also heals the partner
+            const own = gain * 100 * (u.inc > hpFrac(mon) + gain ? 0.5 : 1) * (miss > 0.12 ? 1 : 0), part = al > 0.1 ? al * 100 * worth(ctx, allyReal) * 0.9 : 0;
+            add(null, own + part, 'heal'); return;
         }
+        if (key === 'healpulse' && allyReal) { const m2 = 1 - hpFrac(allyReal); add({ side: ctx.me, slot: allyReal.slot }, m2 > 0.15 ? Math.min(0.5, m2) * 100 * worth(ctx, allyReal) * 0.9 : -5, 'heal'); return; }
         // ---- opponent-targeting status
         const foeTargets = targets.filter((t) => t && t.side === ctx.foeSide);
-        const eachFoe = (fn) => (inf.spread || inf.target === 'allAdjacentFoes') ? add(null, ctx.foes.reduce((x, f) => x + fn(f), 0) * accOf(rec) * s, 'status') : foeTargets.forEach((t) => { const f = ctx.foes.find((x) => x.slot === t.slot); if (f) add({ side: t.side, slot: t.slot }, fn(f) * accOf(rec) * s * (1 - pProtect(ctx, f)), 'status'); });
+        const pr = isPrank(mon, rec); const open = (f) => (pr && f.def.types.includes('Dark') ? 0 : 1); // Prankster moves fail against Dark types
+        const eachFoe = (fn) => (inf.spread || inf.target === 'allAdjacentFoes') ? add(null, ctx.foes.reduce((x, f) => x + fn(f) * open(f), 0) * accOf(ctx, rec) * s, 'status') : foeTargets.forEach((t) => { const f = ctx.foes.find((x) => x.slot === t.slot); if (f) add({ side: t.side, slot: t.slot }, fn(f) * open(f) * accOf(ctx, rec) * s * (1 - pProtect(ctx, f)), 'status'); });
+        const piv = e.forceSwitch && e.forceSwitch.target === 'user' ? Math.min(45, pivotValue(ctx, mine, u)) * 0.5 : 0; // Parting Shot: weaken the target, then leave
         const inflicts = (e.status || []).filter((g) => g.target !== 'user'); const debuffs = sc.filter((g) => g.target === 'target' && g.stages < 0);
         if (inflicts.length || debuffs.length) {
-            eachFoe((f) => inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0)); return;
+            eachFoe((f) => inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0) + piv); return;
         }
-        if (h.volatile === 'taunt') { eachFoe((f) => (hasRevealed(f, ['tailwind', 'trickroom', 'followme', 'ragepowder', 'fakeout', 'reflect', 'lightscreen']) || poolHas(f.real.speciesRec, ['tailwind', 'trickroom']) ? 24 : 5)); return; }
-        if (h.volatile === 'encore') { eachFoe((f) => { const l = f.kn.lastMove && ctx.data.move(f.kn.lastMove); return l && l.damage_class === 'Status' ? 28 : 3; }); return; }
+        if (h.volatile === 'taunt') { eachFoe((f) => (hasRevealed(f, ['tailwind', 'trickroom', 'followme', 'ragepowder', 'fakeout', 'reflect', 'lightscreen', 'protect', 'detect', 'wideguard']) || poolHas(f.real.speciesRec, ['tailwind', 'trickroom']) ? 24 + 8 * (f.threatTotal > 0.5 ? 1 : 0) : 5) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.6)); return; }
+        if (h.volatile === 'encore') { eachFoe((f) => { const l = f.kn.lastMove && ctx.data.move(f.kn.lastMove); if (!l) return 0; const k = norm(l.name); // locking a foe into Fake Out / Protect / a setup or support move wastes its turns
+            if (k === 'fakeout' || k === 'firstimpression') return 60; if (info(ctx, l).eff.protection) return 36; return l.damage_class === 'Status' ? 30 : 3; }); return; }
+        if (key === 'quash') { // the target moves last this turn: worth most when it outspeeds my partner, who then gets to act first
+            eachFoe((f) => { if (!allyReal) return 4; const faster = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, allyReal)) >= 0.5 ? 1 : 0; let off = 0;
+                allyReal.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, allyReal, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec)); });
+                return (6 + faster * 34 * Math.min(1, 0.5 + off) * Math.min(1, (f.threatTotal || 0.3) + 0.3)) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.3); }); return; }
         if (h.volatile === 'leechSeed') { eachFoe((f) => (f.def.types.includes('Grass') ? 0 : 16)); return; }
         if (h.volatile === 'yawn') { eachFoe((f) => (f.def.status ? 0 : 14)); return; }
         if (key === 'haze') { const th = ctx.foes.reduce((x, f) => x + Object.values(f.real.boosts).reduce((p, q) => p + Math.max(0, q), 0), 0); add(null, th >= 3 ? 14 * th : 0, 'misc'); return; }
@@ -392,12 +511,12 @@
         let sc = 0;
         ctx.foes.forEach((f) => {
             let off = 0;
-            mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
+            mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
             const t = threatFn ? threatFn(f) : threat(ctx, f, mon).frac;
             const first = outspeeds(ctx, speedOf(ctx, mon), speedOf(ctx, f.atk));
             sc += Math.min(1.2, off) - 0.9 * Math.min(1.2, t) + (first - 0.5) * 0.3;
         });
-        return sc;
+        return sc + 0.3 * archOf(ctx, mon).util; // disruption / support is a reason to be on the field even with no damage
     }
     function hazardFrac(ctx, mon) {
         const c = ctx.battle.sides[ctx.me].cond; let h = 0;
@@ -410,7 +529,8 @@
         const stay = cands.reduce((m, c) => Math.max(m, c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0)), 0);
         const myMatch = matchup(ctx, u.mon);
         const trouble = u.pKill >= 0.45 || u.inc >= 0.65 || myMatch < -0.5 || u.mon.status === 'slp' || u.mon.status === 'frz' || (u.mon.boosts.atk <= -2 && bestPower(u.mon, 'Physical') > bestPower(u.mon, 'Special')) || (u.mon.boosts.spa <= -2 && bestPower(u.mon, 'Special') > bestPower(u.mon, 'Physical')) || (stay < 18 && myMatch < 0);
-        if (!trouble && !force) return;
+        const wxBest = Math.max(0, ...req.bench.filter((b) => b.hp / b.maxHp >= 0.3).map((bq) => setterGain(ctx, ctx.battle.sides[ctx.me].team[bq.teamIdx], u.mon)));
+        if (!trouble && !force && wxBest < 22) return; // bringing the weather setter back is reason enough to consider a switch
         const posBoost = Object.values(u.mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
         req.bench.filter((b) => b.hp / b.maxHp >= 0.3).forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
@@ -419,6 +539,7 @@
             let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (u.mon.activeTurns <= 0 ? 14 : 0);
             if (u.mon.moveActions === 0 && u.mon.activeTurns <= 0) v -= 6;
             v += KEEP * u.pKill * worth(ctx, u.mon); // saving a threatened Pokemon for later
+            v += setterGain(ctx, bm, u.mon); // Pelipper / Torkoal / ... back in to (re)start the weather my teammates need
             v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm)); // do not pivot into something that just dies
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch' });
         });
@@ -516,7 +637,7 @@
             pool.forEach((bq) => {
                 if (used.has(bq.teamIdx)) return; const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
                 const v = ctx.foes.length ? matchup(ctx, bm) * 40 : 0;
-                const val = v + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + 0.001 * (100 - bq.teamIdx);
+                const val = v + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + setterGain(ctx, bm, null) + 0.001 * (100 - bq.teamIdx);
                 if (val > bv) { bv = val; best = bq; }
             });
             used.add(best.teamIdx); out[k] = best.teamIdx;
@@ -536,9 +657,10 @@
             speedDrop: effs.some((e) => (e.statChanges || []).some((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0)) || keys.has('thunderwave'),
             setup: effs.some((e) => (e.statChanges || []).some((g) => g.target === 'user' && g.stages > 0 && (g.stat === 'atk' || g.stat === 'spa'))), protect: effs.some((e) => e.protection && e.protection.scope !== 'team'),
             intimidate: ab === 'intimidate', weather: WEATHER_SETTERS.has(ab), screens: keys.has('reflect') || keys.has('lightscreen') || keys.has('auroraveil'),
+            arch: profileOf(ctx.battle, mon.ability, mon.types, mon.moves.map((m) => m.rec)),
             mega: !!ctx.data.megaFormeFor(mon.baseRec.Name, mon.item), prio: dmg.some((m) => (m.rec.priority || 0) > 0 && norm(m.name) !== 'fakeout') };
         o.base = 0.45 * o.off + 0.25 * o.bulk + 0.2 * o.spe;
-        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.tr ? 8 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
+        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.tr ? 8 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
         return o;
     }
     function teamScore(ctx, set) {
@@ -573,7 +695,7 @@
         });
         return own.map((o) => foes.map((f) => {
             let off = 0;
-            o.mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, o.mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
+            o.mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, o.mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
             const first = outspeeds(ctx, speedOf(ctx, o.mon), speedOf(ctx, f.atk));
             return Math.min(1, off) - 0.85 * Math.min(1, threat(ctx, f, o.mon).frac) + 0.3 * (first - 0.5);
         }));
@@ -582,15 +704,23 @@
         const team = ctx.battle.sides[ctx.me].team; const all = team.map((m) => analyseOwn(ctx, m));
         const k = Math.min(req.bring, all.length); const L = Math.min(req.leads, k);
         const table = matchTable(ctx, all); const idx = new Map(all.map((o, i) => [o, i])); const nf = table[0].length;
+        // matchups re-scored with the weather up, for every weather one of my setters can start (Swampert is a different Pokemon in rain)
+        const wxs = [...new Set(all.filter((o) => o.arch.setter && o.arch.setterStrength >= 1).map((o) => o.arch.setter))]; const tw = {};
+        wxs.forEach((w) => { tw[w] = inWeather(ctx, w, () => matchTable(ctx, all)); });
         const options = [];
         chooseSubset(all, k).forEach((set) => {
+            const profs = set.map((o) => o.arch); let syn = 0, wset = null;
+            wxs.forEach((w) => { const x = weatherSynergy(profs, w); if (x > syn) { syn = x; wset = w; } });
+            syn = weatherSynergy(profs); const T = (wset && tw[wset]) || table;
             // every previewed foe should have a good answer, and preferably a second one
             let cover = 0;
-            for (let j = 0; j < nf; j++) { const v = set.map((o) => table[idx.get(o)][j]).sort((p, q) => q - p); cover += v[0] + 0.4 * (v.length > 1 ? v[1] : v[0]); }
-            const bring = 0.45 * teamScore(ctx, set) + 260 * cover / nf;
+            for (let j = 0; j < nf; j++) { const v = set.map((o) => T[idx.get(o)][j]).sort((p, q) => q - p); cover += v[0] + 0.4 * (v.length > 1 ? v[1] : v[0]); }
+            const bring = 0.45 * teamScore(ctx, set) + 260 * cover / nf + syn; // syn: setter + the teammates that need its weather
             chooseSubset(set, L).forEach((leads) => {
-                let open = 0; leads.forEach((o) => { open += table[idx.get(o)].reduce((x, y) => x + y, 0) / nf; });
-                options.push({ set, leads, v: bring + 0.7 * leadScore(ctx, leads) + 45 * open });
+                const lp = leads.map((o) => o.arch), bp = set.filter((o) => !leads.includes(o)).map((o) => o.arch);
+                const To = wset && leads.some((o) => o.arch.setter === wset) ? T : table; // weather is only up on turn 1 when the setter leads
+                let open = 0; leads.forEach((o) => { open += To[idx.get(o)].reduce((x, y) => x + y, 0) / nf; });
+                options.push({ set, leads, v: bring + 0.7 * leadScore(ctx, leads) + 45 * open + leadSynergy(lp, bp) });
             });
         });
         // weighted pick among the near-best plans, so one matchup does not always open the same way
@@ -646,6 +776,6 @@
             return sanitize(req, null, null);
         }
     }
-    const HeuristicAI = { choose, name: 'Heuristic AI', debug: false };
+    const HeuristicAI = { choose, name: 'Heuristic AI', debug: false, Archetype: { profileOf, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });

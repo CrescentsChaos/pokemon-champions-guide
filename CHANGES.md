@@ -1,3 +1,12 @@
+# AI: weather archetypes, weather-aware search, support valuation
+
+Touches `js/sim/ai/heuristic.js`, `js/sim/ai/hybrid/{hybrid,searchWorker,beliefTracker}.js`; new test `tests/sim/ai-weather-support.test.js` (needs no assets).
+
+- **Team Preview synergy (both AIs).** `HeuristicAI.Archetype.profileOf` finds weather setters (Drizzle etc., Rain Dance-type moves) and what depends on weather (Swift Swim / Chlorophyll / Sand Rush / Slush Rush, Electro Shot / Solar Beam one-turn charge, 100%-accurate Hurricane / Thunder / Blizzard, the Water/Fire boost). Bringing a setter with dependents gets a large bonus; dependents with no setter are penalised; leading dependents without the setter is penalised (less if the setter is in the back to switch in). Matchups are re-scored with the weather up. The Hybrid preview uses the same functions plus a utility term.
+- **Weather-aware search.** The abstract model tracks weather and its turns, Drizzle on switch-in (no refresh if already up), Swift Swim speed doubling, Water/Fire 1.5x/0.5x, accuracy in weather, and charge moves delivering half damage per turn unless their weather is up. Switching a setter in is ranked highly when dependents are on the field and the weather is missing or overridden. Leaf evaluator adds weather-dependence, screens, burn/Taunt/Encore/stat-drop terms and weights health by a Pokemon's worth.
+- **Support valuation.** Fake Out flinch, Prankster (+1, fails on Dark), Quash, Encore (Fake Out/Protect/status lock), Taunt, Will-O-Wisp scaled by the target's physical threat, Reflect/Light Screen/Aurora Veil, pivots (U-turn, Flip Turn, Volt Switch, Parting Shot), healing (Recover, Life Dew, Heal Pulse, Hospitality) scaled by the healed Pokemon's worth. `worth()` / `matchup()` now count utility so Sableye/Sinistcha are protected and fielded.
+- The value net still reads the same 5 features; new terms are added on top, so `weights.json` stays valid (retraining with `scripts/train-hybrid.js` is recommended).
+
 ## Simulator UI redesign
 - Team sheet and battle screens restyled (see docs/sim-ui.md), back sprites for your side, log pinned on screen.
 

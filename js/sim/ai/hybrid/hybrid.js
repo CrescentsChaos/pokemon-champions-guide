@@ -5,9 +5,39 @@
   fetch(new URL('priors.json', src)).then((r) => r.json()).then((p) => (priors = p)).catch(() => {});
   try { worker = new Worker(new URL('searchWorker.js', src)); worker.onmessage = (e) => { const f = pending.get(e.data.id); if (f) f(e.data.result); }; worker.onerror = () => (worker = null); } catch (e) { worker = null; }
   const SPREAD = /All (adjacent )?(foes|opponents|other)/i;
+  const AK = () => S.HeuristicAI.Archetype; // weather / utility knowledge shared with the heuristic (heuristic.js)
+  const frac = (x) => (Array.isArray(x) ? x[0] / x[1] : typeof x === 'number' ? x : 0);
   const dmg = (bt, a, d, rec) => { try { const r = rec.power && bt.bridge.damage(bt, a, d, rec, {}); return r && r.rolls ? r.rolls.reduce((x, y) => x + y, 0) / r.rolls.length / d.maxHp : 0; } catch (e) { return 0; } };
-  const unit = (bt, m, recs) => ({ ignoreDraw: /^(stalwart|propellertail)$/.test(norm(m.ability)), noPowder: bt.typesOf(m).includes('Grass') || norm(m.ability) === 'overcoat' || norm(m.item) === 'safetygoggles', noPar: !!m.status || bt.typesOf(m).some((t) => t === 'Electric' || t === 'Ground'), spe: bt.effectiveSpeed(m), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves: recs.map((r) => ({ off: m.moveActions > 0 && firstTurnOnly(bt, r), draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) })) });
   const firstTurnOnly = (bt, r) => { const i = bt.moveInfo(r); return !!((i.hand && i.hand.firstTurnOnly) || (i.eff && i.eff.protection && i.eff.protection.firstTurnOnly)); };
+  const HEAL_KEYS = { lifedew: ['team', 0.25], healpulse: ['ally', 0.5], junglehealing: ['team', 0.25] };
+  const BURN_IMMUNE = /^(guts|magicguard|waterveil|waterbubble|flareboost)$/;
+  /** What the abstract search needs to know about one move: damage type/category, weather effects, and every support effect it models. */
+  function moveFlags(bt, m, r) {
+    let i; try { i = bt.moveInfo(r); } catch (e) { i = {}; }
+    const e = i.eff || {}, h = i.hand || {}, k = norm(r.name), status = r.damage_class === 'Status' || r.power == null;
+    let ty = r.type; try { ty = bt.moveTypeOf(m, r) || r.type; } catch (x) { ty = r.type; }
+    const aw = h.accWeather || e.accWeather, accw = aw ? Object.fromEntries(Object.keys(aw).map((w) => [w, aw[w] === 'always' ? 1 : aw[w] / 100])) : null;
+    const pivot = e.forceSwitch && e.forceSwitch.target === 'user';
+    const dropsAttack = (e.statChanges || []).some((c) => c.target === 'target' && c.stages < 0 && (c.stat === 'atk' || c.stat === 'spa'));
+    let heal = null;
+    if (status) { const hk = HEAL_KEYS[k]; if (hk) heal = { who: hk[0], f: hk[1] }; else if (e.heal && (e.heal.target === 'user' || e.heal.target === 'user_and_allies') && !e.status) heal = { who: e.heal.target === 'user' ? 'self' : 'team', f: frac(e.heal.fraction) || 0.5 }; }
+    const scr = status ? ({ reflect: 'P', lightScreen: 'S', auroraVeil: 'B' })[h.side] || null : null;
+    return { ty, cat: status ? 'X' : r.damage_class === 'Physical' ? 'P' : 'S', sup: status, accw, chg: e.charge ? (e.charge.skipWeather || 'x') : null, // charge: weather that skips the charge turn
+      wx: status && h.weather ? h.weather : null, fo: k === 'fakeout', first: firstTurnOnly(bt, r), scr, req: h.requires || null, heal,
+      taunt: h.volatile === 'taunt', enc: h.volatile === 'encore', quash: k === 'quash', brn: status && (e.status || []).some((c) => c.status === 'brn' && c.target !== 'user') ? 1 : 0,
+      pivot: pivot ? (status ? 'ps' : 'u') : null, dm: status && pivot && dropsAttack ? 2 / 3 : 0 };
+  }
+  const unit = (bt, m, recs, last) => {
+    const A = AK(), types = bt.typesOf(m), prof = A.profileOf(bt, m.ability, types, recs), ab = norm(m.ability), wxNow = bt.effectiveWeather(), speNow = bt.effectiveSpeed(m);
+    const moves = recs.map((r) => Object.assign({ off: m.moveActions > 0 && firstTurnOnly(bt, r), draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
+    const sp = m.speciesRec;
+    return { ignoreDraw: /^(stalwart|propellertail)$/.test(ab), noPowder: types.includes('Grass') || ab === 'overcoat' || norm(m.item) === 'safetygoggles', noPar: !!m.status || types.some((t) => t === 'Electric' || t === 'Ground'),
+      // spe is the speed WITHOUT a weather doubling; the search re-applies it from the weather it is simulating (Swift Swim etc.)
+      spe: prof.swim && prof.swim === wxNow ? speNow / 2 : speNow, swm: prof.swim, setter: prof.setter && prof.setterStrength >= 1 ? prof.setter : null, prank: prof.prank, hosp: prof.hosp,
+      dark: types.includes('Dark'), noBrn: !!m.status || types.includes('Fire') || BURN_IMMUNE.test(ab), guts: ab === 'guts', phys: sp.Attack >= sp['Sp.Atk'] ? 1 : 0,
+      dep: prof.deps, anti: prof.anti, util: prof.util, supN: moves.filter((v) => v.sup && (v.protect || v.tail || v.room || v.draw || v.scr || v.wx || v.heal || v.taunt || v.enc || v.quash || v.brn)).length,
+      lastMove: last == null ? -1 : recs.findIndex((r) => norm(r.name) === norm(last)), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves };
+  };
   function foeMoves(bt, m, seen) {
     const sp = m.speciesRec, cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
     const pool = (sp.Moves || []).map((n) => bt.data.move(n)).filter(Boolean);
@@ -15,32 +45,47 @@
     const list = [...seen].map((n) => bt.data.move(n)).concat(guess, pool.filter((r) => norm(r.name) === 'protect')).filter(Boolean);
     return [...new Set(list)].slice(0, Math.max(4, seen.size));
   }
+  /** Worth of a Pokemon to its side: damage it can deal PLUS what its utility is worth, so a 0-damage Sableye / Sinistcha is not treated as dead weight. */
+  function rate(units, rows) { units.forEach((u, i) => { if (!u.moves || !u.moves.length) return; u.pow = Math.min(1, Math.max(0, ...rows[i].flat())); u.worth = 0.55 + 0.5 * u.pow + 0.9 * Math.min(0.8, u.util); }); }
   function build(bt, me, T) {
     const mine = bt.sides[me].bring, foe = bt.sides[1 - me], shown = foe.active.filter((m) => m && !m.fainted);
     const theirs = shown.slice(), hidden = Math.max(0, bt.rules.bring - bt.faintedCount(1 - me) - shown.length);
     // unseen reserves count as healthy unknowns so the value function does not think the game is nearly won
     const slotOf = (side, list) => [0, 1].map((k) => { const i = list.indexOf(bt.sides[side].active[k]); return i >= 0 && list[i].hp > 0 ? i : null; });
-    const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))) };
+    const wxNow = bt.effectiveWeather(), cond = (side) => bt.sides[side].cond, scr = (c) => ({ P: !!(c.reflect || c.auroraVeil), S: !!(c.lightScreen || c.auroraVeil) });
+    const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))),
+      wx: { w: wxNow, t: wxNow ? bt.field.weatherTurns || 1 : 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}] };
     let x = 1 + bt.turn * 7919; const rand = () => ((x = (x * 48271) % 2147483647) / 2147483647);
+    const mr = mine.map((m) => m.moves.map((v) => v.rec)), fr = theirs.map((m) => foeMoves(bt, m, T.get(m).moves));
     const worlds = Array.from({ length: 6 }, () => {
       const hs = theirs.map((m) => T.standIn(bt, m, T.sample(m, rand)));
-      const mr = mine.map((m) => m.moves.map((v) => v.rec)), fr = theirs.map((m) => foeMoves(bt, m, T.get(m).moves));
       const blank = { spe: 0, boost: 0, moves: [] };
-      return { tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], units: [mine.map((m, i) => unit(bt, m, mr[i])), hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i])).concat(Array(hidden).fill(blank))],
-        dmg: [mine.map((m, i) => mr[i].map((r) => hs.map((h) => dmg(bt, m, h, r)).concat(Array(hidden).fill(0)))), hs.map((h, i) => fr[i].map((r) => mine.map((m) => dmg(bt, h, m, r))))] };
+      const mu = mine.map((m, i) => unit(bt, m, mr[i], m.lastMove)), tu = hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i], T.get(theirs[i]).last));
+      const d0 = mine.map((m, i) => mr[i].map((r) => hs.map((h) => dmg(bt, m, h, r)).concat(Array(hidden).fill(0)))), d1 = hs.map((h, i) => fr[i].map((r) => mine.map((m) => dmg(bt, h, m, r))));
+      rate(mu, d0); rate(tu, d1);
+      return { tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: wxNow, scr0: [scr(cond(me)), scr(cond(1 - me))], units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
     });
+    // what each Pokemon used last (for Encore) as indices into its move list
+    mine.forEach((m, i) => { const l = worlds[0].units[0][i].lastMove; if (l >= 0) state.last[0][i] = l; });
+    theirs.forEach((m, i) => { const l = worlds[0].units[1][i].lastMove; if (l >= 0) state.last[1][i] = l; });
     return { worlds, state, mine };
   }
   function preview(bt, side, req, T, rand) {
-    const me = bt.sides[side].team, foes = bt.sides[1 - side].team;
+    const me = bt.sides[side].team, foes = bt.sides[1 - side].team, A = AK();
     const edge = me.map((m) => foes.map((f) => T.get(f).hyps.slice().sort((a, b) => b.w - a.w).slice(0, 3).reduce((t, h) => {
       const s = T.standIn(bt, f, h), out = Math.max(0, ...m.moves.map((v) => dmg(bt, m, s, v.rec))), back = Math.max(0, ...foeMoves(bt, f, new Set()).map((r) => dmg(bt, s, m, r)));
       return t + h.w * (Math.min(1, out) - Math.min(1, back) + (bt.effectiveSpeed(m) > bt.effectiveSpeed(s) ? 0.2 : -0.2));
     }, 0)));
+    // archetype: who sets weather, who needs it, who is pure support (zero damage is not zero value)
+    const prof = me.map((m) => A.profileOf(bt, m.ability, bt.typesOf(m), m.moves.map((v) => v.rec)));
+    const SYN = 110; // heuristic score points -> this scorer's scale (the softmax below has a 0.15 temperature, so this is a strong preference)
     const pairs = (l) => l.flatMap((a, i) => l.slice(i + 1).map((b) => [a, b])), ids = me.map((_, i) => i), opts = [];
     pairs(ids).forEach((lead) => pairs(ids.filter((i) => !lead.includes(i))).forEach((back) => {
       const cover = (set) => foes.reduce((t, _, j) => t + Math.max(...set.map((i) => edge[i][j])), 0) / foes.length;
-      opts.push({ o: lead.concat(back), v: cover(lead) + cover(lead.concat(back)) });
+      const all = lead.concat(back), P = (l) => l.map((i) => prof[i]);
+      const synergy = (A.weatherSynergy(P(all)) + A.leadSynergy(P(lead), P(back))) / SYN;
+      const utility = 0.3 * all.reduce((t, i) => t + prof[i].util, 0); // Prankster / Fake Out / screens / pivots / healing are part of what a Pokemon brings
+      opts.push({ o: all, v: cover(lead) + cover(all) + synergy + utility });
     }));
     const top = Math.max(...opts.map((o) => o.v)), w = opts.map((o) => Math.exp((o.v - top) / 0.15));
     let r = rand(1e6) / 1e6 * w.reduce((a, b) => a + b, 0);
@@ -67,7 +112,7 @@
             if (!a) return { kind: 'pass' }; const c = pick.a[k]; if (!c || c.none) return undefined;
             if (c.to !== undefined) return a.canSwitch ? { kind: 'switch', teamIdx: mine[c.to].teamIdx } : undefined;
             const mv = a.moves[c.mi]; if (!mv || mv.disabledReason) return undefined;
-            const t = mv.needsTarget ? mv.targets.find((t) => t.side !== side && t.slot === foeSlots[c.ts || 0]) || mv.targets.find((t) => t.side !== side) || mv.targets[0] : null;
+            const t = mv.needsTarget ? (c.ally ? mv.targets.find((t) => t.side === side && t.slot !== k) : mv.targets.find((t) => t.side !== side && t.slot === foeSlots[c.ts || 0]) || mv.targets.find((t) => t.side !== side)) || mv.targets[0] : null;
             return { kind: 'move', mega: !!a.canMega && !(k && res.megaDone) && (res.megaDone = true), moveIndex: c.mi, target: t ? { side: t.side, slot: t.slot } : null };
           });
           done(slots.includes(undefined) ? fallback() : { decisions: slots });

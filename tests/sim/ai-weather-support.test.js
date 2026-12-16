@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict'); // Archetype + abstract-search checks; synthetic data only, no assets/ needed
+const H = require('../../js/sim/ai/heuristic.js');
+const W_ = require('../../js/sim/ai/hybrid/searchWorker.js');
+const A = H.Archetype;
+// --- fake battle for profileOf: moveInfo reads effects
+const EFF = {
+  electroshot: { eff: { charge: { skipWeather: 'rain' } }, hand: {} },
+  hurricane: { eff: {}, hand: { accWeather: { rain: 'always', sun: 50 } } },
+  raindance: { eff: {}, hand: { weather: 'rain' } },
+};
+const b = { moveInfo: (r) => EFF[r.name.toLowerCase().replace(/[^a-z]/g, '')] || { eff: {}, hand: {} } };
+const mv = (name, type, cls = 'Special', power = 90) => ({ name, type, damage_class: cls, power: cls === 'Status' ? null : power });
+const pelipper = A.profileOf(b, 'Drizzle', ['Water', 'Flying'], [mv('Hurricane', 'Flying', 'Special', 110), mv('Surf', 'Water'), mv('Tailwind', 'Flying', 'Status'), mv('Protect', 'Normal', 'Status')]);
+const swampert = A.profileOf(b, 'Swift Swim', ['Water', 'Ground'], [mv('Waterfall', 'Water', 'Physical'), mv('Earthquake', 'Ground', 'Physical'), mv('Ice Punch', 'Ice', 'Physical'), mv('Protect', 'Normal', 'Status')]);
+const archaludon = A.profileOf(b, 'Stamina', ['Steel', 'Dragon'], [mv('Electro Shot', 'Electric', 'Special', 130), mv('Flash Cannon', 'Steel'), mv('Draco Meteor', 'Dragon', 'Special', 130)]);
+const metagross = A.profileOf(b, 'Clear Body', ['Steel', 'Psychic'], [mv('Meteor Mash', 'Steel', 'Physical'), mv('Zen Headbutt', 'Psychic', 'Physical')]);
+const sableye = A.profileOf(b, 'Prankster', ['Dark', 'Ghost'], [mv('Will-O-Wisp', 'Fire', 'Status'), mv('Taunt', 'Dark', 'Status'), mv('Encore', 'Normal', 'Status'), mv('Quash', 'Dark', 'Status')]);
+const sinistcha = A.profileOf(b, 'Hospitality', ['Grass', 'Ghost'], [mv('Life Dew', 'Water', 'Status'), mv('Rage Powder', 'Bug', 'Status'), mv('Matcha Gotcha', 'Grass')]);
+console.log('pelipper', pelipper.setter, 'swampert deps', swampert.deps.rain.toFixed(2), 'archaludon deps', archaludon.deps.rain.toFixed(2), 'metagross', metagross.deps.rain);
+console.log('sableye util', sableye.util.toFixed(2), 'sinistcha util', sinistcha.util.toFixed(2));
+assert.equal(pelipper.setter, 'rain'); assert(swampert.deps.rain >= 1.2); assert(archaludon.deps.rain >= 0.6); assert(sableye.util > 0.5);
+const rainTeam = [pelipper, swampert, archaludon, metagross], noPeli = [swampert, archaludon, metagross, sableye];
+const syn = A.weatherSynergy(rainTeam), synNo = A.weatherSynergy(noPeli);
+console.log('team synergy with Pelipper', syn.toFixed(0), 'without', synNo.toFixed(0)); assert(syn > 150 && synNo < 0);
+const leadGood = A.leadSynergy([pelipper, swampert], [archaludon, metagross]), leadBad = A.leadSynergy([swampert, archaludon], [pelipper, metagross]), leadWorse = A.leadSynergy([swampert, archaludon], [metagross, sableye]);
+console.log('lead Peli+Swampert', leadGood.toFixed(0), '| Swampert+Archaludon (Pelipper back)', leadBad.toFixed(0), '| no setter', leadWorse.toFixed(0));
+assert(leadGood > 0 && leadBad < 0 && leadWorse < leadBad);
+
+// --- worker model
+const wk = W_;
+const mk = (o) => Object.assign({ off: false, draw: null, protect: false, tail: false, room: false, slow: false, para: false, pri: 0, acc: 1, spread: false, ty: 'Normal', cat: 'S', sup: false, accw: null, chg: null, wx: null, fo: false, first: false, scr: null, heal: null, taunt: false, enc: false, quash: false, brn: 0, pivot: null, dm: 0 }, o);
+const unit = (o) => Object.assign({ spe: 100, swm: null, setter: null, prank: false, hosp: false, dark: false, noBrn: false, guts: false, phys: 0, dep: {}, anti: {}, util: 0, supN: 0, boost: 0, moves: [], noPar: false, worth: 1, pow: 0.5 }, o);
+// my side: Pelipper(0, back), Swampert(1), Archaludon(2), Sableye(3, back). foes: two physical attackers + 1 hidden
+const swim = unit({ spe: 60, swm: 'rain', phys: 1, dep: { rain: 1.44 }, moves: [mk({ ty: 'Water', cat: 'P' })] });
+const peli = unit({ spe: 65, setter: 'rain', dep: { rain: 0.4 }, moves: [mk({ ty: 'Flying', accw: { rain: 1 }, acc: 0.7 }), mk({ ty: 'Water' })] });
+const arch = unit({ spe: 85, dep: { rain: 0.6 }, moves: [mk({ ty: 'Electric', chg: 'rain' })] });
+const sab = unit({ spe: 50, prank: true, dark: true, util: 0.6, worth: 1.1, supN: 4, moves: [mk({ sup: true, brn: 1, acc: 0.85, cat: 'X' }), mk({ sup: true, taunt: true, cat: 'X' }), mk({ sup: true, quash: true, cat: 'X' }), mk({ sup: true, enc: true, cat: 'X' })] });
+const foeA = unit({ spe: 90, phys: 1, pow: 0.7, moves: [mk({ cat: 'P' }), mk({ fo: true, first: true, pri: 3, cat: 'P' })] }), foeB = unit({ spe: 70, phys: 1, pow: 0.5, moves: [mk({ cat: 'P' })] });
+const blank = { spe: 0, boost: 0, moves: [] };
+const world = (wx0) => ({ wx0, scr0: [{ P: false, S: false }, { P: false, S: false }], tw: [0, 0],
+  units: [[peli, swim, arch, sab], [foeA, foeB, blank]],
+  dmg: [[[[0.2, 0.2, 0], [0.4, 0.4, 0]], [[0.3, 0.3, 0]], [[0.5, 0.5, 0]], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]],
+        [[[0.3, 0.3, 0.3, 0.3], [0.35, 0.35, 0.35, 0.35]], [[0.3, 0.3, 0.3, 0.3]], []]] });
+const baseState = (on0, wx) => ({ hp: [[1, 1, 1, 1], [1, 1, 1]], on: [on0, [0, 1]], tr: false, tail: [false, false], mul: [{}, {}], par: [{}, {}], ply: 0, guard: [{}, {}], wx: { w: wx, t: wx ? 4 : 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}] });
+const W = world(null);
+// 1) Swift Swim speed doubles in rain: Swampert (60) vs foeB (70)
+const s0 = baseState([1, 2], null), s1 = baseState([1, 2], 'rain');
+const feat0 = wk.features(W, s0), feat1 = wk.features(W, s1);
+console.log('edge no rain', feat0[2], 'rain', feat1[2]); assert(feat1[2] > feat0[2]);
+// 2) Electro Shot (chg rain) leaf: with rain the leaf extra is higher than without
+const e0 = wk.leafExtra(W, s0), e1 = wk.leafExtra(W, s1);
+console.log('leafExtra no rain', e0.toFixed(2), 'rain', e1.toFixed(2)); assert(e1 > e0 + 0.4);
+// 3) Pelipper switch-in is a top-ranked action when Swampert+Archaludon are on field and weather is missing, and it resets weather in step
+const acts = wk.actions(W, s0, 0, 10);
+const switchIdx = acts.findIndex((j) => j.a.some((x) => x.to === 0));
+console.log('rank of a Pelipper switch-in among joint actions:', switchIdx, 'p', acts[switchIdx] && acts[switchIdx].p.toFixed(2));
+assert(switchIdx >= 0 && switchIdx <= 3);
+const nextS = wk.step(W, s0, { a: [{ slot: 0, i: 1, to: 0, p: 0 }, { slot: 1, i: 2, mi: 0, ts: 0, p: 0 }] }, { a: [{ slot: 0, i: 0, mi: 0, ts: 0 }, { slot: 1, i: 1, mi: 0, ts: 1 }] });
+console.log('weather after Pelipper switch-in', JSON.stringify(nextS.wx)); assert(nextS.wx.w === 'rain' && nextS.wx.t === 4);
+// value of the position after bringing Pelipper vs after staying in (both attacking)
+const idle = wk.step(W, s0, { a: [{ slot: 0, i: 1, mi: 0, ts: 0 }, { slot: 1, i: 2, mi: 0, ts: 0 }] }, { a: [{ slot: 0, i: 0, mi: 0, ts: 0 }, { slot: 1, i: 1, mi: 0, ts: 1 }] });
+const vSwitch = wk.value(W, wk.step(W, s0, { a: [{ slot: 0, i: 1, to: 0 }, { slot: 1, i: 2, mi: 0, ts: 0 }] }, { a: [{ slot: 0, i: 0, mi: 0, ts: 0 }, { slot: 1, i: 1, mi: 0, ts: 1 }] }));
+console.log('value: Pelipper in', vSwitch.toFixed(2), '| keep attacking w/o rain', wk.value(W, idle).toFixed(2));
+// 4) Sableye support actions are ranked (not 0): Will-O-Wisp on physical foes, Taunt, Quash
+const sabState = baseState([3, 1], 'rain');
+const sacts = wk.actions(W, sabState, 0, 30).filter((j) => j.a[0].i === 3);
+const ps = {}; sacts.forEach((j) => { const x = j.a[0]; if (x.mi !== undefined && (ps[x.mi] === undefined || j.p > ps[x.mi])) ps[x.mi] = x.p; });
+console.log('Sableye move priorities (WoW,Taunt,Quash,Encore):', [0, 1, 2, 3].map((k) => (ps[k] == null ? 'n/a' : ps[k].toFixed(2))).join(' | '));
+assert(ps[0] > 0.3);
+// 5) burn: step applies burn to foe A; its physical output is halved afterwards
+const afterWoW = wk.step(W, sabState, { a: [{ slot: 0, i: 3, mi: 0, ts: 0 }, { none: true }] }, { a: [{ slot: 0, i: 0, mi: 0, ts: 0 }, { none: true }] });
+console.log('burn prob on foe A:', afterWoW.brn[1][0], '| foe dmg factor:', (1 - 0.5 * afterWoW.brn[1][0]).toFixed(2)); assert(afterWoW.brn[1][0] > 0.8);
+// 6) Prankster Taunt/WoW fail on a Dark foe
+const dkW = world(null); dkW.units[1][0] = Object.assign({}, foeA, { dark: true });
+const afterDk = wk.step(dkW, sabState, { a: [{ slot: 0, i: 3, mi: 0, ts: 0 }, { none: true }] }, { a: [{ slot: 0, i: 0, mi: 0, ts: 0 }, { none: true }] });
+assert(!afterDk.brn[1][0]); console.log('Prankster vs Dark: no burn ✓');
+// 7) Fake Out flinch: foe A uses Fake Out (pri 3) on Swampert -> Swampert loses its move
+const fo = wk.step(W, s0, { a: [{ slot: 0, i: 1, mi: 0, ts: 0 }, { none: true }] }, { a: [{ slot: 0, i: 0, mi: 1, ts: 0 }, { none: true }] });
+assert(fo.hp[1][0] === 1 && fo.hp[0][1] < 1); console.log('Fake Out flinch ✓ (Swampert dealt no damage, took', (1 - fo.hp[0][1]).toFixed(2) + ')');
+// 8) full search runs and returns a distribution
+const res = wk.search([world(null), world(null)], s0, 60); assert(res.p.length === res.mine.length && Math.abs(res.p.reduce((a, b) => a + b, 0) - 1) < 1e-6);
+const top = res.mine[res.p.indexOf(Math.max(...res.p))]; console.log('search top choice:', JSON.stringify(top.a.map((x) => x.to !== undefined ? 'switch->' + x.to : 'move ' + x.mi)));
+console.log('ALL OK');
