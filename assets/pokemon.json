@@ -1786,6 +1786,8 @@
       "Discharge",
       "Double Team",
       "Draining Kiss",
+      "Drain Punch",
+      "Dazzling Gleam",
       "Eerie Impulse",
       "Electric Terrain",
       "Electro Ball",
@@ -1999,6 +2001,8 @@
       "Discharge",
       "Double Team",
       "Draining Kiss",
+      "Drain Punch",
+      "Dazzling Gleam",
       "Eerie Impulse",
       "Electric Terrain",
       "Electro Ball",
@@ -2090,7 +2094,7 @@
     "Ability": [
       "No Guard"
     ],
-    "Moves": [
+   "Moves": [
       "Agility",
       "Alluring Voice",
       "Body Slam",
@@ -2102,6 +2106,8 @@
       "Discharge",
       "Double Team",
       "Draining Kiss",
+      "Drain Punch",
+      "Dazzling Gleam",
       "Eerie Impulse",
       "Electric Terrain",
       "Electro Ball",

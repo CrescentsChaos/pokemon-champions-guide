@@ -7498,5 +7498,53 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "860",
+        "pokemon": "Raichu",
+        "build": "Raichu @ Raichunite X\nAbility: Lightning Rod\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Rising Voltage\n- Discharge\n- Volt Switch\n- Dazzling Gleam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "861",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Focus Sash\nAbility: Prankster\nLevel: 50\nTera Type: Grass\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Fake Tears\n- Protect\n- Encore\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "862",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Electric Seed\nAbility: Armor Tail\nLevel: 50\nTera Type: Water\nEVs: 30 HP / 21 Def / 15 SpD\nSassy Nature\n- Skill Swap\n- Expanding Force\n- Trick Room\n- Helping Hand",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "863",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Flare Blitz\n- Darkest Lariat\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "864",
+        "pokemon": "Charizard",
+        "build": "Charizard @ Charizardite Y\nAbility: Blaze\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 25 Def / 5 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Ancient Power\n- Weather Ball\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "865",
+        "pokemon": "Mudsdale",
+        "build": "Mudsdale @ Life Orb\nAbility: Inner Focus\nLevel: 50\nTera Type: Water\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Close Combat\n- High Horsepower\n- Heavy Slam\n- Rock Slide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
