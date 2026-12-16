@@ -7626,5 +7626,53 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "876",
+        "pokemon": "Terrakion",
+        "build": "Terrakion @ Choice Band  \nAbility: Justified  \nLevel: 50  \nEVs: 2 HP / 32 Atk / 32 Spe  \nJolly Nature  \n- Rock Slide  \n- Close Combat  \n- High Horsepower  \n- Poison Jab",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "877",
+        "pokemon": "Registeel",
+        "build": "Registeel @ Leftovers  \nAbility: Clear Body  \nLevel: 50  \nEVs: 26 HP / 7 Atk / 22 Def / 11 SpD  \nCareful Nature  \n- Iron Head  \n- Iron Defense  \n- Body Press  \n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "878",
+        "pokemon": "Flamigo",
+        "build": "Flamigo @ Life Orb\nAbility: Scrappy\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Brave Bird\n- Feint\n- Detect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "879",
+        "pokemon": "Gholdengo",
+        "build": "Gholdengo @ Choice Specs\nAbility: Good as Gold\nLevel: 50\nEVs: 3 HP / 1 Def / 32 SpA / 1 SpD / 29 Spe\nTimid Nature\n- Power Gem\n- Trick\n- Shadow Ball\n- Make It Rain",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "880",
+        "pokemon": "Froslass",
+        "build": "Froslass @ Froslassite\nAbility: Snow Cloak\nLevel: 50\nTera Type: Ice\nEVs: 1 HP / 1 Def / 32 SpA / 32 Spe\nTimid Nature\n- Protect\n- Haze\n- Blizzard\n- Shadow Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "881",
+        "pokemon": "Scovillain",
+        "build": "Scovillain @ Scovillainite\nAbility: Moody\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Leaf Storm\n- Rage Powder\n- Protect\n- Overheat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
