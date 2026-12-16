@@ -5189,7 +5189,7 @@
     {
         "id": "618",
         "pokemon": "Delphox",
-        "build": "Delphox @ Delphoxite  \nAbility: Blaze  \nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature    \n- Protect  \n- Heat Wave  \n- Nasty Plot  \n- Psyshock",
+        "build": "Delphox @ Delphoxite  \nAbility: Blaze  \nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature    \n- Protect  \n- Heat Wave  \n- Nasty Plot  \n- Psychic",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -7671,6 +7671,38 @@
         "id": "881",
         "pokemon": "Scovillain",
         "build": "Scovillain @ Scovillainite\nAbility: Moody\nLevel: 50\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Leaf Storm\n- Rage Powder\n- Protect\n- Overheat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "882",
+        "pokemon": "Tatsugiri",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Commander\nLevel: 50\nEVs: 20 HP / 12 Def / 5 SpA / 29 Spe\nTimid Nature\n- Nasty Plot\n- Muddy Water\n- Protect\n- Draco Meteor",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "883",
+        "pokemon": "Dondozo",
+        "build": "Dondozo @ Leftovers\nAbility: Unaware\nLevel: 50\nEVs: 4 HP / 15 Atk / 15 SpD / 32 Spe\nAdamant Nature\n- Protect\n- Wave Crash\n- Body Press\n- Order Up",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "884",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Assault Vest\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 28 HP / 25 Atk / 13 Spe\nAdamant Nature\n- Iron Head\n- Kowtow Cleave\n- Low Kick\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "885",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Focus Sash\nAbility: Poison Touch\nLevel: 50\nTera Type: Fighting\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Poison Jab\n- Quick Guard\n- Fake Out",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
