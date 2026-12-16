@@ -9081,6 +9081,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     else { root.Sim = root.Sim || {}; root.Sim.HeuristicAI = factory(); }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
+    const KEEP = 110, DANGER = 0.35; // weights for preserving my own Pokemon and for targeting cleaners
     const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
     const STATE = new WeakMap(); // battle -> knowledge gathered from the public log
     const GENERIC = new WeakMap(); // data -> generic attack lookup
@@ -9245,6 +9246,22 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         ctx.foes.forEach((f, i) => { f.share = tot[i] / sum; f.threatTotal = tot[i]; });
     }
 
+    /** How much a Pokemon is still worth: the damage it can do to the foes now on the field (0.5 .. 1.5). */
+    function worth(ctx, mon) {
+        let sum = 0;
+        ctx.foes.forEach((f) => { let off = 0; mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(mv.rec)); }); sum += Math.min(1, off); });
+        return 0.5 + sum / Math.max(1, ctx.foes.length);
+    }
+    /** A foe that can remove many of my remaining Pokemon (or has boosted) is a cleaner and should be dealt with first. */
+    function dangerOf(ctx) {
+        const alive = ctx.battle.sides[ctx.me].team.filter((m) => !m.fainted && ctx.battle.sides[ctx.me].bring.includes(m));
+        ctx.foes.forEach((f) => {
+            const hit = alive.filter((m) => threat(ctx, f, m).frac >= 0.6).length / Math.max(1, alive.length);
+            const boosts = ['atk', 'spa', 'spe'].reduce((x, k) => x + Math.max(0, f.real.boosts[k] || 0), 0);
+            f.danger = 1 + DANGER * hit + 0.12 * Math.min(4, boosts);
+        });
+    }
+
     // ================================================================== candidate generation
     function moveCandidates(ctx, mine, u) {
         const a = u.req, out = []; const b = ctx.battle; const mon = u.mon; const ally = mine.find((x) => x !== u);
@@ -9348,6 +9365,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             let v = 3 + 42 * Math.min(1, risk) * (0.8 + 0.4 * (1 - hpFrac(mon))) + 30 * u.pKill + (u.pFake > 0 ? 25 * u.pFake : 0); // protecting only delays damage, so it is worth well under the damage it avoids
             if (F.trickRoom && !oursTR(ctx, mine)) v += 10; if (ctx.battle.sides[1 - ctx.me].cond.tailwind) v += 8;
             if (firstTurn && ctx.foes.some((f) => f.real.moveActions === 0 && hasRevealed(f, ['fakeout']))) v += 15;
+            if (ctx.battle.sides[ctx.me].team.some((m) => m !== mon && !m.fainted)) v += 0.6 * KEEP * u.pKill * worth(ctx, mon);
             add(null, v, 'protect'); return;
         }
         if (e.protection) { add(null, 3, 'noop'); return; }
@@ -9453,7 +9471,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const a = u.req; if (!a.canSwitch) return;
         const stay = cands.reduce((m, c) => Math.max(m, c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0)), 0);
         const myMatch = matchup(ctx, u.mon);
-        const trouble = u.inc >= 0.65 || myMatch < -0.5 || u.mon.status === 'slp' || u.mon.status === 'frz' || (u.mon.boosts.atk <= -2 && bestPower(u.mon, 'Physical') > bestPower(u.mon, 'Special')) || (u.mon.boosts.spa <= -2 && bestPower(u.mon, 'Special') > bestPower(u.mon, 'Physical')) || (stay < 18 && myMatch < 0);
+        const trouble = u.pKill >= 0.45 || u.inc >= 0.65 || myMatch < -0.5 || u.mon.status === 'slp' || u.mon.status === 'frz' || (u.mon.boosts.atk <= -2 && bestPower(u.mon, 'Physical') > bestPower(u.mon, 'Special')) || (u.mon.boosts.spa <= -2 && bestPower(u.mon, 'Special') > bestPower(u.mon, 'Physical')) || (stay < 18 && myMatch < 0);
         if (!trouble && !force) return;
         const posBoost = Object.values(u.mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
         req.bench.filter((b) => b.hp / b.maxHp >= 0.3).forEach((bq) => {
@@ -9462,6 +9480,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const absorb = Math.max(0, u.inc - bInc) * 80;
             let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (u.mon.activeTurns <= 0 ? 14 : 0);
             if (u.mon.moveActions === 0 && u.mon.activeTurns <= 0) v -= 6;
+            v += KEEP * u.pKill * worth(ctx, u.mon); // saving a threatened Pokemon for later
+            v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm)); // do not pivot into something that just dies
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch' });
         });
     }
@@ -9493,14 +9513,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             let pKo = 1 - hs.reduce((s, h) => s * (1 - Math.min(1, h.ko) * h.p), 1);
             if (hs.length > 1 && sumMax > sumMin) { const joint = Math.max(0, Math.min(1, (sumMax - 1) / (sumMax - sumMin))) * hs.reduce((s, h) => s * Math.min(1, h.p + 0.15), 1); pKo = Math.max(pKo, joint); }
             const share = f.share == null ? 0.5 : f.share;
-            total += (0.8 + 0.4 * share) * (100 * Math.min(1, sumMean) + 45 * pKo * (1 + share));
+            total += (0.8 + 0.4 * share) * (f.danger || 1) * (100 * Math.min(1, sumMean) + 45 * pKo * (1 + share));
         });
         return total;
     }
 
     function chooseMove(ctx, req) {
         const mine = req.active.map((a, i) => (a ? { req: a, slot: i, mon: ctx.battle.sides[ctx.me].active[i] } : null)).filter(Boolean);
-        analyseMine(ctx, mine); foeShare(ctx, mine);
+        analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
         const slotsOut = [null, null]; const perSlot = [];
         mine.forEach((u) => {
             if (u.req.forced) { u.cands = [{ kind: 'forced', u, self: 0, hits: [], tag: 'forced' }]; return; }
@@ -9608,16 +9628,41 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         }
         return s;
     }
+    /** How each of my Pokemon fares against each previewed species. Only species are read from the opponent. */
+    function matchTable(ctx, own) {
+        const foes = ctx.battle.sides[ctx.foeSide].team.map((m) => {
+            const f = { real: m, uid: m.uid, kn: foeInfo(ctx.K, m.uid) }; f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk'); return f;
+        });
+        return own.map((o) => foes.map((f) => {
+            let off = 0;
+            o.mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, o.mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
+            const first = outspeeds(ctx, speedOf(ctx, o.mon), speedOf(ctx, f.atk));
+            return Math.min(1, off) - 0.85 * Math.min(1, threat(ctx, f, o.mon).frac) + 0.3 * (first - 0.5);
+        }));
+    }
     function choosePreview(ctx, req) {
         const team = ctx.battle.sides[ctx.me].team; const all = team.map((m) => analyseOwn(ctx, m));
-        const k = Math.min(req.bring, all.length); let best = null, bv = -Infinity;
-        chooseSubset(all, k).forEach((set) => { const v = teamScore(ctx, set); if (v > bv + 1e-9) { bv = v; best = set; } });
-        const picked = best.slice(); const L = Math.min(req.leads, picked.length);
-        let leads = null, lv = -Infinity;
-        chooseSubset(picked, L).forEach((set) => { const v = leadScore(ctx, set); if (v > lv + 1e-9) { lv = v; leads = set; } });
-        const rest = picked.filter((o) => !leads.includes(o)).sort((p, q) => (q.base + q.role) - (p.base + p.role));
-        const ordered = leads.slice().sort((p, q) => (q.base + q.role) - (p.base + p.role)).concat(rest);
-        return ordered.map((o) => o.mon.teamIdx);
+        const k = Math.min(req.bring, all.length); const L = Math.min(req.leads, k);
+        const table = matchTable(ctx, all); const idx = new Map(all.map((o, i) => [o, i])); const nf = table[0].length;
+        const options = [];
+        chooseSubset(all, k).forEach((set) => {
+            // every previewed foe should have a good answer, and preferably a second one
+            let cover = 0;
+            for (let j = 0; j < nf; j++) { const v = set.map((o) => table[idx.get(o)][j]).sort((p, q) => q - p); cover += v[0] + 0.4 * (v.length > 1 ? v[1] : v[0]); }
+            const bring = 0.45 * teamScore(ctx, set) + 260 * cover / nf;
+            chooseSubset(set, L).forEach((leads) => {
+                let open = 0; leads.forEach((o) => { open += table[idx.get(o)].reduce((x, y) => x + y, 0) / nf; });
+                options.push({ set, leads, v: bring + 0.7 * leadScore(ctx, leads) + 45 * open });
+            });
+        });
+        // weighted pick among the near-best plans, so one matchup does not always open the same way
+        const top = Math.max(...options.map((o) => o.v));
+        const near = options.filter((o) => o.v >= top - 45);
+        const weights = near.map((o) => Math.exp((o.v - top) / 16)); let roll = ctx.rand(1000000) / 1000000 * weights.reduce((x, y) => x + y, 0);
+        let pick = near[near.length - 1];
+        for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
+        const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
+        return pick.leads.slice().sort(byPower).concat(pick.set.filter((o) => !pick.leads.includes(o)).sort(byPower)).map((o) => o.mon.teamIdx);
     }
 
     // ================================================================== legality net
