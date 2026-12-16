@@ -219,3 +219,15 @@ button.sheet-cell { cursor: pointer; }
     .sheet-cell { min-height: 170px; } .sd { font-size: .66rem; } .sheet-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .bt-field::after { animation: none !important; } .bt-hp-fill { transition: none; } }
+
+/* batch simulation */
+.sim-table { width: 100%; border-collapse: collapse; margin: .75rem 0; font-size: .95rem; }
+.sim-table caption { text-align: left; padding-bottom: .35rem; }
+.sim-table th, .sim-table td { padding: .35rem .5rem; border-bottom: 1px solid var(--glass-border, rgba(127, 127, 127, .25)); text-align: right; white-space: nowrap; }
+.sim-table th[scope="row"], .sim-table thead th:first-child { text-align: left; white-space: normal; }
+.sim-table tr.sim-total th, .sim-table tr.sim-total td { font-weight: 700; border-top: 2px solid var(--glass-border, rgba(127, 127, 127, .4)); }
+.sim-bar { display: inline-block; width: 70px; height: .6rem; border-radius: 6px; background: rgba(127, 127, 127, .25); vertical-align: middle; overflow: hidden; }
+.sim-bar-fill { display: block; height: 100%; background: var(--primary-red, #e53935); }
+.sim-batch-results progress { width: 100%; }
+.sim-matchlist { max-height: 14rem; overflow: auto; font-size: .85rem; padding-left: 1.4rem; }
+@media (max-width: 640px) { .sim-batch-results { overflow-x: auto; } .sim-table { font-size: .85rem; } }

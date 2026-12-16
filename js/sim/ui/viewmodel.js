@@ -176,6 +176,67 @@
         });
     }
 
+
+    // ------------------------------------------------------------------ batch simulation (AI vs AI)
+    const MAX_BATCH = 1000;
+    /**
+     * Plays `n` headless battles between one team and a list of opponent teams, the AI on both sides.
+     * Match i faces opponent (i mod k); our side alternates every full round so seat order cancels out.
+     * Everything derives from `seed`, so a batch is reproducible. Drive it with step(budgetMs) so a UI can stay responsive.
+     * o: { team: {name, slots}, opponents: [{name, slots}], n, seed, tera, ai }
+     */
+    class BatchRun {
+        constructor(env, data, o) {
+            if (!o.ai || typeof o.ai.choose !== 'function') throw new Error('The Heuristic AI is not loaded');
+            this.env = env; this.data = data; this.ai = o.ai; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
+            this.team = { name: (o.team && o.team.name) || 'Your team', slots: o.team.slots };
+            this.opps = (o.opponents || []).filter((x) => x && x.slots && x.slots.length);
+            if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
+            if (!this.opps.length) throw new Error('No opponent teams to play against');
+            this.total = Math.max(1, Math.min(MAX_BATCH, Math.floor(Number(o.n)) || 1));
+            this.done = 0; this.matches = [];
+            this.rows = this.opps.map((x) => ({ name: x.name, played: 0, wins: 0, losses: 0, ties: 0, errors: 0, turns: 0 }));
+        }
+        get finished() { return this.done >= this.total; }
+        playOne(i) {
+            const k = this.opps.length; const oi = i % k; const opp = this.opps[oi]; const ourSide = Math.floor(i / k) % 2;
+            const teams = []; teams[ourSide] = { name: 'You', slots: this.team.slots }; teams[1 - ourSide] = { name: opp.name, slots: opp.slots };
+            const seed = this.seed + ':' + i; const rngs = [0, 1].map((side) => new PRNG('batch:' + seed + ':' + side));
+            const row = this.rows[oi]; const rec = { index: i, opponent: opp.name, ourSide, seed, outcome: 'error', turns: 0, error: null };
+            try {
+                const bt = new Engine.Battle(this.env, this.data, { seed, rules: this.rules, teams }); let guard = 0;
+                while (!bt.ended) {
+                    if (++guard > 3000) throw new Error('battle did not finish');
+                    const p = bt.pending; if (!p) throw new Error('no pending request');
+                    p.sides.forEach((side) => {
+                        if (p.got[side] !== undefined) return;
+                        let c = this.ai.choose(bt, side, (n) => rngs[side].int(n));
+                        if (c == null) c = RandomBot.chooseRandom(bt, side, (n) => rngs[side].int(n));
+                        const r = bt.choose(side, c); if (!r.ok) throw new Error('choice rejected: ' + r.error);
+                    });
+                }
+                rec.turns = bt.turn; rec.outcome = bt.winner === 'tie' ? 'tie' : bt.winner === ourSide ? 'win' : 'loss';
+            } catch (e) { rec.error = e && e.message ? e.message : String(e); }
+            row.played++; row.turns += rec.turns;
+            if (rec.outcome === 'win') row.wins++; else if (rec.outcome === 'loss') row.losses++; else if (rec.outcome === 'tie') row.ties++; else row.errors++;
+            this.matches.push(rec); this.done++; return rec;
+        }
+        /** Play matches until the time budget (ms) is used up or the batch is finished; returns how many were played. */
+        step(budgetMs) {
+            const t0 = Date.now(); let n = 0;
+            while (!this.finished) { this.playOne(this.done); n++; if (Date.now() - t0 >= (budgetMs == null ? 40 : budgetMs)) break; }
+            return n;
+        }
+        summary() {
+            const add = (f) => this.rows.reduce((s, r) => s + r[f], 0);
+            const t = { name: 'All', played: add('played'), wins: add('wins'), losses: add('losses'), ties: add('ties'), errors: add('errors'), turns: add('turns') };
+            const rate = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.wins / ok : 0; };
+            const avg = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.turns / ok : 0; };
+            return { total: this.total, done: this.done, finished: this.finished, overall: Object.assign({ winRate: rate(t), avgTurns: avg(t) }, t),
+                rows: this.rows.map((r) => Object.assign({ winRate: rate(r), avgTurns: avg(r) }, r)), firstError: (this.matches.find((m) => m.error) || {}).error || null };
+        }
+    }
+
     // ------------------------------------------------------------------ log grouping
     function logByTurn(bt, includeRng) {
         const turns = [];
@@ -200,5 +261,5 @@
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, MAX_BATCH, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });

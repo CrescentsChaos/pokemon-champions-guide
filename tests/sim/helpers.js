@@ -21,7 +21,7 @@ function loadSim() {
     cached = {
         env: { BC: sandbox.BattleCalc, calculateStat: sandbox.calculateStat, sandbox },
         data, Engine: require('../../js/sim/engine.js'), Team: require('../../js/sim/team.js'), Paste: require('../../js/sim/paste.js'),
-        PRNG: require('../../js/sim/prng.js'), RandomBot: require('../../js/sim/ai/random-bot.js')
+        PRNG: require('../../js/sim/prng.js'), RandomBot: require('../../js/sim/ai/random-bot.js'), HeuristicAI: require('../../js/sim/ai/heuristic.js')
     };
     return cached;
 }

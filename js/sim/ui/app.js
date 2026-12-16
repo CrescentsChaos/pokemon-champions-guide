@@ -22,6 +22,7 @@
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
+            this.batch = { n: 100, opp: 'all', run: null, running: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
@@ -104,7 +105,7 @@
                 return h('div', {}, [ta, this.btn('Open replay', () => run(ta.value)), file, msg]);
             })()]);
             return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: 'Battle setup' }), rules, pickers, errs,
-                h('div', { class: 'sim-actions' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), replay]);
+                h('div', { class: 'sim-actions' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
@@ -146,6 +147,64 @@
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.ai }); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             this.afterChange();
         }
+
+
+        // -------------------------------------------------------------- batch simulation (AI vs AI)
+        teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Best team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
+        viewBatch() { const el = this.h('section', { class: 'sim-card', 'aria-label': 'Batch simulation' }); this.batchEl = el; this.fillBatch(el); return el; }
+        renderBatch() { if (this.batchEl) this.fillBatch(this.batchEl); }
+        fillBatch(el) {
+            const h = this.h.bind(this); const b = this.batch; el.textContent = '';
+            const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, max: VM.MAX_BATCH, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
+            nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? Math.min(VM.MAX_BATCH, v) : 1; });
+            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent best teams', disabled: b.running }, [h('option', { value: 'all', text: 'All best teams (matches split evenly)' })].concat(this.best.map((t, k) => h('option', { value: String(k), text: t.name }))));
+            oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
+            const go = b.running ? this.btn('Cancel', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
+            const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
+                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the Heuristic AI on both sides. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
+                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches (1-' + VM.MAX_BATCH + ') ', nIn]), h('label', { class: 'sim-field' }, ['Opponents ', oppSel]), go])];
+            if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'The Heuristic AI is not loaded on this page.' }));
+            else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No best teams are available to play against.' }));
+            if (b.error) kids.push(h('p', { class: 'sim-error', role: 'alert', text: b.error }));
+            if (b.run) kids.push(this.viewBatchResults(b));
+            el.appendChild(h('div', {}, kids));
+        }
+        viewBatchResults(b) {
+            const h = this.h.bind(this); const sm = b.run.summary(); const pct = (x) => (x * 100).toFixed(1) + '%';
+            const bar = (x) => h('span', { class: 'sim-bar', 'aria-hidden': 'true' }, h('span', { class: 'sim-bar-fill', style: 'width:' + Math.round(x * 100) + '%' }));
+            const row = (r, cls) => h('tr', { class: cls || '' }, [h('th', { scope: 'row', text: r.name }), h('td', { text: r.played }), h('td', { text: r.wins }), h('td', { text: r.losses }), h('td', { text: r.ties }), h('td', {}, [pct(r.winRate), ' ', bar(r.winRate)]), h('td', { text: r.avgTurns.toFixed(1) })]);
+            const head = h('tr', {}, ['Opponent', 'Played', 'Won', 'Lost', 'Tied', 'Win rate', 'Avg turns'].map((t) => h('th', { scope: 'col', text: t })));
+            const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(sm.overall.winRate) + ' of its matches.' : '') });
+            const prog = h('progress', { max: sm.total, value: sm.done, 'aria-label': 'Batch progress' });
+            const list = b.run.matches.slice(0, 300).map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
+            return h('div', { class: 'sim-batch-results' }, [status, sm.finished ? null : prog,
+                h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all best teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
+                b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' best team(s) skipped because they are not legal.' }) : null,
+                sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
+                h('details', {}, [h('summary', { text: 'Every match (first 300)' }), h('ol', { class: 'sim-matchlist' }, list)])]);
+        }
+        startBatch() {
+            const b = this.batch; b.error = '';
+            if (!this.ai) { b.error = 'The Heuristic AI is not loaded.'; this.renderBatch(); return; }
+            const t = this.teamFor(0);
+            if (!t.validation.ok) { b.error = 'Your team is not ready: ' + t.validation.errors.slice(0, 3).join('; '); this.renderBatch(); return; }
+            const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
+            const legal = all.filter((x) => x.validation && x.validation.ok);
+            if (!legal.length) { b.error = 'None of the selected best teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
+            b.skipped = all.length - legal.length; b.label = this.teamLabel(0);
+            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai }); }
+            catch (e) { b.error = e.message; this.renderBatch(); return; }
+            b.running = true; this.say('Batch simulation started: ' + b.run.total + ' matches.'); this.renderBatch(); this.scheduleBatch();
+        }
+        scheduleBatch() { const st = this.win.setTimeout || (typeof setTimeout === 'function' ? setTimeout : null); if (st) st.call(this.win, () => this.tickBatch(), 0); }
+        /** Plays a slice of the batch; returns true when it is finished or cancelled. */
+        stepBatch(budgetMs) {
+            const b = this.batch; if (!b.running || !b.run) return true;
+            b.run.step(budgetMs); if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
+            this.renderBatch(); return !b.running;
+        }
+        tickBatch() { if (!this.stepBatch(40)) this.scheduleBatch(); }
+        cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; } this.say('Batch cancelled.'); this.renderBatch(); }
 
         // -------------------------------------------------------------- flow
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
