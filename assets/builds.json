@@ -7578,5 +7578,53 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "870",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Babiri Berry\nAbility: Snow Warning\nLevel: 50\nEVs: 2 Def / 32 SpA / 32 Spe\nModest Nature\n- Protect\n- Encore\n- Freeze-Dry\n- Blizzard",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "871",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Chople Berry\nAbility: Flash Fire\nLevel: 50\nEVs: 26 HP / 1 Def / 32 SpA / 6 SpD / 1 Spe\nModest Nature\n- Earth Power\n- Heat Wave\n- Power Gem\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "872",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Choice Scarf\nAbility: Dragon’s Maw\nLevel: 50\nEVs: 32 SpA / 2 SpD / 32 Spe\nTimid Nature\n- Dragon Energy\n- Breaking Swipe\n- Earth Power\n- Explosion",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "873",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Focus Sash\nAbility: Adaptability\nLevel: 50\nTera Type: Ghost\nEVs: 24 Atk / 14 Def / 28 Spe\nJolly Nature\n- Liquidation\n- Last Respects\n- Aqua Jet\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "874",
+        "pokemon": "Metagross",
+        "build": "Metagross @ Metagrossite\nAbility: Clear Body\nLevel: 50\nEVs: 31 HP / 25 Atk / 1 Def / 1 SpD / 8 Spe\nAdamant Nature\n- Bullet Punch\n- Psychic Fangs\n- Stomping Tantrum\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "875",
+        "pokemon": "Dragonite",
+        "build": "Dragonite @ Dragoninite\nAbility: Inner Focus\nLevel: 50\nEVs: 32 HP / 32 SpA / 2 Spe\nModest Nature\n- Protect\n- Ice Beam\n- Thunderbolt\n- Heat Wave",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
