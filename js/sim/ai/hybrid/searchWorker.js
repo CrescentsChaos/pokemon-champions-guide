@@ -52,7 +52,11 @@ function statusOf(s, side, i, k) {
 const WXI = { rain: 0, sun: 1, sand: 2, snow: 3, hail: 3 };
 /** Feature order: the first five are the original ones (an old 5-input net still works on them), the rest are new. Everything is from side 0's point of view,
  *  except Trick Room / weather indicators, which are about the field. Only things both players can see (or the model's own bookkeeping) go in. */
-const FEATURE_NAMES = ['hp', 'alive', 'speedEdge', 'boosts', 'bestDamage', 'tailwindLeft', 'trickRoomLeft', 'trickRoomXslow', 'par', 'brn', 'slpFrz', 'psn', 'screens', 'rain', 'sun', 'sand', 'snow', 'weatherDep', 'protectedLast'];
+const FEATURE_NAMES = ['hp', 'alive', 'speedEdge', 'boosts', 'bestDamage', 'tailwindLeft', 'trickRoomLeft', 'trickRoomXslow', 'par', 'brn', 'slpFrz', 'psn', 'screens', 'rain', 'sun', 'sand', 'snow', 'weatherDep', 'protectedLast',
+  // appended (older, smaller nets read the leading features only, so never reorder)
+  'twMine', 'twFoe', 'reflectMine', 'lightScreenMine', 'reflectFoe', 'lightScreenFoe', 'terrElectric', 'terrGrassy', 'terrMisty', 'terrPsychic',
+  'parMine', 'brnMine', 'slpMine', 'parFoe', 'brnFoe', 'slpFoe', 'teraReadyMine', 'teraReadyFoe', 'teraActiveMine', 'teraActiveFoe',
+  'fastestIsMine', 'spd00', 'spd01', 'spd10', 'spd11', 'superEffMine', 'superEffFoe', 'resistedMine', 'resistedFoe', 'koThreatMine', 'koThreatFoe'];
 const NFEAT = FEATURE_NAMES.length;
 function features(W, s) {
   const sum = (side, f) => s.on[side].reduce((a, i) => a + (s.hp[side][i] > 0 ? f(W.units[side][i], i) : 0), 0);
@@ -70,7 +74,55 @@ function features(W, s) {
   x.push(w ? Math.max(-2, Math.min(2, (depTeam(W, s, 0, w) - depTeam(W, s, 1, w)) * tf)) / 2 : 0); // who profits from the weather that is up, scaled by how long it lasts
   const prot = (side) => s.on[side].reduce((a, i) => a + (i != null && s.hp[side][i] > 0 && s.guard && s.guard[side][i] ? 1 : 0), 0);
   x.push((prot(0) - prot(1)) / 2); // Protected last turn: it cannot be relied on again
+  extraFeatures(W, s, x);
   return x;
+}
+const TERRAINS = ['electric', 'grassy', 'misty', 'psychic'];
+function extraFeatures(W, s, x) {
+  const live = (side, slot) => { const i = s.on[side][slot]; return i != null && s.hp[side][i] > 0 ? i : null; };
+  x.push(twLeft(W, s, 0) / 4, twLeft(W, s, 1) / 4);
+  [0, 1].forEach((side) => ['P', 'S'].forEach((c) => x.push(Math.min(5, scrLeft(W, s, side, c)) / 5)));
+  const tl = s.terr ? Math.max(0, s.terr.t - (s.ply || 0)) / 5 : 0;
+  TERRAINS.forEach((t) => x.push(s.terr && s.terr.w === t ? tl : 0));
+  [0, 1].forEach((side) => ['par', 'brn', 'slp'].forEach((k) => x.push([0, 1].reduce((a, slot) => { const i = live(side, slot); return i == null ? a : a + statusOf(s, side, i, k); }, 0) / 2)));
+  const T = s.tera;
+  x.push(T && T.ready[0] ? 1 : 0, T && T.ready[1] ? 1 : 0);
+  [0, 1].forEach((side) => x.push(T ? [0, 1].filter((slot) => { const i = live(side, slot); return i != null && T.on[side][i]; }).length : 0));
+  const pairs = [], all = [[], []];
+  for (const a of [0, 1]) for (const b of [0, 1]) {
+    const i = live(0, a), t = live(1, b); if (i == null || t == null) { pairs.push(0); continue; }
+    const u = speed(W, s, 0, i), v = speed(W, s, 1, t); pairs.push(quicker(s, u, v) ? 1 : quicker(s, v, u) ? -1 : 0);
+  }
+  [0, 1].forEach((side) => [0, 1].forEach((slot) => { const i = live(side, slot); if (i != null) all[side].push(speed(W, s, side, i)); }));
+  const top = (side) => (s.tr ? Math.min(...all[side]) : Math.max(...all[side]));
+  x.push(all[0].length && all[1].length ? (quicker(s, top(0), top(1)) ? 1 : quicker(s, top(1), top(0)) ? -1 : 0) : 0, ...pairs);
+  const count = (side, test) => { let n = 0; for (const a of [0, 1]) for (const b of [0, 1]) { const i = live(side, a), t = live(1 - side, b); if (i != null && t != null && test(i, t)) n++; } return n / 4; };
+  const eff = (side, i, t) => (W.eff && W.eff[side][i] && W.eff[side][i][t] != null ? W.eff[side][i][t] : 1);
+  x.push(count(0, (i, t) => eff(0, i, t) > 1), count(1, (i, t) => eff(1, i, t) > 1), count(0, (i, t) => eff(0, i, t) < 1), count(1, (i, t) => eff(1, i, t) < 1));
+  [0, 1].forEach((side) => x.push(count(side, (i, t) => W.units[side][i].moves.some((m, k) => hitDmg(W, s, side, i, k, t) >= s.hp[1 - side][t]))));
+}
+const mlp = (layers, v) => layers.reduce((u, l, n) => l.w.map((row, i) => { let z = l.b[i]; for (let j = 0; j < row.length; j++) z += row[j] * u[j]; return n < layers.length - 1 ? Math.max(0, z) : z; }), v)[0];
+/** What the policy net knows about one joint action of side 0: 15 numbers per slot. */
+function actionFeatures(W, s, joint) {
+  return [0, 1].flatMap((k) => {
+    const a = joint.a[k], f = Array(15).fill(0);
+    if (!a || a.none) { f[0] = 1; return f; }
+    f[13] = Math.max(-1, Math.min(2, a.p || 0)); // the hand-written action prior
+    if (a.to !== undefined) { f[2] = 1; f[14] = s.hp[0][a.to]; return f; }
+    const m = W.units[0][a.i].moves[a.mi];
+    if (a.protect) { f[1] = 1; return f; }
+    f[3] = m.sup ? 1 : 0; f[4] = m.spread ? 1 : 0; f[5] = (m.pri || 0) / 5;
+    const ts = (m.spread ? s.on[1] : [s.on[1][a.ts || 0]]).filter((t) => t != null && s.hp[1][t] > 0);
+    if (!a.ally) ts.forEach((t) => { const d = m.sup ? 0 : hitDmg(W, s, 0, a.i, a.mi, t) * accIn(s, m); f[6] += Math.min(d, s.hp[1][t]); if (d >= s.hp[1][t]) f[7] += 0.5; f[8] += s.hp[1][t] / ts.length; });
+    f[9] = m.fo ? 1 : 0; f[10] = m.tail || m.room || m.slow || m.para ? 1 : 0; f[11] = m.wx || m.scr || m.heal || m.draw ? 1 : 0; f[12] = m.pivot ? 1 : 0;
+    return f;
+  });
+}
+/** 0-ply: the policy net alone ranks the joint actions. No lookahead. */
+function policyOnly(worlds, state) {
+  const W = worlds[0], mine = actions(W, state, 0, 10), x = features(W, state);
+  const z = mine.map((j) => mlp(net.policy.layers, x.concat(actionFeatures(W, state, j)))), top = Math.max(...z), e = z.map((v) => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0);
+  return { mine, p: e.map((v) => v / sum), u: null };
 }
 /** Damage of one attack in the state s: the world's table is for the weather that was up when it was built, so correct for the weather now,
  *  a burn on the attacker, Atk/SpA drops, screens put up during the search, and the charge turn of two-turn moves. */
@@ -207,7 +259,7 @@ function switchIn(W, s, side, slot, b) {
 function step(W, s0, mine, theirs) {
   const cp = (a) => [0, 1].map((k) => ({ ...(a && a[k]) }));
   const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
-    wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
+    terr: s0.terr, tera: s0.tera, wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
   all.forEach(({ a, side }) => { if (a.to !== undefined) switchIn(W, s, side, a.slot, a.to); if (a.protect && !s0.guard[side][a.i]) s.guard[side][a.i] = true; });
   const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
@@ -296,5 +348,6 @@ function search(worlds, state, ms, nodes) { // nodes (optional): deepen at most 
   }
   return fin(mine, M);
 }
-if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: search(d.worlds, d.state, d.ms, d.nodes) }); };
-if (typeof module !== 'undefined') module.exports = { search, features, FEATURE_NAMES, NFEAT, leafExtra, step, actions, value, setNet: (n) => (net = n) };
+if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: run(d) }); };
+function run(d) { return d.mode === 'policy' && net && net.policy ? policyOnly(d.worlds, d.state) : search(d.worlds, d.state, d.ms, d.nodes); }
+if (typeof module !== 'undefined') module.exports = { run, policyOnly, actionFeatures, search, features, FEATURE_NAMES, NFEAT, leafExtra, step, actions, value, setNet: (n) => (net = n) };

@@ -1,14 +1,14 @@
 /* Round-based training of the Hybrid AI value net (js/sim/ai/hybrid/weights.json) on assets/best_teams.json (Doubles).
  *
- *   node scripts/train-hybrid.js --rounds 5 --games 400 --gate-blocks 100            CPU fit, all cores
- *   node scripts/train-hybrid.js --rounds 5 --games 2000 --gate-blocks 150 --gpu     GPU fit (needs PyTorch with CUDA; scripts/train_gpu.py)
+ *   node scripts/train-hybrid.js --rounds 5 --games 400 --gate-blocks 100            GPU fit (default; value + policy nets)
+ *   node scripts/train-hybrid.js --rounds 5 --games 400 --cpu                         CPU fit (value net only)
  *   node scripts/train-hybrid.js --rounds 5 --time-limit 250                         stop after ~250 s; run the SAME command again to continue
  *
  * One ROUND =
  *   1. COLLECT  --games self-play games on the TRAIN teams. The learner (current best net) plays, as in a real game, against: itself (50%), an older version
  *               from the archive (25%; the frozen v0 net and every net promoted so far), and the Heuristic AI (25%) (--mix self,old,heur). 10% of the learner's
  *               decisions are the Heuristic's instead (--explore) so the net also sees positions the search would not reach. Every Hybrid decision records its
- *               value features (searchWorker.features, 19 numbers) and the game's outcome (+5 win, -5 loss, 0 tie, from that side's point of view).
+ *               value features (searchWorker.features) and the game's outcome (+5 win, -5 loss, 0 tie, from that side's point of view).
  *   2. FIT      a candidate net on the positions of the last --replay rounds (CPU: scripts/lib/fit-net.js, GPU: scripts/train_gpu.py).
  *   3. GATE     candidate vs the current best, same code, same compute (--nodes search nodes per move), on the HELD-OUT teams (about a quarter of the pool, never
  *               used for collecting): --gate-blocks blocks x 4 paired games. The candidate REPLACES weights.json only if the lower end of the 95% CI of its score is
@@ -33,16 +33,16 @@ function shouldPromote(sm, cfg) { return !!sm && sm.blocks >= (cfg.minBlocks || 
 
 // ---------------------------------------------------------------------------------------------------------------- child processes
 async function childMain(job) {
-  const { loadSim } = require('../tests/sim/helpers.js'), A = require('./lib/arena.js'), S = loadSim(), split = A.splitTeams(A.loadTeams(S));
+  const { loadSim } = require('../tests/sim/helpers.js'), A = require('./lib/arena.js'), S = loadSim(), split = A.splitTeams(A.loadTeams(S, { tera: job.tera }));
   const deadline = job.deadline || 0, over = () => deadline && Date.now() > deadline;
   if (job.kind === 'gate') {
-    const cand = A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: job.cand }), 'hybrid'), best = A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: job.best }), 'hybrid');
-    await A.runMatch({ S, pool: split.held, A: cand, B: best, blocks: job.blocks, seed: job.seed + ':gate:' + job.round, stateFile: path.join(job.rdir, `gate.${job.j}.json`), shard: [job.j, job.n], deadline });
+    const cand = A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: job.cand, mode: 'search' }), 'hybrid'), best = A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: job.best, mode: 'search' }), 'hybrid');
+    await A.runMatch({ S, pool: split.held, A: cand, B: best, blocks: job.blocks, tera: job.tera, seed: job.seed + ':gate:' + job.round, stateFile: path.join(job.rdir, `gate.${job.j}.json`), shard: [job.j, job.n], deadline });
     return;
   }
-  const pool = split.train, learnerInst = await A.loadAI('current', { nodes: job.nodes, weights: job.best }), heur = A.agentOf(learnerInst, 'heuristic');
+  const pool = split.train, learnerInst = await A.loadAI('current', { nodes: job.nodes, weights: job.best, mode: 'search' }), heur = A.agentOf(learnerInst, 'heuristic');
   const learner = { kind: 'hybrid', inst: learnerInst, label: 'learner', choose: (bt, side, rand) => (job.explore > 0 && rand(1000) < job.explore * 1000 ? learnerInst.Heur.choose(bt, side, rand) : learnerInst.G.Sim.HybridAI.choose(bt, side, rand)) };
-  const olds = new Map(), oldAgent = async (f) => { if (!olds.has(f)) olds.set(f, A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: f }), 'hybrid')); return olds.get(f); };
+  const olds = new Map(), oldAgent = async (f) => { if (!olds.has(f)) olds.set(f, A.agentOf(await A.loadAI('current', { nodes: job.nodes, weights: f, mode: 'search' }), 'hybrid')); return olds.get(f); };
   for (const k of job.shards) {
     const file = path.join(job.rdir, `games-${k}.json`); if (fs.existsSync(file)) continue; if (over()) break;
     const rows = [], res = { self: [0, 0], old: [0, 0], heur: [0, 0] }; let errors = 0, illegal = 0, fallbacks = 0;
@@ -52,9 +52,9 @@ async function childMain(job) {
       const opp = kind === 'self' ? learner : kind === 'heur' ? heur : await oldAgent(job.olds[A.hash(key + ':old') % job.olds.length]);
       const t0 = pool[A.hash(key + ':a') % pool.length], t1 = pool[A.hash(key + ':b') % pool.length], lSide = i % 2;
       try {
-        const r = await A.playGame(S, { seed: key, pair: [t0, t1], agents: lSide === 0 ? [learner, opp] : [opp, learner], record: true });
+        const r = await A.playGame(S, { seed: key, pair: [t0, t1], agents: lSide === 0 ? [learner, opp] : [opp, learner], record: true, tera: job.tera });
         illegal += r.illegal; fallbacks += r.fallbacks;
-        [0, 1].forEach((side) => r.rows[side].forEach((x) => rows.push([x, r.winner === 'tie' ? 0 : r.winner === side ? 5 : -5])));
+        [0, 1].forEach((side) => r.rows[side].forEach((x) => rows.push([x.x, r.winner === 'tie' ? 0 : r.winner === side ? 5 : -5, x.acts, x.pi])));
         res[kind][0]++; res[kind][1] += r.winner === 'tie' ? 0.5 : r.winner === lSide ? 1 : 0;
       } catch (e) { errors++; }
     }
@@ -69,12 +69,24 @@ function runChildren(base, n) {
   })));
 }
 
+/** The first Python that has a working CUDA PyTorch, or null. */
+function findGpuPython() {
+  const list = process.env.PYTHON ? [[process.env.PYTHON]] : process.platform === 'win32' ? [['python'], ['py', '-3'], ['python3']] : [['python3'], ['python']];
+  for (const [cmd, ...pre] of list) {
+    try { const out = cp.execFileSync(cmd, [...pre, path.join(__dirname, 'train_gpu.py'), '--check'], { stdio: ['ignore', 'pipe', 'pipe'] }); return { cmd, pre, info: String(out).trim() }; } catch (e) { /* try the next one */ }
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- parent
 async function main() {
   const A = require('./lib/arena.js'), { fitNet } = require('./lib/fit-net.js');
-  const cfg = { rounds: +opt('rounds', 3), games: +opt('games', 400), perShard: 10, nodes: +opt('nodes', 60), jobs: Math.max(1, +opt('jobs', os.cpus().length - 1)), hidden: +opt('hidden', has('gpu') ? 32 : 16), epochs: +opt('epochs', has('gpu') ? 200 : 80),
+  const cfg = { rounds: +opt('rounds', 3), games: +opt('games', 400), perShard: 10, nodes: +opt('nodes', 60), jobs: Math.max(1, +opt('jobs', os.cpus().length - 1)), hidden: +opt('hidden', has('cpu') ? 16 : 128), epochs: +opt('epochs', has('cpu') ? 80 : 200), tera: has('tera'),
     replay: +opt('replay', 3), mix: opt('mix', '0.5,0.25,0.25').split(',').map(Number), explore: +opt('explore', 0.1), gateBlocks: +opt('gate-blocks', 60), minScore: +opt('min-score', 0.52), minLo: +opt('min-lo', 0.5), minBlocks: 10,
-    seed: opt('seed', 'train1'), minPositions: +opt('min-positions', 300), dir: path.resolve(opt('dir', 'training')), timeLimit: +opt('time-limit', 0), gpu: has('gpu'), write: !has('no-write') };
+    seed: opt('seed', 'train1'), minPositions: +opt('min-positions', 300), dir: path.resolve(opt('dir', 'training')), timeLimit: +opt('time-limit', 0), gpu: !has('cpu'), write: !has('no-write') };
+  const py = cfg.gpu ? findGpuPython() : null; // checked BEFORE collecting games, so a broken GPU setup costs seconds, not a whole round
+  if (cfg.gpu && !py) throw new Error('No Python with a CUDA build of PyTorch found. Check: python scripts/train_gpu.py --check\nSet PYTHON=<path to python.exe> if it is elsewhere, or pass --cpu to fit on the CPU on purpose.');
+  if (py) console.log(py.info);
   if (has('fresh')) fs.rmSync(cfg.dir, { recursive: true, force: true });
   const deadline = cfg.timeLimit ? Date.now() + cfg.timeLimit * 1000 : 0, stateFile = path.join(cfg.dir, 'state.json'), stop = (why) => { console.log(why + '\nRun the same command again to continue.'); process.exit(0); };
   let st;
@@ -94,7 +106,7 @@ async function main() {
     if (pending.length) {
       const olds = st.archive.filter((f) => !same(f, st.best));
       console.log(`round ${r}: collecting ${cfg.games} games (${pending.length} of ${nShards} shards to go), ${olds.length} older version(s) in the pool`);
-      await runChildren({ kind: 'collect', round: r, rdir, nodes: cfg.nodes, best: st.best, olds, mix: cfg.mix, explore: cfg.explore, games: cfg.games, perShard: cfg.perShard, seed: cfg.seed, shards: pending, deadline }, Math.min(cfg.jobs, pending.length));
+      await runChildren({ kind: 'collect', round: r, rdir, nodes: cfg.nodes, tera: cfg.tera, best: st.best, olds, mix: cfg.mix, explore: cfg.explore, games: cfg.games, perShard: cfg.perShard, seed: cfg.seed, shards: pending, deadline }, Math.min(cfg.jobs, pending.length));
       if (Array.from({ length: nShards }, (_, k) => k).some((k) => !fs.existsSync(path.join(rdir, `games-${k}.json`)))) stop('time limit reached while collecting games.');
     }
     const shards = Array.from({ length: nShards }, (_, k) => readJson(path.join(rdir, `games-${k}.json`))), agg = { self: [0, 0], old: [0, 0], heur: [0, 0] };
@@ -105,16 +117,23 @@ async function main() {
     if (!fs.existsSync(candFile)) {
       let rows = shards.flatMap((s) => s.rows);
       for (let q = Math.max(1, r - cfg.replay + 1); q < r; q++) { const d = path.join(cfg.dir, 'r' + q); if (fs.existsSync(d)) fs.readdirSync(d).filter((f) => /^games-\d+\.json$/.test(f)).forEach((f) => rows.push(...readJson(path.join(d, f)).rows)); }
+      const nf = require('../js/sim/ai/hybrid/searchWorker.js').NFEAT, before = rows.length;
+      rows = rows.filter((x) => x[0].length === nf);
+      if (rows.length < before) console.log(`  skipped ${before - rows.length} positions recorded with an older feature set`);
       if (rows.length < cfg.minPositions) throw new Error(`only ${rows.length} positions: play more games (--games) before fitting`);
       console.log(`  fitting on ${rows.length} positions from the last ${Math.min(cfg.replay, r)} round(s) (${cfg.gpu ? 'GPU' : 'CPU'})`);
       if (cfg.gpu) {
         const data = path.join(rdir, 'rows.json'); fs.writeFileSync(data, JSON.stringify(rows));
-        cp.execFileSync(process.env.PYTHON || 'python', [path.join(__dirname, 'train_gpu.py'), data, candFile, '--hidden', String(cfg.hidden), '--epochs', String(cfg.epochs)], { stdio: 'inherit' });
+        cp.execFileSync(py.cmd, [...py.pre, path.join(__dirname, 'train_gpu.py'), data, candFile, '--hidden', String(cfg.hidden), '--epochs', String(cfg.epochs)], { stdio: 'inherit' });
       } else { const f = fitNet(rows, { hidden: cfg.hidden, epochs: cfg.epochs, seed: r }); writeAtomic(candFile, JSON.stringify(f.net)); console.log(`  held-out error ${f.heldMse.toFixed(2)} (predicting the average outcome: ${f.baselineMse.toFixed(2)}), best epoch ${f.bestEpoch}`); }
     }
+    // the policy net does not depend on the value net, so the newest one ships whether or not the value candidate passes the gate
+    const cand = readJson(candFile), live = fs.existsSync(LIVE) ? readJson(LIVE) : null;
+    if (cand.policy && live && cfg.write) writeAtomic(LIVE, JSON.stringify(Object.assign(live, { policy: cand.policy })));
+    else if (!cand.policy && live && live.policy) writeAtomic(candFile, JSON.stringify(Object.assign(cand, { policy: live.policy }))); // CPU fit: keep the existing policy
     // ---- 3. gate on the held-out teams
     const n = Math.min(cfg.jobs, cfg.gateBlocks), files = Array.from({ length: n }, (_, j) => path.join(rdir, `gate.${j}.json`));
-    await runChildren({ kind: 'gate', round: r, rdir, nodes: cfg.nodes, cand: candFile, best: st.best, blocks: cfg.gateBlocks, seed: cfg.seed, deadline }, n);
+    await runChildren({ kind: 'gate', round: r, rdir, nodes: cfg.nodes, tera: cfg.tera, cand: candFile, best: st.best, blocks: cfg.gateBlocks, seed: cfg.seed, deadline }, n);
     const got = A.mergeStates(files); if (got.blocks < cfg.gateBlocks) stop(`time limit reached in the gate (${got.blocks}/${cfg.gateBlocks} blocks).`);
     const sm = got.summary, promote = shouldPromote(sm, cfg);
     console.log(`  gate, candidate vs best on held-out teams: ${A.describe(sm)}; p vs 50% = ${sm.p.toFixed(3)}`);

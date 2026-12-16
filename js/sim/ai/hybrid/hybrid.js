@@ -7,6 +7,7 @@
   // optional real ladder usage (scripts/build-usage.js -> usage.json); without it the belief tracker keeps the base-stat priors
   fetch(new URL('usage.json', src)).then((r) => r.json()).then((u) => { if (S.UsageModel && u && u.species) usage = new S.UsageModel(u); }).catch(() => {});
   try { worker = new Worker(new URL('searchWorker.js', src)); worker.onmessage = (e) => { const f = pending.get(e.data.id); if (f) f(e.data.result); }; worker.onerror = () => (worker = null); } catch (e) { worker = null; }
+  const stats = { searched: 0, fallback: 0 }; // move turns decided by the search / handed to the heuristic
   const LAMBDA = 1; // weight of the heuristic's score as a prior on the search's root choice (0 = pure search)
   const SPREAD = /All (adjacent )?(foes|opponents|other|pokemon)/i, ALLMON = /All (other )?Pokemon/i; // ALLMON: the move also hits the user's partner (Earthquake, Surf, Discharge, Explosion ...)
   const AK = () => S.HeuristicAI.Archetype; // weather / utility knowledge shared with the heuristic (heuristic.js)
@@ -57,7 +58,7 @@
   }
   /** Worth of a Pokemon to its side: damage it can deal PLUS what its utility is worth, so a 0-damage Sableye / Sinistcha is not treated as dead weight. */
   function rate(units, rows) { units.forEach((u, i) => { if (!u.moves || !u.moves.length) return; u.pow = Math.min(1, Math.max(0, ...rows[i].flat())); u.worth = 0.55 + 0.5 * u.pow + 0.9 * Math.min(0.8, u.util); }); }
-  function build(bt, me, T) {
+  function build(bt, me, T, fast) {
     const mine = bt.sides[me].bring, foe = bt.sides[1 - me], shown = foe.active.filter((m) => m && !m.fainted);
     const theirs = shown.slice(), hidden = Math.max(0, bt.rules.bring - bt.faintedCount(1 - me) - shown.length);
     // unseen reserves count as healthy unknowns so the value function does not think the game is nearly won
@@ -66,10 +67,12 @@
     const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))),
       wx: FL().weather ? { w: wxNow, t: wxNow ? bt.field.weatherTurns || 1 : 0 } : { w: null, t: 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}],
       // read by the value features only (searchWorker.features): public status conditions and the turns left on Trick Room
-      stat: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status]).filter(([, v]) => v))), trT: Number(bt.field.trickRoom) || 0, trAt: null, twAt: [null, null] };
+      stat: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status]).filter(([, v]) => v))), trT: Number(bt.field.trickRoom) || 0, trAt: null, twAt: [null, null],
+      terr: bt.field.terrain ? { w: bt.field.terrain, t: bt.field.terrainTurns || 1 } : null,
+      tera: { ready: [me, 1 - me].map((k) => !!bt.rules.tera && !bt.sides[k].teraUsed && bt.sides[k].bring.some((m) => m.teraType && !m.fainted)), on: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, !!m.terastallized]))) } };
     let x = 1 + bt.turn * 7919; const rand = () => ((x = (x * 48271) % 2147483647) / 2147483647);
     const mr = mine.map((m) => m.moves.map((v) => v.rec)), fr = theirs.map((m) => foeMoves(bt, m, T.get(m).moves, T));
-    const worlds = Array.from({ length: 6 }, () => {
+    const worlds = Array.from({ length: fast ? 1 : 6 }, () => {
       const hs = theirs.map((m) => T.standIn(bt, m, T.sample(m, rand)));
       const blank = { spe: 0, boost: 0, moves: [] };
       const mu = mine.map((m, i) => unit(bt, m, mr[i], m.lastMove)), tu = hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i], T.get(theirs[i]).last));
@@ -78,7 +81,8 @@
       // damage to the user's own partner from moves that hit every Pokemon (Earthquake & co.): [side][attacker][move][partner]
       const allTbl = (units, recs, atk, tgt) => atk.map((a, i) => recs[i].map((r, k) => (units[i].moves[k] && units[i].moves[k].all ? tgt.map((o, j) => (j === i ? 0 : dmg(bt, a, o, r))) : null)));
       const dA0 = allTbl(mu, mr, mine, mine), dA1 = allTbl(tu, fr, hs, hs);
-      return { dmgA: [dA0, dA1], tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: FL().weather ? wxNow : null, scr0: [scr(cond(me)), scr(cond(1 - me))], scrT: [me, 1 - me].map((k) => ({ P: Math.max(Number(cond(k).reflect) || 0, Number(cond(k).auroraVeil) || 0), S: Math.max(Number(cond(k).lightScreen) || 0, Number(cond(k).auroraVeil) || 0) })), units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
+      const effOf = (atk, recs, tgt) => atk.map((a, i) => tgt.map((o) => { const v = recs[i].filter((r) => r.power && r.damage_class !== 'Status').map((r) => bt.env.BC.getTypeModifier(r.type, bt.typesOf(o))).filter((n) => n != null); return v.length ? Math.max(...v) : 1; }));
+      return { eff: [effOf(mine, mr, hs), effOf(hs, fr, mine)], dmgA: [dA0, dA1], tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: FL().weather ? wxNow : null, scr0: [scr(cond(me)), scr(cond(1 - me))], scrT: [me, 1 - me].map((k) => ({ P: Math.max(Number(cond(k).reflect) || 0, Number(cond(k).auroraVeil) || 0), S: Math.max(Number(cond(k).lightScreen) || 0, Number(cond(k).auroraVeil) || 0) })), units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
     });
     // what each Pokemon used last (for Encore) as indices into its move list
     mine.forEach((m, i) => { const l = worlds[0].units[0][i].lastMove; if (l >= 0) state.last[0][i] = l; });
@@ -137,8 +141,10 @@
       infos.forEach((o, j) => { const n = foes[j].real.speciesRec.Name, l = U.leadRate(n); o.pop = U.popularity(n); o.lead = l == null ? 0 : l; o.aff = foes.map((f, k) => (k === j ? 0 : U.affinity(n, f.real.speciesRec.Name))); }); } });
   }
   /** Returns a choice, or a Promise of one for move turns. Anything it cannot handle goes to the old heuristic. */
-  function choose(bt, side, rand) {
-    const flags = Object.assign({}, FL()), fallback = () => S.HeuristicAI.withFlags(flags, () => S.HeuristicAI.choose(bt, side, rand)), req = bt.getRequest(side); // the fallback may run later (timeout), so it keeps this agent's flags
+  function choose(bt, side, rand, opts) {
+    const mode = (opts && opts.mode) || g.HYBRID_MODE || 'search';
+    const flags = Object.assign({}, FL()), heur = () => S.HeuristicAI.withFlags(flags, () => S.HeuristicAI.choose(bt, side, rand)), req = bt.getRequest(side); // the fallback may run later (timeout), so it keeps this agent's flags
+    const fallback = () => { if (req && req.type === 'move') stats.fallback++; return heur(); };
     if (!req || !priors || bt.rules.leads !== 2) return fallback();
     let both = trackers.get(bt); if (!both) trackers.set(bt, (both = []));
     const T = both[side] || (both[side] = new S.BeliefTracker(priors, flags.usage ? usage : null)); T.bt = bt;
@@ -146,7 +152,7 @@
       if (req.type === 'preview') { if (req.team.length !== 6 || req.bring !== 4) return fallback(); let pv = null; try { pv = previewHU(bt, side, T, rand, 6); } catch (e) { pv = null; } return pv || preview(bt, side, req, T, rand); }
       T.update(bt, side);
       if (req.type !== 'move' || !worker || req.active.some((a) => a && (a.forced || a.struggle ))) return fallback();
-      const { worlds, state, mine } = build(bt, side, T), roll = rand(1e6) / 1e6;
+      const fast = mode === 'policy' && !!(net && net.policy), { worlds, state, mine } = build(bt, side, T, fast), roll = rand(1e6) / 1e6;
       // never consider moves the game has disabled (Choice lock, no PP, Taunt)
       req.active.forEach((a, k) => { const i = state.on[0][k]; if (a && i != null) a.moves.forEach((v, mi) => { if (v.disabledReason) worlds.forEach((W) => (W.units[0][i].moves[mi].off = true)); }); });
       return new Promise((resolve) => {
@@ -154,13 +160,18 @@
         const lambda = LAMBDA, foeSlots = [0, 1];
         const targetOf = (a, k, c, mv) => (mv.needsTarget ? (c.ally ? mv.targets.find((t) => t.side === side && t.slot !== k) : mv.targets.find((t) => t.side !== side && t.slot === foeSlots[c.ts || 0]) || mv.targets.find((t) => t.side !== side)) || mv.targets[0] : null);
         // the heuristic's own joint scores for every move / switch combination: a second opinion on mechanics the abstract search does not model
-        let prior = null; if (lambda > 0) { const list = S.HeuristicAI.moveScores(bt, side, rand); if (list && list.length) { prior = { top: Math.max(...list.map((x) => x.v)), by: new Map() };
+        let prior = null; if (lambda > 0 && !fast) { const list = S.HeuristicAI.moveScores(bt, side, rand); if (list && list.length) { prior = { top: Math.max(...list.map((x) => x.v)), by: new Map() };
           list.forEach((x) => { const key = x.cs.slice().sort((p, q) => p.slot - q.slot).map((c) => (c.kind === 'switch' ? 's' + c.teamIdx : 'm' + c.moveIndex + ':' + (c.target ? c.target.side + '.' + c.target.slot : '-'))).join('|'); prior.by.set(key, x.v); }); } }
         const keyOf = (c) => req.active.map((a, k) => { if (!a) return null; const x = c.a[k]; if (!x || x.none) return 'x'; if (x.to !== undefined) return 's' + mine[x.to].teamIdx; const mv = a.moves[x.mi]; if (!mv) return 'x'; const t = targetOf(a, k, x, mv); return 'm' + x.mi + ':' + (t ? t.side + '.' + t.slot : '-'); }).filter((x) => x !== null).join('|');
         pending.set(id, (res) => {
           let r = roll, pi = res.p.findIndex((p) => (r -= p) <= 0);
           if (prior && res.u) { let bv = -Infinity; res.mine.forEach((c, i) => { const h = prior.by.get(keyOf(c)), v = res.u[i] + lambda * (h == null ? -2 : Math.max(-2, (h - prior.top) / 100)); if (v > bv) { bv = v; pi = i; } }); }
           const pick = res.mine[pi] || res.mine[0];
+          if (g.HYBRID_RECORD) { // training sample: state, candidate actions, and what the search thought of them
+            const W0 = worlds[0], SW = g.HYBRID_SEARCH, val = res.u && res.mine.map((c, i) => { const h = prior && prior.by.get(keyOf(c)); return res.u[i] + (prior ? lambda * (h == null ? -2 : Math.max(-2, (h - prior.top) / 100)) : 0); });
+            if (SW && val) { const top = Math.max(...val), e = val.map((v) => Math.exp((v - top) / 0.25)), sum = e.reduce((a, b) => a + b, 0);
+              g.HYBRID_RECORD({ x: SW.features(W0, state), acts: res.mine.map((c) => SW.actionFeatures(W0, state, c)), pi: res.p.map((p, i) => 0.5 * p + (0.5 * e[i]) / sum) }); }
+          }
           const slots = req.active.map((a, k) => {
             if (!a) return { kind: 'pass' }; const c = pick.a[k]; if (!c || c.none) return undefined;
             if (c.to !== undefined) return a.canSwitch ? { kind: 'switch', teamIdx: mine[c.to].teamIdx } : undefined;
@@ -168,11 +179,12 @@
             const t = targetOf(a, k, c, mv);
             return { kind: 'move', mega: !!a.canMega && !(k && res.megaDone) && (res.megaDone = true), moveIndex: c.mi, target: t ? { side: t.side, slot: t.slot } : null };
           });
-          done(slots.includes(undefined) ? fallback() : { decisions: slots });
+          if (slots.includes(undefined)) return done(fallback());
+          stats.searched++; done({ decisions: slots });
         });
-        worker.postMessage({ id, worlds, state, net, ms: g.HYBRID_MS || 200, nodes: g.HYBRID_NODES == null ? null : g.HYBRID_NODES }); // HYBRID_NODES (tests / training only): deterministic compute budget
+        worker.postMessage({ id, worlds, state, net, mode, ms: g.HYBRID_MS || 200, nodes: g.HYBRID_NODES == null ? null : g.HYBRID_NODES }); // HYBRID_NODES (tests / training only): deterministic compute budget
       });
     } catch (e) { console.warn('Hybrid AI fell back:', e); return fallback(); }
   }
-  S.HybridAI = { choose, name: 'Hybrid AI' };
+  S.HybridAI = { choose, name: 'Hybrid AI', isHybrid: true, stats, hasPolicy: () => !!(net && net.policy) };
 })(globalThis);

@@ -21,6 +21,7 @@
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
+            this.aiKind = this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic'; this.sideAI = [this.aiKind, 'heuristic'];
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
             this.batch = { n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
@@ -90,8 +91,8 @@
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Opponent type' }, [
-                        h('option', { value: 'random', text: 'Random legal-move bot' }), h('option', { value: 'ai', text: this.ai ? 'Heuristic AI' : 'Heuristic AI (coming in the next update)', disabled: !this.ai }), h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]);
-                    sel.value = this.mode; sel.addEventListener('change', () => { this.mode = sel.value; this.render(); }); return sel;
+                        h('option', { value: 'random', text: 'Random legal-move bot' })].concat(this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })), [h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]));
+                    sel.value = this.mode === 'ai' ? 'ai:' + this.aiKind : this.mode; sel.addEventListener('change', () => { const [mode, kind] = sel.value.split(':'); this.mode = mode; if (kind) this.aiKind = kind; this.render(); }); return sel;
                 })()]),
                 h('label', { class: 'sim-field sim-check' }, [(() => { const c = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); c.addEventListener('change', () => { this.tera = c.checked; }); return c; })(), ' Terastallization allowed']),
             ]);
@@ -144,13 +145,26 @@
             this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
             const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
-            this.session = new VM.Session(this.env, this.data, setup, { ai: this.ai }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
+            this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             this.afterChange();
         }
 
 
         // -------------------------------------------------------------- batch simulation (AI vs AI)
         teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Best team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
+        aiChoices() {
+            const hybrid = this.ai && this.ai.isHybrid ? this.ai : null;
+            const heur = (globalThis.Sim && globalThis.Sim.HeuristicAI) || (hybrid ? null : this.ai);
+            const as = (mode) => ({ choose: (bt, side, rand) => hybrid.choose(bt, side, rand, { mode }) });
+            const list = [];
+            if (hybrid) list.push({ id: 'hybrid', name: 'Hybrid AI', ai: as('search') });
+            if (hybrid && hybrid.hasPolicy()) list.push({ id: 'fast', name: 'Hybrid AI (fast, policy only)', ai: as('policy') });
+            if (heur) list.push({ id: 'heuristic', name: 'Heuristic AI', ai: heur });
+            list.push({ id: 'random', name: 'Random bot', ai: VM.randomAI });
+            return list;
+        }
+        choice(id) { const l = this.aiChoices(); return l.find((c) => c.id === id) || l[0]; }
+        agent(id) { return this.choice(id).ai; }
         viewBatch() { const el = this.h('section', { class: 'sim-card', 'aria-label': 'Batch simulation' }); this.batchEl = el; this.fillBatch(el); return el; }
         renderBatch() { if (this.batchEl) this.fillBatch(this.batchEl); }
         fillBatch(el) {
@@ -162,9 +176,14 @@
             oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
             const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
-                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the Heuristic AI on both sides. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
-                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel]), go])];
-            if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'The Heuristic AI is not loaded on this page.' }));
+                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the AI you pick for each side. The Hybrid AI thinks for about 0.2 s per turn and its games do not repeat exactly from a seed. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
+                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel])].concat([0, 1].map((k) => {
+                    const label = k ? 'Opponent AI' : 'Your team AI';
+                    const s = h('select', { class: 'sim-input', 'aria-label': label, disabled: b.running }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
+                    s.value = this.choice(this.sideAI[k]).id; s.addEventListener('change', () => { this.sideAI[k] = s.value; });
+                    return h('label', { class: 'sim-field' }, [label + ' ', s]);
+                }), [go]))];
+            if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'No AI is loaded on this page.' }));
             else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No best teams are available to play against.' }));
             if (b.error) kids.push(h('p', { class: 'sim-error', role: 'alert', text: b.error }));
             if (b.run) kids.push(this.viewBatchResults(b));
@@ -178,7 +197,9 @@
             const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(sm.overall.winRate) + ' of its matches.' : '') });
             const prog = h('progress', { max: sm.total, value: sm.done, 'aria-label': 'Batch progress' });
             const list = b.run.matches.map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
-            return h('div', { class: 'sim-batch-results' }, [status, sm.finished ? null : prog,
+            const now = b.usesHybrid && b.base ? this.ai.stats : null;
+            const used = now ? 'Hybrid move turns: ' + (now.searched - b.base.searched) + ' decided by the Hybrid AI, ' + (now.fallback - b.base.fallback) + ' handed to the Heuristic AI.' : '';
+            return h('div', { class: 'sim-batch-results' }, [status, h('p', { class: 'sim-muted', text: b.matchup + '. ' + used }), sm.finished ? null : prog,
                 h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all best teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
                 b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' best team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
@@ -221,8 +242,11 @@
             const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
             const legal = all.filter((x) => x.validation && x.validation.ok);
             if (!legal.length) { b.error = 'None of the selected best teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
-            b.skipped = all.length - legal.length; b.label = this.teamLabel(0);
-            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai }); }
+            b.skipped = all.length - legal.length; const picked = this.sideAI.map((id) => this.choice(id)); b.label = this.teamLabel(0);
+            b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
+            b.usesHybrid = picked.some((c) => c.id === 'hybrid' || c.id === 'fast');
+            if (b.run) b.run.cancelled = true;
+            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai, ais: picked.map((c) => c.ai) }); }
             catch (e) { b.error = e.message; this.renderBatch(); return; }
             b.running = true; this.say('Batch simulation started: ' + b.run.total + ' matches.'); this.renderBatch(); this.scheduleBatch();
         }
@@ -230,11 +254,21 @@
         /** Plays a slice of the batch; returns true when it is finished or cancelled. */
         stepBatch(budgetMs) {
             const b = this.batch; if (!b.running || !b.run) return true;
-            b.run.step(budgetMs); if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
+            const run = b.run; if (b.waiting === run) return false;
+            const r = run.step(budgetMs);
+            if (r && typeof r.then === 'function') {
+                b.waiting = run;
+                r.then(() => { b.waiting = null; if (b.run === run && b.running) { this.endStep(); if (b.running) this.scheduleBatch(); } }, (e) => { b.waiting = null; b.running = false; b.error = e.message; this.renderBatch(); });
+                return false;
+            }
+            return this.endStep();
+        }
+        endStep() {
+            const b = this.batch; if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
             this.renderBatch(); return !b.running;
         }
-        tickBatch() { if (!this.stepBatch(250)) this.scheduleBatch(); }
-        cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; } this.say('Batch cancelled.'); this.renderBatch(); }
+        tickBatch() { if (!this.stepBatch(250) && !this.batch.waiting) this.scheduleBatch(); }
+        cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; b.run.cancelled = true; } this.say('Batch cancelled.'); this.renderBatch(); }
 
         // -------------------------------------------------------------- flow
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }

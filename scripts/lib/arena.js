@@ -29,12 +29,13 @@ async function loadAI(source, opts) {
   const own = (f) => (fs.existsSync(path.join(hyb, f)) ? path.join(hyb, f) : path.join(liveHyb, f));
   const Heur = loadModule(path.join(ai, 'heuristic.js')), W = loadModule(path.join(hyb, 'searchWorker.js'));
   if (opts.params && Heur.setParams) Heur.setParams(opts.params);
-  const G = { Sim: { HeuristicAI: Heur }, HYBRID_NODES: opts.nodes == null ? null : opts.nodes, HYBRID_MS: opts.ms || 30 };
+  const G = { Sim: { HeuristicAI: Heur }, HYBRID_NODES: opts.nodes == null ? null : opts.nodes, HYBRID_MS: opts.ms || 30, HYBRID_SEARCH: W, HYBRID_MODE: opts.mode || process.env.HYBRID_MODE || 'search' };
   const weights = opts.weights === undefined ? cached(own('weights.json')) : opts.weights === null ? null : typeof opts.weights === 'string' ? cached(path.resolve(opts.weights)) : opts.weights;
   const files = { 'priors.json': () => cached(own('priors.json')), 'usage.json': () => { if (opts.usage === false) throw new Error('usage off'); return cached(own('usage.json')); }, 'weights.json': () => { if (!weights) throw new Error('no weights'); return weights; } };
   const fetch = async (u) => { const f = files[path.basename(u.pathname)]; if (!f) throw new Error('unknown file ' + u.pathname); const v = f(); return { json: async () => v }; };
   const inst = { Heur, W, G, record: null, source, weights };
-  class Worker { postMessage(d) { if (inst.record) inst.record.push(W.features(d.worlds[0], d.state)); W.setNet(d.net || null); this.onmessage({ data: { id: d.id, result: W.search(d.worlds, d.state, d.ms, d.nodes) } }); } }
+  class Worker { postMessage(d) { W.setNet(d.net || null); this.onmessage({ data: { id: d.id, result: W.run ? W.run(d) : W.search(d.worlds, d.state, d.ms, d.nodes) } }); } }
+  G.HYBRID_RECORD = (row) => { if (inst.record) inst.record.push(row); };
   const doc = { currentScript: { src: 'file:///hybrid/hybrid.js' } };
   ['usage.js', 'beliefTracker.js', 'hybrid.js'].forEach((f) => new Function('globalThis', 'document', 'fetch', 'Worker', fs.readFileSync(path.join(hyb, f), 'utf8'))(G, doc, fetch, Worker));
   await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); // priors / usage / weights are fetched asynchronously
@@ -47,10 +48,10 @@ function agentOf(inst, kind, flags) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- teams
-function loadTeams(S) {
+function loadTeams(S, o) {
   const L = (f) => readJson(path.join(root, 'assets', f + '.json')); const builds = new Map(L('builds').map((b) => [String(b.id), b]));
   return Object.entries(L('best_teams').Doubles).map(([name, ids]) => {
-    const got = ids.map((id) => builds.has(id) && S.Team.buildStatus(S.data, builds.get(id), { tera: false }));
+    const got = ids.map((id) => builds.has(id) && S.Team.buildStatus(S.data, builds.get(id), { tera: !!(o && o.tera) }));
     return got.every((g) => g && g.legal) ? { name, slots: got.map((g) => g.slot) } : null;
   }).filter(Boolean);
 }
@@ -66,7 +67,7 @@ const poolOf = (split, which) => (which === 'held' ? split.held : which === 'all
 const rnd = (S, seed) => { const p = new S.PRNG(seed); return (n) => p.int(n); };
 /** Plays one game. fns[side] = agent. record: true = collect the value-net features of every Hybrid decision into rows[side]. */
 async function playGame(S, o) {
-  const bt = new S.Engine.Battle(S.env, S.data, { seed: o.seed, rules: { tera: false }, teams: o.pair });
+  const bt = new S.Engine.Battle(S.env, S.data, { seed: o.seed, rules: { tera: !!o.tera }, teams: o.pair });
   const r = [rnd(S, o.seed + ':0'), rnd(S, o.seed + ':1')], rows = [[], []], out = { illegal: 0, fallbacks: 0 };
   for (let guard = 0; !bt.ended && guard < 1000; guard++) {
     for (const side of bt.pending.sides.slice()) {
@@ -87,7 +88,7 @@ async function playBlock(S, o) {
     const aTeam = g < 2 ? X : Y, bTeam = g < 2 ? Y : X, aSide = g % 2;
     const r = await playGame(S, { seed, pair: aSide === 0 ? [aTeam, bTeam] : [bTeam, aTeam], agents: aSide === 0 ? [A, B] : [B, A], record: o.record });
     res.games.push(r.winner === 'tie' || r.winner == null ? 0.5 : r.winner === aSide ? 1 : 0); res.turns += r.turns; res.illegal += r.illegal; res.fallbacks += r.fallbacks;
-    if (o.record) [0, 1].forEach((side) => { const mine = side === aSide ? A : B; if (mine.kind !== 'hybrid') return; const won = r.winner === 'tie' || r.winner == null ? 0 : r.winner === side ? 5 : -5; r.rows[side].forEach((x) => res.rows.push([x, won])); });
+    if (o.record) [0, 1].forEach((side) => { const mine = side === aSide ? A : B; if (mine.kind !== 'hybrid') return; const won = r.winner === 'tie' || r.winner == null ? 0 : r.winner === side ? 5 : -5; r.rows[side].forEach((s) => res.rows.push([s.x, won, s.acts, s.pi])); });
   }
   res.score = stats.mean(res.games); return res;
 }
