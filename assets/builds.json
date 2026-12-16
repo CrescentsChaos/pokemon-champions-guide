@@ -7770,5 +7770,21 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "894",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Life Orb\nAbility: Liquid Voice\nLevel: 50\nTera Type: Water\nEVs: 29 HP / 32 SpA / 5 Spe\nModest Nature\n- Hyper Voice\n- Moonblast\n- Protect\n- Dazzling Gleam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "895",
+        "pokemon": "Latios",
+        "build": "Latios @ Choice Scarf\nAbility: Levitate\nLevel: 50\nEVs: 8 HP / 32 SpA / 1 SpD / 25 Spe\nTimid Nature\n- Draco Meteor\n- Luster Purge\n- Ice Beam\n- Mystical Fire",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
