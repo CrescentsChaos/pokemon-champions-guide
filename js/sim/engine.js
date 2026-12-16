@@ -594,7 +594,7 @@
             const key = norm(ab);
             const ah = Abilities.HOOKS[key];
             if (ah && ah.onSwitchIn) ah.onSwitchIn(this, mon);
-            else if (ab && !Effects.IMPLEMENTED_ABILITIES.has(key)) this.noteUnimplemented('ability', ab, 'non-damage effects not implemented yet (damage modifiers, if any, come from BattleCalc)');
+            else if (ab && !Effects.IMPLEMENTED_ABILITIES.has(key) && (!Abilities.STATUS[key] || Abilities.STATUS[key].state === 'unimplemented')) this.noteUnimplemented('ability', ab, 'non-damage effects not implemented yet (damage modifiers, if any, come from BattleCalc)');
         }
 
         _doTera(mon) {

@@ -24,3 +24,5 @@ All of the abilities and both moves were already handled and behave correctly in
 - `js/battle/type-chart.js`: Ghost had `fighting: 0` (Ghost moves such as Shadow Ball could not hit Fighting types, e.g. Sneasler) and Fairy was missing `fire: 0.5`. Both fixed; a test now checks all 324 type pairs.
 - Electro Shot: in rain it skipped the charge but not the +1 Sp. Atk, and the engine logged a false "charge timing" notice. Geomancy (`after_charge`) hit the same notice and never applied its boosts; both fixed.
 `simulator/simulator-standalone.html` has the chart fix applied by hand; rebuild it with `npm run build:sim-standalone` to pick up the engine changes.
+
+- Mega Evolution: the "[Unimplemented ability]" notice now only appears for abilities that really are unimplemented (it used to fire for any Mega ability without an on-entry hook, e.g. Contrary on Staraptor-Mega).

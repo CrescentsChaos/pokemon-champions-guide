@@ -162,3 +162,13 @@ test('Electro Shot raises Sp. Atk even when rain skips the charge; Geomancy appl
     assert.equal(bt.unimplemented.length, 0);
     bt = duel(['Geomancy', 'Splash']); const g = lead(bt, 0, 0); turn(bt, [mv(0), mv(0)], IDLE()); assert.equal(g.boosts.spa, 0); turn(bt, [{ kind: 'forced' }, mv(0)], IDLE()); assert.deepEqual([g.boosts.spa, g.boosts.spd, g.boosts.spe], [2, 2, 2]); assert.equal(bt.unimplemented.length, 0);
 });
+
+test('Mega Evolution into an ability that is handled elsewhere (Contrary, Speed Boost...) logs no "unimplemented" notice', () => {
+    for (const ab of ['Contrary', 'Speed Boost', 'Multiscale', 'Aerilate', 'Tough Claws']) {
+        const bt = duel(['Tackle']); const m = lead(bt, 0, 0);
+        const forme = Object.assign({}, m.baseRec, { Name: 'Garchomp-Mega', Ability: [ab] });
+        bt.data.megaFormeFor = () => forme; m.item = m.item || 'Garchomp'; bt.itemActive = () => true;
+        bt._doMega(m);
+        assert.equal(m.mega, true); assert.equal(bt.unimplemented.filter((u) => u.kind === 'ability').length, 0, ab);
+    }
+});
