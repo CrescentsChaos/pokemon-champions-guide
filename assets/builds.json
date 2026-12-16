@@ -7338,5 +7338,85 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "840",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nLevel: 50\nTera Type: Fairy\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Calm Mind\n- Dazzling Gleam\n- Draining Kiss\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "841",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nLevel: 50\nTera Type: Fighting\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Close Combat\n- Dire Claw\n- Rock Slide\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "842",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ White Herb\nAbility: Intimidate\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Flare Blitz\n- Throat Chop\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "843",
+        "pokemon": "Camerupt",
+        "build": "Camerupt @ Cameruptite\nAbility: Solid Rock\nLevel: 50\nTera Type: Fire\nEVs: 31 HP / 2 Def / 32 SpA / 1 SpD\nQuiet Nature\n- Heat Wave\n- Earth Power\n- Ancient Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "844",
+        "pokemon": "Sylveon",
+        "build": "Sylveon @ Fairy Feather\nAbility: Pixilate\nLevel: 50\nTera Type: Fairy\nEVs: 32 HP / 32 SpA / 2 SpD\nModest Nature\n- Hyper Voice\n- Detect\n- Hyper Beam\n- Psychic",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "845",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite\nAbility: Rough Skin\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Rock Slide\n- Stomping Tantrum\n- Scale Shot\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "846",
+        "pokemon": "Hippowdon",
+        "build": "Hippowdon @ Leftovers\nAbility: Sand Stream\nLevel: 50\nTera Type: Water\nEVs: 31 HP / 16 Def / 19 SpD\nSassy Nature\n- Stone Edge\n- Protect\n- High Horsepower\n- Yawn",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "847",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Fire\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Flare Blitz\n- Throat Chop\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "848",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite  \nAbility: Cursed Body  \nLevel: 50  \nTera Type: Ghost  \nEVs: 32 HP / 2 SpA / 32 Spe\nTimid Nature    \n- Shadow Ball  \n- Perish Song  \n- Protect  \n- Substitute",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "849",
+        "pokemon": "Annihilape",
+        "build": "Annihilape @ Choice Scarf\nAbility: Defiant\nLevel: 50\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- U-turn\n- Coaching\n- Shadow Claw",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
