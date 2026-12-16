@@ -4190,11 +4190,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         psychic: { fighting: 2, poison: 2, psychic: 0.5, dark: 0, steel: 0.5 },
         bug: { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, steel: 0.5, fairy: 0.5 },
         rock: { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2, steel: 0.5 },
-        ghost: { normal: 0, fighting: 0, psychic: 2, ghost: 2, dark: 0.5 },
+        ghost: { normal: 0, psychic: 2, ghost: 2, dark: 0.5 },
         dragon: { dragon: 2, steel: 0.5, fairy: 0 },
         dark: { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 },
         steel: { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5, fairy: 2 },
-        fairy: { fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 },
+        fairy: { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 },
         stellar: { stellar: 2 }
     };
 
@@ -8533,6 +8533,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const c = info.eff.charge; const w = this.effectiveWeather();
             if (c.skipWeather && w === c.skipWeather) {
                 this.addLog('volatile', user.name + ' used the weather to skip its charge turn!');
+                (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); }); // Electro Shot still raises Sp. Atk
                 return this._useMove(user, rec, targetSpec, Object.assign({}, ctx, { charged: true, skipLog: true }));
             }
             const TEXT = { air: ' flew up high!', underground: ' burrowed its way under the ground!', underwater: ' hid underwater!', vanished: ' vanished instantly!' };
@@ -9153,7 +9154,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 eff.statChanges.forEach((s) => { const k = [s.target, s.chance, s.condition || '', s.timing || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
                 groups.forEach((list) => {
                     const g = list[0];
-                    if (g.timing === 'on_charge' || g.timing === 'after_charge') return bad('charge timing');
+                    if (g.timing === 'on_charge') return; // applied by _useCharge when the charge starts (or is skipped)
+                    // 'after_charge' (Geomancy): the effect block only runs on the attack turn, so it applies normally
                     if ((g.timing === 'after_multihit') !== !!o.afterMulti) return;
                     const who = g.target === 'user' ? user : (g.target === 'target' || g.target === 'ally') ? target : null;
                     if (!who) return bad('stat change target ' + g.target);

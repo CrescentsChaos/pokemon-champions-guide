@@ -146,3 +146,19 @@ test('calc: Stance Change, Zero to Hero, Forecast, Mimicry, Commander, Special O
     const so = (on) => calc(cs('T', { ability: 'Special Order', abilityActive: on }), cs('B'), 'Surf').rolls[15]; assert.ok(so(true) > so(false) * 1.3);
     const fb = (st) => calc(cs('A', { status: st }), cs('B'), 'Surf').rolls[15]; assert.ok(fb('Frostbitten') < fb('Healthy') * 0.6 && fb('Frostbitten') > fb('Healthy') * 0.4);
 });
+
+test('type chart: Ghost hits Fighting types (Sneasler), Fairy resists Fire; the whole chart matches the official one', () => {
+    const TY = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+    const SE = { Fire: ['Grass', 'Ice', 'Bug', 'Steel'], Water: ['Fire', 'Ground', 'Rock'], Electric: ['Water', 'Flying'], Grass: ['Water', 'Ground', 'Rock'], Ice: ['Grass', 'Ground', 'Flying', 'Dragon'], Fighting: ['Normal', 'Ice', 'Rock', 'Dark', 'Steel'], Poison: ['Grass', 'Fairy'], Ground: ['Fire', 'Electric', 'Poison', 'Rock', 'Steel'], Flying: ['Grass', 'Fighting', 'Bug'], Psychic: ['Fighting', 'Poison'], Bug: ['Grass', 'Psychic', 'Dark'], Rock: ['Fire', 'Ice', 'Flying', 'Bug'], Ghost: ['Psychic', 'Ghost'], Dragon: ['Dragon'], Dark: ['Psychic', 'Ghost'], Steel: ['Ice', 'Rock', 'Fairy'], Fairy: ['Fighting', 'Dragon', 'Dark'] };
+    const NV = { Fire: ['Fire', 'Water', 'Rock', 'Dragon'], Water: ['Water', 'Grass', 'Dragon'], Electric: ['Electric', 'Grass', 'Dragon'], Grass: ['Fire', 'Grass', 'Poison', 'Flying', 'Bug', 'Dragon', 'Steel'], Ice: ['Fire', 'Water', 'Ice', 'Steel'], Fighting: ['Poison', 'Flying', 'Psychic', 'Bug', 'Fairy'], Poison: ['Poison', 'Ground', 'Rock', 'Ghost'], Ground: ['Grass', 'Bug'], Flying: ['Electric', 'Rock', 'Steel'], Psychic: ['Psychic', 'Steel'], Bug: ['Fire', 'Fighting', 'Poison', 'Flying', 'Ghost', 'Steel', 'Fairy'], Rock: ['Fighting', 'Ground', 'Steel'], Ghost: ['Dark'], Dragon: ['Steel'], Dark: ['Fighting', 'Dark', 'Fairy'], Steel: ['Fire', 'Water', 'Electric', 'Steel'], Fairy: ['Fire', 'Poison', 'Steel'], Normal: ['Rock', 'Steel'] };
+    const IM = { Normal: ['Ghost'], Electric: ['Ground'], Fighting: ['Ghost'], Poison: ['Steel'], Ground: ['Flying'], Psychic: ['Dark'], Ghost: ['Normal'], Dragon: ['Fairy'] };
+    TY.forEach((a) => TY.forEach((d) => {
+        const e = (IM[a] || []).includes(d) ? 0 : (SE[a] || []).includes(d) ? 2 : (NV[a] || []).includes(d) ? 0.5 : 1;
+        assert.equal(BC.getTypeModifier(a, [d]), e, a + ' -> ' + d);
+    }));
+});
+test('Electro Shot raises Sp. Atk even when rain skips the charge; Geomancy applies after its charge turn', () => {
+    let bt = duel(['Electro Shot', 'Splash']); bt.setWeather('rain', 5, null); const u = lead(bt, 0, 0); turn(bt, A(0), IDLE()); assert.equal(u.boosts.spa, 1); assert.ok(lead(bt, 1, 0).hp < lead(bt, 1, 0).maxHp);
+    assert.equal(bt.unimplemented.length, 0);
+    bt = duel(['Geomancy', 'Splash']); const g = lead(bt, 0, 0); turn(bt, [mv(0), mv(0)], IDLE()); assert.equal(g.boosts.spa, 0); turn(bt, [{ kind: 'forced' }, mv(0)], IDLE()); assert.deepEqual([g.boosts.spa, g.boosts.spd, g.boosts.spe], [2, 2, 2]); assert.equal(bt.unimplemented.length, 0);
+});

@@ -965,6 +965,7 @@
             const c = info.eff.charge; const w = this.effectiveWeather();
             if (c.skipWeather && w === c.skipWeather) {
                 this.addLog('volatile', user.name + ' used the weather to skip its charge turn!');
+                (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); }); // Electro Shot still raises Sp. Atk
                 return this._useMove(user, rec, targetSpec, Object.assign({}, ctx, { charged: true, skipLog: true }));
             }
             const TEXT = { air: ' flew up high!', underground: ' burrowed its way under the ground!', underwater: ' hid underwater!', vanished: ' vanished instantly!' };
@@ -1585,7 +1586,8 @@
                 eff.statChanges.forEach((s) => { const k = [s.target, s.chance, s.condition || '', s.timing || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
                 groups.forEach((list) => {
                     const g = list[0];
-                    if (g.timing === 'on_charge' || g.timing === 'after_charge') return bad('charge timing');
+                    if (g.timing === 'on_charge') return; // applied by _useCharge when the charge starts (or is skipped)
+                    // 'after_charge' (Geomancy): the effect block only runs on the attack turn, so it applies normally
                     if ((g.timing === 'after_multihit') !== !!o.afterMulti) return;
                     const who = g.target === 'user' ? user : (g.target === 'target' || g.target === 'ally') ? target : null;
                     if (!who) return bad('stat change target ' + g.target);

@@ -18,3 +18,9 @@ Added type (`type3`) for effectiveness, STAB and weather; Flying Press dual type
 - Acupressure only targets the user; Conversion 2 picks randomly among resisting types.
 - `assets/moves.json`: Aqua Step's `statChanges` is now an array and Torment / Gigaton Hammer / Blood Moon no longer carry a bogus `multiHit`; the loader also wraps single objects.
 - The calc UI has no third-type selector or Wide Open / Commander toggle (core supports them); set the type in Type 2 instead.
+
+## Fixes found while checking Speed Boost, Eelevate, Multiscale, Shadow Tag, Aerilate, Contrary, Fairy Aura, Spicy Spray, Tough Claws, Sharpness, No Guard, Stomping Tantrum and Electro Shot
+All of the abilities and both moves were already handled and behave correctly in test battles (Speed Boost starts the turn after the Pokemon enters, as in the main series). Two real bugs turned up:
+- `js/battle/type-chart.js`: Ghost had `fighting: 0` (Ghost moves such as Shadow Ball could not hit Fighting types, e.g. Sneasler) and Fairy was missing `fire: 0.5`. Both fixed; a test now checks all 324 type pairs.
+- Electro Shot: in rain it skipped the charge but not the +1 Sp. Atk, and the engine logged a false "charge timing" notice. Geomancy (`after_charge`) hit the same notice and never applied its boosts; both fixed.
+`simulator/simulator-standalone.html` has the chart fix applied by hand; rebuild it with `npm run build:sim-standalone` to pick up the engine changes.
