@@ -1,6 +1,6 @@
 # Battlefield props
 
-Every picture on the battle scene (weather clouds, terrain patches, room symbols, reflect/spikes/etc., decor) is a **prop**.
+Every picture on the battle scene (weather clouds, terrain patches, room symbols, reflect/spikes/etc.) is a **prop**.
 The code that decides *when* each prop shows is `js/sim/props.js`; the CSS that animates the weather / terrain / room effects is in `css/simulator.css` (section "Battlefield layers").
 
 ## Placeholders
@@ -23,7 +23,6 @@ Weather, terrain and rooms are separate layers, so they overlap like the games: 
 | terrain | `terrain-electric`, `-grassy`, `-misty`, `-psychic` (+ `-own` copies for your platform) | that terrain is active |
 | rooms | `room-trickRoom`, `-gravity`, `-wonderRoom`, `-magicRoom` | that room is active (several at once is fine) |
 | side conditions | `side-tailwind`, `-reflect`, `-lightScreen`, `-auroraVeil`, `-safeguard`, `-stealthRock`, `-spikes`, `-toxicSpikes`, `-stickyWeb` | on a side; one copy per side, the foe copy is mirrored |
-| decor | `decor-tree-left`, `decor-rock`, `decor-bush` | always |
 
 ## Prop fields (props.json)
 `key`, `file`, `layer`, `x` `y` `w` `h` (all % of the scene; `h` defaults to `w * hRatio`), `anim` (`none float pulse spin sway drift flash`), `opacity`, `label`, `when`.
@@ -31,4 +30,4 @@ Side props also take `sides: true`, `flip`, and `pos: { own: {x,y,w,hRatio}, foe
 
 `when` examples: `{ "weather": "rain" }` · `{ "terrain": "grassy" }` · `{ "room": "trickRoom" }` · `{ "cond": "reflect" }` (side props) · `{ "turnAtLeast": 5 }` · `{ "all": [ {"weather":"rain"}, {"terrain":"electric"} ] }` · `{ "any": [...] }` · `{ "not": {...} }`.
 
-`disable: ["decor-rock"]` hides a prop; `enable` brings it back. `"enabled": false` turns all props off (the CSS effects stay).
+`disable: ["side-safeguard"]` hides a prop; `enable` brings it back. `"enabled": false` turns all props off (the CSS effects stay).

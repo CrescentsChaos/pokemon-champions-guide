@@ -161,3 +161,4 @@ Unzip over the project root (overwrites existing files). No new assets needed.
 - Parting Shot now debuffs the chosen foe (Atk/SpA -1) instead of the user, then switches the user out; Flip Turn / U-turn / Volt Switch always switch the user out (defined in `Engine.moveInfo`, not dependent on moves.json). Tests: `tests/sim/pivot.test.js`.
 
 - Props: PNG (also webp/gif/jpg) named after the prop replaces its placeholder automatically; svg placeholder is the last fallback.
+- Removed the always-on decor props (tree, rock, bush).

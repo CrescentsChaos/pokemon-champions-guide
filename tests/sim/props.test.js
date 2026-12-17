@@ -10,10 +10,9 @@ const VM = require('../../js/sim/ui/viewmodel.js');
 const view = (field, sides, turn) => ({ turn: turn || 1, field: Object.assign({ weather: null, terrain: null, rooms: [] }, field), sides: sides || [{ conds: {} }, { conds: {} }] });
 const keys = (list) => list.map((p) => p.key + (p.side ? ':' + p.side : ''));
 
-test('nothing but decor shows on a clear field', () => {
+test('nothing shows on a clear field', () => {
     Props.reset();
-    const k = keys(Props.resolve(view({}), 0));
-    assert.deepEqual(k.filter((x) => !x.startsWith('decor-')), []);
+    assert.deepEqual(keys(Props.resolve(view({}), 0)), []);
 });
 
 test('weather, terrain and rooms overlap (several room props at once)', () => {
@@ -52,11 +51,11 @@ test('png art replaces the placeholder by name, and a custom file wins over the 
 });
 
 test('configure(): override file/position, disable, add a new prop, change base, turn everything off', () => {
-    Props.reset().configure({ base: 'x/props', overrides: { 'weather-rain': { file: 'cloud.png', w: 50 } }, disable: ['decor-rock'],
+    Props.reset().configure({ base: 'x/props', overrides: { 'weather-rain': { file: 'cloud.png', w: 50 } }, disable: ['side-safeguard'],
         props: [{ key: 'decor-lamp', file: 'lamp.png', layer: 'back', x: 5, y: 5, w: 5, label: 'LAMP' }] });
     const list = Props.resolve(view({ weather: 'rain' }), 0);
     const rain = list.find((p) => p.key === 'weather-rain'); assert.equal(rain.url, 'x/props/cloud.png'); assert.equal(rain.w, 50);
-    assert.ok(!list.some((p) => p.key === 'decor-rock')); assert.ok(list.some((p) => p.key === 'decor-lamp' && p.url === 'x/props/lamp.png'));
+    assert.ok(!list.some((p) => p.key === 'side-safeguard')); assert.ok(list.some((p) => p.key === 'decor-lamp' && p.url === 'x/props/lamp.png'));
     Props.configure({ enabled: false }); assert.deepEqual(Props.resolve(view({ weather: 'rain' }), 0), []);
     Props.reset();
 });

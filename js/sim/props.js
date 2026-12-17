@@ -1,5 +1,5 @@
 /**
- * Battlefield props: the pictures and effects that sit on the battle scene (weather, terrain, rooms, side conditions, decor).
+ * Battlefield props: the pictures and effects that sit on the battle scene (weather, terrain, rooms, side conditions).
  * No DOM here, so it is unit-tested in Node. UMD: Node (require) and browser (window.Sim.Props).
  *
  * HOW TO ADD YOUR OWN ART (see assets/props/README.md):
@@ -65,11 +65,7 @@
         S('side-stealthRock', 'stealthRock', 'floor', { x: 40, y: 86, w: 8 }, { x: 46, y: 47, w: 6 }),
         S('side-spikes', 'spikes', 'floor', { x: 28, y: 90, w: 8 }, { x: 62, y: 49, w: 6 }),
         S('side-toxicSpikes', 'toxicSpikes', 'floor', { x: 18, y: 90, w: 8 }, { x: 72, y: 49, w: 6 }),
-        S('side-stickyWeb', 'stickyWeb', 'floor', { x: 6, y: 86, w: 12 }, { x: 80, y: 46, w: 9 }),
-        // ---- decor (always on; turn off or move in props.json)
-        P('decor-tree-left', { layer: 'back', x: -2, y: 14, w: 12, hRatio: 1.5, anim: 'sway', label: 'TREE' }),
-        P('decor-rock', { layer: 'back', x: 90, y: 34, w: 9, label: 'ROCK' }),
-        P('decor-bush', { layer: 'back', x: 30, y: 36, w: 9, hRatio: 0.7, label: 'BUSH' })
+        S('side-stickyWeb', 'stickyWeb', 'floor', { x: 6, y: 86, w: 12 }, { x: 80, y: 46, w: 9 })
     ];
 
     const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true };

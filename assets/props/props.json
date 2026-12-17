@@ -6,26 +6,14 @@
   "overrides": {},
   "props": [],
   "_example": {
-    "props": [
-      {
-        "key": "decor-lamp",
-        "file": "decor-lamp.png",
-        "layer": "back",
-        "x": 82,
-        "y": 20,
-        "w": 6,
-        "hRatio": 2.2,
-        "anim": "none",
-        "label": "LAMP",
-        "when": {
-          "always": true
-        }
-      }
-    ],
     "overrides": {
       "weather-rain": {
         "file": "my-rain-cloud.png",
         "w": 70
+      },
+      "side-tailwind": {
+        "anim": "drift",
+        "opacity": 0.85
       }
     }
   }
