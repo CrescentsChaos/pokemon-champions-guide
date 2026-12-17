@@ -91,7 +91,7 @@
 .sheet-vs { align-self: center; font-weight: 800; font-size: 1.3rem; letter-spacing: .06em; color: var(--bt-text); }
 .sheet-head { display: flex; align-items: baseline; gap: .8rem; margin-bottom: .7rem; flex-wrap: wrap; }
 .sheet-tag { font-family: var(--font-display, inherit); font-weight: 800; font-size: 1.1rem; letter-spacing: .05em; }
-.sheet-tag.you { color: var(--bt-text); } .sheet-tag.foe { color: var(--bt-red); }
+.sheet-tag.you { color: #6aa8ff; } .sheet-tag.foe { color: var(--bt-red); }
 .sheet-team { font-size: 1.35rem; font-weight: 700; flex: 1; min-width: 0; }
 .sheet-hide { font-size: .8rem; color: var(--bt-muted); }
 .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -259,9 +259,9 @@ button.sheet-cell { cursor: pointer; }
 .bx .bx-live.on { background: #e8272f; border-color: #e8272f; color: #fff; }
 .bx-log-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .4rem .6rem .8rem; display: flex; flex-direction: column; gap: 4px; font-size: .8rem; }
 .bx-ev { padding: 5px 7px; border-radius: 3px; background: #0b1119; border-left: 3px solid transparent; }
-.bx-ev.you { border-left-color: #d6552d; background: #17110f; } .bx-ev.foe { border-left-color: #2f6fe0; background: #0d1522; }
+.bx-ev.you { border-left-color: #2f7bff; background: #0d1522; } .bx-ev.foe { border-left-color: #e8272f; background: #1a1012; }
 .bx-ev-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .bx-ev-name { text-decoration: underline; text-underline-offset: 2px; } .bx-arrow { color: var(--bx-muted); }
-.bx-who { font: 800 .62rem ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 3px; color: #fff; margin-right: 4px; } .bx-who.you { background: #e8272f; } .bx-who.foe { background: #2f6fe0; }
+.bx-who { font: 800 .62rem ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 3px; color: #fff; margin-right: 4px; } .bx-who.you { background: #2f7bff; } .bx-who.foe { background: #e8272f; }
 .bx-pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--tc, #888); background: color-mix(in srgb, var(--tc, #888) 35%, #0a1018); font-weight: 700; }
 .bx-ev-kid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 0 16px; } .bx-ev-kid u { color: #ffd37a; font-weight: 700; text-underline-offset: 2px; } .bx-dmg { color: #ff9aa2; font-weight: 700; } .bx-mult { color: var(--bx-muted); font-size: .72rem; }
 .bx-ev.note { color: var(--bx-muted); font-size: .76rem; background: transparent; padding: 1px 4px; } .bx-ev.log-faint, .bx-ev.log-win { color: var(--bx-text); font-weight: 700; } .bx-ev.log-unimplemented { color: #d89a3a; font-style: italic; }
@@ -390,3 +390,26 @@ button.sheet-cell { cursor: pointer; }
 @keyframes bx-float { 50% { translate: 0 -6%; } } @keyframes bx-spin2 { to { rotate: 360deg; } } @keyframes bx-sway { from { rotate: -3deg; } to { rotate: 3deg; } } @keyframes bx-drift { from { translate: -4% 0; } to { translate: 4% 0; } }
 .bx-scene.still *, .bx-scene.still *::before, .bx-scene.still *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .bx-fx > span, .bx-prop { animation: none !important; } }
+
+/* ---- You = blue, Foe = red everywhere: name plates, target cards, and the targetable Pokemon on the field ---- */
+.bx-hud.own .bx-plate { border-color: #2f7bff; } .bx-hud.foe .bx-plate { border-color: #e8272f; }
+
+/* target picker: a card per possible target with its sprite; red border = foe, blue border = ally */
+.bx-targets { display: block; margin-top: 8px; }
+.bx-targets .bx-tlbl { display: block; margin-bottom: 6px; }
+.bx-tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.bx-targets button.target-card.sim-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 18px 6px 7px; min-height: 132px; border-radius: 10px; border: 3px solid var(--tc-line); background: linear-gradient(180deg, var(--tc-bg), #0b111a); color: var(--bt-text, #e9ebf3); cursor: pointer; font: inherit; text-align: center; transition: transform .12s, box-shadow .12s, filter .12s; }
+.bx-targets button.target-card.sim-btn.foe { --tc-line: #e8272f; --tc-bg: rgba(232, 39, 47, .20); --tc-glow: rgba(232, 39, 47, .55); }
+.bx-targets button.target-card.sim-btn.ally { --tc-line: #2f7bff; --tc-bg: rgba(47, 123, 255, .20); --tc-glow: rgba(47, 123, 255, .55); }
+.bx-targets button.target-card.sim-btn:hover, .bx-targets button.target-card.sim-btn:focus-visible { border-color: var(--tc-line) !important; background: linear-gradient(180deg, var(--tc-bg), #0b111a) !important; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--tc-line), 0 6px 18px var(--tc-glow); filter: brightness(1.12); outline: none; }
+.bx-targets button.target-card.sim-btn:active { transform: translateY(0) scale(.98); }
+.tc-tag { position: absolute; top: 0; left: 0; padding: 1px 8px 2px; border-radius: 6px 0 6px 0; font: 800 .62rem ui-monospace, Menlo, monospace; letter-spacing: .08em; color: #fff; background: var(--tc-line); }
+.tc-sprite { width: 76px; height: 76px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
+.tc-name { font-size: .82rem; font-weight: 800; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-hp { width: 86%; height: 7px; background: #060b11; border: 1px solid #33485f; border-radius: 4px; overflow: hidden; }
+.tc-hp > i { display: block; height: 100%; background: linear-gradient(#5ff0a8, #22b873); } .tc-hp > i.mid { background: linear-gradient(#ffd25a, #e0a010); } .tc-hp > i.low { background: linear-gradient(#ff8a8a, #e03a3a); }
+.tc-dmg { font: 700 .7rem ui-monospace, Menlo, monospace; color: #ffd9dc; } .tc-dmg .bx-ko { margin-left: 4px; }
+.bx-tcancel { margin-top: 8px; }
+/* the same Pokemon on the battlefield get a ring under their feet while a target is being chosen */
+.bx-mon.tgt-foe::after, .bx-mon.tgt-ally::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -7px; height: 16px; border-radius: 50%; border: 3px solid var(--tg); box-shadow: 0 0 10px var(--tg); z-index: 0; animation: bx-pulse calc(1.2s * var(--bx-spd)) ease-in-out infinite; }
+.bx-mon.tgt-foe { --tg: #e8272f; } .bx-mon.tgt-ally { --tg: #2f7bff; }

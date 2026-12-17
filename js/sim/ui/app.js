@@ -428,10 +428,11 @@
                 sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub', text: sub }) : null]);
         }
         /** One Pokemon standing on its platform (back sprite for your side, front sprite for the foe). */
-        fieldMon(m, isOwn, k) {
+        fieldMon(m, isOwn, k, sideIdx) {
             const h = this.h.bind(this); if (!m) return null;
+            const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
-            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid },
+            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
         }
         notes(v) {
@@ -467,7 +468,7 @@
                 h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), layer('sky'), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
                 layer('back'), h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), layer('floor'),
                 h('div', { class: 'bx-fx terrain', 'aria-hidden': 'true' }, f.terrain ? h('span', { class: 'tr tr-' + f.terrain }) : null),
-                v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k)),
+                v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 h('div', { class: 'bx-fx weather', 'aria-hidden': 'true' }, f.weather ? h('span', { class: 'wx wx-' + f.weather }) : null),
                 layer('front'),
                 h('div', { class: 'bx-fx room', 'aria-hidden': 'true' }, (f.rooms || []).map((r) => h('span', { class: 'rm rm-' + r }))),
@@ -555,10 +556,28 @@
                     if (act && !m.disabledReason) kb.moves[m.index] = card; return card;
                 });
                 if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
-                const targets = d.pendingTarget && d.pendingTarget.slot === slot ? h('div', { class: 'bx-targets ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'bx-tlbl', text: 'Target' })].concat(d.pendingTarget.move.targets.map((t) => {
-                    const m = bt.sides[t.side].active[t.slot]; const lbl = (t.side === side ? 'Ally ' : 'Foe ') + (m ? m.name : 'slot ' + (t.slot + 1));
-                    return this.btn(lbl, () => { d.slots[slot] = { kind: 'move', moveIndex: d.pendingTarget.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); }, { class: 'sim-btn target-btn', 'data-autofocus': '1' });
-                }))) : null;
+                const pt = d.pendingTarget && d.pendingTarget.slot === slot ? d.pendingTarget : null;
+                const targets = pt ? (() => {
+                    // one card per possible target: its sprite, name, HP bar and (if the damage preview is on) the damage range. Red border = foe, blue border = ally.
+                    const pvs = previews[slot] && previews[slot][pt.move.index] ? previews[slot][pt.move.index].targets : [];
+                    const order = pt.move.targets.slice().sort((x, y) => ((x.side === side ? 1 : 0) - (y.side === side ? 1 : 0)) || (x.slot - y.slot)); // foes first, then allies
+                    const cards = order.map((t, i) => {
+                        const m = bt.sides[t.side].active[t.slot]; const foeT = t.side !== side; const nm = m ? m.name : 'slot ' + (t.slot + 1);
+                        const p = (pvs.find((x) => x.side === t.side && x.slot === t.slot) || {}).preview;
+                        const pct = m && m.maxHp ? Math.max(0, Math.min(100, Math.round((m.hp / m.maxHp) * 100))) : 0;
+                        const dmg = p ? (p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%') : null;
+                        const ko = p && !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
+                        return this.h('button', { type: 'button', class: 'sim-btn target-btn target-card ' + (foeT ? 'foe' : 'ally'), 'data-autofocus': i === 0 ? '1' : null, title: (foeT ? 'Foe: ' : 'Ally: ') + nm, 'aria-label': (foeT ? 'Foe ' : 'Ally ') + nm,
+                            on: { click: () => { d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
+                            h('span', { class: 'tc-tag', text: foeT ? 'FOE' : 'ALLY' }),
+                            m ? this.spriteImg(m.displaySpecies || m.speciesRec.Name, { class: 'tc-sprite', alt: '' }, null, false) : null,
+                            h('span', { class: 'tc-name', text: nm }),
+                            h('span', { class: 'tc-hp', 'aria-hidden': 'true' }, h('i', { class: pct > 50 ? '' : pct > 20 ? 'mid' : 'low', style: 'width:' + pct + '%' })),
+                            dmg ? h('span', { class: 'tc-dmg' }, [h('span', { text: dmg }), ko]) : null]);
+                    });
+                    return h('div', { class: 'bx-targets ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'bx-tlbl', text: 'Choose a target for ' + pt.move.name }), h('div', { class: 'bx-tgrid' }, cards),
+                        this.btn('Cancel', () => { d.pendingTarget = null; this.render(); }, { class: 'sim-btn bx-tcancel' })]);
+                })() : null;
                 const sw = req.bench.map((b) => {
                     const chosen = dec && dec.kind === 'switch' && dec.teamIdx === b.teamIdx; const used = d.slots.some((x, j) => j !== slot && x && x.kind === 'switch' && x.teamIdx === b.teamIdx);
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',

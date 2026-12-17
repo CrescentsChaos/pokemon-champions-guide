@@ -12,6 +12,7 @@
  *   file    file inside assets/props/ (optional; default tries <key>.png, .webp, .gif, .jpg, then the <key>.svg placeholder)
  *   layer   'sky' (behind hills) | 'back' (behind the platforms) | 'floor' (on the ground, behind Pokemon) | 'front' (in front of Pokemon, behind the HUD)
  *   x,y,w,h position and size as % of the battle scene (x/y = top-left corner). h defaults to w * hRatio.
+ *   ar      the image's width / height (e.g. 1584 / 672). When set, h is computed from it so the art is never squashed or stretched (the scene is 8:5).
  *   anim    'none' | 'float' | 'pulse' | 'spin' | 'sway' | 'drift' | 'flash'
  *   when    when it shows (see matches()); omitted = always
  *   sides   true: one copy per side, placed with pos.own / pos.foe (foe copy is mirrored when flip is true)
@@ -30,6 +31,9 @@
     const ROOMS = ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'];
     const SIDE_CONDS = ['tailwind', 'reflect', 'lightScreen', 'auroraVeil', 'safeguard', 'stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'];
 
+    const LAYERED = ['spikes', 'toxicSpikes']; // side conditions where the stored number is a layer count (the others store turns left)
+    const SCENE_AR = 8 / 5; // .bx-scene { aspect-ratio: 8 / 5 }: 1% of the width is 1.6% of the height
+    const ART_AR = 1584 / 672; // the supplied terrain / tailwind art
     const P = (key, def) => Object.assign({ key, layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, def);
     /** Side props: pos.own is the bottom-right (your) platform, pos.foe the upper-left (opponent) platform. */
     const S = (key, cond, layer, own, foe, extra) => P(key, Object.assign({ layer, sides: true, flip: true, when: { cond }, pos: { own, foe }, label: key }, extra));
@@ -43,11 +47,11 @@
         P('weather-hail', { layer: 'sky', x: 10, y: 0, w: 60, hRatio: 0.3, anim: 'drift', when: { weather: 'hail' }, label: 'HAIL CLOUD' }),
         P('weather-strongwinds', { layer: 'sky', x: 4, y: 8, w: 40, hRatio: 0.35, anim: 'sway', when: { weather: 'strongwinds' }, label: 'STRONG WIND' }),
         // ---- terrain (on the floor; covers both platforms)
-        P('terrain-electric', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, anim: 'flash', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN', opacity: 0.9 }),
+        P('terrain-electric', { layer: 'floor', x: 40, y: 31, w: 50, ar: ART_AR, anim: 'none', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN' }),
         P('terrain-grassy', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, when: { terrain: 'grassy' }, label: 'GRASSY TERRAIN', opacity: 0.9 }),
         P('terrain-misty', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, anim: 'drift', when: { terrain: 'misty' }, label: 'MISTY TERRAIN', opacity: 0.9 }),
         P('terrain-psychic', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, anim: 'pulse', when: { terrain: 'psychic' }, label: 'PSYCHIC TERRAIN', opacity: 0.9 }),
-        P('terrain-electric-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, anim: 'flash', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN', opacity: 0.9 }),
+        P('terrain-electric-own', { layer: 'floor', x: -1, y: 70, w: 56, ar: ART_AR, anim: 'flash', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN' }),
         P('terrain-grassy-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, when: { terrain: 'grassy' }, label: 'GRASSY TERRAIN', opacity: 0.9 }),
         P('terrain-misty-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, anim: 'drift', when: { terrain: 'misty' }, label: 'MISTY TERRAIN', opacity: 0.9 }),
         P('terrain-psychic-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, anim: 'pulse', when: { terrain: 'psychic' }, label: 'PSYCHIC TERRAIN', opacity: 0.9 }),
@@ -57,7 +61,7 @@
         P('room-wonderRoom', { layer: 'front', x: 42, y: 20, w: 12, anim: 'spin', when: { room: 'wonderRoom' }, label: 'WONDER ROOM' }),
         P('room-magicRoom', { layer: 'front', x: 58, y: 20, w: 12, anim: 'pulse', when: { room: 'magicRoom' }, label: 'MAGIC ROOM' }),
         // ---- side conditions (one copy per side)
-        S('side-tailwind', 'tailwind', 'front', { x: 2, y: 56, w: 40, hRatio: 0.18 }, { x: 52, y: 22, w: 36, hRatio: 0.18 }, { anim: 'drift' }),
+        S('side-tailwind', 'tailwind', 'floor', { x: 2, y: 52, w: 46, ar: ART_AR }, { x: 50, y: 18, w: 40, ar: ART_AR }, { anim: 'drift', opacity: 0.92 }),
         S('side-reflect', 'reflect', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'pulse', opacity: 0.8 }),
         S('side-lightScreen', 'lightScreen', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'pulse', opacity: 0.8 }),
         S('side-auroraVeil', 'auroraVeil', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'sway', opacity: 0.8 }),
@@ -132,7 +136,7 @@
             if (state.disabled.has(d.key)) return;
             const mk = (pos, side, count, flip) => {
                 if (!pos) return;
-                const w = pos.w !== undefined ? pos.w : d.w; const h = pos.h !== undefined ? pos.h : (d.h !== undefined ? d.h : w * (pos.hRatio !== undefined ? pos.hRatio : d.hRatio));
+                const w = pos.w !== undefined ? pos.w : d.w; const ar = pos.ar || d.ar || 0; const h = pos.h !== undefined ? pos.h : (d.h !== undefined ? d.h : (ar > 0 ? w * SCENE_AR / ar : w * (pos.hRatio !== undefined ? pos.hRatio : d.hRatio)));
                 const urls = candidates(d); out.push({ key: d.key, layer: LAYERS.includes(d.layer) ? d.layer : 'floor', url: urls[0] || '', urls, x: pos.x !== undefined ? pos.x : d.x, y: pos.y !== undefined ? pos.y : d.y, w, h,
                     anim: ANIMS.includes(d.anim) ? d.anim : 'none', label: d.label || d.key, side: side || null, flip: !!flip, count: count || 0, opacity: d.opacity == null ? 1 : d.opacity });
             };
@@ -140,7 +144,7 @@
                 [['own', ownIdx], ['foe', 1 - ownIdx]].forEach(([name, idx]) => {
                     const sd = view.sides && view.sides[idx]; const conds = (sd && sd.conds) || {};
                     if (!matches(d.when, Object.assign({}, base, { conds }))) return;
-                    mk(d.pos && d.pos[name], name, conds[d.when && d.when.cond], name === 'foe' && d.flip);
+                    const cnd = d.when && d.when.cond; mk(d.pos && d.pos[name], name, LAYERED.includes(cnd) ? conds[cnd] : 0, name === 'foe' && d.flip);
                 });
             } else if (matches(d.when, Object.assign({}, base, { conds: {} })) && d.x !== undefined) mk({}, null, 0, false);
         });
