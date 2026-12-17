@@ -7922,5 +7922,21 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "913",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Helping Hand\n- Flare Blitz\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "914",
+        "pokemon": "Tatsugiri",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Storm Drain\nLevel: 50\nEVs: 27 HP / 1 Def / 6 SpA / 32 Spe\nModest Nature\n- Muddy Water\n- Dragon Pulse\n- Nasty Plot\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
