@@ -3315,28 +3315,111 @@ button.sheet-cell { cursor: pointer; }
 .bx-app { min-height: 640px; } .bx-cmd { contain: size; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bx-panel); border-left: 2px solid var(--bx-line); }
 .bx .bx-choices { margin: 0; padding: .6rem; border-bottom: 1px solid var(--bx-line); }
 
-/* scene */
-.bx-scene { --sc: 1; --sk1: #0b1030; --sk2: #1b2556; --sk3: #2a3a78; --hl1: #1b2250; --hl2: #242d63; --gr1: #25522e; --gr2: #163a22; --pl1: #3c7a43; --pl2: #1e4a2a;
+/* scene — Competitive VGC Championship Coliseum */
+.bx-scene { --sc: 1; --sk1: #050918; --sk2: #0f1a38; --sk3: #1a2d5a; --st1: #111829; --st2: #090e1a; --gr1: #152b34; --gr2: #0a141d; --pl1: #243b4d; --pl2: #101b26; --beam: rgba(145, 200, 255, .14);
     position: relative; flex: 0 0 auto; aspect-ratio: 8 / 5; min-height: 330px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
-.sc-dusk { --sk1: #2a1245; --sk2: #7a2f6a; --sk3: #e0805a; --hl1: #3b1d56; --hl2: #54275f; --gr1: #4a3a52; --gr2: #2c2036; --pl1: #6b5470; --pl2: #3a2a44; }
-.sc-cave { --sk1: #0a0a10; --sk2: #14141e; --sk3: #1d1d2b; --hl1: #181822; --hl2: #212130; --gr1: #3a3646; --gr2: #221f2c; --pl1: #5a5468; --pl2: #302c3b; }
-.sc-desert { --sk1: #2a3a78; --sk2: #e0a05a; --sk3: #f2cf8a; --hl1: #b9824a; --hl2: #d09a58; --gr1: #d8b36a; --gr2: #a8823e; --pl1: #e6c37e; --pl2: #b08a46; }
-.sc-snow { --sk1: #1b2a4a; --sk2: #4a6a9a; --sk3: #9ab8d8; --hl1: #7f9bbd; --hl2: #aac2dc; --gr1: #e4eef8; --gr2: #b8cde4; --pl1: #f2f8ff; --pl2: #c4d6ea; }
-.sc-storm { --sk1: #0b0e18; --sk2: #1a2234; --sk3: #2c384f; --hl1: #151b2b; --hl2: #1d2538; --gr1: #1e3a30; --gr2: #112219; --pl1: #2f5a48; --pl2: #17352a; }
-.bx-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 62%); z-index: -5; }
-.sc-meadow .bx-sky, .sc-storm .bx-sky { background: radial-gradient(1.5px 1.5px at 8% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 22% 28%, #cfe, transparent), radial-gradient(1px 1px at 35% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 61% 15%, #fff, transparent), radial-gradient(1px 1px at 74% 6%, #fff, transparent), radial-gradient(1.5px 1.5px at 88% 24%, #cfe, transparent), radial-gradient(1px 1px at 93% 10%, #fff, transparent), radial-gradient(1px 1px at 14% 36%, #fff, transparent), linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 62%); }
-.bx-moon { position: absolute; left: 47%; top: 8%; width: 7%; aspect-ratio: 1; border-radius: 50%; background: transparent; box-shadow: inset -.9cqw .3cqw 0 0 #fff2c4; transform: rotate(-20deg); z-index: -4; filter: drop-shadow(0 0 6px rgba(255, 244, 190, .5)); }
-.sc-dusk .bx-moon, .sc-cave .bx-moon, .sc-storm .bx-moon, .sc-snow .bx-moon { display: none; }
-.sc-desert .bx-moon { display: block; background: #fff1b0; box-shadow: 0 0 24px 8px rgba(255, 220, 120, .55); transform: none; }
-.bx-hills { position: absolute; left: 0; right: 0; z-index: -3; }
-.bx-hills.far { top: 22%; height: 26%; background: var(--hl1); clip-path: polygon(0 70%, 8% 40%, 14% 55%, 24% 20%, 33% 50%, 41% 35%, 52% 60%, 60% 30%, 70% 55%, 79% 15%, 88% 45%, 100% 30%, 100% 100%, 0 100%); }
-.bx-hills.near { top: 33%; height: 16%; background: var(--hl2); clip-path: polygon(0 60%, 12% 30%, 26% 55%, 38% 25%, 50% 55%, 66% 30%, 80% 60%, 92% 35%, 100% 55%, 100% 100%, 0 100%); }
-.sc-cave .bx-hills.far { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); top: 0; height: 40%; background: linear-gradient(#05050a, var(--hl1)); }
-.sc-cave .bx-hills.near { clip-path: polygon(0 0, 6% 70%, 12% 10%, 22% 80%, 34% 0, 50% 60%, 64% 0, 78% 75%, 90% 5%, 100% 50%, 100% 0); top: 0; height: 30%; background: #0b0b12; }
-.bx-ground { position: absolute; left: 0; right: 0; top: 43%; bottom: 0; z-index: -2; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .07) 0 3px, transparent 3px 6px), linear-gradient(180deg, var(--gr1), var(--gr2)); border-top: 3px solid rgba(0, 0, 0, .35); }
-.bx-plat { position: absolute; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, var(--pl1), var(--pl2)); border: 3px solid rgba(0, 0, 0, .55); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
-.bx-plat.foe { left: 40%; top: 40%; width: 50%; height: 14%; }
-.bx-plat.own { left: -6%; top: 82%; width: 66%; height: 18%; }
+.sc-day { --sk1: #14367a; --sk2: #2d66b8; --sk3: #76b2ee; --st1: #1f2b42; --st2: #121b2d; --gr1: #1b4432; --gr2: #0d241b; --pl1: #2b6447; --pl2: #143425; --beam: rgba(255, 244, 195, .16); }
+.sc-dusk { --sk1: #1f0e38; --sk2: #72275d; --sk3: #dc774d; --st1: #261634; --st2: #130b1e; --gr1: #2a2038; --gr2: #130e1c; --pl1: #483558; --pl2: #21162c; --beam: rgba(255, 190, 140, .14); }
+.sc-cave { --sk1: #05050a; --sk2: #0e0e18; --sk3: #181826; --st1: #14141f; --st2: #090910; --gr1: #232130; --gr2: #12111b; --pl1: #3b3750; --pl2: #1b1926; --beam: rgba(165, 180, 255, .15); }
+.sc-desert { --sk1: #223062; --sk2: #c67c44; --sk3: #ebc27e; --st1: #5a3f29; --st2: #382618; --gr1: #8c6b3f; --gr2: #523b20; --pl1: #b58d53; --pl2: #6d4f28; --beam: rgba(255, 232, 165, .16); }
+.sc-snow { --sk1: #122140; --sk2: #2f5282; --sk3: #6c98c6; --st1: #1e314f; --st2: #101c31; --gr1: #2c4a6b; --gr2: #182b42; --pl1: #4b7aa6; --pl2: #213c57; --beam: rgba(200, 238, 255, .16); }
+.sc-storm { --sk1: #070a14; --sk2: #131c2e; --sk3: #22314a; --st1: #101724; --st2: #080c14; --gr1: #14272c; --gr2: #091318; --pl1: #234248; --pl2: #0f2126; --beam: rgba(130, 195, 255, .12); }
+
+.bx-sky { position: absolute; inset: 0; z-index: -6;
+    background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(75, 130, 255, .18), transparent 72%),
+                radial-gradient(1.5px 1.5px at 11% 10%, rgba(255, 255, 255, .85), transparent),
+                radial-gradient(1px 1px at 26% 18%, rgba(200, 235, 255, .8), transparent),
+                radial-gradient(1.5px 1.5px at 41% 7%, #fff, transparent),
+                radial-gradient(1px 1px at 67% 14%, rgba(255, 255, 255, .8), transparent),
+                radial-gradient(1.5px 1.5px at 84% 9%, rgba(200, 235, 255, .9), transparent),
+                linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
+.sc-day .bx-sky, .sc-desert .bx-sky { background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(255, 255, 255, .22), transparent 70%), linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
+
+/* Floodlight towers + overhead diagonal spotlight beams */
+.bx-lights { position: absolute; inset: 0; z-index: -5; pointer-events: none; }
+.bx-lights::before, .bx-lights::after { content: ""; position: absolute; top: 0; width: 48%; height: 85%;
+    background:
+        radial-gradient(circle 2.5px at 16% 6%, #fff, rgba(255, 255, 255, 0) 6px),
+        radial-gradient(circle 2.5px at 22% 6%, #fff, rgba(255, 255, 255, 0) 6px),
+        radial-gradient(circle 2.5px at 28% 6%, #fff, rgba(255, 255, 255, 0) 6px),
+        radial-gradient(circle 2.5px at 19% 9%, #dbeafe, rgba(255, 255, 255, 0) 6px),
+        radial-gradient(circle 2.5px at 25% 9%, #dbeafe, rgba(255, 255, 255, 0) 6px),
+        conic-gradient(from 148deg at 22% 7%, transparent 0deg, var(--beam) 18deg, transparent 36deg); }
+.bx-lights::before { left: 0; }
+.bx-lights::after { right: 0; transform: scaleX(-1); }
+
+/* Sun / arena dome emblem */
+.bx-moon { position: absolute; left: 50%; top: 5%; width: 6.5%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; z-index: -4;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 250, 220, .95), rgba(255, 220, 140, .25) 60%, transparent 72%);
+    box-shadow: 0 0 28px 6px rgba(180, 220, 255, .28); }
+.sc-cave .bx-moon, .sc-storm .bx-moon { opacity: .25; }
+.sc-desert .bx-moon { background: #fff1b0; box-shadow: 0 0 28px 10px rgba(255, 215, 110, .6); }
+
+/* Curved Championship Coliseum grandstands & seating tiers */
+.bx-stands { position: absolute; left: -4%; right: -4%; top: 19%; height: 25%; z-index: -4;
+    border-radius: 50% 50% 0 0 / 28% 28% 0 0;
+    background:
+        repeating-linear-gradient(180deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 7px),
+        linear-gradient(90deg, rgba(0, 0, 0, .55), transparent 18%, transparent 82%, rgba(0, 0, 0, .55)),
+        linear-gradient(180deg, var(--st1) 0%, var(--st2) 100%);
+    border-top: 3px solid rgba(255, 255, 255, .22);
+    box-shadow: inset 0 6px 24px rgba(0, 0, 0, .65); }
+.bx-stands::before { content: ""; position: absolute; inset: 4px 12% auto; height: 4px; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(232, 39, 47, .85), rgba(255, 255, 255, .6) 50%, rgba(47, 123, 255, .85)); }
+
+/* Cheering stadium crowd pixel silhouettes */
+.bx-crowd { position: absolute; left: 0; right: 0; top: 24%; height: 17.5%; z-index: -3; opacity: .88;
+    background-image:
+        radial-gradient(2px 2.5px at 6px 6px, rgba(255, 255, 255, .36) 60%, transparent),
+        radial-gradient(2px 2.5px at 14px 4px, rgba(96, 165, 250, .45) 60%, transparent),
+        radial-gradient(2px 2.5px at 22px 7px, rgba(248, 113, 113, .45) 60%, transparent),
+        radial-gradient(2px 2.5px at 30px 5px, rgba(250, 204, 21, .42) 60%, transparent);
+    background-size: 36px 11px;
+    mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 92%, transparent 100%);
+    animation: bx-crowd-bob calc(1.1s * var(--bx-spd)) steps(2, end) infinite; }
+.bx-scene.still .bx-crowd { animation: none; }
+@keyframes bx-crowd-bob { 50% { transform: translateY(-1.5px); } }
+
+/* Glowing LED tournament perimeter barrier dividing stands from the battle court */
+.bx-led { position: absolute; left: 0; right: 0; top: 41.2%; height: 3.1%; z-index: -2;
+    background:
+        repeating-linear-gradient(90deg,
+            rgba(232, 39, 47, .9) 0 38px, #0b1120 38px 42px,
+            rgba(255, 213, 74, .85) 42px 80px, #0b1120 80px 84px,
+            rgba(47, 123, 255, .9) 84px 122px, #0b1120 122px 126px);
+    background-size: 252px 100%;
+    border-top: 1px solid rgba(255, 255, 255, .45);
+    border-bottom: 2px solid #04070d;
+    box-shadow: 0 0 14px rgba(80, 160, 255, .32);
+    animation: bx-led-scroll calc(9s * var(--bx-spd)) linear infinite; }
+.bx-scene.still .bx-led { animation: none; }
+@keyframes bx-led-scroll { to { background-position: 252px 0; } }
+
+/* Court surface & lighting sheen */
+.bx-ground { position: absolute; left: 0; right: 0; top: 44%; bottom: 0; z-index: -2;
+    background:
+        radial-gradient(ellipse 85% 65% at 50% 42%, rgba(255, 255, 255, .07), transparent 72%),
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 4px, transparent 4px 8px),
+        linear-gradient(180deg, var(--gr1), var(--gr2));
+    border-top: 2px solid rgba(0, 0, 0, .55); }
+.bx-court { position: absolute; left: 0; right: 0; top: 44%; bottom: 0; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(ellipse 46% 36% at 50% 42%, rgba(255, 255, 255, .06), transparent 70%),
+        linear-gradient(180deg, rgba(0, 0, 0, .35), transparent 22%, transparent 82%, rgba(0, 0, 0, .35)); }
+
+/* 4 individual Doubles holographic battle pads aligned directly under each .bx-mon slot */
+.bx-plat { position: absolute; z-index: -1; border-radius: 50%; transform: translateX(-50%);
+    background:
+        radial-gradient(closest-side, rgba(255, 255, 255, .14) 0%, var(--pl1) 46%, var(--pl2) 84%, rgba(6, 10, 18, .95) 100%);
+    border: 2px solid rgba(255, 255, 255, .22); }
+.bx-plat.foe { top: 45%; width: 17.5%; height: 9%; border-color: rgba(232, 39, 47, .72);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, .45), inset 0 0 10px rgba(232, 39, 47, .42), 0 0 14px rgba(232, 39, 47, .28); }
+.bx-plat.foe.s0 { left: 57%; } .bx-plat.foe.s1 { left: 78%; }
+.bx-plat.own { top: 86%; width: 23.5%; height: 11.5%; border-color: rgba(47, 123, 255, .78);
+    box-shadow: 0 5px 0 rgba(0, 0, 0, .5), inset 0 0 14px rgba(47, 123, 255, .45), 0 0 18px rgba(47, 123, 255, .3); }
+.bx-plat.own.s0 { left: 17%; } .bx-plat.own.s1 { left: 43%; }
+.bx-plat::after { content: ""; position: absolute; inset: 16% 14%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .24); pointer-events: none; }
+
 .bx-scene.w-rain::after, .bx-scene.w-snow::after, .bx-scene.w-sand::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; z-index: 1; }
 .bx-scene.w-rain::after { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(140, 180, 255, .3) 14px 15px); animation: bx-wx calc(.6s * var(--bx-spd)) linear infinite; }
 .bx-scene.w-snow::after { background: radial-gradient(circle, rgba(255, 255, 255, .8) 1px, transparent 1.5px) 0 0 / 22px 22px; animation: bx-wx calc(3s * var(--bx-spd)) linear infinite; }
@@ -3350,46 +3433,51 @@ button.sheet-cell { cursor: pointer; }
 .bx-mon.own { bottom: 4%; } .bx-mon.own.s0 { left: 17%; } .bx-mon.own.s1 { left: 43%; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
-.bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); }
+.bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }
 .bx-mon.foe .bx-sprite { transform: scale(calc(1.05 * var(--sc))); margin-bottom: 4px; }
 .bx-mon.own .bx-sprite { transform: scale(calc(1.55 * var(--sc))); margin-bottom: 10px; }
-.bx-shadow { position: absolute; bottom: -2px; left: 50%; width: 70%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent); }
+.bx-shadow { position: absolute; bottom: -2px; left: 50%; width: 70%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .6), transparent); }
 .bx-mon.ko { opacity: 0; transform: translateX(-50%) translateY(14px); transition: opacity calc(.6s * var(--bx-spd)), transform calc(.6s * var(--bx-spd)); pointer-events: none; }
 .bx-mon.hit .bx-sprite { animation: bx-hit calc(.45s * var(--bx-spd)) steps(2, end) 2; }
-@keyframes bx-hit { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(0) drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } }
+@keyframes bx-hit { 0%, 100% { filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); } 50% { filter: brightness(2.6) saturate(0) drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); } }
 
-/* plates */
+/* plates — tournament broadcast HUD frames */
 .bx-hud { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 6px; width: 37%; }
-.bx-hud.foe { left: 3%; top: 4%; } .bx-hud.own { right: 2.5%; bottom: 3%; }
-.bx-plate { padding: 5px 8px 6px; background: rgba(10, 17, 26, .94); border: 2px solid #2b3d52; border-radius: 4px; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); font-size: 11px; cursor: help; transition: border-color .12s, background .12s; }
-.bx-plate:hover { background: rgba(16, 26, 40, .98); box-shadow: 0 0 0 1px rgba(255, 255, 255, .28), 0 4px 12px rgba(0, 0, 0, .45); }
+.bx-hud.foe { left: 2.5%; top: 3.5%; } .bx-hud.own { right: 2.5%; bottom: 3%; }
+.bx-plate { padding: 6px 9px 7px; background: linear-gradient(180deg, rgba(14, 22, 36, .94), rgba(8, 13, 22, .96)); border: 1.5px solid #2b3d52; border-left-width: 4px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .55); font-size: 11px; cursor: help; backdrop-filter: blur(4px); transition: border-color .12s, background .12s, transform .12s; }
+.bx-plate:hover { background: rgba(18, 28, 44, .98); box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 6px 18px rgba(0, 0, 0, .6); }
 .bx-plate.ko { opacity: .45; filter: grayscale(1); }
 .bx-plate-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.bx-name { font-size: 12px; font-weight: 800; margin-right: auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bx-name { font-size: 12px; font-weight: 800; letter-spacing: .01em; margin-right: auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bx-types { display: inline-flex; gap: 3px; }
 .bx-ty { font: 800 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; padding: 2px 4px; border-radius: 3px; border: 1px solid var(--tc, #777); color: color-mix(in srgb, var(--tc, #777) 55%, #fff); background: color-mix(in srgb, var(--tc, #777) 20%, #0a111a); }
 .bx-flag { font: 800 9px/1 ui-monospace, Menlo, monospace; padding: 2px 4px; border-radius: 3px; background: #7c5cff; color: #fff; }
 .bx-flag.st-brn { background: #e8601c; } .bx-flag.st-par { background: #d9a400; color: #222; } .bx-flag.st-psn, .bx-flag.st-tox { background: #8e3d99; } .bx-flag.st-slp { background: #607d8b; } .bx-flag.st-frz { background: #4fb7b7; color: #012; }
 .bx-hprow { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
 .bx-hplbl { font: 800 9px/1 ui-monospace, Menlo, monospace; padding: 2px 4px; border-radius: 3px; background: #e8601c; color: #fff; }
-.bx-hp { flex: 1; height: 9px; background: #060b11; border: 1px solid #33485f; border-radius: 5px; overflow: hidden; }
+.bx-hp { position: relative; flex: 1; height: 9px; background: #050a10; border: 1px solid #354c66; border-radius: 5px; overflow: hidden; }
+.bx-hp::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 18%, rgba(5, 10, 16, .35) 18% 20%); }
 .bx-hp-fill { height: 100%; border-radius: 4px; transition: width calc(.7s * var(--bx-spd)) steps(24, end); }
-.bx-hp-fill.hp-ok { background: linear-gradient(#5ff0a8, #22b873); } .bx-hp-fill.hp-mid { background: linear-gradient(#ffd25a, #e0a010); } .bx-hp-fill.hp-low { background: linear-gradient(#ff8a8a, #e03a3a); }
+.bx-hp-fill.hp-ok { background: linear-gradient(90deg, #22b873, #5ff0a8); } .bx-hp-fill.hp-mid { background: linear-gradient(90deg, #d9940a, #ffd25a); } .bx-hp-fill.hp-low { background: linear-gradient(90deg, #d62d38, #ff7a82); }
 .bx-hpnum { text-align: right; font: 700 11px ui-monospace, Menlo, monospace; margin-top: 2px; }
 .bx-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .bx-tag { font-size: 9px; padding: 0 4px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .4); }
 .bx-tag.up { color: #6ee7a0; border-color: rgba(74, 222, 128, .55); } .bx-tag.down { color: #ff7b85; border-color: rgba(255, 77, 87, .55); }
 .bx-sub { margin-top: 2px; font-size: 9px; color: var(--bx-muted); text-align: right; }
-.bx-balls { display: flex; gap: 3px; padding-left: 2px; }
-.bx-ball { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #000; background: linear-gradient(180deg, #e8453c 0 45%, #111 45% 55%, #f3f3f3 55%); }
+.bx-balls { display: inline-flex; width: fit-content; gap: 4px; padding: 3px 7px; border-radius: 999px; background: rgba(7, 11, 20, .82); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(4px); }
+.bx-hud.own .bx-balls { align-self: flex-end; }
+.bx-ball { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #000; background: linear-gradient(180deg, #e8453c 0 45%, #111 45% 55%, #f3f3f3 55%); }
 .bx-ball.ko { filter: grayscale(1) brightness(.45); }
-.bx-corner { position: absolute; top: 3%; right: 2.5%; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 34%; }
-.bx-turn { font: 800 11px ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 4px 8px; background: rgba(255, 255, 255, .92); color: #101820; border-radius: 3px; }
+.bx-corner { position: absolute; top: 3%; right: 2.5%; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; max-width: 34%; }
+.bx-turn { display: inline-flex; align-items: center; gap: 6px; font: 800 11px ui-monospace, Menlo, monospace; letter-spacing: .1em; padding: 5px 10px; background: rgba(8, 13, 24, .92); color: #f8fafc; border: 1.5px solid rgba(255, 255, 255, .24); border-radius: 5px; box-shadow: 0 3px 12px rgba(0, 0, 0, .5); backdrop-filter: blur(4px); }
+.bx-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: bx-live-pulse 1.5s ease-in-out infinite; }
+.bx-scene.still .bx-live-dot { animation: none; }
+@keyframes bx-live-pulse { 50% { opacity: .45; transform: scale(.85); } }
 .bx-notes { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.bx-chip { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: rgba(8, 12, 20, .8); border: 1px solid rgba(255, 255, 255, .2); text-transform: capitalize; }
+.bx-chip { font-size: 10px; padding: 2px 7px; border-radius: 4px; background: rgba(8, 12, 20, .86); border: 1px solid rgba(255, 255, 255, .22); text-transform: capitalize; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
 
 /* message box + controls */
-.bx-msg { margin: 0 .6rem; height: 4.6rem; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; overflow-wrap: anywhere; padding: .6rem 1rem; display: flex; align-items: safe center; flex: none; background: #0b121a; border: 2px solid var(--bx-line); border-radius: 4px; font-size: 1.15rem; font-weight: 600; letter-spacing: .01em; }
+.bx-msg { margin: 0 .6rem; height: 4.6rem; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; overflow-wrap: anywhere; padding: .6rem 1rem; display: flex; align-items: safe center; flex: none; background: linear-gradient(90deg, #101b2a, #0b121a); border: 2px solid var(--bx-line); border-left: 4px solid #3b82f6; border-radius: 6px; font-size: 1.12rem; font-weight: 600; letter-spacing: .01em; }
 .bx-ctrl { display: flex; justify-content: flex-end; gap: .4rem; padding: 0 .6rem; }
 .bx-cbtn { display: inline-flex; align-items: center; gap: .35rem; min-height: 32px !important; padding: .2rem .7rem !important; font: 700 .72rem ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #0f1823 !important; }
 .bx-cbtn small { font-size: .62rem; color: var(--bx-muted); letter-spacing: .08em; } .bx-ic { opacity: .85; }
@@ -13238,10 +13326,65 @@ const AIR = {
   mist(c, t, s) { each(8, (i) => glow(c, s.x + Math.sin(t * .5 + i * 2) * 100, s.y - 30 - r(i) * 60, 55, '230,245,255', .35)); },
   stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 115, y = s.y - 55 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
 };
+const PADS = [
+  { x: 399, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 546, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 119, y: 406, rx: 82, ry: 24, rgb: '47,123,255' },
+  { x: 301, y: 406, rx: 82, ry: 24, rgb: '47,123,255' }
+];
+function stadiumGround(c, t) {
+  // Subtle perspective court boundary & mid-court line
+  c.save();
+  line(c, [[155, HZ + 6], [545, HZ + 6], [684, H - 6], [16, H - 6], [155, HZ + 6]], 'rgba(255,255,255,.16)', 2);
+  line(c, [[94, 294], [606, 294]], 'rgba(255,255,255,.14)', 1.5);
+  // Center-court Pokeball emblem
+  const cx = 350, cy = 294, rx = 86, ry = 26;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232,39,47,.12)'; c.fill();
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(226,238,255,.10)'; c.fill();
+  oval(c, cx, cy, rx, ry, 'rgba(255,255,255,.22)', 2);
+  line(c, [[cx - rx, cy], [cx - 18, cy]], 'rgba(255,255,255,.24)', 2);
+  line(c, [[cx + 18, cy], [cx + rx, cy]], 'rgba(255,255,255,.24)', 2);
+  c.beginPath(); c.ellipse(cx, cy, 18, 6.5, 0, 0, TAU); c.fillStyle = 'rgba(255,255,255,.24)'; c.fill();
+  oval(c, cx, cy, 18, 6.5, 'rgba(255,255,255,.35)', 1.5);
+  // Championship spotlights & pulsing ring halos around all 4 battle pads
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  PADS.forEach((p, idx) => {
+    const q = loop(t * .4 + idx * .25, 1);
+    glow(c, p.x, p.y, p.rx * 1.4, p.rgb, 0.14 + 0.05 * pulse);
+    oval(c, p.x, p.y, p.rx * (0.94 + q * 0.16), p.ry * (0.94 + q * 0.16), `rgba(${p.rgb},${(1 - q) * 0.28})`, 1.5);
+  });
+  c.restore();
+}
+function stadiumAir(c, t, hasWeather) {
+  c.save();
+  // Soft volumetric stadium floodlight cones from upper truss towers
+  const beams = hasWeather ? 0.035 : 0.065;
+  [[65, 22, 119, 408], [135, 18, 301, 408], [565, 18, 399, 215], [635, 22, 546, 215]].forEach(([x0, y0, tx, ty], idx) => {
+    const sway = Math.sin(t * 0.7 + idx * 1.7) * 14;
+    const g = c.createLinearGradient(x0, y0, tx + sway, ty);
+    g.addColorStop(0, `rgba(210,232,255,${beams * 1.4})`);
+    g.addColorStop(0.6, `rgba(180,215,255,${beams * 0.6})`);
+    g.addColorStop(1, 'rgba(180,215,255,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(x0 - 8, y0); c.lineTo(x0 + 8, y0); c.lineTo(tx + sway + 78, ty); c.lineTo(tx + sway - 78, ty); c.closePath(); c.fill();
+  });
+  // Crowd camera flashes along grandstand tiers (y: 108..178)
+  each(16, (i) => {
+    const ph = loop(t * (0.65 + r(i, 4) * 0.9) + r(i, 7) * 5, 1);
+    if (ph > 0.12) return;
+    const a = Math.sin((ph / 0.12) * Math.PI);
+    const fx = 28 + r(i, 2) * (W - 56), fy = 110 + r(i, 3) * 66;
+    glow(c, fx, fy, 11 * a + 2, '255,250,230', 0.75 * a);
+    c.fillStyle = `rgba(255,255,255,${a})`;
+    c.fillRect(fx - 1, fy - 1, 2, 2);
+  });
+  c.restore();
+}
 function paint(cv, t) {
   const c = cv.getContext('2d'), s = cv.__fx; c.clearRect(0, 0, W, H);
   const sides = (set) => ['own', 'foe'].forEach((k) => Object.keys(s[k]).forEach((n) => set[n] && set[n](c, t, SIDE[k], Number(s[k][n]) || 1)));
-  if (s.layer === 'ground') { if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  if (s.layer === 'ground') { stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  stadiumAir(c, t, !!s.weather);
   if (WEATHER[s.weather]) WEATHER[s.weather](c, t);
   sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
 }
@@ -16416,24 +16559,35 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
             this._tipEl = tip;
             const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
-                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), this.fxLayer('ground', v, own),
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-moon', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-lights', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-stands', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-crowd', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-led', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-court', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe s0', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe s1', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat own s0', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat own s1', 'aria-hidden': 'true' }),
+                this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m, k) => this.plate(m, true, k, own)), this.balls(v.sides[own])]),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'TURN ' + v.turn]), this.notes(v)]),
                 tip]);
             return scene;
         }
         lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }
         /** Message box + sound / scene / speed controls under the field. */
         dock(text, eff) {
-            const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'MEADOW', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
+            const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'ARENA', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
             const cyc = ['auto', 'day', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
-                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? ((eff || 'meadow').toUpperCase() + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
+                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
                 this.btn(this.speed + '\u00d7', (ev) => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
         }
         blip(kind) {

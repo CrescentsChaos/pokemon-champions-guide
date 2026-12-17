@@ -1413,24 +1413,35 @@
             const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
             this._tipEl = tip;
             const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
-                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), this.fxLayer('ground', v, own),
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-moon', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-lights', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-stands', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-crowd', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-led', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-court', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe s0', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe s1', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat own s0', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat own s1', 'aria-hidden': 'true' }),
+                this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m, k) => this.plate(m, true, k, own)), this.balls(v.sides[own])]),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'TURN ' + v.turn]), this.notes(v)]),
                 tip]);
             return scene;
         }
         lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }
         /** Message box + sound / scene / speed controls under the field. */
         dock(text, eff) {
-            const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'MEADOW', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
+            const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'ARENA', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
             const cyc = ['auto', 'day', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
-                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? ((eff || 'meadow').toUpperCase() + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
+                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
                 this.btn(this.speed + '\u00d7', (ev) => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
         }
         blip(kind) {

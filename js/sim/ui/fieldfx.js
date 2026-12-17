@@ -64,10 +64,65 @@ const AIR = {
   mist(c, t, s) { each(8, (i) => glow(c, s.x + Math.sin(t * .5 + i * 2) * 100, s.y - 30 - r(i) * 60, 55, '230,245,255', .35)); },
   stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 115, y = s.y - 55 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
 };
+const PADS = [
+  { x: 399, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 546, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 119, y: 406, rx: 82, ry: 24, rgb: '47,123,255' },
+  { x: 301, y: 406, rx: 82, ry: 24, rgb: '47,123,255' }
+];
+function stadiumGround(c, t) {
+  // Subtle perspective court boundary & mid-court line
+  c.save();
+  line(c, [[155, HZ + 6], [545, HZ + 6], [684, H - 6], [16, H - 6], [155, HZ + 6]], 'rgba(255,255,255,.16)', 2);
+  line(c, [[94, 294], [606, 294]], 'rgba(255,255,255,.14)', 1.5);
+  // Center-court Pokeball emblem
+  const cx = 350, cy = 294, rx = 86, ry = 26;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232,39,47,.12)'; c.fill();
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(226,238,255,.10)'; c.fill();
+  oval(c, cx, cy, rx, ry, 'rgba(255,255,255,.22)', 2);
+  line(c, [[cx - rx, cy], [cx - 18, cy]], 'rgba(255,255,255,.24)', 2);
+  line(c, [[cx + 18, cy], [cx + rx, cy]], 'rgba(255,255,255,.24)', 2);
+  c.beginPath(); c.ellipse(cx, cy, 18, 6.5, 0, 0, TAU); c.fillStyle = 'rgba(255,255,255,.24)'; c.fill();
+  oval(c, cx, cy, 18, 6.5, 'rgba(255,255,255,.35)', 1.5);
+  // Championship spotlights & pulsing ring halos around all 4 battle pads
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  PADS.forEach((p, idx) => {
+    const q = loop(t * .4 + idx * .25, 1);
+    glow(c, p.x, p.y, p.rx * 1.4, p.rgb, 0.14 + 0.05 * pulse);
+    oval(c, p.x, p.y, p.rx * (0.94 + q * 0.16), p.ry * (0.94 + q * 0.16), `rgba(${p.rgb},${(1 - q) * 0.28})`, 1.5);
+  });
+  c.restore();
+}
+function stadiumAir(c, t, hasWeather) {
+  c.save();
+  // Soft volumetric stadium floodlight cones from upper truss towers
+  const beams = hasWeather ? 0.035 : 0.065;
+  [[65, 22, 119, 408], [135, 18, 301, 408], [565, 18, 399, 215], [635, 22, 546, 215]].forEach(([x0, y0, tx, ty], idx) => {
+    const sway = Math.sin(t * 0.7 + idx * 1.7) * 14;
+    const g = c.createLinearGradient(x0, y0, tx + sway, ty);
+    g.addColorStop(0, `rgba(210,232,255,${beams * 1.4})`);
+    g.addColorStop(0.6, `rgba(180,215,255,${beams * 0.6})`);
+    g.addColorStop(1, 'rgba(180,215,255,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(x0 - 8, y0); c.lineTo(x0 + 8, y0); c.lineTo(tx + sway + 78, ty); c.lineTo(tx + sway - 78, ty); c.closePath(); c.fill();
+  });
+  // Crowd camera flashes along grandstand tiers (y: 108..178)
+  each(16, (i) => {
+    const ph = loop(t * (0.65 + r(i, 4) * 0.9) + r(i, 7) * 5, 1);
+    if (ph > 0.12) return;
+    const a = Math.sin((ph / 0.12) * Math.PI);
+    const fx = 28 + r(i, 2) * (W - 56), fy = 110 + r(i, 3) * 66;
+    glow(c, fx, fy, 11 * a + 2, '255,250,230', 0.75 * a);
+    c.fillStyle = `rgba(255,255,255,${a})`;
+    c.fillRect(fx - 1, fy - 1, 2, 2);
+  });
+  c.restore();
+}
 function paint(cv, t) {
   const c = cv.getContext('2d'), s = cv.__fx; c.clearRect(0, 0, W, H);
   const sides = (set) => ['own', 'foe'].forEach((k) => Object.keys(s[k]).forEach((n) => set[n] && set[n](c, t, SIDE[k], Number(s[k][n]) || 1)));
-  if (s.layer === 'ground') { if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  if (s.layer === 'ground') { stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  stadiumAir(c, t, !!s.weather);
   if (WEATHER[s.weather]) WEATHER[s.weather](c, t);
   sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
 }
