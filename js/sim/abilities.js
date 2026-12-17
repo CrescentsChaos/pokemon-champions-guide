@@ -362,5 +362,25 @@
     on('teraformzero', { onSwitchIn(b, m) { b.field.weather = null; b.field.terrain = null; b.field.primal = null; b.addLog('ability', m.name + ' eliminated all weather and terrain!'); } });
     on('powerofalchemy', null, "copies a fainted ally's ability (engine _receiver)");
 
+    // Whatever an ability hook logs (weather, stat drop, heal ...) is tagged with its owner, for the on-field banner.
+    const idOf = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    Object.keys(HOOKS).forEach((key) => {
+        const wrapped = {};
+        Object.keys(HOOKS[key]).forEach((hook) => {
+            const fn = HOOKS[key][hook];
+            wrapped[hook] = typeof fn !== 'function' ? fn : function (b, ...args) {
+                const before = b && b.log ? b.log.length : -1;
+                const out = fn.call(this, b, ...args);
+                if (before >= 0 && b.log.length > before) {
+                    const m = args.find((a) => a && a.uid !== undefined && idOf(a.ability) === key);
+                    const first = m && b.log.slice(before).find((e) => e.kind !== 'rng');
+                    if (first) first.pop = { side: m.side, name: m.name, ability: m.ability };
+                }
+                return out;
+            };
+        });
+        HOOKS[key] = wrapped;
+    });
+
     return { NO_COPY, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
 });

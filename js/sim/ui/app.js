@@ -66,6 +66,8 @@
 
         // -------------------------------------------------------------- render dispatch
         render() {
+            // never redraw the field while a turn is still playing on it; finishChange() redraws once it is done
+            if (this.busy && this.screen === 'battle' && this._playScene && this._playScene.isConnected && this._playSession === this.session) return;
             this.root.textContent = '';
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
                 : this.screen === 'result' ? this.viewResult() : this.viewReplay();
@@ -329,17 +331,32 @@
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
         afterChange() {
             const s = this.session; const bt = s.battle;
+            if (this.busy && this._playSession === s && this._playScene && this._playScene.isConnected) return; // picked up when the current playback ends
             const entries = bt.log.slice(this.lastLogLen).filter((e) => e.kind !== 'rng'); const fresh = entries.map((e) => e.text); this.lastLogLen = bt.log.length;
             if (fresh.length) this.say(fresh.slice(-6).join(' '));
             this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
             const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
             const fx = this.win.MoveFX; const live = fx && !this.reduced && scene && scene.animate && this.screen === 'battle';
-            if (live) { this.busy = true; this._hidden = new Set(entries); this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; this._hidden = null; if (this.session !== s || !scene.isConnected) return;
+            if (live) { this.busy = true; this._playScene = scene; this._playSession = s; this._hidden = new Set(entries); this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; this._hidden = null; if (this.session !== s || !scene.isConnected) return;
+                    if (bt.log.length > this.lastLogLen) { this.afterChange(); return; } // more happened meanwhile: play it too
                     VM.battleView(bt, this.viewer()).sides.forEach((sd) => sd.active.forEach((m) => { if (m) this.prevHp[m.uid] = m.hpPct; }));
                     this.finishChange(); }); return; }
             this.finishChange();
+            // no playback (e.g. the leads coming in): still show their ability banners
+            const now = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
+            if (now && this.screen === 'battle') entries.filter((e) => e.pop).reduce((p, e) => p.then(() => this.abilityPop(now, e.pop, 2 / this.speed)), Promise.resolve());
             const born = !this.reduced && fx && this.screen === 'battle' && this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
             Array.from(born).forEach((el) => { if (el.animate) fx.swap({ k: () => 1 / this.speed, ball: (u) => this.ballOf(u) }, el, true); });
+        }
+        /** "Politoed's / Drizzle" banner on the owner's side of the field. Resolves once it has been readable; it fades out by itself. */
+        abilityPop(scene, pop, k) {
+            if (!scene.isConnected) return Promise.resolve();
+            const own = pop.side === ((this.session && this.session.humanSides()[0]) || 0);
+            const old = scene.querySelector('.bx-ability.' + (own ? 'own' : 'foe')); if (old) old.remove();
+            const el = this.h('div', { class: 'bx-ability ' + (own ? 'own' : 'foe'), role: 'status' }, [this.h('span', { text: pop.name + '\u2019s' }), this.h('strong', { text: pop.ability })]);
+            scene.appendChild(el);
+            setTimeout(() => el.remove(), Math.max(1200, 2200 * k));
+            return new Promise((r) => setTimeout(r, 750 * k));
         }
         finishChange() {
             const s = this.session; const bt = s.battle; this._hidden = null;
@@ -361,7 +378,7 @@
         /** Plays the turn's log one event at a time on the field as it was before the turn. Click the field to fast-forward. */
         async playback(scene, bt, entries) {
             const fx = this.win.MoveFX; let fast = false; const ctx = { scene, k: () => (fast ? .15 : 1) / this.speed, ball: (u) => this.ballOf(u) };
-            scene.addEventListener('click', () => { fast = true; });
+            scene.addEventListener('dblclick', () => { fast = true; });
             const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
             const el = (uid) => q('.bx-mon', uid); const v = VM.battleView(bt, this.viewer()); const msg = this.root.querySelector('.bx-msg');
@@ -375,7 +392,8 @@
             };
             for (let i = 0; i < entries.length; i++) {
                 if (this.session.battle !== bt || !scene.isConnected) return;
-                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]); // the log line shows the moment the event starts, not after the animation
+                try {
+                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]); if (e.pop) await this.abilityPop(scene, e.pop, ctx.k()); // the log line shows the moment the event starts, not after the animation
                 if (!m) v.sides.forEach((sd) => sd.active.forEach((a) => { if (!m && a && e.text.indexOf(a.name + ' ') === 0) m = el(a.uid); }));
                 const ail = m && !e.moveType && !['switch', 'fail', 'ability', 'heal'].includes(e.kind) && !/cured|woke|thaw|snapped|defrost|no longer/i.test(e.text) ? (e.status || (/badly poison/i.test(e.text) ? 'tox' : /poison/i.test(e.text) ? 'psn' : /burn/i.test(e.text) ? 'brn' : /paraly/i.test(e.text) ? 'par' : /asleep|sleeping/i.test(e.text) ? 'slp' : /frozen|frostb/i.test(e.text) ? 'frz' : /confus/i.test(e.text) ? 'cnf' : null)) : null;
                 if (e.kind === 'damage' && !shown.has(e)) setHp(e);
@@ -412,6 +430,7 @@
                 else if (e.kind === 'switch' && m && /withdrawn|dragged/.test(e.text) && /withdrawn/.test(e.text)) { await fx.swap(ctx, m, false); gone[e.mon] = 1; }
                 else if (e.kind === 'switch') {
                     let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
+                    if (e.slot !== undefined && e.slot !== null) { const own = e.side === (this.session.humanSides()[0] || 0); found = { si: e.side, k: e.slot, a: { name: e.name, spriteName: (!own && e.shown) || (found && found.a.spriteName) || e.species } }; }
                     let box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
                     if (found && !box) { // the fainted Pokemon left no element behind: make one for the replacement
                         const mine = found.si === (this.session.humanSides()[0] || 0);
@@ -423,6 +442,7 @@
                         box.querySelector('.bx-sprite').replaceWith(next); box.style.transition = 'none';
                         box.querySelectorAll('.bx-shadow').forEach((x) => x.getAnimations().forEach((a) => a.cancel())); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
                 } else if (e.kind !== 'turn' && !ail) await new Promise((r) => setTimeout(r, 550 * ctx.k()));
+                } catch (err) { if (this.win.console) this.win.console.error(err); await new Promise((r) => setTimeout(r, 600 * ctx.k())); }
             }
             await new Promise((r) => setTimeout(r, 500 * ctx.k()));
         }
@@ -620,7 +640,7 @@
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? ((eff || 'meadow').toUpperCase() + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
-                this.btn(this.speed + '\u00d7', () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
+                this.btn(this.speed + '\u00d7', (ev) => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
         }
         blip(kind) {
             if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;

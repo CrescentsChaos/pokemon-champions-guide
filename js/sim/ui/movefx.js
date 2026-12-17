@@ -27,6 +27,64 @@ const CLIP = {star:'polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50
  heart:'polygon(50% 100%,5% 52%,2% 25%,22% 8%,50% 25%,78% 8%,98% 25%,95% 52%)',leaf:'ellipse(50% 26% at 50% 50%)',slash:'polygon(0 50%,50% 41%,100% 50%,50% 59%)',ribbon:'polygon(0 55%,30% 38%,65% 52%,100% 35%,70% 62%,35% 50%)'};
 const rnd = (n) => (Math.random() - .5) * 2 * n;
 
+/* Hand-drawn pixel sprites: '#' main colour, '+' highlight. */
+const ART = { fire: '...#...|..##...|..###.#|.##+##.|##+++##|##+++##|.##+##.', water: '...#...|...#...|..###..|.#+###.|##+####|#######|.#####.',
+ grass: '.....##|...##+#|..##+##|.##+##.|##+##..|#+##...|##.....', rock: '..###..|.#++##.|#++####|#+#####|#####.#|.######|..###..', ice: '...#...|#..+..#|.#.+.#.|..+++..|.#.+.#.|#..+..#|...#...',
+ electric: '....##.|...##..|..##...|.#++##.|...##..|..##...|.#.....', fighting: '.#.#.#.|#+#+#+#|#######|#+++###|######.|.####..|.####..', psychic: '..###..|.#...#.|#..+..#|#.+++.#|#..+..#|.#...#.|..###..',
+ ghost: '..###..|.#####.|##+#+##|##+#+##|#######|#######|#.#.#.#', fairy: '...#...|...#...|..+#+..|###+###|..+#+..|.#...#.|#.....#', poison: '..###..|.#++##.|#+#####|#+#####|#######|.#####.|..###..',
+ flying: '.....##|..####.|.##+...|##.....|.##++..|..####.|.......', dragon: '.##....|..###..|#..+##.|##..+##|.##.++#|..####.|.......', steel: '...+...|..+#+..|.+###+.|+#####+|.+###+.|..+#+..|...+...' };
+const ALIAS = { ground: 'rock', bug: 'grass', dark: 'ghost', normal: 'steel' };
+function pixelShow(ctx, type, ci, motion, U, targets, col, z) {
+ const t0 = String(type).toLowerCase(), art = (ART[t0] || ART[ALIAS[t0]] || ART.steel).split('|');
+ const scene = ctx.scene, box = scene.getBoundingClientRect(), cv = document.createElement('canvas');
+ cv.width = Math.round(box.width); cv.height = Math.round(box.height); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;image-rendering:pixelated'; scene.appendChild(cv);
+ const g = cv.getContext && cv.getContext('2d'); if (!g) { cv.remove(); return Promise.resolve(); }
+ const [c, c2] = col, unit = Math.max(2, Math.round(3 * z));
+ let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same spread every frame
+ const clamp = (v) => Math.max(0, Math.min(1, v)), lerp = (a, b, q) => a + (b - a) * q;
+ const px = (x, y, w, h, color, a) => { g.globalAlpha = clamp(a == null ? 1 : a); g.fillStyle = color; g.fillRect(Math.round(x / unit) * unit, Math.round(y / unit) * unit, w, h); };
+ const sprite = (x, y, s, a, flip) => { const u = Math.max(1, Math.round(unit * s)); art.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[flip ? row.length - 1 - i : i]; if (ch !== '.') { g.globalAlpha = clamp(a); g.fillStyle = ch === '+' ? '#fff' : c; g.fillRect(Math.round(x + (i - 3.5) * u), Math.round(y + (j - 3.5) * u), u, u); } } }); };
+ const line = (x1, y1, x2, y2, color, w, a, jag) => { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / unit) || 1; let off = 0; for (let i = 0; i <= n; i++) { if (jag && i % 5 === 0) off = (rand() - .5) * jag; px(lerp(x1, x2, i / n) + off, lerp(y1, y2, i / n), w, w, color, a); } };
+ const ring = (x, y, rx, ry, color, a) => { for (let i = 0; i < 48; i++) { const q = i / 48 * 6.283; px(x + Math.cos(q) * rx, y + Math.sin(q) * ry, unit, unit, color, a); } };
+ const total = ci === 0 ? 900 : ci === 1 ? 1500 : 1400, hitAt = ci === 0 ? .15 : ci === 1 ? .55 : .5;
+ const beamy = ['beam', 'jet', 'stream', 'swirlin', 'wave'].includes(motion), lobbed = ['rock', 'ground', 'poison'].includes(t0);
+ let struck = false;
+ const frame = (p, tick) => {
+  seed = 11 + Math.floor(tick / 3); g.clearRect(0, 0, cv.width, cv.height);
+  targets.forEach((T, ti) => {
+   const dx = T.x - U.x, dy = T.y - U.y, feet = T.y + 42 * z;
+   if (ci === 1 && p < .3) { const q = p / .3; for (let i = 0; i < 14; i++) { const a = i * 2.4 + q * 3, r = (1 - q) * 80 * z + 12; sprite(U.x + Math.cos(a) * r, U.y + Math.sin(a) * r * .7, .6, q); } ring(U.x, U.y + 40 * z, 55 * z * q, 14 * z * q, c2, q); }
+   if (ci === 1 && p >= .25 && p < .7) { const q = clamp((p - .25) / .3), fade = 1 - clamp((p - .55) / .15);
+    if (t0 === 'electric') { for (let i = 0; i < 3; i++) line(T.x + (i - 1) * 24 * z, 0, T.x, T.y, i === 1 ? '#fff' : c, unit * (i === 1 ? 3 : 1), fade * q, 40 * z); }
+    else if (beamy) { const ex = U.x + dx * q, ey = U.y + dy * q; line(U.x, U.y, ex, ey, c, unit * 6, fade * .55); line(U.x, U.y, ex, ey, c2, unit * 3, fade); line(U.x, U.y, ex, ey, '#fff', unit, fade); }
+    for (let i = 0; i < 16; i++) { const w = clamp(q * 1.6 - i * .04); if (w <= 0 || w >= 1) continue; const wave = Math.sin(w * 12 + i) * (10 + i) * z; sprite(U.x + dx * w + wave * .4, U.y + dy * w + wave - (lobbed ? Math.sin(w * Math.PI) * 120 * z : 0), .7 + (i % 3) * .3, 1, dx < 0); } }
+   if (ci === 2) { const fade = Math.sin(p * Math.PI); ring(T.x, feet, (30 + 40 * p) * z, (8 + 10 * p) * z, c, fade); ring(T.x, feet, 70 * z * (1 - p), 18 * z * (1 - p), c2, fade);
+    for (let i = 0; i < 12; i++) { const q = (p * 1.4 + i / 12) % 1, a = i * .52 + p * 7; sprite(T.x + Math.cos(a) * 50 * z, feet - q * 110 * z + Math.sin(a) * 8, .55 + .25 * (i % 2), fade * (1 - q * .5)); }
+    for (let i = 0; i < 6; i++) line(T.x + (i - 2.5) * 18 * z, feet, T.x + (i - 2.5) * 18 * z, feet - 90 * z * fade, c2, unit, fade * .35); }
+   const h = clamp((p - hitAt - ti * .03) / (1 - hitAt)); if (ci === 2 || h <= 0 || h >= 1) return;
+   const out = 1 - Math.pow(1 - h, 3), fade = 1 - h * h;
+   if (h < .15) sprite(T.x, T.y, 5 + h * 12, 1 - h * 5);
+   if (motion === 'slash') for (let i = -1; i <= 1; i++) { const q = clamp(h * 4 - (i + 1) * .35), x = T.x + i * 22 * z + 45 * z, y = T.y - 55 * z; if (q > 0) { line(x, y, x - 90 * z * q, y + 110 * z * q, c, unit * 3, fade); line(x, y, x - 90 * z * q, y + 110 * z * q, '#fff', unit, fade); } }
+   ring(T.x, T.y, 110 * z * out, 80 * z * out, '#fff', fade); ring(T.x, T.y, 75 * z * out, 55 * z * out, c2, fade);
+   for (let i = 0; i < 26; i++) { const a = rand2(i) * 6.283, v = (50 + rand2(i + 40) * 90) * z, x = T.x + Math.cos(a) * v * out, y = T.y + Math.sin(a) * v * out * .8 + 130 * z * h * h; if (i % 3) px(x, y, unit * 2, unit * 2, i % 2 ? c : c2, fade); else sprite(x, y, .7, fade, i % 2); }
+   for (let i = 0; i < 9; i++) { const x = T.x + (i - 4) * 17 * z * (.4 + out); if (t0 === 'fire' || t0 === 'ice' || t0 === 'ground' || t0 === 'rock') { const hgt = (30 + rand2(i + 9) * 60) * z * Math.sin(h * Math.PI); for (let k = 0; k < hgt; k += unit) px(x, feet - k, Math.max(unit, unit * 4 * (1 - k / hgt)), unit, k > hgt * .6 ? c2 : c, fade); } else px(x, feet, unit * 3, unit, c2, fade); }
+  });
+ };
+ function rand2(i) { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); }
+ return new Promise((resolve) => {
+  let p = 0, tick = 0, last = Date.now();
+  const done = () => { cv.remove(); resolve(); };
+  const step = () => {
+   if (!scene.isConnected) return done();
+   const now = Date.now(); p += (now - last) / (total * Math.max(.05, ctx.k())); last = now; tick++;
+   if (!struck && p >= hitAt) { struck = true; if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; } if (ci !== 2 && scene.animate) scene.animate([0, -9, 8, -6, 4, -2, 0].map((x, i) => ({ translate: x * z + 'px ' + (i % 2 ? 3 : 0) * z + 'px' })), { duration: 330 * ctx.k() }); }
+   try { frame(Math.min(1, p), tick); } catch (err) { return done(); }
+   if (p >= 1) done(); else setTimeout(step, 30);
+  };
+  step();
+ });
+}
+
 function make(ctx) {
  const { scene, k } = ctx;
  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden'; scene.appendChild(layer);
@@ -156,47 +214,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
   if (motion === 'dash') for (let i = 0; i < 8; i++) anim(part(shape, c, c2, U.x, U.y, 24 * z), [at(0, 0, .4), at((T.x - U.x) * .8, (T.y - U.y) * .8, 1, rnd(60), 0)], 300, i * 30);
   await F.wait(220); }
  if (motion === 'blackout') { const d = part('flat', '#000', '#000', 0, 0, 1); d.style.cssText = 'position:absolute;inset:0;background:#000'; anim(d, [{ opacity: 0 }, { opacity: .92, offset: .3 }, { opacity: 0 }], 600); await F.wait(200); }
- hits.forEach((el) => {
-  const T = mid(el); const dx = T.x - U.x, dy = T.y - U.y; const ang = Math.atan2(dy, dx) * 180 / Math.PI;
-  const P = (x, y, s) => part(shape, Math.random() < .5 ? c : c2, c2, x, y, s * z);
-  const many = (n, fn) => { for (let i = 0; i < n; i++) fn(i, i / n * Math.PI * 2); };
-  const R = 55 * z;
-  switch (motion) {
-   case 'dash': case 'blackout': case 'crash': case 'flurry': case 'shove':
-    if (motion === 'flurry') many(7, (i) => { const x = T.x + rnd(32 * z), y = T.y + rnd(32 * z); anim(P(x, y, 42), [at(0, 0, .2), at(0, 0, 1.2, rnd(40)), at(0, 0, 1.5, 0, 0)], 220, i * 75); anim(part('ring', c2, c, x, y, 30 * z), [at(0, 0, .3), at(0, 0, 2, 0, 0)], 260, i * 75); });
-    else if (motion === 'shove') many(4, (i) => anim(P(T.x, T.y, 50), [at(-dx * .12, -dy * .12, .4), at(dx * .1, dy * .1, 2.2, 0, 0)], 500, i * 90));
-    else { if (motion === 'blackout') many(2, (i) => anim(P(T.x, T.y + (i ? 14 : -14) * z, 100), [at(-30, 0, .3, i ? -30 : 30), at(10, 0, 1.3, i ? -30 : 30), at(30, 0, 1, 0, 0)], 350, i * 60));
-     else { anim(part('star', c, '#fff', T.x, T.y, 80 * z), [at(0, 0, .2), at(0, 0, 1.2, 25), at(0, 0, 1.4, 45, 0)], 380);
-      many(14, (i, a) => anim(P(T.x, T.y, 18), [at(0, 0), at(Math.cos(a) * R, Math.sin(a) * R + (motion === 'crash' ? 25 : 0), .5, rnd(180), 0)], 480, i * 8)); } }
-    break;
-   case 'slash': many(3, (i) => { const r = i % 2 ? 45 : -45; const s = P(T.x + (i - 1) * 18 * z, T.y, 130); anim(s, [at(-25, r > 0 ? -25 : 25, .1, r), at(0, 0, 1.2, r), at(20, r > 0 ? 20 : -20, 1, r, 0)], 320, i * 130); });
-    anim(part('ring', c, c2, T.x, T.y, 50 * z), [at(0, 0, .2), at(0, 0, 2.4, 0, 0)], 450, 280); break;
-   case 'slam': many(9, (i) => anim(P(T.x + rnd(40 * z), T.y, 34), [at(0, -160 * z, 1, 0, 0), at(0, 10 * z, 1.2, rnd(90)), at(rnd(20), 25 * z, .8, rnd(120), 0)], 500, i * 45, { easing: 'ease-in' }));
-    many(6, (i) => anim(part('puff', '#cde', '#fff', T.x + rnd(40 * z), T.y + 25 * z, 30 * z), [at(0, 0, .3, 0, .7), at(rnd(30), -8, 1.8, 0, 0)], 600, 300 + i * 40)); break;
-   case 'erupt': many(5, (i) => anim(part('slash', '#2a1608', '#5a3418', T.x + rnd(30 * z), T.y + 30 * z, 60 * z), [at(0, 0, 0, rnd(20)), at(0, 0, 1.3, rnd(20)), at(0, 0, 1.3, 0, 0)], 800, i * 30));
-    many(14, (i) => anim(P(T.x + rnd(30 * z), T.y + 30 * z, 24), [at(0, 0, .4), at(rnd(30), -rnd(40) - 60 * z, 1.2, rnd(180)), at(rnd(50), 10, .8, rnd(200), 0)], 650, 120 + i * 20)); break;
-   case 'stream': case 'jet': case 'volley': case 'tornado': case 'swirlin':
-    many(motion === 'volley' ? 9 : 26, (i) => { const n = 26, w = motion === 'jet' || motion === 'swirlin' ? 18 * z : motion === 'tornado' ? 34 * z : 0; const f = [];
-     for (let s = 0; s <= 6; s++) { const q = s / 6, a = q * 9 + i * .9; f.push(at(dx * q + Math.cos(a) * w * (motion === 'swirlin' ? 2 * (1 - q) : 1), dy * q + Math.sin(a) * w + (w ? 0 : rnd(10 * z)), .6 + q * .6, motion === 'volley' ? q * 720 : q * 200, s === 6 ? 0 : 1)); }
-     trail(P(U.x, U.y, motion === 'volley' ? 30 : motion === 'tornado' ? 34 : 20), f, 520, i * (motion === 'volley' ? 55 : 20), { easing: 'ease-in-out' }); }); break;
-   case 'beam': { const len = Math.hypot(dx, dy); const b = part('flat', c, c2, U.x, U.y, 2); b.style.cssText = `position:absolute;left:${U.x}px;top:${U.y - 11 * z}px;width:${len}px;height:${22 * z}px;transform-origin:0 50%;border-radius:20px;background:linear-gradient(${c},#fff,${c});box-shadow:0 0 18px ${c2};opacity:0`;
-    anim(b, [{ transform: `rotate(${ang}deg) scale(0,.3)`, opacity: 1 }, { transform: `rotate(${ang}deg) scale(1,1)`, opacity: 1, offset: .3 }, { transform: `rotate(${ang}deg) scale(1,1.3)`, opacity: 1, offset: .7 }, { transform: `rotate(${ang}deg) scale(1,0)`, opacity: 0 }], 750);
-    many(16, (i) => { const q = i / 16; anim(P(U.x + dx * q, U.y + dy * q, 18), [at(0, 0, .3), at(rnd(20), rnd(24), 1, rnd(180)), at(rnd(30), rnd(30), .2, 0, 0)], 450, 120 + i * 20); }); break; }
-   case 'orb': { const o = P(U.x, U.y, 56); trail(o, [at(0, 0, .1), at(0, 0, 1.3, 180), at(dx * .5, dy * .5 - 30 * z, 1.1, 360), at(dx, dy, 1.2, 540), at(dx, dy, 2.4, 600, 0)], 850, 0, { easing: 'ease-in-out' }); break; }
-   case 'wave': many(12, (i) => { const o = (i % 4 - 1.5) * 22 * z; anim(P(U.x, U.y, 38), [at(0, o, .4), at(dx / 2 - dy * .05, dy / 2 + o - 35 * z, 1.2), at(dx, dy + o, 1.5, 0, 0)], 600, Math.floor(i / 4) * 140); });
-    if (type === 'Psychic') anim(ctx.scene, [{ filter: 'none' }, { filter: 'hue-rotate(40deg) blur(1.5px)' }, { filter: 'none' }], 700, 0, { fill: 'none' }); break;
-   case 'sky': many(5, (i) => { const x = T.x + rnd(30 * z), s = P(x, T.y - 70 * z, 150); anim(s, [at(0, 0, 1, rnd(12), 0), at(0, 0, 1, rnd(12)), at(0, 0, 1, rnd(12), 0)], 200, i * 110); }); break;
-   case 'radiate': many(shape === 'shard' ? 16 : 5, (i, a) => shape === 'shard' ? anim(P(T.x, T.y, 36), [at(0, 0, .3, a * 57 + 90), at(Math.cos(a) * R * 1.6, Math.sin(a) * R * 1.6, 1.3, a * 57 + 90, 0)], 550, (i % 2) * 120) : anim(P(T.x, T.y, 46), [at(0, 0, .2), at(0, 0, 1.5, 30), at(0, 0, 2.6, 60, 0)], 800, i * 140)); break;
-   case 'rise': case 'fall': { const d = motion === 'rise' ? -1 : 1; many(18, (i) => anim(P(T.x + rnd(45 * z), T.y - d * 40 * z + rnd(12), 16), [at(0, 0, .3, 0, 0), at(rnd(14), d * 35 * z, 1), at(rnd(20), d * 75 * z, .7, rnd(90), 0)], 750, i * 35)); break; }
-   case 'swirl': case 'orbit': many(motion === 'orbit' ? 9 : 20, (i, a) => { const f = []; for (let s = 0; s <= 10; s++) { const q = s / 10, t = a + q * 7; f.push(at(Math.cos(t) * R, Math.sin(t) * R * .35 + (motion === 'swirl' ? (35 - q * 80) * z : (i % 3 - 1) * 6), 1, t * 57, s && s < 10 ? 1 : 0)); }
-     anim(P(T.x, T.y, shape === 'ribbon' ? 46 : shape === 'puff' ? 32 : 20), f, 900, motion === 'swirl' ? i * 20 : 0, { easing: 'linear' }); }); break;
-   case 'converge': many(12, (i, a) => anim(P(T.x, T.y, 40), [at(Math.cos(a) * R * 2, Math.sin(a) * R * 1.4, 1.4, 0, 0), at(Math.cos(a + 1) * R, Math.sin(a + 1) * R * .7, 1), at(0, 0, .2, 0, 0)], 850, i * 25)); break;
-   case 'pop': many(shape === 'face' ? 6 : 14, (i) => anim(P(T.x + rnd(50 * z), T.y + rnd(40 * z), shape === 'face' ? 40 : 22), [at(0, 0, .5, 0, 0), at(0, -6, 1.1, rnd(30)), at(0, -12, .8, 0, 0)], shape === 'face' ? 520 : 200, i * (shape === 'face' ? 110 : 60))); break;
-   case 'flare': many(14, (i) => { const s = P(T.x + rnd(36 * z), T.y + 30 * z, 44); anim(s, [at(0, 10, .2, 0, 0), at(0, -25 * z, 1.3), at(0, -70 * z, .4, 0, 0)], 500, i * 35); }); break;
-   case 'frost': { const g = part('hex', c, c2, T.x, T.y, 120 * z); anim(g, [at(0, 0, .6, 0, 0), at(0, 0, 1, 0, .75), at(0, 0, 1, 0, .75), at(0, 0, 1.4, 8, 0)], 1000); many(10, (i, a) => anim(P(T.x, T.y, 28), [at(0, 0, .2, 0, 0), at(Math.cos(a) * R * 1.3, Math.sin(a) * R * 1.3, 1, a * 57 + 90, 0)], 400, 700)); break; }
-   case 'glint': { const g = part('flat', c, c2, T.x, T.y, 1); g.style.cssText = `position:absolute;left:${T.x - 10 * z}px;top:${T.y - 75 * z}px;width:${20 * z}px;height:${150 * z}px;background:linear-gradient(90deg,transparent,#fff,transparent);opacity:0`; anim(g, [at(-70 * z, 0, 1, 35, 0), at(0, 0, 1, 35), at(70 * z, 0, 1, 35, 0)], 600, 0, { iterations: 2 }); anim(part('spark', c2, c, T.x + 25 * z, T.y - 25 * z, 34 * z), [at(0, 0, 0), at(0, 0, 1.4, 90), at(0, 0, 0, 180, 0)], 500, 500); break; }
-  }
- });
+ await pixelShow(ctx, type, ci, motion, U, hits.map(mid), [c, c2], z);
  await F.wait(ci === 2 ? 900 : 620);
  impact(ctx, F, targetEls, mid, c, c2, z, ci);
  if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }

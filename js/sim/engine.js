@@ -133,6 +133,8 @@
         // ---------------------------------------------------------------- log / rng
         addLog(kind, text, extra) {
             const e = Object.assign({ turn: this.turn, kind, text }, extra || {});
+            // ability messages name their owner so the field can show a banner
+            if (kind === 'ability' && !e.pop && this.sides) { const m = this.allActive().find((x) => e.text.indexOf(x.name) === 0); if (m && m.ability) e.pop = { side: m.side, name: m.name, ability: m.ability }; }
             // Field messages carry the weather and terrain at that moment, so the UI can change the sky mid-turn.
             if (kind === 'field' && this.field) Object.assign(e, { weather: this.field.weather || '', terrain: this.field.terrain || '' });
             this.log.push(e);
@@ -539,7 +541,7 @@
                 mon.slot = slot; side.active[slot] = mon;
                 mon.activeTurns = 0; mon.moveActions = 0; mon.movedThisTurn = false;
                 if (opts && opts.pass) { Object.assign(mon.boosts, opts.pass.boosts); mon.critStage = opts.pass.critStage; mon.volatiles = Object.assign({}, opts.pass.volatiles); }
-                this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid });
+                this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid, side: mon.side, slot: mon.slot, shown: mon.displaySpecies || '', species: mon.speciesRec.Name, name: mon.name });
             });
             this._orderBySpeed(list, (x) => x.mon).forEach(({ mon }) => { if (!mon.fainted && mon.slot !== null) this._onEnter(mon); });
         }
