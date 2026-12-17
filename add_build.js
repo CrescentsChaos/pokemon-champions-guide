@@ -7,9 +7,13 @@ const BUILDS = path.join(__dirname, 'assets', 'builds.json');
 const TEAMS = path.join(__dirname, 'assets', 'best_teams.json');
 
 const load = f => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+const backedUp = new Set();
 function save(file, text) {
     if (fs.readFileSync(file, 'utf8').includes('\r\n')) text = text.replace(/\n/g, '\r\n');
-    fs.copyFileSync(file, file + '.bak');
+    if (!backedUp.has(file)) {          // .bak = the file as it was before this run
+        fs.copyFileSync(file, file + '.bak');
+        backedUp.add(file);
+    }
     fs.writeFileSync(file + '.tmp', text);
     fs.renameSync(file + '.tmp', file);
 }
@@ -21,7 +25,8 @@ const teamsText = teams => '{\n' + Object.entries(teams).map(([format, list]) =>
 
 const clean = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
-function parseBuild(lines) {
+function parseBuild(rawLines) {
+    const lines = rawLines.map(l => l.trim()).filter(Boolean);   // stored builds have trailing spaces
     let [head, item = ''] = lines[0].split('@').map(s => s.trim());
     head = head.replace(/\s*\((M|F)\)$/i, '');
     const nick = head.match(/\(([^()]+)\)$/);      // "Nickname (Species)"
@@ -59,10 +64,49 @@ function closestSpread(p, format, builds) {
             + (o.tera === p.tera ? 1 : 0)
             + 2 * p.moveList.filter(m => o.moveList.includes(m)).length;
         if (!best || score >= best.score) {
-            best = { score, id: b.id, line: b.build.split('\n').find(l => /^EVs:/i.test(l)) };
+            best = { score, id: b.id, line: b.build.split('\n').find(l => /^\s*EVs:/i.test(l)).trim() };
         }
     }
     return best;
+}
+
+// Merges duplicate builds (in memory). The oldest ID stays, the newest EV spread wins,
+// and team and synergy links are moved to the ID that stays.
+function mergeDuplicates(builds, teams) {
+    const age = b => /^\d+$/.test(b.id) ? Number(b.id) : 0;
+    const groups = new Map();
+    for (const b of builds) {
+        const k = b.format + '|' + parseBuild(b.build.split('\n')).key;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(b);
+    }
+    const moved = new Map();   // removed ID -> kept ID
+    for (const group of groups.values()) {
+        if (group.length < 2) continue;
+        group.sort((a, b) => age(a) - age(b));
+        const [keep, ...extras] = group;
+        const withEvs = group.filter(b => parseBuild(b.build.split('\n')).evs).pop();
+        if (withEvs) keep.build = withEvs.build;
+        keep.isMeta = group.some(b => b.isMeta);
+        keep.synergy = group.flatMap(b => b.synergy || []);
+        for (const b of extras) moved.set(b.id, keep.id);
+        console.log(`MERGED   ${keep.pokemon}: id ${extras.map(b => b.id).join(', ')} into ${keep.id}`);
+    }
+    if (!moved.size) return 0;
+
+    const to = id => moved.get(id) || id;
+    const kept = new Set(moved.values());
+    const left = builds.filter(b => !moved.has(b.id));
+    for (const b of left) {
+        const links = b.synergy || [];
+        if (!kept.has(b.id) && !links.some(id => moved.has(id))) continue;
+        b.synergy = [...new Set(links.map(to))].filter(id => id !== b.id);
+    }
+    builds.splice(0, builds.length, ...left);
+    for (const list of Object.values(teams)) {
+        for (const name of Object.keys(list)) list[name] = list[name].map(to);
+    }
+    return moved.size;
 }
 
 // Splits a paste into one block of lines per Pokemon
@@ -81,6 +125,16 @@ function splitTeam(lines) {
 }
 
 async function main() {
+    // Both files are read before anything is written
+    const builds = load(BUILDS);
+    const teams = load(TEAMS);
+    const merged = mergeDuplicates(builds, teams);
+    if (merged) {
+        save(BUILDS, JSON.stringify(builds, null, 4));
+        save(TEAMS, teamsText(teams));
+        console.log(`Removed ${merged} duplicate build(s).\n`);
+    }
+
     const rl = readline.createInterface({ input: process.stdin });
     const input = rl[Symbol.asyncIterator]();
     const readLine = async () => {
@@ -103,7 +157,6 @@ async function main() {
     const format = /^s/i.test(await ask('Format - [D]oubles or [S]ingles (default D): ')) ? 'Singles' : 'Doubles';
     const meta = await yes('Mark NEW builds as meta?');
 
-    const builds = load(BUILDS);
     let nextId = Math.max(0, ...builds.map(b => /^\d+$/.test(b.id) ? Number(b.id) : 0)) + 1;
     const index = new Map();   // same format + same key -> newest matching build
     for (const b of builds) index.set(b.format + '|' + parseBuild(b.build.split('\n')).key, b);
@@ -161,8 +214,14 @@ async function main() {
     console.log(`\n${count.added} added, ${count.updated} updated, ${count.same} already there, ${count.bad} skipped.`);
 
     const isTeam = teamIds.length >= 2 && teamIds.length <= 6 && !count.bad;
-    if (isTeam && await yes('\nSave this as a team?')) {
-        const teams = load(TEAMS);
+    // Same six builds in any order = same team
+    const signature = ids => [...ids].sort().join(',');
+    const twins = isTeam
+        ? Object.keys(teams[format] || {}).filter(n => signature(teams[format][n]) === signature(teamIds))
+        : [];
+    if (twins.length) console.log(`\nWARNING: this team already exists as "${twins.join('", "')}".`);
+
+    if (isTeam && await yes(twins.length ? 'Save it again under another name?' : '\nSave this as a team?')) {
         const list = teams[format] || (teams[format] = {});
         let name = '';
         while (!name) {

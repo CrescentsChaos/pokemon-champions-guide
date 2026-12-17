@@ -26,7 +26,7 @@
         "Yugansh's team (Veteran's Cup)": ["835","836","698","837","838","839"],
         "LenVGC's team (Covert Cloak Champions #1)": ["529","775","840","415","841","544"],
         "SomeoneOfficial's team (Chaos League SS #120)": ["842","843","544","844","561","820"],
-        "MufaVGC's team (Tenki's Cart Weekly #124)": ["845","846","847","828","848","849"],
+        "MufaVGC's team (Tenki's Cart Weekly #124)": ["845","846","847","828","257","849"],
         "laleli's team (Amyverse's VGC #14)": ["850","851","852","853","854","855"],
         "Maxpotato99's team (ValkrixVGC CL #10)": ["856","857","745","858","859","697"],
         "Kent Gallana's team (Sunday Sabong #4)": ["860","861","862","863","864","865"],
@@ -54,7 +54,16 @@
         "jnrsalvador's team (Tuesday Throwdowns #1)": ["953","775","952","928","954","955"],
         "lorcylovesyou's team (Tuesday Throwdowns #2)": ["952","775","956","957","915","927"],
         "byfrost1's team (Tuesday Throwdowns #3)": ["952","915","758","775","958","746"],
-        "christylerrod's team (Tuesday Throwdowns #4)": ["917","959","960","961","939","962"]
+        "christylerrod's team (Tuesday Throwdowns #4)": ["917","959","960","961","939","962"],
+        "sirius_star's team (Tuesday Throwdowns #5)": ["868","963","917","964","939","965"],
+        "thex's team (Tuesday Throwdowns #6)": ["761","939","954","953","966","917"],
+        "brisxx's team (Tuesday Throwdowns #7)": ["946","852","915","939","899","967"],
+        "killua's team (Tuesday Throwdowns #8)": ["917","963","968","969","970","971"],
+        "skyl1ne's team (Tuesday Throwdowns #9)": ["972","973","974","950","750","975"],
+        "plipping's team (Tuesday Throwdowns #10)": ["976","977","978","979","980","775"],
+        "whiteroar's team (Tuesday Throwdowns #11)": ["982","775","983","756","984","985"],
+        "gus_0z's team (Mons at Noon #1)": ["940","757","986","949","950","987"],
+        "luisin's team": ["761","939","988","953","966","544"]
     },
     "Singles": {}
 }
