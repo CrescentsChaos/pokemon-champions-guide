@@ -39,12 +39,15 @@
     const ROOMS = ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'];
     const SIDE_CONDS = ['tailwind', 'reflect', 'lightScreen', 'auroraVeil', 'safeguard', 'stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'];
 
-    const BALLS = ['pokeball', 'greatball', 'ultraball', 'premierball', 'luxuryball', 'timerball', 'duskball', 'quickball', 'repeatball', 'nestball', 'netball', 'diveball', 'healball'];
+    const BALLS = ['pokeball', 'great-ball', 'master-ball', 'premier-ball', 'luxury-ball', 'dusk-ball', 'quick-ball', 'repeat-ball', 'nest-ball', 'net-ball', 'dive-ball', 'heal-ball', 'beast-ball', 'cherish-ball', 'dream-ball', 'fast-ball', 'friend-ball', 'heavy-ball', 'level-ball', 'love-ball', 'lure-ball', 'moon-ball', 'park-ball', 'safari-ball', 'sport-ball'];
     /** CSS fallback colours per ball: [top, bottom, band]. Used when no image for that ball exists in assets/props/. */
     const BALL_LOOK = { pokeball: ['#e8453c', '#f3f3f3', '#111'], greatball: ['#2f6fe0', '#f3f3f3', '#111'], ultraball: ['#2b2b33', '#f3f3f3', '#f2c230'], masterball: ['#8b3fc7', '#f3f3f3', '#e83e8c'],
         premierball: ['#f6f6f6', '#f6f6f6', '#d63a32'], luxuryball: ['#1c1c22', '#1c1c22', '#c9a227'], timerball: ['#f6f6f6', '#d63a32', '#111'], duskball: ['#2f9a4a', '#2a2a30', '#d63a32'],
         quickball: ['#2f9bde', '#f2c230', '#111'], repeatball: ['#f2c230', '#e8453c', '#111'], nestball: ['#9bd04a', '#c98a3c', '#111'], netball: ['#3aa6a0', '#1c1c22', '#111'],
-        diveball: ['#2f6fe0', '#18348f', '#111'], healball: ['#f08fb4', '#f6f6f6', '#111'] };
+        diveball: ['#2f6fe0', '#18348f', '#111'], healball: ['#f08fb4', '#f6f6f6', '#111'], beastball: ['#1d4ed8', '#0f172a', '#facc15'], cherishball: ['#dc2626', '#dc2626', '#111'],
+        dreamball: ['#ec4899', '#f3f3f3', '#7e22ce'], fastball: ['#f97316', '#f3f3f3', '#facc15'], friendball: ['#16a34a', '#f3f3f3', '#ef4444'], heavyball: ['#64748b', '#f3f3f3', '#2563eb'],
+        levelball: ['#eab308', '#f3f3f3', '#1c1917'], loveball: ['#f472b6', '#f3f3f3', '#be185d'], lureball: ['#0284c7', '#f3f3f3', '#ef4444'], moonball: ['#334155', '#f3f3f3', '#fde047'],
+        parkball: ['#eab308', '#f3f3f3', '#1d4ed8'], safariball: ['#65a30d', '#f3f3f3', '#78350f'], sportball: ['#ef4444', '#f3f3f3', '#ffffff'] };
     const BALL_EXT = ['png', 'webp', 'gif', 'jpg', 'svg'];
     const LAYERED = ['spikes', 'toxicSpikes']; // side conditions where the stored number is a layer count (the others store turns left)
     const SCENE_AR = 8 / 5; // .bx-scene { aspect-ratio: 8 / 5 }: 1% of the width is 1.6% of the height
@@ -102,7 +105,7 @@
         (Array.isArray(cfg.props) ? cfg.props : []).forEach((d) => { if (d && typeof d.key === 'string') state.extra = state.extra.filter((x) => x.key !== d.key).concat([Object.assign({ layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, d)]); });
         return api;
     }
-    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; ballCache.clear(); return api; }
+    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; ballCache.clear(); ballPending.clear(); return api; }
 
     /** All prop definitions after overrides, with the extra (user-added) ones last. */
     function definitions() {
@@ -171,34 +174,47 @@
 
     // ---- pokeballs
     const ballCache = new Map(); // ball name -> loaded image url, or null when no image exists (so the CSS ball is used)
+    const ballPending = new Map(); // in-flight loadBall promises so repeated renders share one probe
     const hashStr = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
     /** The ball a Pokemon uses this battle: the forced one (props.json "ball"), else a random pick from the pool, stable for the same uid + salt (use the battle seed as salt). */
     function ballName(uid, salt) {
         if (state.ball) return state.ball;
         const list = state.balls.length ? state.balls : BALLS; return list[hashStr(String(salt == null ? '' : salt) + '|' + String(uid)) % list.length];
     }
-    /** Every file to try for a ball, best first. A name that already ends in an image extension is one exact file. */
+    /** Every file to try for a ball, best first. A name that already ends in an image extension is one exact file; also checks hyphenated/unhyphenated *-ball variants. */
     function ballCandidates(name) {
         const n = String(name); const add = (f) => (/^(https?:|data:|\/|\.\.?\/)/.test(f) ? f : state.base + f);
-        return /\.(png|webp|gif|jpe?g|svg)$/i.test(n) ? [add(n)] : BALL_EXT.map((e) => add(n + '.' + e));
+        if (/\.(png|webp|gif|jpe?g|svg)$/i.test(n)) return [add(n)];
+        const names = [n];
+        const dash = n.replace(/-ball$/i, 'ball');
+        const nodash = /^poke-?ball$/i.test(n) ? 'pokeball' : n.replace(/ball$/i, '-ball');
+        if (dash && !names.includes(dash)) names.push(dash);
+        if (nodash && !names.includes(nodash)) names.push(nodash);
+        const out = [];
+        names.forEach((base) => BALL_EXT.forEach((e) => out.push(add(base + '.' + e))));
+        return out;
     }
     /** CSS background for the drawn fallback ball (also the look of the little ball rows until/unless art loads). */
     function ballCss(name) {
-        const k = String(name).replace(/\.[a-z]+$/i, ''); const [top, bot, band] = BALL_LOOK[k] || BALL_LOOK.pokeball;
+        const k = String(name).replace(/\.[a-z]+$/i, '').toLowerCase().replace(/-/g, ''); const [top, bot, band] = BALL_LOOK[k] || BALL_LOOK.pokeball;
         return 'linear-gradient(180deg,' + top + ' 0 43%,' + band + ' 43% 57%,' + bot + ' 57%)';
     }
     /** Cached result: the image url, null (known to have no image) or undefined (not tried yet). */
     function ballLoaded(name) { return ballCache.get(String(name)); }
     /** Finds the first ball image that loads (tried once per name per session). Resolves with its url, or null when there is none. Never rejects. */
     function loadBall(name) {
-        const key = String(name); if (ballCache.has(key)) return Promise.resolve(ballCache.get(key));
+        const key = String(name);
+        if (ballCache.has(key)) return Promise.resolve(ballCache.get(key));
+        if (ballPending.has(key)) return ballPending.get(key);
         const Img = typeof Image === 'function' ? Image : null; if (!Img) { ballCache.set(key, null); return Promise.resolve(null); }
         const list = ballCandidates(key);
         const next = (i) => (i >= list.length ? Promise.resolve(null) : new Promise((res) => {
             const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? list[i] : false); } };
             im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2500); im.src = list[i];
         }).then((r) => (r === false ? next(i + 1) : r)));
-        return next(0).then((u) => { ballCache.set(key, u); return u; }, () => { ballCache.set(key, null); return null; });
+        const p = next(0).then((u) => { ballPending.delete(key); ballCache.set(key, u); return u; }, () => { ballPending.delete(key); ballCache.set(key, null); return null; });
+        ballPending.set(key, p);
+        return p;
     }
 
     const api = { DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall, LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };

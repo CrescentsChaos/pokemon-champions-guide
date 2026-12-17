@@ -28,7 +28,12 @@ test('balls: props.json can set the pool or force one ball; reset() restores the
 
 test('balls: art is looked up in assets/props/ (png first, a name with an extension is one exact file) and every default ball has CSS colours', () => {
     Props.reset();
-    assert.deepEqual(Props.ballCandidates('greatball').map((u) => u.split('/').pop()), ['greatball.png', 'greatball.webp', 'greatball.gif', 'greatball.jpg', 'greatball.svg']);
+    assert.deepEqual(Props.ballCandidates('greatball').map((u) => u.split('/').pop()), [
+        'greatball.png', 'greatball.webp', 'greatball.gif', 'greatball.jpg', 'greatball.svg',
+        'great-ball.png', 'great-ball.webp', 'great-ball.gif', 'great-ball.jpg', 'great-ball.svg'
+    ]);
+    assert.equal(Props.ballCandidates('great-ball')[0].split('/').pop(), 'great-ball.png');
+    assert.equal(Props.ballCandidates('poke-ball').find((u) => u.endsWith('pokeball.png')).split('/').pop(), 'pokeball.png');
     assert.deepEqual(Props.ballCandidates('mine.png').map((u) => u.split('/').pop()), ['mine.png']);
     Props.configure({ base: 'x/props' }); assert.equal(Props.ballCandidates('pokeball')[0], 'x/props/pokeball.png'); Props.reset();
     const looks = new Set(Props.BALLS.map((b) => Props.ballCss(b))); assert.equal(looks.size, Props.BALLS.length, 'each ball looks different without art');
@@ -50,7 +55,7 @@ test('balls: loadBall finds the first image that loads, remembers the answer, an
 // ---------------------------------------------------------------- live battle log (app.js)
 class El {
     constructor(t) { this.tag = t; this.children = []; this.attrs = {}; this.listeners = {}; this.className = ''; this._text = ''; this.style = {}; }
-    setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; } appendChild(c) { this.children.push(c); return c; } addEventListener() {}
+    setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; } appendChild(c) { this.children.push(c); return c; } addEventListener() { }
     set textContent(v) { this.children = []; this._text = String(v); } get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
 }
 const doc = { createElement: (t) => new El(t), createTextNode: (t) => ({ textContent: t }) };
@@ -86,13 +91,15 @@ test('log: ballOf gives the same ball for the same Pokemon and the same battle s
 // ---------------------------------------------------------------- move animations (movefx.js) with a stub DOM
 let anims = 0;
 const mk = (tag, ns) => {
-    const e = { tag, ns, children: [], attrs: {}, style: { cssText: '' }, className: '', parentNode: null, innerHTML: '', textContent: '', isConnected: true, classList: { contains: (c) => (e.className || '').split(' ').includes(c) },
+    const e = {
+        tag, ns, children: [], attrs: {}, style: { cssText: '' }, className: '', parentNode: null, innerHTML: '', textContent: '', isConnected: true, classList: { contains: (c) => (e.className || '').split(' ').includes(c) },
         setAttribute(k, v) { e.attrs[k] = String(v); }, getAttribute(k) { return e.attrs[k] === undefined ? null : e.attrs[k]; }, removeAttribute(k) { delete e.attrs[k]; },
         appendChild(c) { c.parentNode = e; e.children.push(c); return c; }, insertBefore(c, ref) { c.parentNode = e; const i = e.children.indexOf(ref); e.children.splice(i < 0 ? e.children.length : i, 0, c); return c; },
         remove() { if (e._onRemove) e._onRemove(); if (e.parentNode) e.parentNode.children = e.parentNode.children.filter((x) => x !== e); },
-        getContext(kind) { if (tag !== 'canvas' || kind !== '2d') return null; return { fillStyle: '', strokeStyle: '', globalAlpha: 1, imageSmoothingEnabled: false, clearRect() {}, fillRect() { anims++; }, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { anims++; }, stroke() {} }; },
-        animate() { anims++; return { finished: Promise.resolve(), cancel() {} }; }, getAnimations() { return []; }, getBoundingClientRect() { return e._rect || { left: 0, top: 0, width: 64, height: 64 }; },
-        cloneNode() { const c = mk(tag, ns); c.style = Object.assign({}, e.style); return c; }, querySelector(sel) { return sel === '.bx-sprite' ? e._sprite || null : null; }, querySelectorAll() { return []; } };
+        getContext(kind) { if (tag !== 'canvas' || kind !== '2d') return null; return { fillStyle: '', strokeStyle: '', globalAlpha: 1, imageSmoothingEnabled: false, clearRect() { }, fillRect() { anims++; }, beginPath() { }, moveTo() { }, lineTo() { }, closePath() { }, fill() { anims++; }, stroke() { } }; },
+        animate() { anims++; return { finished: Promise.resolve(), cancel() { } }; }, getAnimations() { return []; }, getBoundingClientRect() { return e._rect || { left: 0, top: 0, width: 64, height: 64 }; },
+        cloneNode() { const c = mk(tag, ns); c.style = Object.assign({}, e.style); return c; }, querySelector(sel) { return sel === '.bx-sprite' ? e._sprite || null : null; }, querySelectorAll() { return []; }
+    };
     return e;
 };
 function stage() {
@@ -120,8 +127,10 @@ test('moves: every type x category plays through; each effect layer is removed a
 
 test('moves: effectiveness changes the impact (bigger camera punch + shake when super effective, smaller when resisted, plain otherwise)', async () => {
     await withDom(async (FX) => {
-        const run = async (mult) => { const { scene, user, foe } = stage(); const calls = []; scene.animate = (frames) => { calls.push(frames); return { finished: Promise.resolve() }; };
-            await FX.move({ scene, k: () => 0, name: 'X', mult }, user, [foe], 'Fire', 'Special'); return calls; };
+        const run = async (mult) => {
+            const { scene, user, foe } = stage(); const calls = []; scene.animate = (frames) => { calls.push(frames); return { finished: Promise.resolve() }; };
+            await FX.move({ scene, k: () => 0, name: 'X', mult }, user, [foe], 'Fire', 'Special'); return calls;
+        };
         const zoom = (calls) => Math.max(...calls.flat().map((f) => Number(f.scale) || 0));
         const se = await run(2), nv = await run(.5), nm = await run(1);
         assert.ok(zoom(se) > zoom(nm) && zoom(nm) > zoom(nv), 'camera punch scales: ' + [zoom(se), zoom(nm), zoom(nv)]);

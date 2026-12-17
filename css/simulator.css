@@ -281,7 +281,7 @@ button.sheet-cell { cursor: pointer; }
 .bx-sub { margin-top: 2px; font-size: 9px; color: var(--bx-muted); text-align: right; }
 .bx-balls { display: inline-flex; width: fit-content; gap: 4px; padding: 3px 7px; border-radius: 999px; background: rgba(7, 11, 20, .82); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(4px); }
 .bx-hud.own .bx-balls { align-self: flex-end; }
-.bx-ball { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #000; background: linear-gradient(180deg, #e8453c 0 45%, #111 45% 55%, #f3f3f3 55%); }
+.bx-ball { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #000; background: linear-gradient(180deg, #e8453c 0 45%, #111 45% 55%, #f3f3f3 55%); }
 .bx-ball.ko { filter: grayscale(1) brightness(.45); }
 .bx-corner { position: absolute; top: 2.5%; right: 2%; z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 28%; }
 .bx-turn { display: inline-flex; align-items: center; gap: 6px; font: 800 11px ui-monospace, Menlo, monospace; letter-spacing: .1em; padding: 5px 10px; background: rgba(8, 13, 24, .92); color: #f8fafc; border: 1.5px solid rgba(255, 255, 255, .24); border-radius: 5px; box-shadow: 0 3px 12px rgba(0, 0, 0, .5); backdrop-filter: blur(4px); }
