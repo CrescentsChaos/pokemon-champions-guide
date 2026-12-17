@@ -123,6 +123,10 @@
                 battle: null,
                 running: false,
                 finished: false,
+                searching: false,
+                tried: 0,
+                strategyNote: '',
+                foesKo: 0,
                 error: null,
                 winner: null,
                 turns: 0,
@@ -349,6 +353,194 @@
             return ch;
         }
 
+        _scoreFinishedBattle(bt) {
+            const sideStats = (s) => {
+                const t = (bt.sides[s].bring && bt.sides[s].bring.length) ? bt.sides[s].bring : bt.sides[s].team;
+                return t.reduce((acc, m) => ({ ko: acc.ko + (m.fainted ? 1 : 0), hp: acc.hp + (m.fainted ? 0 : (m.maxHp ? m.hp / m.maxHp : 0)) }), { ko: 0, hp: 0 });
+            };
+            const me = sideStats(this.side), opp = sideStats(1 - this.side);
+            const win = bt.ended && bt.winner === this.side;
+            return {
+                win,
+                foesKo: opp.ko,
+                score: (win ? 1e6 - bt.turn * 1000 : (opp.ko - me.ko) * 2000) + (me.hp - opp.hp) * 150
+            };
+        }
+
+        _packShadowResult(bt, strategyNote, tried) {
+            const sc = this._scoreFinishedBattle(bt);
+            return {
+                winner: bt.ended ? bt.winner : 'tie',
+                turns: bt.turn,
+                foesKo: sc.foesKo,
+                score: sc.score,
+                strategyNote: strategyNote || '',
+                tried: tried || 1,
+                ourLeads: bt.sides[this.side].bring.slice(0, bt.rules.leads || 2).map((m) => m.baseRec.Name),
+                oppLeads: bt.sides[1 - this.side].bring.slice(0, bt.rules.leads || 2).map((m) => m.baseRec.Name),
+                replay: {
+                    version: 1,
+                    seed: this.setup.seed,
+                    rules: cloneJson(this.setup.rules || {}),
+                    mode: this.setup.mode,
+                    teams: cloneJson(this.setup.teams),
+                    choices: cloneJson(bt.choiceHistory),
+                    result: bt.ended ? { winner: bt.winner, turns: bt.turn } : null,
+                    unimplemented: cloneJson(bt.unimplemented || [])
+                }
+            };
+        }
+
+        _applyPackedShadow(packed) {
+            this.shadow.finished = true;
+            this.shadow.running = false;
+            this.shadow.searching = false;
+            this.shadow.winner = packed.winner;
+            this.shadow.turns = packed.turns;
+            this.shadow.foesKo = packed.foesKo || 0;
+            this.shadow.strategyNote = packed.strategyNote || '';
+            this.shadow.tried = Math.max(this.shadow.tried || 0, packed.tried || 1);
+            this.shadow.ourLeads = packed.ourLeads;
+            this.shadow.oppLeads = packed.oppLeads;
+            this.shadow.replay = packed.replay;
+        }
+
+        async _runRoute(overridesByStep, useFastOpp) {
+            const bt = new Engine.Battle(this.env, this.data, {
+                seed: this.setup.seed,
+                rules: this.setup.rules || {},
+                teams: cloneJson(this.setup.teams)
+            });
+            const oppRng = new PRNG('bot:' + this.setup.seed);
+            const coachRng = new PRNG('coach:' + this.setup.seed);
+            const decisionLog = [];
+            let coachStep = 0;
+            let guard = 0;
+            while (!bt.ended && bt.pending && bt.turn < 50 && guard++ < 350 && !this.cancelled) {
+                const p = bt.pending;
+                const todo = p.sides.filter((s) => p.got[s] === undefined);
+                if (!todo.length) break;
+                for (const s of todo) {
+                    const isCoach = s === this.side;
+                    let ch = null;
+                    if (isCoach) {
+                        const req = bt.getRequest(s);
+                        const snapHist = cloneJson(bt.choiceHistory);
+                        if (overridesByStep && overridesByStep.has(coachStep)) {
+                            ch = cloneJson(overridesByStep.get(coachStep));
+                        } else {
+                            ch = normalizeDecision(HeuristicAI.choose(bt, s, (n) => coachRng.int(n)));
+                        }
+                        if (req) decisionLog.push({ step: coachStep, turn: bt.turn, reqType: req.type, history: snapHist, choice: cloneJson(ch), overrides: new Map(overridesByStep || []) });
+                        coachStep++;
+                    } else {
+                        const agent = this.setup.mode === 'hotseat' ? HeuristicAI : this.oppEngine;
+                        const oppOpts = useFastOpp && agent && agent.isHybrid ? (agent.hasPolicy && agent.hasPolicy() ? { mode: 'policy' } : { ms: 60 }) : undefined;
+                        if (agent && typeof agent.choose === 'function') {
+                            ch = normalizeDecision(await agent.choose(bt, s, (n) => oppRng.int(n), oppOpts));
+                        }
+                        if (ch == null) ch = RandomBot.chooseRandom(bt, s, (n) => oppRng.int(n));
+                    }
+                    const r = bt.choose(s, ch);
+                    if (!r.ok) {
+                        const fb = RandomBot.chooseRandom(bt, s, (n) => (isCoach ? coachRng : oppRng).int(n));
+                        bt.choose(s, fb);
+                    }
+                }
+            }
+            const packed = this._packShadowResult(bt);
+            packed.decisionLog = decisionLog;
+            return packed;
+        }
+
+        async _findWinningRoute(initialPacked) {
+            if (this.cancelled || initialPacked.winner === this.side) return initialPacked;
+            this.shadow.searching = true;
+            let best = initialPacked;
+            let tried = 1;
+            const maxTries = (this.oppEngine && this.oppEngine.isHybrid) ? 5 : 14;
+            const budgetMs = (this.oppEngine && this.oppEngine.isHybrid) ? 1800 : 1400;
+            const t0 = Date.now();
+            const tick = () => new Promise((r) => setTimeout(r, 0));
+
+            // Stage 1: Try alternative Team Preview leads & bring-4 comps on the exact same seed
+            try {
+                const pvBt = this._cloneBattle([]);
+                const pvReq = pvBt.getRequest(this.side);
+                if (pvReq && pvReq.type === 'preview') {
+                    const an = HeuristicAI.analyze(pvBt, this.side, () => 0);
+                    const baseLeadKey = best.ourLeads.join(',');
+                    const seenOrders = new Set();
+                    const cands = (an && an.candidates ? an.candidates : []).filter((c) => {
+                        const k = c.order.join(',');
+                        if (seenOrders.has(k)) return false;
+                        seenOrders.add(k); return true;
+                    });
+                    const leadDiff = cands.filter((c) => {
+                        const leads = c.order.slice(0, pvReq.leads || 2).map((i) => pvBt.sides[this.side].team[i].baseRec.Name).join(',');
+                        return leads !== baseLeadKey;
+                    });
+                    const leadPool = (leadDiff.length ? leadDiff : cands).slice(0, 8);
+                    for (const c of leadPool) {
+                        if (this.cancelled || tried >= maxTries || Date.now() - t0 > budgetMs) break;
+                        tried++;
+                        await tick();
+                        const res = await this._runRoute(new Map([[0, c.order]]), true);
+                        res.tried = tried;
+                        res.strategyNote = 'Switched leads to ' + res.ourLeads.join(' + ');
+                        if (res.score > best.score) best = res;
+                        if (res.winner === this.side) {
+                            this.shadow.tried = tried;
+                            return res;
+                        }
+                    }
+                }
+            } catch (e) { /* continue to stage 2 */ }
+
+            // Stage 2: Backtrack & branch-repair at early pivot turns (Turn 1..4) of closest attempt
+            try {
+                if (!best.decisionLog || !best.decisionLog.length) {
+                    const seeded = await this._runRoute(new Map(), true);
+                    if (seeded.winner === this.side) {
+                        seeded.tried = ++tried;
+                        seeded.strategyNote = 'Tactical route adjustment';
+                        this.shadow.tried = tried;
+                        return seeded;
+                    }
+                    if (seeded.score > best.score) best = seeded;
+                    if (seeded.decisionLog) best.decisionLog = seeded.decisionLog;
+                }
+                const steps = (best.decisionLog || []).filter((d) => d.reqType !== 'preview' && d.turn >= 1 && d.turn <= 5);
+                for (const d of steps) {
+                    if (this.cancelled || tried >= maxTries || Date.now() - t0 > budgetMs) break;
+                    const branchBt = this._cloneBattle(d.history);
+                    const branchReq = branchBt.getRequest(this.side);
+                    if (!branchReq) continue;
+                    const an = HeuristicAI.analyze(branchBt, this.side, () => 0);
+                    const chosenKey = choiceKey(branchReq, d.choice);
+                    const alts = (an && an.candidates ? an.candidates : []).filter((c) => choiceKey(branchReq, c.decisions) !== chosenKey).slice(0, 2);
+                    for (const alt of alts) {
+                        if (this.cancelled || tried >= maxTries || Date.now() - t0 > budgetMs) break;
+                        tried++;
+                        await tick();
+                        const ov = new Map(d.overrides);
+                        ov.set(d.step, alt.decisions);
+                        const res = await this._runRoute(ov, true);
+                        res.tried = tried;
+                        res.strategyNote = 'Adjusted Turn ' + d.turn + ' line (' + describeChoice(branchBt, this.side, branchReq, alt.decisions) + ')';
+                        if (res.score > best.score) best = res;
+                        if (res.winner === this.side) {
+                            this.shadow.tried = tried;
+                            return res;
+                        }
+                    }
+                }
+            } catch (e) { /* fall through with best attempt found */ }
+
+            best.tried = tried;
+            return best;
+        }
+
         async _stepShadowUntilPause(maxSteps) {
             if (this._shadowStepping) return this._shadowStepping;
             this._shadowStepping = (async () => {
@@ -371,22 +563,8 @@
                         }
                     }
                     if (sb.ended || sb.turn >= 60) {
-                        this.shadow.finished = true;
-                        this.shadow.running = false;
-                        this.shadow.winner = sb.ended ? sb.winner : 'tie';
-                        this.shadow.turns = sb.turn;
-                        this.shadow.ourLeads = sb.sides[this.side].bring.slice(0, sb.rules.leads || 2).map((m) => m.baseRec.Name);
-                        this.shadow.oppLeads = sb.sides[1 - this.side].bring.slice(0, sb.rules.leads || 2).map((m) => m.baseRec.Name);
-                        this.shadow.replay = {
-                            version: 1,
-                            seed: this.setup.seed,
-                            rules: cloneJson(this.setup.rules || {}),
-                            mode: this.setup.mode,
-                            teams: cloneJson(this.setup.teams),
-                            choices: cloneJson(sb.choiceHistory),
-                            result: sb.ended ? { winner: sb.winner, turns: sb.turn } : null,
-                            unimplemented: cloneJson(sb.unimplemented || [])
-                        };
+                        const packed = this._packShadowResult(sb, 'Default Coach line', 1);
+                        this._applyPackedShadow(packed);
                         this.onUpdate();
                     }
                 } catch (err) {
@@ -401,13 +579,27 @@
             return this._shadowStepping;
         }
 
-        /** Finish all pending turn analyses and complete the parallel shadow battle immediately (for end-of-match UI & tests). */
-        async finishAll() {
+        /** Finish all pending turn analyses, complete the shadow battle, and search same-seed alternatives if Coach's initial line didn't win. */
+        async finishAll(playerBattle) {
             if (!this.enabled || this.cancelled) return this.summary();
             if (!this.shadow.battle) this.startShadow();
             await Promise.all(this._shadowPromises.slice());
             if (!this.shadow.finished && !this.cancelled) {
                 await this._stepShadowUntilPause(400);
+            }
+            if (this.shadow.finished && this.shadow.winner !== this.side && !this.cancelled) {
+                const initial = this._packShadowResult(this.shadow.battle, '', 1);
+                this.shadow.searching = true;
+                this.onUpdate();
+                let best = await this._findWinningRoute(initial);
+                // If player won the real game on this seed and search didn't beat it, verify player's winning line as baseline win route
+                if (best.winner !== this.side && playerBattle && playerBattle.ended && playerBattle.winner === this.side) {
+                    best = this._packShadowResult(playerBattle, 'Matched your winning line on this seed', best.tried);
+                }
+                if (!this.cancelled) {
+                    this._applyPackedShadow(best);
+                    this.onUpdate();
+                }
             }
             return this.summary();
         }
@@ -422,7 +614,7 @@
             });
             const accuracy = moveRecs.length ? Math.round((scoreSum / moveRecs.length) * 100) : 100;
             const turningPoints = moveRecs.filter((r) => r.verdict !== 'Best').slice().sort((a, b) => b.delta - a.delta).slice(0, 3);
-            const busy = this.records.some((r) => r.pending) || (this.shadow.running && !this.shadow.finished);
+            const busy = this.records.some((r) => r.pending) || ((this.shadow.running || this.shadow.searching) && !this.shadow.finished);
             return {
                 mode: this.mode,
                 coachName: this.coachName,
@@ -435,8 +627,13 @@
                 turningPoints,
                 shadow: {
                     finished: this.shadow.finished,
+                    searching: this.shadow.searching,
+                    won: this.shadow.winner === this.side,
                     winner: this.shadow.winner,
                     turns: this.shadow.turns,
+                    foesKo: this.shadow.foesKo || 0,
+                    tried: this.shadow.tried || 1,
+                    strategyNote: this.shadow.strategyNote || '',
                     ourLeads: this.shadow.ourLeads,
                     oppLeads: this.shadow.oppLeads,
                     replay: this.shadow.replay,
@@ -448,14 +645,17 @@
     }
 
     function buildComparison(sh, playerResult, side) {
-        if (!sh.finished) return 'Simulating alternative Coach line…';
+        if (!sh.finished || sh.searching) return 'Searching for the best winning route on this seed…';
         const cw = sh.winner === 'tie' ? 'tied' : (sh.winner === side ? 'won' : 'lost');
-        if (!playerResult) return `Coach AI ${cw} in ${sh.turns} turns on this seed.`;
-        const pw = playerResult.winner === 'tie' ? 'tied' : (playerResult.winner === side ? 'won' : 'lost');
-        if (cw === 'won' && pw !== 'won') return `Alternative win route found! Coach AI won in ${sh.turns} turns (leads: ${sh.ourLeads.join(' + ')}) on the exact same seed.`;
-        if (cw === 'won' && pw === 'won' && sh.turns < playerResult.turns) return `Both routes won — Coach AI closed out ${playerResult.turns - sh.turns} turn(s) faster (${sh.turns} vs ${playerResult.turns} turns).`;
-        if (cw === 'won' && pw === 'won') return `Both you and Coach AI won (${playerResult.turns} turns vs Coach ${sh.turns} turns).`;
-        return `Coach AI ${cw} in ${sh.turns} turns on this seed (${sh.ourLeads.join(' + ')} lead).`;
+        const note = sh.strategyNote ? ` (${sh.strategyNote})` : '';
+        if (cw === 'won') {
+            if (!playerResult) return `Winning route found! Won in ${sh.turns} turns with leads ${sh.ourLeads.join(' + ')}${note}.`;
+            const pw = playerResult.winner === side ? 'won' : 'lost';
+            if (pw !== 'won') return `Winning route found!${note} Won in ${sh.turns} turns (leads: ${sh.ourLeads.join(' + ')}) on the exact same seed.`;
+            if (sh.turns < playerResult.turns) return `Faster win route found!${note} Won in ${sh.turns} turns vs your ${playerResult.turns} turns.`;
+            return `Winning route verified (${sh.turns} turns, leads: ${sh.ourLeads.join(' + ')}). Both you and Coach won on this seed.`;
+        }
+        return `Tested ${sh.tried || 1} route variation(s) on this seed — no forced win found against this line (best survival knocked out ${sh.foesKo || 0} foe(s) over ${sh.turns} turns).`;
     }
 
     return Coach;

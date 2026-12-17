@@ -206,9 +206,39 @@ test('Live Coach UI visibility & post-match report: hidden in silent mode during
     const reportEl = walk(root).find((e) => e instanceof El && (e.className || '').includes('sim-coach-report'));
     assert.ok(reportEl, 'post-match analysis panel rendered on result screen');
     assert.ok(reportEl.textContent.includes('Move Accuracy'), 'shows Move Accuracy KPI');
-    const watchBtn = walk(reportEl).find((e) => e instanceof El && e.tag === 'button' && e.textContent.includes('Watch Coach Route Replay'));
-    assert.ok(watchBtn, 'shows Watch Coach Route Replay button');
+    const watchBtn = walk(reportEl).find((e) => e instanceof El && e.tag === 'button' && (e.textContent.includes('Watch Winning Route Replay') || e.textContent.includes('Watch Best Line Replay')));
+    assert.ok(watchBtn, 'shows Coach replay button after search');
     watchBtn.click();
-    assert.equal(app.screen, 'replay', 'clicking Watch Coach Route Replay launches ReplayPlayer on Coach seed route');
+    assert.equal(app.screen, 'replay', 'clicking Coach replay button launches ReplayPlayer on Coach seed route');
     if (app.coach) app.coach.cancel();
+});
+
+test('Live Coach win-route search: when initial default rollout loses, Coach searches alternative leads/turns on the same seed and finds a win', async () => {
+    const teams = VM.bestTeams(S.data, 'Doubles').filter((b) => b.validation.ok);
+    const cfg = {
+        seed: 'search-win-test-1',
+        mode: 'ai',
+        rules: { tera: true },
+        teams: [{ name: 'You', slots: teams[0].slots }, { name: 'Opponent', slots: teams[1].slots }]
+    };
+    // Make a deterministic coach whose default Turn-0 preview / choice intentionally throws (switches to weak line) vs a Random/Heuristic opp,
+    // verify _findWinningRoute overrides it and discovers a winning route!
+    const throwingCoach = {
+        name: 'Throwing-First',
+        choose: (bt, side, rand) => {
+            const req = bt.getRequest(side);
+            if (req.type === 'preview') return [5, 4, 3, 2]; // worst default preview
+            return S.RandomBot.chooseRandom(bt, side, rand);
+        }
+    };
+    const coach = new Coach({ env: S.env, data: S.data, setup: cfg, side: 0, mode: 'silent', coachAi: throwingCoach, oppAi: VM.randomAI });
+    coach.startShadow();
+    const rep = await coach.finishAll();
+    assert.equal(rep.shadow.finished, true);
+    assert.equal(rep.shadow.won, true, 'win-route search must recover from a losing default line and find a winning route: ' + rep.shadow.comparison);
+    assert.ok(rep.shadow.tried >= 2, 'explored alternative route(s): tried=' + rep.shadow.tried);
+    const rp = new VM.ReplayPlayer(S.env, S.data, rep.shadow.replay);
+    rp.finish();
+    assert.equal(rp.battle.winner, 0, 'discovered Coach replay genuinely wins on the exact same seed');
+    coach.cancel();
 });

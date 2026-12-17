@@ -776,7 +776,7 @@
             const s = this.session; const bt = s.battle; this._hidden = null;
             if (s.ended) {
                 this.screen = 'result';
-                if (this.coach && this.coach.enabled) this.coach.finishAll();
+                if (this.coach && this.coach.enabled) this.coach.finishAll(bt);
                 this.render();
                 return;
             }
@@ -1703,10 +1703,12 @@
             const pctStr = (x) => Math.round((x || 0) * 100) + '%';
             const routeBox = h('div', { class: 'sim-coach-route' }, [
                 h('div', {}, [
-                    h('strong', { text: 'Same-Seed Alternative Route (' + rep.coachName + '): ' }),
+                    h('strong', { text: 'Same-Seed ' + (rep.shadow.won ? 'Winning Route' : 'Route Search') + ' (' + rep.coachName + '): ' }),
                     h('span', { text: rep.shadow.comparison })
                 ]),
-                rep.shadow.finished && rep.shadow.replay ? this.btn('Watch Coach Route Replay', () => this.loadReplay(JSON.stringify(rep.shadow.replay)), { class: 'sim-btn primary' }) : null
+                rep.shadow.finished && !rep.shadow.searching && rep.shadow.replay
+                    ? this.btn(rep.shadow.won ? 'Watch Winning Route Replay' : 'Watch Best Line Replay', () => this.loadReplay(JSON.stringify(rep.shadow.replay)), { class: 'sim-btn' + (rep.shadow.won ? ' primary' : '') })
+                    : null
             ]);
             const kpis = h('div', { class: 'sim-kpis' }, [
                 this.kpiCard('Move Accuracy', rep.accuracy + '%', `${rep.totalDecisions} evaluated decisions`, rep.accuracy >= 80 ? 'up' : rep.accuracy <= 60 ? 'down' : ''),
