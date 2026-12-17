@@ -8242,5 +8242,109 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "953",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Fake Out\n- Flare Blitz\n- Throat Chop\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "954",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Dazzling Gleam\n- Draining Kiss\n- Calm Mind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "955",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite Z\nAbility: Rough Skin\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Protect\n- Dragon Pulse\n- Earth Power\n- Power Gem",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "956",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Focus Sash\nAbility: Flash Fire\nEVs: 14 HP / 18 Def / 5 SpA / 29 Spe\nModest Nature\n- Magma Storm\n- Power Gem\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "957",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Mental Herb\nAbility: Unburden\nEVs: 16 HP / 20 Atk / 30 Spe\nAdamant Nature\n- Close Combat\n- Dire Claw\n- Fake Out\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "958",
+        "pokemon": "Zangoose",
+        "build": "Zangoose @ Toxic Orb\nAbility: Toxic Boost\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Fake Out\n- Close Combat\n- Facade\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "959",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Grassy Seed\nAbility: Liquid Voice\nEVs: 32 HP / 7 Def / 25 SpA / 2 SpD\nModest Nature\n- Protect\n- Hyper Voice\n- Moonblast\n- Calm Mind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "960",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite\nAbility: Cursed Body\nEVs: 32 HP / 2 SpA / 32 Spe\nTimid Nature\n- Protect\n- Sludge Bomb\n- Shadow Ball\n- Perish Song",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "961",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 20 Def / 14 SpD\nRelaxed Nature\n- Fake Out\n- Helping Hand\n- Flare Blitz\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "962",
+        "pokemon": "Kommo-o",
+        "build": "Kommo-o @ Leftovers\nAbility: Soundproof\nEVs: 14 HP / 28 SpA / 24 Spe\nModest Nature\n- Protect\n- Clanging Scales\n- Clangorous Soul\n- Aura Sphere",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "963",
+        "pokemon": "Camerupt",
+        "build": "Camerupt @ Cameruptite\nAbility: Solid Rock\nEVs: 31 HP / 2 Def / 32 SpA / 1 SpD\nQuiet Nature\n- Protect\n- Heat Wave\n- Ancient Power\n- Earth Power",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "964",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ White Herb\nAbility: Intimidate\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Fake Out\n- Parting Shot\n- Flare Blitz\n- Throat Chop",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "965",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Leftovers\nAbility: Liquid Voice\nEVs: 32 HP / 7 Def / 25 SpA / 2 SpD\nModest Nature\n- Hyper Voice\n- Moonblast\n- Calm Mind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
