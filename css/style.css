@@ -338,10 +338,16 @@ nav {
         z-index: 1000;
         transform: none;
         left: auto;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
     }
 
     .nav-links.active {
         right: 0;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
     }
 
     .nav-links a {

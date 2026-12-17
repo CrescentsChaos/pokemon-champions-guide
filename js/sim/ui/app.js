@@ -1350,6 +1350,13 @@
             el.addEventListener('focus', (ev) => { if (ev && ev.target && ev.target.matches && !ev.target.matches(':focus-visible')) return; show(); });
             el.addEventListener('mouseleave', hide);
             el.addEventListener('blur', hide);
+            el.addEventListener('click', (ev) => {
+                const uid = el.getAttribute('data-uid');
+                const tip = this._tipEl || (scene && scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+                const same = tip && !tip.hidden && tip.getAttribute && tip.getAttribute('data-uid') === String(uid);
+                if (ev && ev.stopPropagation) ev.stopPropagation();
+                if (same) hide(); else show();
+            });
         }
         /** Name plate: name, type tags, status, HP bar (exact HP on your side, percent on the foe's) and stat/volatile tags. */
         plate(m, isOwn, slot, sideIdx, sceneRef) {
@@ -1427,7 +1434,7 @@
             const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
             const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
             this._tipEl = tip;
-            const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
+            const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(','), on: { click: () => this.hideMonTooltip(scene) } }, [
                 h('span', { class: 'bx-sky', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-moon', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-lights', 'aria-hidden': 'true' }),
@@ -1528,7 +1535,7 @@
                         h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), this.catImg(m.category, h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' }))]),
                         lines.length ? h('span', { class: 'bx-pvs' }, lines) : null,
                         m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null,
-                        h('span', { class: 'bx-mv-bot' }, [h('span', { class: 'mv-pp', text: 'PP ' + m.pp + '/' + m.maxPp })])]);
+                        h('span', { class: 'bx-mv-bot' }, [m.power ? h('span', { class: 'mv-pwr', text: 'BP ' + m.power }) : h('span', { class: 'mv-pwr', text: m.category || 'Status' }), h('span', { class: 'mv-pp', text: 'PP ' + m.pp + '/' + m.maxPp })])]);
                     if (act && !m.disabledReason) kb.moves[m.index] = card; return card;
                 });
                 if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
@@ -1776,7 +1783,15 @@
             const solo = hum.length === 1; const tie = b.winner === 'tie'; const lost = solo && !tie && b.winner !== own;
             const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : b.sides[b.winner].name + ' won!';
             this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
-            scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' })]));
+            const kicker = tie ? 'DRAW MATCH' : solo ? (lost ? 'DEFEAT' : 'VICTORY') : 'MATCH COMPLETE';
+            scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [
+                h('span', { class: 'bx-end-kicker', text: kicker }),
+                h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }),
+                h('div', { class: 'bx-end-meta' }, [
+                    h('span', { class: 'bx-end-pill', text: 'Turns: ' + b.turn }),
+                    h('span', { class: 'bx-end-pill', text: 'Seed: ' + b.seed })
+                ])
+            ]));
             const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, tie ? 'tie' : lost ? 'loss' : 'win', own);
             const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
                 this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);

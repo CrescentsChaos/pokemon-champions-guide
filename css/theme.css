@@ -318,6 +318,7 @@ html header#main-header .nav-links a {
     gap: 0.15rem;
     opacity: 0;
     visibility: hidden;
+    pointer-events: none;
     transform: translateY(-6px);
     transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast);
     z-index: 50;
@@ -331,6 +332,7 @@ html header#main-header .nav-links a {
 .nav-group:focus-within .nav-dropdown {
     opacity: 1;
     visibility: visible;
+    pointer-events: auto;
     transform: none;
     transition-delay: 0s;
 }
@@ -440,14 +442,18 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
         backdrop-filter: blur(24px);
         opacity: 0;
         visibility: hidden;
+        pointer-events: none;
         transform: translateY(-12px);
         transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out), visibility 0s linear var(--dur);
         z-index: 1001;
         overflow-y: auto;
     }
     html header#main-header .nav-links.active {
-        opacity: 1; visibility: visible; transform: none;
+        opacity: 1; visibility: visible; pointer-events: auto; transform: none;
         transition-delay: 0s;
+    }
+    html header#main-header .nav-links:not(.active) a {
+        pointer-events: none;
     }
     html header#main-header .nav-links a {
         font-family: var(--font-display);
@@ -470,7 +476,8 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
     html header#main-header .nav-dropdown {
         position: static;
         opacity: 1;
-        visibility: visible;
+        visibility: inherit;
+        pointer-events: none;
         transform: none;
         background: transparent;
         border: 0;
@@ -479,6 +486,10 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.1rem 0.5rem;
+    }
+    html header#main-header .nav-links.active .nav-dropdown {
+        visibility: visible;
+        pointer-events: auto;
     }
     html header#main-header .nav-dropdown a {
         font-family: var(--font-sans);

@@ -271,7 +271,16 @@
             if (window.PCGScrollLock) { if (open) window.PCGScrollLock.acquire('nav'); else window.PCGScrollLock.release('nav'); }
         }
         menuToggle.addEventListener('click', function () { setMenuOpen(!nav.classList.contains('active')); });
-        navLinks.forEach(function (a) { a.addEventListener('click', function () { setMenuOpen(false); }); });
+        navLinks.forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                if (window.innerWidth <= 1040 && !nav.classList.contains('active')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+                setMenuOpen(false);
+            });
+        });
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && nav.classList.contains('active')) { setMenuOpen(false); menuToggle.focus(); }
         });
