@@ -194,7 +194,864 @@ function signature(F, ctx, type, ci, T, z, pw, c, c2) {
  }
 }
 
+/* Multi-tone pixel bitmaps used by custom animations via stamp(art, x, y, scale, palette, alpha, flip). */
+const PX_SPRITES = {
+ palmLeft:  '..##....|..#+#...|###+##..|#+++#+..|######+.|######+.|.#####..|..###...',
+ palmRight: '....##..|...#+#..|..##+###|..+#+++#|.+######|.+######|..#####.|...###..',
+ fist:      '.######.|#++#++##|########|#+++++##|########|.######.|..####..',
+ star4:     '...+....|...+....|..+#+...|++###++.|..+#+...|...+....|...+....',
+ crystal:   '...+....|..+#+...|.+###+..|+#####+.|+###-#+.|.+###-..|..#-#...|...-... ',
+ leaf:      '.....##.|...##+#.|..##+##.|.##+##-.|##+##-..|#+##-...|##-.....',
+ feather:   '......+.|....+##.|..+##+#.|+##+##-.|#++##-..|.+##-...|..--....',
+ shroom:    '..####..|.#+##+#.|########|#++##++#|..####..|..+##-..|..+##-..|..----..',
+ note1:     '....###.|....#+#.|....###.|....#...|..###...|.#++#...|.#++#...|..##....',
+ note2:     '..######|..#+++#.|..#...#.|..#...#.|###..###|#+#..#+#|###..###',
+ rock:      '..####..|.#+##+#.|##++####|#+####-#|#####--#|.#---##.|..----..',
+ flame:     '...+....|..+#+...|..###.#.|.##+##-.|##+++##-|##+##--.|.##--...|..--....',
+ flake:     '...+....|#..#..#.|.#+#+##.|+##+++#+|.#+#+##.|#..#..#.|...+....',
+ skull:     '..####..|.#+##+#.|#.####.#|########|.#-#-#-.|..####..',
+ bang:      '.##.|.##.|.##.|.##.|....|.##.|.##.',
+ moon:      '..#####..|.#+++#++#|#++#++#++|#++###++#|####--###|#--###--#|.#--###-.|..-----..'
+};
+
+function customKey(name) { return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+/**
+ * Pixel-art canvas runner for custom move choreography.
+ * Snaps geometry to an integer `u` pixel grid and provides multi-tone bitmap stamping, lines, rings, hexes, and stars.
+ */
+function runPixelFX(ctx, opts, drawFn) {
+ const scene = ctx.scene;
+ if (!scene || !scene.getBoundingClientRect) return Promise.resolve();
+ const box = scene.getBoundingClientRect();
+ const W = Math.max(160, Math.round(box.width)), H = Math.max(100, Math.round(box.height));
+ const z = W / 640, u = Math.max(2, Math.round(2.5 * z));
+ const cv = document.createElement('canvas');
+ cv.width = W; cv.height = H;
+ cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;image-rendering:pixelated';
+ scene.appendChild(cv);
+ const g = cv.getContext && cv.getContext('2d');
+ if (!g) { cv.remove(); return Promise.resolve(); }
+ g.imageSmoothingEnabled = false;
+
+ const clamp = (v) => Math.max(0, Math.min(1, v));
+ const lerp = (a, b, t) => a + (b - a) * t;
+ const snap = (v) => Math.round(v / u) * u;
+ const rand2 = (i, k) => { const v = Math.sin(i * 127.1 + (k || 0) * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+ const px = (x, y, w, h, col, a) => {
+  if (a != null && a <= 0) return;
+  g.globalAlpha = a == null ? 1 : clamp(a);
+  g.fillStyle = col;
+  g.fillRect(snap(x), snap(y), Math.max(u, snap(w || u)), Math.max(u, snap(h || u)));
+ };
+ const disk = (cx, cy, r, col, a) => {
+  const ir = Math.max(u, snap(r));
+  g.globalAlpha = a == null ? 1 : clamp(a); g.fillStyle = col;
+  for (let dy = -ir; dy <= ir; dy += u) {
+   const hw = snap(Math.sqrt(Math.max(0, ir * ir - dy * dy)));
+   if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
+  }
+ };
+ const ring = (cx, cy, rx, ry, col, thick, a) => {
+  const steps = Math.max(24, Math.ceil((rx + ry) * 2 / u));
+  const w = Math.max(u, snap(thick || u));
+  for (let i = 0; i < steps; i++) {
+   const q = (i / steps) * Math.PI * 2;
+   px(cx + Math.cos(q) * rx - w * .5, cy + Math.sin(q) * ry - w * .5, w, w, col, a);
+  }
+ };
+ const line = (x1, y1, x2, y2, col, w, a, jag, seed) => {
+  const dist = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const n = Math.ceil(dist / u), nx = -(y2 - y1) / dist, ny = (x2 - x1) / dist;
+  const s = Math.max(u, snap(w || u));
+  let off = 0;
+  for (let i = 0; i <= n; i++) {
+   const t = i / n;
+   if (jag && i > 0 && i < n && i % 3 === 0) off = (rand2(i, seed || 1) - .5) * jag;
+   px(lerp(x1, x2, t) + nx * off - s * .5, lerp(y1, y2, t) + ny * off - s * .5, s, s, col, a);
+  }
+ };
+ const hex = (cx, cy, r, col, w, a, rot) => {
+  const th = rot || 0;
+  for (let i = 0; i < 6; i++) {
+   const a1 = th + i * Math.PI / 3, a2 = th + (i + 1) * Math.PI / 3;
+   line(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, cx + Math.cos(a2) * r, cy + Math.sin(a2) * r, col, w || u, a);
+  }
+ };
+ const hexFill = (cx, cy, r, col, a) => {
+  const ir = snap(r);
+  g.globalAlpha = a == null ? 1 : clamp(a); g.fillStyle = col;
+  for (let dy = -ir; dy <= ir; dy += u) {
+   const ny = Math.abs(dy) / (ir || 1);
+   const hw = snap(ir * Math.min(1, 1.15 - ny * .55));
+   if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
+  }
+ };
+ const stamp = (key, cx, cy, sc, pal, a, flip) => {
+  const rows = (PX_SPRITES[key] || PX_SPRITES.star4).split('|');
+  const pu = Math.max(1, Math.round(u * (sc || 1)));
+  const h = rows.length, w = rows[0].length;
+  const x0 = snap(cx - (w * pu) / 2), y0 = snap(cy - (h * pu) / 2);
+  g.globalAlpha = a == null ? 1 : clamp(a);
+  rows.forEach((row, ry) => {
+   for (let rx = 0; rx < row.length; rx++) {
+    const ch = row[flip ? w - 1 - rx : rx].trim();
+    if (!ch || ch === '.') continue;
+    g.fillStyle = pal[ch] || pal['#'] || '#fff';
+    g.fillRect(x0 + rx * pu, y0 + ry * pu, pu, pu);
+   }
+  });
+ };
+ const diamond = (cx, cy, r, col, a) => {
+  const ir = Math.max(u, snap(r));
+  g.globalAlpha = a == null ? 1 : clamp(a); g.fillStyle = col;
+  for (let dy = -ir; dy <= ir; dy += u) {
+   const hw = snap(ir - Math.abs(dy));
+   if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
+  }
+ };
+ const tintScreen = (col, a) => { g.globalAlpha = clamp(a); g.fillStyle = col; g.fillRect(0, 0, W, H); };
+
+ const midOf = (el) => {
+  const r = (el.querySelector && el.querySelector('.bx-sprite') || el).getBoundingClientRect();
+  return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, w: r.width, h: r.height, own: el.classList && el.classList.contains('own') };
+ };
+ const allMons = (selector) => Array.from(scene.querySelectorAll(selector)).map(midOf);
+
+ let tag = null;
+ if (opts.label) {
+  tag = document.createElement('b');
+  tag.textContent = String(opts.label).toUpperCase();
+  tag.style.cssText = `position:absolute;left:50%;top:7%;translate:-50% 0;z-index:6;color:#fff;background:#0b1120e6;border:2px solid ${opts.col || '#38bdf8'};box-shadow:0 0 12px ${opts.col || '#38bdf8'};border-radius:6px;padding:3px 14px;font:800 12px ui-monospace,Menlo,Consolas,monospace;letter-spacing:1.2px;white-space:nowrap;pointer-events:none`;
+  scene.appendChild(tag);
+ }
+
+ const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
+ let struck = false;
+
+ return new Promise((resolve) => {
+  let p = 0, tick = 0, last = Date.now();
+  const done = () => { if (tag) tag.remove(); cv.remove(); resolve(); };
+  const step = () => {
+   if (!scene.isConnected) return done();
+   const now = Date.now();
+   p += (now - last) / (total * Math.max(.05, ctx.k()));
+   last = now; tick++;
+   if (!struck && p >= hitAt) {
+    struck = true;
+    if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
+    if (opts.shake && scene.animate) {
+     const mag = opts.shake;
+     scene.animate([0, -mag, mag, -mag * .7, mag * .6, -mag * .3, 0].map((v, idx) => ({ translate: `${v * z}px ${(idx % 2 ? 3 : -1) * z}px` })), { duration: 360 * ctx.k() });
+    }
+   }
+   g.clearRect(0, 0, W, H);
+   try { drawFn(helpers, Math.min(1, p), tick); } catch (err) { return done(); }
+   g.globalAlpha = 1;
+   if (p >= 1) done(); else setTimeout(step, 28);
+  };
+  step();
+ });
+}
+
+function fxMoveAnim(ctx, el, frames, dur, delay) {
+ const img = el && el.querySelector && el.querySelector('.bx-sprite');
+ if (img && img.animate) img.animate(frames, { duration: dur * ctx.k(), delay: (delay || 0) * ctx.k(), easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'none' });
+}
+
+function fxHitSprite(ctx, el, col, dur) {
+ const img = el && el.querySelector && el.querySelector('.bx-sprite');
+ if (img && img.animate) img.animate([
+  { translate: '0 0', scale: '1', filter: 'none' },
+  { translate: '-8px 0', scale: '1.16 .84', filter: `brightness(1.85) drop-shadow(0 0 12px ${col})` },
+  { translate: '7px 0', scale: '.92 1.08' },
+  { translate: '-3px 0', scale: '1.03 .97' },
+  { translate: '0 0', scale: '1', filter: 'none' }
+ ], { duration: (dur || 420) * ctx.k(), fill: 'none' });
+}
+
+function customProtect(ctx, userEl, opts) {
+ opts = opts || {};
+ return runPixelFX(ctx, { label: opts.noBanner ? '' : (ctx.name || 'Protect'), col: '#38bdf8', dur: opts.dur || 1050, hitAt: .45 }, (D, p, tick) => {
+  const M = D.midOf(userEl), R = 64 * D.z, env = Math.sin(p * Math.PI);
+  const rise = D.clamp(p / .32);
+  D.ring(M.x, M.y + 34 * D.z, R * 1.15 * rise, 18 * D.z * rise, '#38bdf8', D.u * 1.5, env);
+  D.ring(M.x, M.y + 34 * D.z, R * .8 * rise, 12 * D.z * rise, '#e0f2fe', D.u, env);
+  // Multi-cell interlocking hexagonal barrier
+  const hexes = [[0, 0], [-.75, -.42], [.75, -.42], [-.75, .42], [.75, .42], [0, -.84], [0, .84]];
+  hexes.forEach(([hx, hy], idx) => {
+   const delay = idx * .045, hp = D.clamp((p - delay) / .35) * (1 - D.clamp((p - .72) / .28));
+   if (hp <= 0) return;
+   const cx = M.x + hx * R * .56, cy = M.y + hy * R * .52, cr = 22 * D.z * (0.4 + 0.6 * hp);
+   D.hexFill(cx, cy, cr, idx % 2 ? '#22d3ee' : '#34d399', hp * .22);
+   D.hex(cx, cy, cr, '#67e8f9', D.u, hp * .85, Math.PI / 6);
+   D.hex(cx, cy, cr * .75, '#ffffff', D.u * .6, hp * .45, Math.PI / 6);
+  });
+  // Sweep highlight glint & orbiting shield nodes
+  const scanY = M.y + (1 - (p * 2.2) % 1) * R * 1.4 - R * .7;
+  D.line(M.x - R * .9, scanY, M.x + R * .9, scanY, '#ffffff', D.u, env * .7);
+  for (let i = 0; i < 6; i++) {
+   const a = p * 5.2 + (i * Math.PI) / 3;
+   const sx = M.x + Math.cos(a) * R * 1.05, sy = M.y + Math.sin(a) * R * .75;
+   D.stamp('crystal', sx, sy, .55, { '+': '#fff', '#': '#67e8f9', '-': '#0284c7' }, env);
+  }
+ });
+}
+
+const CUSTOM_MOVES = {
+ protect: (ctx, u, targets) => customProtect(ctx, u),
+
+ fakeout(ctx, u, targets) {
+  const T0 = targets[0] || u;
+  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${(T0.getBoundingClientRect().left - u.getBoundingClientRect().left) * .55}px ${(T0.getBoundingClientRect().top - u.getBoundingClientRect().top) * .55}px`, scale: '1.12 .92', offset: .28 }, { translate: '0 0', scale: '1' }], 650, 0);
+  return runPixelFX(ctx, { label: 'Fake Out', col: '#fbbf24', dur: 1100, hitAt: .34, shake: 8 }, (D, p) => {
+   targets.forEach((el) => {
+    const T = D.midOf(el);
+    // Twin converging pixel open palms
+    if (p < .44) {
+     const q = D.clamp(p / .34), gap = (1 - q) * 85 * D.z;
+     D.stamp('palmRight', T.x - gap, T.y - 6 * D.z, 2.2, { '#': '#fef3c7', '+': '#fff' }, D.clamp(q * 2));
+     D.stamp('palmLeft',  T.x + gap, T.y - 6 * D.z, 2.2, { '#': '#fef3c7', '+': '#fff' }, D.clamp(q * 2));
+     if (p < .25) D.line(D.midOf(u).x, D.midOf(u).y, T.x, T.y, '#ffffff', D.u * 1.5, .45 * (1 - p / .25));
+    }
+    // High-contrast SLAP burst + expanding sonic wave
+    if (p >= .32) {
+     const h = D.clamp((p - .32) / .68), fade = 1 - h;
+     if (h < .22) D.tintScreen('#fffbeb', .32 * (1 - h / .22));
+     D.disk(T.x, T.y, 44 * D.z * (1 - h) * .9, '#ffffff', fade * .75);
+     D.ring(T.x, T.y, (18 + 95 * h) * D.z, (12 + 65 * h) * D.z, '#fbbf24', D.u * 2, fade);
+     D.ring(T.x, T.y, (12 + 65 * h) * D.z, (8 + 46 * h) * D.z, '#ffffff', D.u * 1.2, fade);
+     for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2, r = (14 + 78 * h) * D.z;
+      D.px(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .75, D.u * 2, D.u * 2, i % 2 ? '#fde047' : '#fff', fade);
+     }
+     // Dizzy flinch stars orbiting overhead
+     for (let s = 0; s < 4; s++) {
+      const sa = h * 7 + (s * Math.PI) / 2;
+      D.stamp('star4', T.x + Math.cos(sa) * 34 * D.z, T.y - 42 * D.z + Math.sin(sa) * 9 * D.z, .75, { '+': '#fff', '#': s % 2 ? '#facc15' : '#fb923c' }, fade);
+     }
+    }
+   });
+  });
+ },
+
+ tailwind(ctx, u) {
+  return runPixelFX(ctx, { label: 'Tailwind', col: '#38bdf8', dur: 1350, hitAt: .45 }, (D, p) => {
+   const isOwn = u.classList.contains('own');
+   const allies = D.allMons(isOwn ? '.bx-mon.own:not(.ko)' : '.bx-mon.foe:not(.ko)');
+   const dir = isOwn ? 1 : -1, fade = Math.sin(p * Math.PI);
+   D.tintScreen('#0ea5e9', .12 * fade);
+   // Sweeping multi-tone wind ribbons + pixel feathers across allied side
+   for (let i = 0; i < 14; i++) {
+    const prog = (p * 1.45 + D.rand2(i, 3)) % 1;
+    const baseY = (isOwn ? D.H * (.5 + D.rand2(i, 4) * .45) : D.H * (.08 + D.rand2(i, 4) * .4));
+    const headX = isOwn ? D.lerp(-40 * D.z, D.W * .75, prog) : D.lerp(D.W + 40 * D.z, D.W * .25, prog);
+    const len = (55 + (i % 3) * 28) * D.z;
+    for (let s = 0; s < 8; s++) {
+     const q = s / 8, x = headX - dir * q * len, y = baseY + Math.sin(q * 6 + p * 12 + i) * 10 * D.z;
+     D.px(x, y, D.u * (s < 3 ? 2 : 1.2), D.u * 1.2, s % 2 ? '#e0f2fe' : '#38bdf8', fade * (1 - q * .5));
+    }
+    if (i % 3 === 0) D.stamp('feather', headX + dir * 10 * D.z, baseY, .85, { '+': '#fff', '#': '#bae6fd', '-': '#38bdf8' }, fade, dir < 0);
+   }
+   // Speed boost chevrons + cyclone vortex behind every ally
+   allies.forEach((A) => {
+    for (let k = 0; k < 4; k++) {
+     const kp = (p * 1.8 + k * .25) % 1, cy = A.y + 30 * D.z - kp * 95 * D.z;
+     const rx = (28 - kp * 14) * D.z;
+     D.ring(A.x, cy, rx, rx * .3, k % 2 ? '#7dd3fc' : '#fff', D.u, fade * (1 - kp));
+    }
+    for (let c = 0; c < 3; c++) {
+     const cp = (p * 2 + c * .33) % 1, cy = A.y + 20 * D.z - cp * 75 * D.z;
+     D.line(A.x - 16 * D.z, cy + 8 * D.z, A.x, cy, '#4ade80', D.u * 1.4, fade * (1 - cp));
+     D.line(A.x + 16 * D.z, cy + 8 * D.z, A.x, cy, '#4ade80', D.u * 1.4, fade * (1 - cp));
+    }
+   });
+  });
+ },
+
+ trickroom(ctx) {
+  return runPixelFX(ctx, { label: 'Trick Room', col: '#ec4899', dur: 1550, hitAt: .5, shake: 5 }, (D, p) => {
+   const cx = D.W / 2, cy = D.H / 2, env = Math.sin(p * Math.PI);
+   D.tintScreen('#3b0764', .34 * env);
+   // Inverted perspective wireframe cube shrinking & twisting
+   const padX = D.lerp(12, 130, p) * D.z, padY = D.lerp(10, 82, p) * D.z;
+   D.line(0, 0, padX, padY, '#f472b6', D.u * 1.3, env);
+   D.line(D.W, 0, D.W - padX, padY, '#22d3ee', D.u * 1.3, env);
+   D.line(0, D.H, padX, D.H - padY, '#22d3ee', D.u * 1.3, env);
+   D.line(D.W, D.H, D.W - padX, D.H - padY, '#f472b6', D.u * 1.3, env);
+   for (let k = 0; k < 5; k++) {
+    const q = 1 - ((p * 1.4 + k / 5) % 1), x1 = 90 * D.z * q, y1 = 62 * D.z * q, w = D.W - 2 * x1, h = D.H - 2 * y1;
+    const col = k % 2 ? '#e879f9' : '#38bdf8';
+    D.line(x1, y1, x1 + w, y1, col, D.u, env * (1 - q * .4));
+    D.line(x1 + w, y1, x1 + w, y1 + h, col, D.u, env * (1 - q * .4));
+    D.line(x1 + w, y1 + h, x1, y1 + h, col, D.u, env * (1 - q * .4));
+    D.line(x1, y1 + h, x1, y1, col, D.u, env * (1 - q * .4));
+   }
+   // Flipping checkered dimension tiles across arena
+   for (let i = 0; i < 18; i++) {
+    const tx = D.rand2(i, 11) * D.W, ty = D.rand2(i, 12) * D.H;
+    const sz = Math.abs(Math.sin(p * 8 + i)) * 18 * D.z;
+    D.diamond(tx, ty, sz, i % 2 ? '#f472b6' : '#67e8f9', env * .75);
+   }
+   // Backwards-spinning clock face in center
+   const cr = 54 * D.z;
+   D.disk(cx, cy, cr, '#1e1b4b', env * .45);
+   D.ring(cx, cy, cr, cr, '#f0abfc', D.u * 1.6, env);
+   const minA = -p * Math.PI * 6, hrA = -p * Math.PI * 1.5;
+   D.line(cx, cy, cx + Math.cos(minA) * cr * .78, cy + Math.sin(minA) * cr * .78, '#67e8f9', D.u * 1.5, env);
+   D.line(cx, cy, cx + Math.cos(hrA) * cr * .52, cy + Math.sin(hrA) * cr * .52, '#ffffff', D.u * 1.8, env);
+  });
+ },
+
+ followme(ctx, u) {
+  return runPixelFX(ctx, { label: 'Follow Me', col: '#f472b6', dur: 1350, hitAt: .45 }, (D, p) => {
+   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
+   const foes = D.allMons(u.classList.contains('own') ? '.bx-mon.foe:not(.ko)' : '.bx-mon.own:not(.ko)');
+   D.tintScreen('#090d1a', .35 * fade);
+   // Dramatic vertical stage spotlight cone onto user
+   for (let dy = 0; dy < M.y + 42 * D.z; dy += D.u) {
+    const t = dy / Math.max(1, M.y + 42 * D.z), hw = D.lerp(18 * D.z, 76 * D.z, t);
+    D.px(M.x - hw, dy, hw * 2, D.u, '#fbcfe8', .22 * fade * (1 - t * .3));
+   }
+   // Glowing bullseye target reticle + pulsing pink waves
+   for (let k = 0; k < 3; k++) {
+    const kp = (p * 1.7 + k / 3) % 1;
+    D.ring(M.x, M.y + 30 * D.z, (20 + 68 * kp) * D.z, (8 + 24 * kp) * D.z, k % 2 ? '#f472b6' : '#fde047', D.u * 1.3, fade * (1 - kp));
+   }
+   const rr = (42 + Math.sin(p * 16) * 5) * D.z;
+   D.ring(M.x, M.y, rr, rr, '#f472b6', D.u * 1.4, fade);
+   D.line(M.x - rr * 1.2, M.y, M.x - rr * .6, M.y, '#fff', D.u * 1.3, fade);
+   D.line(M.x + rr * .6, M.y, M.x + rr * 1.2, M.y, '#fff', D.u * 1.3, fade);
+   D.line(M.x, M.y - rr * 1.2, M.x, M.y - rr * .6, '#fff', D.u * 1.3, fade);
+   D.line(M.x, M.y + rr * .6, M.x, M.y + rr * 1.2, '#fff', D.u * 1.3, fade);
+   // Foe gaze lines pulling inward + jumping '!' icon
+   foes.forEach((F) => {
+    const qp = (p * 2) % 1;
+    D.px(D.lerp(F.x, M.x, qp), D.lerp(F.y, M.y, qp), D.u * 2.2, D.u * 2.2, '#fde047', fade);
+   });
+   D.stamp('bang', M.x, M.y - (52 + Math.abs(Math.sin(p * 14)) * 14) * D.z, 1.5, { '#': '#f43f5e', '+': '#fff' }, fade);
+  });
+ },
+
+ ragepowder(ctx, u) {
+  return runPixelFX(ctx, { label: 'Rage Powder', col: '#ef4444', dur: 1450, hitAt: .45 }, (D, p) => {
+   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
+   const foes = D.allMons(u.classList.contains('own') ? '.bx-mon.foe:not(.ko)' : '.bx-mon.own:not(.ko)');
+   D.tintScreen('#450a0a', .22 * fade);
+   // Dense crimson-orange powder cloud swirling from user to foes
+   for (let i = 0; i < 34; i++) {
+    const q = D.clamp(p * 1.5 - D.rand2(i, 1) * .4), tg = foes[i % Math.max(1, foes.length)] || M;
+    const x = D.lerp(M.x, tg.x, q) + Math.sin(q * 10 + i) * 32 * D.z;
+    const y = D.lerp(M.y, tg.y, q) - Math.sin(q * Math.PI) * 44 * D.z + Math.cos(q * 8 + i) * 18 * D.z;
+    D.disk(x, y, (8 + (i % 4) * 4) * D.z, i % 3 === 0 ? '#fb923c' : i % 2 ? '#ef4444' : '#fca5a5', fade * .72);
+    D.px(x + 4 * D.z, y - 4 * D.z, D.u, D.u, '#fef08a', fade);
+   }
+   // Angry ember cross sparks popping around user & foes
+   foes.concat([M]).forEach((T, ti) => {
+    for (let s = 0; s < 3; s++) {
+     const sp = (p * 2.4 + s * .33 + ti * .15) % 1;
+     const bx = T.x + (s - 1) * 28 * D.z, by = T.y - 36 * D.z - sp * 14 * D.z;
+     D.line(bx - 6 * D.z, by - 6 * D.z, bx + 6 * D.z, by + 6 * D.z, '#ffedd5', D.u, fade * (1 - sp));
+     D.line(bx + 6 * D.z, by - 6 * D.z, bx - 6 * D.z, by + 6 * D.z, '#ef4444', D.u, fade * (1 - sp));
+    }
+   });
+  });
+ },
+
+ spore(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Spore', col: '#a3e635', dur: 1450, hitAt: .62 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .35) {
+    const q = p / .35;
+    D.stamp('shroom', M.x, M.y - 44 * D.z, 1.8 * Math.sin(q * Math.PI), { '#': '#f97316', '+': '#fef08a', '-': '#a16207' }, 1);
+   }
+   // Drifting glowing pollen spores along sine curves
+   for (let i = 0; i < 24; i++) {
+    const start = D.rand2(i, 2) * .35, q = D.clamp((p - start) / .55);
+    if (q <= 0 || q >= 1) continue;
+    const x = D.lerp(M.x, T.x, q) + Math.sin(q * 11 + i) * 28 * D.z;
+    const y = D.lerp(M.y - 24 * D.z, T.y - 12 * D.z, q) - Math.sin(q * Math.PI) * 58 * D.z;
+    D.disk(x, y, 5.5 * D.z, i % 2 ? '#a3e635' : '#fef08a', Math.sin(q * Math.PI));
+    D.px(x - D.u, y - D.u, D.u, D.u, '#fff', Math.sin(q * Math.PI));
+   }
+   // Pop + dreamy lavender/indigo sleep mist & Z pixels on target
+   if (p >= .5) {
+    const h = D.clamp((p - .5) / .5), fade = 1 - h;
+    D.ring(T.x, T.y, (16 + 75 * h) * D.z, (10 + 48 * h) * D.z, '#bef264', D.u * 1.4, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + h * 3, r = (18 + 32 * h) * D.z;
+     D.disk(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .6 - h * 26 * D.z, 5 * D.z, '#c084fc', fade);
+    }
+    D.stamp('star4', T.x - 24 * D.z, T.y - 38 * D.z - h * 30 * D.z, .8, { '+': '#e0e7ff', '#': '#818cf8' }, fade);
+    D.stamp('star4', T.x + 22 * D.z, T.y - 22 * D.z - h * 38 * D.z, 1.0, { '+': '#fff', '#': '#a5b4fc' }, fade);
+   }
+  });
+ },
+
+ helpinghand(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Helping Hand', col: '#f472b6', dur: 1200, hitAt: .45 }, (D, p) => {
+   const M = D.midOf(u), A = D.midOf(targets[0] || u);
+   const mx = (M.x + A.x) / 2, my = Math.min(M.y, A.y) - 42 * D.z;
+   // Clapping pixel hands above user & ally
+   if (p < .5) {
+    const clap = Math.abs(Math.sin(p * Math.PI * 4)), gap = (1 - clap) * 32 * D.z;
+    D.stamp('palmRight', mx - gap - 10 * D.z, my, 1.7, { '#': '#f9a8d4', '+': '#fff' }, 1);
+    D.stamp('palmLeft',  mx + gap + 10 * D.z, my, 1.7, { '#': '#f9a8d4', '+': '#fff' }, 1);
+    if (clap > .8) D.ring(mx, my, 38 * D.z, 38 * D.z, '#fde047', D.u * 1.5, .9);
+   }
+   // Empowering golden beam + cheerful pixel hearts/stars showering onto the ally
+   if (p >= .35) {
+    const h = D.clamp((p - .35) / .65), fade = Math.sin(h * Math.PI);
+    D.px(A.x - 28 * D.z * fade, 0, 56 * D.z * fade, A.y + 32 * D.z, '#fde68a', .22 * fade);
+    D.ring(A.x, A.y + 32 * D.z, (24 + 44 * h) * D.z, (9 + 15 * h) * D.z, '#fbbf24', D.u * 1.5, fade);
+    for (let i = 0; i < 12; i++) {
+     const a = (i / 12) * Math.PI * 2 + p * 4;
+     D.stamp('star4', A.x + Math.cos(a) * 36 * D.z, A.y + 20 * D.z - h * 75 * D.z + Math.sin(a) * 10 * D.z, .8, { '+': '#fff', '#': i % 2 ? '#f472b6' : '#facc15' }, fade);
+    }
+   }
+  });
+ },
+
+ partingshot(ctx, u, targets) {
+  const dir = u.classList && u.classList.contains('own') ? -1 : 1;
+  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${dir * 26}px 0`, opacity: .55, offset: .5 }, { translate: '0 0', opacity: 1 }], 700, 350);
+  return runPixelFX(ctx, { label: 'Parting Shot', col: '#a855f7', dur: 1250, hitAt: .48, shake: 6 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e1b4b', .25 * Math.sin(p * Math.PI));
+   // Dark tactical crosshair + crimson-violet parting sonic crescents
+   const q = D.clamp(p / .55);
+   if (p < .65) {
+    D.ring(T.x, T.y, 46 * D.z * (1.4 - q * .4), 46 * D.z * (1.4 - q * .4), '#c084fc', D.u, 1 - D.clamp((p - .5) / .15));
+    for (let w = 0; w < 3; w++) {
+     const wp = D.clamp((p - w * .1) / .38);
+     if (wp <= 0 || wp >= 1) continue;
+     const wx = D.lerp(M.x, T.x, wp), wy = D.lerp(M.y, T.y, wp);
+     D.diamond(wx, wy, 20 * D.z, w % 2 ? '#e879f9' : '#111827', 1);
+     D.line(wx - 12 * D.z, wy - 16 * D.z, wx + 16 * D.z, wy, '#f43f5e', D.u * 1.5, 1);
+     D.line(wx + 16 * D.z, wy, wx - 12 * D.z, wy + 16 * D.z, '#f43f5e', D.u * 1.5, 1);
+    }
+   }
+   // Downward stat-drop chevrons + ninja smoke bomb puff at user
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), fade = 1 - h;
+    for (let c = 0; c < 4; c++) {
+     const cx = T.x + (c - 1.5) * 16 * D.z, cy = T.y - 36 * D.z + h * 65 * D.z;
+     D.line(cx - 8 * D.z, cy - 6 * D.z, cx, cy + 4 * D.z, '#60a5fa', D.u * 1.3, fade);
+     D.line(cx + 8 * D.z, cy - 6 * D.z, cx, cy + 4 * D.z, '#60a5fa', D.u * 1.3, fade);
+    }
+    for (let s = 0; s < 8; s++) {
+     const sa = (s / 8) * Math.PI * 2;
+     D.disk(M.x + Math.cos(sa) * 32 * D.z * h, M.y + Math.sin(sa) * 20 * D.z * h, (16 - h * 8) * D.z, s % 2 ? '#475569' : '#1e293b', fade * .85);
+    }
+   }
+  });
+ },
+
+ encore(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Encore', col: '#eab308', dur: 1350, hitAt: .45 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), fade = Math.sin(p * Math.PI);
+   // Twin spotlights pinning the target
+   for (let dy = 0; dy < T.y + 38 * D.z; dy += D.u) {
+    const t = dy / Math.max(1, T.y + 38 * D.z), hw = D.lerp(10 * D.z, 54 * D.z, t);
+    D.px(T.x - hw, dy, hw * 2, D.u, '#fef08a', .22 * fade);
+   }
+   // Clapping pixel hands & golden loop rings + orbiting musical notes
+   for (let k = 0; k < 2; k++) {
+    const kp = (p * 2 + k * .5) % 1;
+    D.ring(T.x, T.y + 30 * D.z, (28 + 36 * kp) * D.z, (10 + 14 * kp) * D.z, '#facc15', D.u * 1.4, fade * (1 - kp));
+   }
+   const clap = Math.abs(Math.sin(p * Math.PI * 5));
+   D.stamp('palmRight', T.x - (16 + (1 - clap) * 18) * D.z, T.y + 40 * D.z, 1.3, { '#': '#fde047', '+': '#fff' }, fade);
+   D.stamp('palmLeft',  T.x + (16 + (1 - clap) * 18) * D.z, T.y + 40 * D.z, 1.3, { '#': '#fde047', '+': '#fff' }, fade);
+   for (let n = 0; n < 6; n++) {
+    const a = p * 6 + (n * Math.PI) / 3, ny = T.y - 10 * D.z - ((p * 1.6 + n / 6) % 1) * 58 * D.z;
+    D.stamp(n % 2 ? 'note2' : 'note1', T.x + Math.cos(a) * 48 * D.z, ny, 1.1, { '#': n % 2 ? '#f472b6' : '#facc15', '+': '#fff' }, fade);
+   }
+  });
+ },
+
+ icywind(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Icy Wind', col: '#7dd3fc', dur: 1400, hitAt: .55, shake: 5 }, (D, p) => {
+   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
+   D.tintScreen('#0284c7', .16 * fade);
+   targets.forEach((el, ti) => {
+    const T = D.midOf(el);
+    // Arctic wind gusts & pixel snowflakes streaming from user across every foe
+    for (let i = 0; i < 12; i++) {
+     const q = D.clamp(p * 1.5 - i * .035);
+     if (q <= 0 || q >= 1) continue;
+     const x = D.lerp(M.x, T.x, q) + Math.sin(q * 9 + i) * 16 * D.z;
+     const y = D.lerp(M.y, T.y, q) + Math.cos(q * 7 + i + ti) * 20 * D.z;
+     D.line(x - 16 * D.z, y + 8 * D.z, x, y, '#bae6fd', D.u * 1.4, fade);
+     if (i % 2 === 0) D.stamp('flake', x, y, .8, { '+': '#fff', '#': '#7dd3fc' }, fade);
+    }
+    if (p >= .48) {
+     const h = D.clamp((p - .48) / .52), hf = 1 - h;
+     D.ring(T.x, T.y + 28 * D.z, (18 + 62 * h) * D.z, (8 + 22 * h) * D.z, '#e0f2fe', D.u * 1.5, hf);
+     for (let k = -2; k <= 2; k++) {
+      D.stamp('crystal', T.x + k * 18 * D.z, T.y + 18 * D.z - Math.abs(k) * 5 * D.z, 1.3 * Math.sin(h * Math.PI), { '+': '#fff', '#': '#7dd3fc', '-': '#0284c7' }, hf);
+     }
+    }
+   });
+  });
+ },
+
+ electroweb(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Electroweb', col: '#facc15', dur: 1400, hitAt: .52, shake: 6 }, (D, p) => {
+   const M = D.midOf(u), ts = targets.map((e) => D.midOf(e));
+   const cx = ts.reduce((s, t) => s + t.x, 0) / Math.max(1, ts.length);
+   const cy = ts.reduce((s, t) => s + t.y, 0) / Math.max(1, ts.length);
+   const shoot = D.clamp(p / .38), fade = 1 - D.clamp((p - .75) / .25);
+   // Twin lightning strands flying to anchor points
+   if (p < .42) {
+    D.line(M.x, M.y, D.lerp(M.x, cx - 75 * D.z, shoot), D.lerp(M.y, cy - 35 * D.z, shoot), '#fde047', D.u * 1.8, 1, 18 * D.z, 1);
+    D.line(M.x, M.y, D.lerp(M.x, cx + 75 * D.z, shoot), D.lerp(M.y, cy + 35 * D.z, shoot), '#fff', D.u * 1.2, 1, 18 * D.z, 2);
+   }
+   // Woven electric spider-web cinching tight over target area
+   if (p >= .28) {
+    const w = D.clamp((p - .28) / .26), clinch = p > .52 ? 1 - D.clamp((p - .52) / .48) * .28 : 1;
+    const R = 112 * D.z * w * clinch;
+    for (let r = 0; r < 8; r++) {
+     const a = (r / 8) * Math.PI * 2;
+     D.line(cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R * .72, '#facc15', D.u * 1.2, fade, 5 * D.z, r + 5);
+    }
+    [0.35, 0.65, 0.95].forEach((scale, ri) => {
+     const sr = R * scale;
+     for (let s = 0; s < 8; s++) {
+      const a1 = (s / 8) * Math.PI * 2, a2 = ((s + 1) / 8) * Math.PI * 2;
+      D.line(cx + Math.cos(a1) * sr, cy + Math.sin(a1) * sr * .72, cx + Math.cos(a2) * sr, cy + Math.sin(a2) * sr * .72, ri % 2 ? '#fff' : '#fde047', D.u, fade);
+     }
+    });
+    ts.forEach((T, idx) => {
+     const sp = (p * 4 + idx) % 1;
+     D.line(T.x - 24 * D.z, T.y - 20 * D.z, T.x + 24 * D.z, T.y + 20 * D.z, '#fef08a', D.u, fade, 16 * D.z, Math.floor(sp * 10) + 1);
+    });
+   }
+  });
+ },
+
+ rockslide(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Rock Slide', col: '#a8977a', dur: 1450, hitAt: .45, shake: 11 }, (D, p) => {
+   targets.forEach((el, ti) => {
+    const T = D.midOf(el);
+    // Staggered waves of heavy pixel boulders crashing from top sky onto targets
+    for (let r = 0; r < 6; r++) {
+     const start = r * .075 + ti * .04, q = D.clamp((p - start) / .38);
+     const rx = T.x + (r - 2.5) * 20 * D.z;
+     if (q > 0 && q < 1) {
+      const ry = D.lerp(-40 * D.z, T.y + 20 * D.z, q * q);
+      D.stamp('rock', rx, ry, 2.0 + (r % 2) * .5, { '#': '#78716c', '+': '#e7e5e4', '-': '#44403c' }, 1, r % 2);
+     }
+     if (q >= .85) {
+      const sh = D.clamp((p - start - .32) / .45), fade = 1 - sh;
+      if (fade > 0) {
+       D.ring(T.x, T.y + 30 * D.z, (20 + 68 * sh) * D.z, (8 + 24 * sh) * D.z, '#d6d3d1', D.u * 1.4, fade);
+       D.disk(rx + (r - 2.5) * 18 * D.z * sh, T.y + 28 * D.z - sh * 18 * D.z, 12 * D.z * (1 - sh * .4), '#a8a29e', fade * .7);
+       D.px(rx + Math.cos(r * 2) * 38 * D.z * sh, T.y + Math.sin(r * 2) * 24 * D.z * sh, D.u * 2, D.u * 2, '#57534e', fade);
+      }
+     }
+    }
+   });
+  });
+ },
+
+ heatwave(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Heat Wave', col: '#ff5a1f', dur: 1450, hitAt: .52, shake: 7 }, (D, p) => {
+   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
+   D.tintScreen('#ef4444', .22 * fade);
+   // Sweeping serrated fire wall + glowing ember wave across all targets
+   targets.forEach((el, ti) => {
+    const T = D.midOf(el);
+    for (let i = 0; i < 12; i++) {
+     const q = D.clamp(p * 1.35 - i * .035), fx = D.lerp(M.x, T.x, q) + Math.sin(q * 10 + i) * 18 * D.z;
+     const fy = D.lerp(M.y, T.y, q) + Math.cos(q * 8 + i) * 12 * D.z;
+     D.stamp('flame', fx, fy, 1.3 + (i % 3) * .35, { '+': '#fef08a', '#': '#ef4444', '-': '#991b1b' }, fade, i % 2);
+    }
+    if (p >= .4) {
+     const h = D.clamp((p - .4) / .6), hf = 1 - h;
+     for (let f = -3; f <= 3; f++) {
+      const rx = T.x + f * 18 * D.z, ry = T.y + 32 * D.z - Math.sin(h * Math.PI) * (35 + (f % 2) * 22) * D.z;
+      D.stamp('flame', rx, ry, 1.9, { '+': '#fef9c3', '#': '#f97316', '-': '#b91c1c' }, hf, (f + ti) % 2);
+     }
+     D.ring(T.x, T.y + 30 * D.z, (25 + 75 * h) * D.z, (10 + 28 * h) * D.z, '#fb923c', D.u * 1.6, hf);
+    }
+   });
+  });
+ },
+
+ earthpower(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Earth Power', col: '#d97706', dur: 1450, hitAt: .48, shake: 12 }, (D, p) => {
+   const M = D.midOf(u);
+   if (p < .35) {
+    const q = p / .35;
+    D.ring(M.x, M.y + 32 * D.z, 68 * D.z * q, 22 * D.z * q, '#f59e0b', D.u * 1.8, 1 - q * .3);
+   }
+   targets.forEach((el) => {
+    const T = D.midOf(el), groundY = T.y + 34 * D.z;
+    // Glowing golden magma cracks splitting open beneath target
+    const cr = D.clamp((p - .18) / .3), fade = 1 - D.clamp((p - .78) / .22);
+    if (cr > 0) {
+     for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2, ex = T.x + Math.cos(a) * 85 * D.z * cr, ey = groundY + Math.sin(a) * 26 * D.z * cr;
+      D.line(T.x, groundY, ex, ey, '#f59e0b', D.u * 2, fade, 10 * D.z, k + 3);
+      D.line(T.x, groundY, ex, ey, '#fef08a', D.u, fade, 10 * D.z, k + 3);
+     }
+    }
+    // Towering volcanic lava pillar eruption + flying magma boulders
+    if (p >= .42) {
+     const h = D.clamp((p - .42) / .58), hf = 1 - h, colH = Math.sin(h * Math.PI) * 145 * D.z;
+     D.px(T.x - 26 * D.z, groundY - colH, 52 * D.z, colH, '#b45309', hf * .85);
+     D.px(T.x - 16 * D.z, groundY - colH * .95, 32 * D.z, colH * .95, '#f59e0b', hf);
+     D.px(T.x - 7 * D.z, groundY - colH * .9, 14 * D.z, colH * .9, '#fef08a', hf);
+     D.ring(T.x, groundY, (24 + 85 * h) * D.z, (9 + 30 * h) * D.z, '#f97316', D.u * 1.8, hf);
+     for (let b = 0; b < 8; b++) {
+      const bx = T.x + (b - 3.5) * 24 * D.z * h, by = groundY - Math.sin(h * Math.PI) * (90 + (b % 3) * 35) * D.z;
+      D.stamp('rock', bx, by, 1.1, { '+': '#fef08a', '#': '#ea580c', '-': '#451a03' }, hf, b % 2);
+     }
+    }
+   });
+  });
+ },
+
+ closecombat(ctx, u, targets) {
+  const T0 = targets[0] || u, M0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${(R0.left - M0.left) * .72}px ${(R0.top - M0.top) * .72}px`, scale: '1.15 .9', offset: .18 }, { translate: `${(R0.left - M0.left) * .68}px ${(R0.top - M0.top) * .68}px`, offset: .76 }, { translate: '0 0', scale: '1' }], 1250, 0);
+  return runPixelFX(ctx, { label: 'Close Combat', col: '#ef4444', dur: 1350, hitAt: .72, shake: 12 }, (D, p) => {
+   targets.forEach((el) => {
+    const T = D.midOf(el);
+    // 10-hit blistering punch barrage followed by huge final impact burst
+    for (let b = 0; b < 10; b++) {
+     const t0 = .12 + b * .058, bp = D.clamp((p - t0) / .14);
+     if (bp <= 0 || bp >= 1) continue;
+     const ang = D.rand2(b, 21) * Math.PI * 2, ox = Math.cos(ang) * 36 * D.z, oy = Math.sin(ang) * 28 * D.z;
+     D.stamp('fist', T.x + ox * (1 - bp), T.y + oy * (1 - bp), 1.65, { '#': '#ef4444', '+': '#fff', '-': '#7f1d1d' }, 1 - bp * .5, b % 2);
+     D.diamond(T.x + ox * .4, T.y + oy * .4, 24 * D.z * Math.sin(bp * Math.PI), b % 2 ? '#fde047' : '#fff', 1);
+     D.line(T.x + ox * 1.3, T.y + oy * 1.3, T.x, T.y, '#fb923c', D.u * 1.5, 1 - bp);
+    }
+    if (p >= .68) {
+     const h = D.clamp((p - .68) / .32), fade = 1 - h;
+     if (h < .25) D.tintScreen('#fff', .28 * (1 - h / .25));
+     D.ring(T.x, T.y, (22 + 108 * h) * D.z, (16 + 82 * h) * D.z, '#ef4444', D.u * 2.4, fade);
+     D.ring(T.x, T.y, (16 + 74 * h) * D.z, (12 + 56 * h) * D.z, '#ffffff', D.u * 1.4, fade);
+     for (let s = 0; s < 12; s++) {
+      const a = (s / 12) * Math.PI * 2, r = (24 + 84 * h) * D.z;
+      D.px(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .8, D.u * 2.2, D.u * 2.2, s % 2 ? '#facc15' : '#ef4444', fade);
+     }
+    }
+   });
+  });
+ },
+
+ grassyglide(ctx, u, targets) {
+  const T0 = targets[0] || u, M0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${(R0.left - M0.left) * .7}px ${(R0.top - M0.top) * .7}px`, scale: '1.16 .88', filter: 'drop-shadow(0 0 12px #4ade80)', offset: .45 }, { translate: '0 0', scale: '1', filter: 'none' }], 1050, 0);
+  return runPixelFX(ctx, { label: 'Grassy Glide', col: '#22c55e', dur: 1200, hitAt: .46, shake: 8 }, (D, p) => {
+   const M = D.midOf(u);
+   targets.forEach((el) => {
+    const T = D.midOf(el), trail = D.clamp(p / .5);
+    // Lush emerald grass stream erupting along glide path
+    for (let i = 0; i < 16; i++) {
+     const q = i / 15;
+     if (q > trail) continue;
+     const x = D.lerp(M.x, T.x, q), y = D.lerp(M.y + 24 * D.z, T.y + 24 * D.z, q) + Math.sin(q * Math.PI) * 16 * D.z;
+     D.line(x - 10 * D.z, y + 6 * D.z, x + 12 * D.z, y - 18 * D.z, i % 2 ? '#4ade80' : '#22c55e', D.u * 1.5, 1 - D.clamp((p - .75) / .25));
+     D.stamp('leaf', x, y - 12 * D.z, .95, { '#': '#22c55e', '+': '#d9f99d', '-': '#15803d' }, 1 - D.clamp((p - .75) / .25), i % 2);
+    }
+    if (p >= .42) {
+     const h = D.clamp((p - .42) / .58), fade = 1 - h;
+     D.line(T.x - 62 * D.z, T.y + 38 * D.z, T.x + 62 * D.z, T.y - 44 * D.z, '#4ade80', D.u * 2.8, fade);
+     D.line(T.x - 56 * D.z, T.y + 32 * D.z, T.x + 56 * D.z, T.y - 38 * D.z, '#ffffff', D.u * 1.2, fade);
+     D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 58 * h) * D.z, '#86efac', D.u * 1.5, fade);
+     for (let l = 0; l < 10; l++) {
+      const a = (l / 10) * Math.PI * 2 + h * 3, r = (20 + 68 * h) * D.z;
+      D.stamp('leaf', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .75, 1.0, { '#': '#4ade80', '+': '#ecfccb', '-': '#16a34a' }, fade, l % 2);
+     }
+    }
+   });
+  });
+ },
+
+ moonblast(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Moonblast', col: '#f472b6', dur: 1650, hitAt: .62, shake: 9 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), moonX = D.W * .5, moonY = 58 * D.z, fade = Math.sin(p * Math.PI);
+   D.tintScreen('#09051a', .55 * fade);
+   // Luminous pixel full Moon in upper sky
+   const mr = 3.6 * D.clamp(p / .25);
+   D.disk(moonX, moonY, 36 * D.z * D.clamp(p / .25), '#fde68a', .22 * fade);
+   D.stamp('moon', moonX, moonY, Math.max(.5, mr), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, fade);
+   // Moonlight energy threads converging then blasting target
+   if (p >= .22 && p < .68) {
+    const q = D.clamp((p - .22) / .4);
+    const bx = D.lerp(moonX, T.x, q), by = D.lerp(moonY, T.y, q);
+    D.line(moonX, moonY, bx, by, '#f472b6', D.u * 4.5, 1);
+    D.line(moonX, moonY, bx, by, '#ffffff', D.u * 1.8, 1);
+    D.disk(bx, by, 18 * D.z, '#fbcfe8', 1);
+   }
+   if (p >= .58) {
+    const h = D.clamp((p - .58) / .42), hf = 1 - h;
+    if (h < .2) D.tintScreen('#fbcfe8', .35 * (1 - h / .2));
+    D.disk(T.x, T.y, 65 * D.z * (1 - h), '#fbcfe8', hf * .65);
+    D.ring(T.x, T.y, (22 + 105 * h) * D.z, (14 + 72 * h) * D.z, '#f472b6', D.u * 2, hf);
+    for (let s = 0; s < 10; s++) {
+     const a = (s / 10) * Math.PI * 2 + h * 2, r = (18 + 86 * h) * D.z;
+     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .78, 1.15, { '+': '#fff', '#': s % 2 ? '#f472b6' : '#fde047' }, hf);
+    }
+   }
+  });
+ },
+
+ dracometeor(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Draco Meteor', col: '#6366f1', dur: 1700, hitAt: .55, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
+   D.tintScreen('#1e1b4b', .52 * fade);
+   // Dragon skyward launch orb at user
+   if (p < .34) {
+    const q = p / .34;
+    D.disk(M.x, D.lerp(M.y, -20 * D.z, q), 14 * D.z, '#818cf8', 1);
+    D.line(M.x, M.y, M.x, D.lerp(M.y, -20 * D.z, q), '#c084fc', D.u * 2.5, 1);
+   }
+   // Blazing crimson-violet pixel meteors raining diagonally across targets
+   targets.forEach((el, ti) => {
+    const T = D.midOf(el);
+    for (let m = 0; m < 5; m++) {
+     const t0 = .22 + m * .09 + ti * .05, q = D.clamp((p - t0) / .35);
+     const sx = T.x + (m - 2) * 32 * D.z - 90 * D.z, sy = -40 * D.z;
+     const ex = T.x + (m - 2) * 16 * D.z, ey = T.y + (m % 2 - .5) * 16 * D.z;
+     if (q > 0 && q < 1) {
+      const mx = D.lerp(sx, ex, q), my = D.lerp(sy, ey, q);
+      D.line(mx - 36 * D.z, my - 46 * D.z, mx, my, '#f97316', D.u * 3.5, .85);
+      D.line(mx - 22 * D.z, my - 28 * D.z, mx, my, '#fef08a', D.u * 1.5, 1);
+      D.disk(mx, my, 16 * D.z, '#6366f1', 1);
+      D.disk(mx - D.u, my - D.u, 9 * D.z, '#f43f5e', 1);
+      D.px(mx - D.u * 2, my - D.u * 2, D.u * 2, D.u * 2, '#fff', 1);
+     }
+     if (q >= .88) {
+      const sh = D.clamp((p - t0 - .3) / .38), hf = 1 - sh;
+      if (hf > 0) {
+       D.ring(ex, ey, (18 + 84 * sh) * D.z, (12 + 56 * sh) * D.z, m % 2 ? '#818cf8' : '#f97316', D.u * 2, hf);
+       D.stamp('flame', ex + Math.cos(m * 2) * 24 * D.z * sh, ey + Math.sin(m * 2) * 18 * D.z * sh, 1.5, { '+': '#fef08a', '#': '#a855f7', '-': '#4338ca' }, hf);
+      }
+     }
+    }
+   });
+  });
+ },
+
+ hypervoice(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Hyper Voice', col: '#e2e8f0', dur: 1400, hitAt: .45, shake: 9 }, (D, p) => {
+   const M = D.midOf(u), ts = targets.map((e) => D.midOf(e));
+   const tx = ts.reduce((s, t) => s + t.x, 0) / Math.max(1, ts.length);
+   const ty = ts.reduce((s, t) => s + t.y, 0) / Math.max(1, ts.length);
+   const baseA = Math.atan2(ty - M.y, tx - M.x);
+   // 5 cascading jagged pixel sonic arcs blasting toward foe formation
+   for (let w = 0; w < 5; w++) {
+    const wp = D.clamp((p - w * .11) / .52);
+    if (wp <= 0 || wp >= 1) continue;
+    const dist = wp * Math.hypot(tx - M.x, ty - M.y) * 1.18, spread = .58, fade = 1 - wp * .7;
+    const col = w % 2 ? '#38bdf8' : '#ffffff';
+    for (let s = -4; s < 4; s++) {
+     const a1 = baseA + (s / 4) * spread, a2 = baseA + ((s + 1) / 4) * spread;
+     const j1 = (s % 2 ? 1 : -1) * 7 * D.z, j2 = (s % 2 ? -1 : 1) * 7 * D.z;
+     D.line(M.x + Math.cos(a1) * (dist + j1), M.y + Math.sin(a1) * (dist + j1), M.x + Math.cos(a2) * (dist + j2), M.y + Math.sin(a2) * (dist + j2), col, D.u * 2, fade);
+    }
+    D.stamp('note1', M.x + Math.cos(baseA + (w % 2 ? .32 : -.32)) * dist, M.y + Math.sin(baseA + (w % 2 ? .32 : -.32)) * dist, 1.0, { '#': '#7dd3fc', '+': '#fff' }, fade);
+   }
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), hf = 1 - h;
+    ts.forEach((T) => {
+     D.ring(T.x, T.y, (16 + 78 * h) * D.z, (12 + 56 * h) * D.z, '#bae6fd', D.u * 1.6, hf);
+     D.ring(T.x, T.y, (10 + 48 * h) * D.z, (8 + 36 * h) * D.z, '#ffffff', D.u, hf);
+    });
+   }
+  });
+ },
+
+ shadowball(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Shadow Ball', col: '#7c3aed', dur: 1450, hitAt: .6, shake: 8 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#0f0720', .26 * Math.sin(p * Math.PI));
+   // Charge phase: dark wisps spiralling into a 4-tone dithered void orb
+   if (p < .34) {
+    const q = p / .34, r = 24 * D.z * q;
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + q * 5, dist = (1 - q) * 70 * D.z + r;
+     D.disk(M.x + Math.cos(a) * dist, M.y + Math.sin(a) * dist * .75, 5 * D.z, i % 2 ? '#a855f7' : '#1e1038', q);
+    }
+    D.disk(M.x, M.y, r, '#4c1d95', 1); D.disk(M.x, M.y, r * .6, '#090514', 1); D.ring(M.x, M.y, r, r, '#c084fc', D.u, 1);
+   }
+   // Launch phase with ghostly ring trail
+   if (p >= .3 && p < .64) {
+    const q = D.clamp((p - .3) / .32);
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) + Math.sin(q * Math.PI * 3) * 14 * D.z;
+    for (let t = 1; t <= 4; t++) {
+     const tq = Math.max(0, q - t * .06);
+     D.ring(D.lerp(M.x, T.x, tq), D.lerp(M.y, T.y, tq) + Math.sin(tq * Math.PI * 3) * 14 * D.z, (24 - t * 3) * D.z, (24 - t * 3) * D.z, '#7c3aed', D.u, .7 - t * .15);
+    }
+    D.disk(bx, by, 26 * D.z, '#6d28d9', 1);
+    D.disk(bx, by, 17 * D.z, '#090514', 1);
+    D.ring(bx, by, 26 * D.z, 26 * D.z, '#e9d5ff', D.u, 1);
+   }
+   // Detonation burst
+   if (p >= .58) {
+    const h = D.clamp((p - .58) / .42), hf = 1 - h;
+    D.disk(T.x, T.y, 44 * D.z * (1 - h), '#1e1038', hf * .9);
+    D.ring(T.x, T.y, (18 + 98 * h) * D.z, (14 + 74 * h) * D.z, '#a855f7', D.u * 2, hf);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2 + h * 2;
+     D.stamp('flame', T.x + Math.cos(a) * 65 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h, 1.35, { '+': '#e9d5ff', '#': '#7c3aed', '-': '#090514' }, hf, i % 2);
+    }
+   }
+  });
+ },
+
+ uturn(ctx, u, targets) {
+  const T0 = targets[0] || u, M0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  const dx = R0.left - M0.left, dy = R0.top - M0.top;
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0', scale: '1' },
+   { translate: `${dx * .45}px ${dy * .45 - 22}px`, scale: '1.12 .9', filter: 'drop-shadow(0 0 12px #84cc16)', offset: .24 },
+   { translate: `${dx * .82}px ${dy * .82}px`, scale: '1.16 .88', offset: .45 },
+   { translate: `${dx * .4}px ${dy * .4 + 26}px`, scale: '.95 1.05', offset: .74 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1150, 0);
+  return runPixelFX(ctx, { label: 'U-turn', col: '#84cc16', dur: 1200, hitAt: .45, shake: 7 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0), mx = (M.x + T.x) / 2, my = (M.y + T.y) / 2;
+   // Outbound curve then return boomerang curve
+   const bez = (p0, p1, p2, t) => ({ x: (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x, y: (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y });
+   const pt = p < .5 ? bez(M, { x: mx - 45 * D.z, y: my - 55 * D.z }, T, p / .5) : bez(T, { x: mx + 55 * D.z, y: my + 55 * D.z }, M, (p - .5) / .5);
+   for (let k = 0; k < 6; k++) {
+    const q = Math.max(0, p - k * .035);
+    const tpt = q < .5 ? bez(M, { x: mx - 45 * D.z, y: my - 55 * D.z }, T, q / .5) : bez(T, { x: mx + 55 * D.z, y: my + 55 * D.z }, M, (q - .5) / .5);
+    D.disk(tpt.x, tpt.y, (14 - k * 2) * D.z, k % 2 ? '#bef264' : '#65a30d', 1 - k * .15);
+   }
+   D.disk(pt.x, pt.y, 16 * D.z, '#ecfccb', 1);
+   if (p >= .42 && p <= .88) {
+    const h = D.clamp((p - .42) / .46), fade = 1 - h;
+    D.line(T.x - 44 * D.z, T.y - 36 * D.z, T.x + 44 * D.z, T.y + 36 * D.z, '#a3e635', D.u * 2.5, fade);
+    D.line(T.x + 44 * D.z, T.y - 36 * D.z, T.x - 44 * D.z, T.y + 36 * D.z, '#ffffff', D.u * 1.5, fade);
+    D.ring(T.x, T.y, (18 + 72 * h) * D.z, (14 + 54 * h) * D.z, '#bef264', D.u * 1.4, fade);
+   }
+  });
+ }
+};
+
 async function move(ctx, userEl, targetEls, type, cat) {
+ const ck = customKey(ctx.name);
+ if (CUSTOM_MOVES[ck]) {
+  const hits = targetEls && targetEls.length ? targetEls : [userEl];
+  const origImpact = ctx.onImpact;
+  ctx.onImpact = () => {
+   if (origImpact) origImpact();
+   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore)$/i.test(ck)) {
+    hits.forEach((el) => fxHitSprite(ctx, el, '#fff', 400));
+   }
+  };
+  await CUSTOM_MOVES[ck](ctx, userEl, hits);
+  if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
+  return;
+ }
  const set = FX[String(type).toLowerCase()] || FX.normal; const ci = /^phys/i.test(cat) ? 0 : /^spec/i.test(cat) ? 1 : 2;
  const [motion, shape, c, c2] = set[ci].split(' ');
  ctx.type = type; ctx.motion = motion; const F = make(ctx); const { part, anim, at, trail } = F; const box = ctx.scene.getBoundingClientRect(); const z = box.width / 640;
@@ -252,6 +1109,7 @@ function impact(ctx, F, targetEls, mid, c, c2, z, ci) {
 }
 
 async function protect(ctx, el) {
+ if (ctx.scene) return customProtect(ctx, el, { dur: 920, noBanner: !ctx.name });
  const F = make(ctx); const b = ctx.scene.getBoundingClientRect(), r = (el.querySelector('.bx-sprite') || el).getBoundingClientRect(); const x = r.left + r.width / 2 - b.left, y = r.top + r.height / 2 - b.top, s = b.width / 640 * 120;
  const d = F.part('ring', '#7ee8ff', '#38bdf8', x, y, s); d.style.background = 'radial-gradient(circle,#ffffff22 40%,#38bdf899)';
  F.anim(d, [F.at(0, 0, .2, 0, 0), F.at(0, 0, 1.15), F.at(0, 0, 1), F.at(0, 0, 1.08), F.at(0, 0, 1.3, 0, 0)], 900);
@@ -446,5 +1304,5 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, AIL };
+root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);

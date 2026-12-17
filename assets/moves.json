@@ -285,7 +285,8 @@
     "short_descripton": "Inflicts regular damage with no additional effect.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -1452,7 +1453,8 @@
     "short_descripton": "Has an increased chance for a critical hit.",
     "damage_class": "Physical",
     "tags": [
-      "All Opponents"
+      "All Opponents",
+      "Slicing"
     ],
     "effects": {
       "critStage": 1
@@ -3206,7 +3208,8 @@
     "short_descripton": "Has an increased chance for a critical hit.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ],
     "effects": {
       "critStage": 1
@@ -4100,7 +4103,8 @@
     "short_descripton": "Power doubles every turn this move is used in succession after the first, maxing out after five turns.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -6078,7 +6082,8 @@
     "damage_class": "Special",
     "tags": [
       "Wind",
-      "All Opponents"
+      "All Opponents",
+      "Slicing"
     ],
     "effects": {
       "critStage": 1
@@ -6470,7 +6475,8 @@
     "short_descripton": "Never misses.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -7735,7 +7741,10 @@
     "effects": {
       "effectChance": 30,
       "flinch": 30
-    }
+    },
+    "tags": [
+      "Slicing"
+    ]
   },
   {
     "name": "X-Scissor",
@@ -8470,7 +8479,8 @@
     "short_descripton": "Has an increased chance for a critical hit and a 10% chance to poison the target.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ],
     "effects": {
       "effectChance": 10,
@@ -10240,7 +10250,8 @@
     "short_descripton": "Ignores the target's stat modifiers.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -10255,7 +10266,8 @@
     "short_descripton": "Has a 50% chance to lower the target's Defense by one stage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ],
     "effects": {
       "effectChance": 50,
@@ -10557,7 +10569,10 @@
     "type": "Fighting",
     "generation": "Generation V",
     "short_descripton": "Inflicts damage based on the target's Defense, not Special Defense.",
-    "damage_class": "Special"
+    "damage_class": "Special",
+    "tags": [
+      "Slicing"
+    ]
   },
   {
     "name": "Glaciate",
@@ -15207,7 +15222,8 @@
     "short_descripton": "Gives the opponent's side the Spikes status.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -15222,7 +15238,8 @@
     "short_descripton": "Gives the opponent's side the Stealth Rock status.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {
@@ -15767,7 +15784,8 @@
     "short_descripton": "This move never misses.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ]
   },
   {

@@ -306,5 +306,23 @@ tbUser.ability = 'None'; tbUser.status = 'Poisoned';
 const tbNoAbility = sandbox.calculateDamage(tbUser, tbTarget, tbPhys, field);
 assert(tbNoAbility.maxDmg === tbHealthy.maxDmg, 'Poison without Toxic Boost does not change damage');
 
+// Sharpness: 1.5x boost on moves with tag "Slicing" (Physical & Special)
+const shUser = sandbox.setupPokemonState(1);
+const shTarget = sandbox.setupPokemonState(2);
+shUser.type1 = 'Psychic'; shUser.type2 = 'Fighting'; shUser.level = 50;
+shUser.stats = { hp: 143, atk: 177, def: 85, spa: 130, spd: 135, spe: 100 };
+shTarget.type1 = 'Normal'; shTarget.type2 = 'None'; shTarget.level = 50;
+shTarget.stats = { hp: 235, atk: 130, def: 90, spa: 85, spd: 130, spe: 50 };
+for (const sliceName of ['Sacred Sword', 'Psycho Cut', 'Ceaseless Edge', 'Air Slash']) {
+    const mv = BC.MoveIndex.createMoveState(sliceName);
+    shUser.ability = 'Steadfast';
+    const baseRes = sandbox.calculateDamage(shUser, shTarget, mv, field);
+    shUser.ability = 'Sharpness';
+    const sharpRes = sandbox.calculateDamage(shUser, shTarget, mv, field);
+    const ratio = sharpRes.maxDmg / baseRes.maxDmg;
+    assert(BC.MoveIndex.isSlicing(sliceName), sliceName + ' has Slicing tag');
+    assert(ratio >= 1.45 && ratio <= 1.55, 'Sharpness boosts ' + sliceName + ' by ~1.5x (' + baseRes.maxDmg + ' -> ' + sharpRes.maxDmg + ')');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

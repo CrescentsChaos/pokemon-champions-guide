@@ -401,7 +401,8 @@
                 if (e.kind === 'miss' && m) { await fx.miss(ctx, m); continue; }
                 if (e.crit && m) { await fx.crit(ctx, m); continue; }
                 if (e.kind === 'move' && e.moveType && m) {
-                    if (/^(protect|detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { await fx.protect(ctx, m); continue; }
+                    if (/^(detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { ctx.name = e.move; await fx.protect(ctx, m); continue; }
+                    if (/^protect$/i.test(e.move)) { ctx.name = e.move; await fx.move(ctx, m, [m], e.moveType, e.category); continue; }
                     // The engine records who each move was aimed at (after redirection). No targets means the move never got that far.
                     if (!e.targets) continue;
                     const hit = e.targets.map((uid) => el(uid)).filter(Boolean);

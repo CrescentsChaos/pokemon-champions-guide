@@ -1065,10 +1065,12 @@
             if (p.scope === 'team') {
                 const c = this.sides[user.side].cond; c.guards = c.guards || [];
                 c.guards.push({ cls: p.class, owner: user, name: info.rec.name });
+                if (this._moveEntry) this._moveEntry.targets = this.sides[user.side].active.filter((x) => x && !x.fainted).map((x) => x.uid);
                 this.addLog('protect', info.rec.name + ' protected ' + this.sides[user.side].name + "'s team!");
                 return true;
             }
             user.volatiles.protect = { cls: p.class, onContact: p.onContact || null, name: info.rec.name };
+            if (this._moveEntry) this._moveEntry.targets = [user.uid];
             this.addLog('protect', user.name + ' protected itself!', { mon: user.uid });
             return true;
         }
@@ -1324,6 +1326,12 @@
             if (eff.forceSwitch && eff.forceSwitch.target === 'user' && !user.fainted && this._benchOf(user.side).length) { this.selfSwitches.push({ mon: user, pass: !!eff.forceSwitch.passEffects }); applied = true; }
             if (!applied && eff.forceSwitch) return this._fail(user);
             if (!applied) { this.noteUnimplemented('move', rec.name, 'effect not covered by moves.json effects or the hand table'); return this._fail(user, 'But nothing happened! (not implemented yet)'); }
+            if (this._moveEntry) {
+                if (h.side) this._moveEntry.targets = this.sides[user.side].active.filter((x) => x && !x.fainted).map((x) => x.uid);
+                else if (h.hazard) this._moveEntry.targets = this.sides[1 - user.side].active.filter((x) => x && !x.fainted).map((x) => x.uid);
+                else if (h.room || h.weather || h.terrain || h.volatile === 'perish') this._moveEntry.targets = this.allActive().map((x) => x.uid);
+                else this._moveEntry.targets = [user.uid];
+            }
             return true;
         }
 
