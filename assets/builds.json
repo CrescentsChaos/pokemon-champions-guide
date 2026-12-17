@@ -6551,7 +6551,7 @@
     {
         "id": "752",
         "pokemon": "Tatsugiri",
-        "build": "Tatsugiri @ Tatsugirinite\nAbility: Storm Drain\nLevel: 50\nEVs: 32 HP / 1 Def / 6 SpA / 27 Spe\nTimid Nature\n- Muddy Water\n- Dragon Pulse\n- Nasty Plot\n- Protect",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Commander\nLevel: 50\nEVs: 32 HP / 1 Def / 6 SpA / 27 Spe\nTimid Nature\n- Muddy Water\n- Dragon Pulse\n- Nasty Plot\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
