@@ -991,7 +991,7 @@
         _useMove(user, rec, targetSpec, ctx) {
             const info = this.moveInfo(rec);
             const ttype = ctx.struggle ? 'randomNormal' : this.targetTypeFor(user, info);
-            if (!ctx.skipLog) this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name });
+            if (!ctx.skipLog) this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
             const ah = Abilities.HOOKS[this.abilityKey(user)];
             if (ah && ah.onBeforeMove && !ctx.struggle) ah.onBeforeMove(this, user, info);
             if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) && user.moveActions !== 1) return this._fail(user);
@@ -1064,7 +1064,7 @@
                 return true;
             }
             user.volatiles.protect = { cls: p.class, onContact: p.onContact || null, name: info.rec.name };
-            this.addLog('protect', user.name + ' protected itself!');
+            this.addLog('protect', user.name + ' protected itself!', { mon: user.uid });
             return true;
         }
 
@@ -1084,13 +1084,13 @@
                 else if (g.cls === 'damage_only') blocks = !isStatus;
                 else if (g.cls === 'status_only') blocks = isStatus && user.side !== target.side;
                 else if (g.cls === 'full') blocks = true;
-                if (blocks) { this.addLog('protect', target.name + ' was protected by ' + g.name + '!'); return true; }
+                if (blocks) { this.addLog('protect', target.name + ' was protected by ' + g.name + '!', { mon: target.uid, blocked: true }); return true; }
             }
             const p = target.volatiles.protect;
             if (!p) return false;
             const blocks = p.cls === 'full' || (p.cls === 'damage_only' && !isStatus) || (p.cls === 'status_only' && isStatus);
             if (!blocks) return false;
-            this.addLog('protect', target.name + ' protected itself!');
+            this.addLog('protect', target.name + ' protected itself!', { mon: target.uid, blocked: true });
             if (info.contact && p.onContact) {
                 const oc = p.onContact;
                 if (oc.statChanges) oc.statChanges.forEach((s) => this.boost(user, { [s.stat]: s.stages }, target, p.name));

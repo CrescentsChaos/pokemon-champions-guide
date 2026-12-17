@@ -329,13 +329,52 @@
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
         afterChange() {
             const s = this.session; const bt = s.battle;
-            const fresh = bt.log.slice(this.lastLogLen).filter((e) => e.kind !== 'rng').map((e) => e.text); this.lastLogLen = bt.log.length;
+            const entries = bt.log.slice(this.lastLogLen).filter((e) => e.kind !== 'rng'); const fresh = entries.map((e) => e.text); this.lastLogLen = bt.log.length;
             if (fresh.length) this.say(fresh.slice(-6).join(' '));
             this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
+            const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
+            const fx = this.win.MoveFX; const live = fx && !this.reduced && scene && scene.animate && this.screen === 'battle';
+            if (live) { this.busy = true; this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; if (this.session === s && scene.isConnected) this.finishChange(); }); return; }
+            this.finishChange();
+            const born = !this.reduced && fx && this.screen === 'battle' && this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
+            Array.from(born).forEach((el) => { if (el.animate) fx.swap({ k: () => 1 / this.speed }, el, true); });
+        }
+        finishChange() {
+            const s = this.session; const bt = s.battle;
             if (s.ended) { this.screen = 'result'; this.render(); return; }
             this.screen = bt.pending && bt.pending.type === 'preview' ? 'preview' : 'battle'; this.draft = null; this.render();
         }
-        submit(side, choice) { const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
+        /** Plays the turn's log one event at a time on the field as it was before the turn. Click the field to fast-forward. */
+        async playback(scene, bt, entries) {
+            const fx = this.win.MoveFX; let fast = false; const ctx = { scene, k: () => (fast ? .15 : 1) / this.speed };
+            scene.addEventListener('click', () => { fast = true; });
+            const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
+            const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
+            const el = (uid) => q('.bx-mon', uid); const v = VM.battleView(bt, this.viewer()); const msg = this.root.querySelector('.bx-msg');
+            const gone = {};
+            for (let i = 0; i < entries.length; i++) {
+                if (this.session.battle !== bt || !scene.isConnected) return;
+                const e = entries[i]; const m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text;
+                if (e.kind === 'move' && e.moveType && m) {
+                    if (/^(protect|detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { await fx.protect(ctx, m); continue; }
+                    const hit = []; for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; const t = x.mon !== undefined && x.mon !== e.mon && el(x.mon); if (t && (x.kind === 'damage' || x.blocked || x.kind === 'status') && !hit.includes(t)) hit.push(t); }
+                    if (!hit.length) { const foe = Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
+                    await fx.move(ctx, m, hit, e.moveType, e.category);
+                } else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
+                else if (e.kind === 'damage') {
+                    const hp = /\((\d+)\/(\d+) HP\)/.exec(e.text); const p = q('.bx-plate', e.mon); const bar = p && p.querySelector('.bx-hp > *');
+                    if (hp && bar) bar.style.width = (100 * hp[1] / hp[2]) + '%'; await new Promise((r) => setTimeout(r, 450 * ctx.k()));
+                } else if (e.kind === 'faint' && m) { await fx.faint(ctx, m); gone[e.mon] = 1; }
+                else if (e.kind === 'switch' && m && /withdrawn|dragged/.test(e.text) && /withdrawn/.test(e.text)) { await fx.swap(ctx, m, false); gone[e.mon] = 1; }
+                else if (e.kind === 'switch') {
+                    let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
+                    const box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
+                    if (box) { const old = box.querySelector('.bx-sprite'); const own = box.classList.contains('own'); old.getAnimations().forEach((a) => a.cancel()); old.src = this.spriteUrl(found.a.spriteName, own); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
+                } else if (e.kind !== 'turn') await new Promise((r) => setTimeout(r, 550 * ctx.k()));
+            }
+            await new Promise((r) => setTimeout(r, 500 * ctx.k()));
+        }
+        submit(side, choice) { if (this.busy) return { ok: false, error: 'Turn still playing.' }; const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
 
         // -------------------------------------------------------------- team preview (team sheet)
         /** Picture from assets/ (type-icons/<type>_type.png, move-<category>.png); if the file is missing the plain element passed as `fallback` is shown instead. */
@@ -643,6 +682,7 @@
         }
         /** Keyboard: 1-4 pick a move, S opens the switch list, Esc clears, Enter confirms (when nothing else has focus). */
         onKey(e) {
+            if (this.busy) return;
             if (this.screen !== 'battle' || !this._kb || !e || e.ctrlKey || e.metaKey || e.altKey) return;
             const t = e.target; const tag = t && t.tagName ? String(t.tagName).toLowerCase() : ''; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
             const kb = this._kb; const k = e.key;
