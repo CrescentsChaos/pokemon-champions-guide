@@ -3103,7 +3103,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
 
 async function protect(ctx, el) {
  const ck = customKey(ctx.name);
- if (ck && CUSTOM_MOVES[ck]) return CUSTOM_MOVES[ck](ctx, el, [el]);
+ if (/^(protect|spikyshield|detect|wideguard)$/.test(ck) && CUSTOM_MOVES[ck]) return CUSTOM_MOVES[ck](ctx, el, [el]);
  if (ctx.scene) return customProtect(ctx, el, { dur: 920, noBanner: !ctx.name });
 }
 

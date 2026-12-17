@@ -1014,8 +1014,8 @@
                         const tip = this._tipEl || (scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
                         if (tip && !tip.hidden && tip.getAttribute && tip.getAttribute('data-uid') === String(e.mon)) this.showMonTooltip(scene, mv);
                     }
-                    if (/^(detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { ctx.name = e.move; await fx.protect(ctx, m); continue; }
-                    if (/^protect$/i.test(e.move)) { ctx.name = e.move; await fx.move(ctx, m, [m], e.moveType, e.category); continue; }
+                    if (/^(detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { ctx.name = e.move; try { await fx.protect(ctx, m); } finally { ctx.name = null; } continue; }
+                    if (/^protect$/i.test(e.move)) { ctx.name = e.move; try { await fx.move(ctx, m, [m], e.moveType, e.category); } finally { ctx.name = null; } continue; }
                     // The engine records who each move was aimed at (after redirection). No targets means the move never got that far.
                     if (!e.targets) continue;
                     const hit = e.targets.map((uid) => el(uid)).filter(Boolean);
@@ -1024,7 +1024,7 @@
                     const first = new Map(); const lines = []; ctx.mult = 1;
                     for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
                     ctx.onImpact = () => { first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); }); this.revealLog(bt, lines); }; // damage lines appear with the HP drop
-                    ctx.name = e.move; await fx.move(ctx, m, hit, e.moveType, e.category);
+                    ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; }
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;
@@ -1061,7 +1061,7 @@
                         refreshPlate(targetUid);
                     }
                     await fx.stat(ctx, m, e.stat, e.delta);
-                } else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
+                } else if (e.kind === 'protect' && e.blocked && m) { ctx.name = ''; await fx.protect(ctx, m); }
                 else if (e.kind === 'damage' || e.kind === 'heal') {
                     if (shown.has(e)) continue;
                     setHp(e); if (m) await (e.kind === 'heal' ? fx.ailment(ctx, m, 'heal') : fx.hit(ctx, m));

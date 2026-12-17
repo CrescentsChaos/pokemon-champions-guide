@@ -153,3 +153,20 @@ test('swap: the send-out ball uses the Pokemon\'s own ball: art from assets/prop
         delete globalThis.Sim; const { scene, user } = stage(); await FX.swap({ scene, k: () => 0 }, user, false);
     });
 });
+
+test('protect: blocked hit shield never replays an attack move custom animation even if ctx.name was previously set', async () => {
+    await withDom(async (FX) => {
+        const { scene, user, foe } = stage();
+        const calls = [];
+        const origBodyPress = FX.CUSTOM_MOVES.bodypress;
+        FX.CUSTOM_MOVES.bodypress = async (...args) => { calls.push('bodypress'); return origBodyPress(...args); };
+        try {
+            const ctx = { scene, k: () => 0, name: 'Body Press', mult: 1 };
+            await FX.move(ctx, user, [foe], 'Fighting', 'Physical');
+            await FX.protect(ctx, foe);
+            assert.deepEqual(calls, ['bodypress'], 'FX.protect must play barrier, not replay Body Press');
+        } finally {
+            FX.CUSTOM_MOVES.bodypress = origBodyPress;
+        }
+    });
+});
