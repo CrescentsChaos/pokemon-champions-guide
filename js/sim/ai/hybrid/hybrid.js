@@ -135,56 +135,104 @@
     return (opts.find((_, i) => (r -= w[i]) <= 0) || opts[0]).o;
   }
   /** Team preview = the heuristic's preview scorer (weather war, counter-lead, team balance) plus the ladder usage priors for what the opponent brings and leads. */
-  function previewHU(bt, side, T, rand, temp) {
+  function previewHU(bt, side, T, rand, temp, collect) {
     const U = T.usage;
-    return S.HeuristicAI.previewWith(bt, side, rand, { temp, infos: (infos, foes) => { if (!U) return;
+    return S.HeuristicAI.previewWith(bt, side, rand, { temp, collect, infos: (infos, foes) => { if (!U) return;
       infos.forEach((o, j) => { const n = foes[j].real.speciesRec.Name, l = U.leadRate(n); o.pop = U.popularity(n); o.lead = l == null ? 0 : l; o.aff = foes.map((f, k) => (k === j ? 0 : U.affinity(n, f.real.speciesRec.Name))); }); } });
   }
-  /** Returns a choice, or a Promise of one for move turns. Anything it cannot handle goes to the old heuristic. */
-  function choose(bt, side, rand, opts) {
+  function toSlots(req, side, mine, pick, targetOf, megaOnce) {
+    let megaDone = false;
+    return req.active.map((a, k) => {
+      if (!a) return { kind: 'pass' };
+      const c = pick.a[k]; if (!c || c.none) return undefined;
+      if (c.to !== undefined) return a.canSwitch ? { kind: 'switch', teamIdx: mine[c.to].teamIdx } : undefined;
+      const mv = a.moves[c.mi]; if (!mv || mv.disabledReason) return undefined;
+      const t = targetOf(a, k, c, mv);
+      const canM = !!a.canMega && !megaDone && (megaOnce ? (megaDone = true) : true);
+      if (canM) megaDone = true;
+      return { kind: 'move', mega: canM, moveIndex: c.mi, target: t ? { side: t.side, slot: t.slot } : null };
+    });
+  }
+  /** Internal decision solver returning either { decisions } or rich { best, candidates, winProb, topValue, engine }. */
+  function solve(bt, side, rand, opts, wantAnalysis) {
     const mode = (opts && opts.mode) || g.HYBRID_MODE || 'search';
-    const flags = Object.assign({}, FL()), heur = () => S.HeuristicAI.withFlags(flags, () => S.HeuristicAI.choose(bt, side, rand)), req = bt.getRequest(side); // the fallback may run later (timeout), so it keeps this agent's flags
-    const fallback = () => { if (req && req.type === 'move') stats.fallback++; return heur(); };
+    const flags = Object.assign({}, FL());
+    const heur = () => S.HeuristicAI.withFlags(flags, () => wantAnalysis && S.HeuristicAI.analyze ? S.HeuristicAI.analyze(bt, side, rand) : S.HeuristicAI.choose(bt, side, rand));
+    const req = bt.getRequest(side);
+    const fallback = () => {
+      if (req && req.type === 'move' && !wantAnalysis) stats.fallback++;
+      const r = heur();
+      if (!wantAnalysis) return r;
+      if (r && r.candidates) return Object.assign({}, r, { best: r.best });
+      return { kind: req ? req.type : 'move', engine: 'heuristic', winProb: 0.5, topValue: 0, best: r, candidates: [] };
+    };
     if (!req || !priors || bt.rules.leads !== 2) return fallback();
     let both = trackers.get(bt); if (!both) trackers.set(bt, (both = []));
     const T = both[side] || (both[side] = new S.BeliefTracker(priors, flags.usage ? usage : null)); T.bt = bt;
     try {
-      if (req.type === 'preview') { if (req.team.length !== 6 || req.bring !== 4) return fallback(); let pv = null; try { pv = previewHU(bt, side, T, rand, 6); } catch (e) { pv = null; } return pv || preview(bt, side, req, T, rand); }
+      if (req.type === 'preview') {
+        if (req.team.length !== 6 || req.bring !== 4) return fallback();
+        const collect = wantAnalysis ? [] : null;
+        let pv = null; try { pv = previewHU(bt, side, T, rand, 6, collect); } catch (e) { pv = null; }
+        const order = pv || preview(bt, side, req, T, rand);
+        if (!wantAnalysis) return order;
+        const sorted = (collect || []).sort((a, b) => b.v - a.v);
+        const top = sorted.length ? sorted[0].v : 0;
+        return {
+          kind: 'preview', engine: 'hybrid', winProb: 0.5, topValue: top, best: order,
+          candidates: sorted.map((c) => ({ order: c.order, v: c.v, winProb: 0.5, delta: Math.max(0, (top - c.v) / 250) }))
+        };
+      }
       T.update(bt, side);
-      if (req.type !== 'move' || !worker || req.active.some((a) => a && (a.forced || a.struggle ))) return fallback();
+      if (req.type !== 'move' || !worker || req.active.some((a) => a && (a.forced || a.struggle))) return fallback();
       const fast = mode === 'policy' && !!(net && net.policy), { worlds, state, mine } = build(bt, side, T, fast), roll = rand(1e6) / 1e6;
-      // never consider moves the game has disabled (Choice lock, no PP, Taunt)
       req.active.forEach((a, k) => { const i = state.on[0][k]; if (a && i != null) a.moves.forEach((v, mi) => { if (v.disabledReason) worlds.forEach((W) => (W.units[0][i].moves[mi].off = true)); }); });
       return new Promise((resolve) => {
         const id = ++seq, done = (c) => { clearTimeout(timer); pending.delete(id); resolve(c); }, timer = setTimeout(() => done(fallback()), 1500);
         const lambda = LAMBDA, foeSlots = [0, 1];
         const targetOf = (a, k, c, mv) => (mv.needsTarget ? (c.ally ? mv.targets.find((t) => t.side === side && t.slot !== k) : mv.targets.find((t) => t.side !== side && t.slot === foeSlots[c.ts || 0]) || mv.targets.find((t) => t.side !== side)) || mv.targets[0] : null);
-        // the heuristic's own joint scores for every move / switch combination: a second opinion on mechanics the abstract search does not model
         let prior = null; if (lambda > 0 && !fast) { const list = S.HeuristicAI.moveScores(bt, side, rand); if (list && list.length) { prior = { top: Math.max(...list.map((x) => x.v)), by: new Map() };
           list.forEach((x) => { const key = x.cs.slice().sort((p, q) => p.slot - q.slot).map((c) => (c.kind === 'switch' ? 's' + c.teamIdx : 'm' + c.moveIndex + ':' + (c.target ? c.target.side + '.' + c.target.slot : '-'))).join('|'); prior.by.set(key, x.v); }); } }
         const keyOf = (c) => req.active.map((a, k) => { if (!a) return null; const x = c.a[k]; if (!x || x.none) return 'x'; if (x.to !== undefined) return 's' + mine[x.to].teamIdx; const mv = a.moves[x.mi]; if (!mv) return 'x'; const t = targetOf(a, k, x, mv); return 'm' + x.mi + ':' + (t ? t.side + '.' + t.slot : '-'); }).filter((x) => x !== null).join('|');
         pending.set(id, (res) => {
           let r = roll, pi = res.p.findIndex((p) => (r -= p) <= 0);
-          if (prior && res.u) { let bv = -Infinity; res.mine.forEach((c, i) => { const h = prior.by.get(keyOf(c)), v = res.u[i] + lambda * (h == null ? -2 : Math.max(-2, (h - prior.top) / 100)); if (v > bv) { bv = v; pi = i; } }); }
+          const scores = res.mine.map((c, i) => {
+            const rawU = res.u ? res.u[i] : 0;
+            const h = prior && prior.by.get(keyOf(c));
+            const blended = prior ? rawU + lambda * (h == null ? -2 : Math.max(-2, (h - prior.top) / 100)) : rawU;
+            return { i, c, rawU, v: blended, p: res.p[i] || 0 };
+          });
+          if (prior && res.u) { let bv = -Infinity; scores.forEach((s) => { if (s.v > bv) { bv = s.v; pi = s.i; } }); }
           const pick = res.mine[pi] || res.mine[0];
-          if (g.HYBRID_RECORD) { // training sample: state, candidate actions, and what the search thought of them
-            const W0 = worlds[0], SW = g.HYBRID_SEARCH, val = res.u && res.mine.map((c, i) => { const h = prior && prior.by.get(keyOf(c)); return res.u[i] + (prior ? lambda * (h == null ? -2 : Math.max(-2, (h - prior.top) / 100)) : 0); });
-            if (SW && val) { const top = Math.max(...val), e = val.map((v) => Math.exp((v - top) / 0.25)), sum = e.reduce((a, b) => a + b, 0);
+          if (!wantAnalysis && g.HYBRID_RECORD) {
+            const W0 = worlds[0], SW = g.HYBRID_SEARCH;
+            if (SW && res.u) { const top = Math.max(...scores.map((s) => s.v)), e = scores.map((s) => Math.exp((s.v - top) / 0.25)), sum = e.reduce((a, b) => a + b, 0);
               g.HYBRID_RECORD({ x: SW.features(W0, state), acts: res.mine.map((c) => SW.actionFeatures(W0, state, c)), pi: res.p.map((p, i) => 0.5 * p + (0.5 * e[i]) / sum) }); }
           }
-          const slots = req.active.map((a, k) => {
-            if (!a) return { kind: 'pass' }; const c = pick.a[k]; if (!c || c.none) return undefined;
-            if (c.to !== undefined) return a.canSwitch ? { kind: 'switch', teamIdx: mine[c.to].teamIdx } : undefined;
-            const mv = a.moves[c.mi]; if (!mv || mv.disabledReason) return undefined;
-            const t = targetOf(a, k, c, mv);
-            return { kind: 'move', mega: !!a.canMega && !(k && res.megaDone) && (res.megaDone = true), moveIndex: c.mi, target: t ? { side: t.side, slot: t.slot } : null };
-          });
+          const slots = toSlots(req, side, mine, pick, targetOf, true);
           if (slots.includes(undefined)) return done(fallback());
-          stats.searched++; done({ decisions: slots });
+          if (!wantAnalysis) { stats.searched++; return done({ decisions: slots }); }
+          const toWp = (u) => Math.max(0.02, Math.min(0.98, 0.5 + 0.5 * Math.max(-0.96, Math.min(0.96, u || 0))));
+          const ranked = scores.slice().sort((a, b) => b.v - a.v);
+          const topU = ranked.length ? ranked[0].rawU : 0;
+          const topV = ranked.length ? ranked[0].v : 0;
+          const candidates = [];
+          ranked.forEach((s) => {
+            const ds = toSlots(req, side, mine, s.c, targetOf, false);
+            if (ds.includes(undefined)) return;
+            const wp = toWp(s.rawU);
+            candidates.push({ decisions: ds, v: s.v, rawU: s.rawU, winProb: wp, delta: Math.max(0, toWp(topU) - wp, (topV - s.v) * 0.15) });
+          });
+          const topWp = candidates.length ? candidates[0].winProb : 0.5;
+          return done({ kind: 'move', engine: fast ? 'fast' : 'hybrid', winProb: topWp, topValue: topV, best: slots, candidates });
         });
-        worker.postMessage({ id, worlds, state, net, mode, ms: g.HYBRID_MS || 200, nodes: g.HYBRID_NODES == null ? null : g.HYBRID_NODES }); // HYBRID_NODES (tests / training only): deterministic compute budget
+        worker.postMessage({ id, worlds, state, net, mode, ms: (opts && opts.ms) || g.HYBRID_MS || 200, nodes: g.HYBRID_NODES == null ? null : g.HYBRID_NODES });
       });
     } catch (e) { console.warn('Hybrid AI fell back:', e); return fallback(); }
   }
-  S.HybridAI = { choose, name: 'Hybrid AI', isHybrid: true, stats, hasPolicy: () => !!(net && net.policy) };
+  /** Returns a choice, or a Promise of one for move turns. Anything it cannot handle goes to the old heuristic. */
+  function choose(bt, side, rand, opts) { return solve(bt, side, rand, opts, false); }
+  /** Structured candidate rankings and estimated win probability for Live Coach. */
+  function analyze(bt, side, rand, opts) { return solve(bt, side, rand, opts, true); }
+  S.HybridAI = { choose, analyze, name: 'Hybrid AI', isHybrid: true, stats, hasPolicy: () => !!(net && net.policy) };
 })(globalThis);

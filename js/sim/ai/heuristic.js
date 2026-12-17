@@ -1872,7 +1872,11 @@
         let pick = near[0];
         for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
         const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
-        return pick.leads.slice().sort(byPower).concat(pick.set.filter((o) => !pick.leads.includes(o)).sort(byPower)).map((o) => o.mon.teamIdx);
+        const toOrder = (o) => o.leads.slice().sort(byPower).concat(o.set.filter((x) => !o.leads.includes(x)).sort(byPower)).map((x) => x.mon.teamIdx);
+        if (ctx.opts && Array.isArray(ctx.opts.collect)) {
+            options.slice(0, 12).forEach((o) => ctx.opts.collect.push({ order: toOrder(o), v: o.v, leads: o.leads.map((x) => x.mon.teamIdx) }));
+        }
+        return toOrder(pick);
     }
 
     // ================================================================== legality net
@@ -1929,6 +1933,83 @@
         const req = battle.getRequest(side); if (!req || req.type !== 'move') return null;
         try { const ctx = makeCtx(battle, side, rand); ctx.collect = []; chooseMove(ctx, req); return ctx.collect; } catch (e) { return null; }
     }
-    const HeuristicAI = { choose, previewWith, moveScores, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    /** Structured analysis of the current request for Live Coach (never mutates battle state permanently or leaks unrevealed foe info). */
+    function analyze(battle, side, rand, opts) {
+        const req = battle.getRequest(side); if (!req) return null;
+        try {
+            if (req.type === 'preview') {
+                const collect = [];
+                const pick = previewWith(battle, side, rand, Object.assign({ collect }, opts || {}));
+                const sorted = collect.sort((a, b) => b.v - a.v);
+                const top = sorted.length ? sorted[0].v : 0;
+                return {
+                    kind: 'preview', engine: 'heuristic', winProb: 0.5, topValue: top, best: pick,
+                    candidates: sorted.map((c) => ({ order: c.order, v: c.v, winProb: 0.5, delta: Math.max(0, (top - c.v) / 250) }))
+                };
+            }
+            if (req.type === 'switch') {
+                const ctx = makeCtx(battle, side, rand);
+                const activeAllies = battle.sides[side].active.filter((m) => m && !m.fainted);
+                const scored = req.bench.map((bq) => {
+                    const bm = battle.sides[side].team[bq.teamIdx];
+                    const v = (ctx.foes.length ? matchup(ctx, bm) * 42 : 0) + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null);
+                    return { teamIdx: bq.teamIdx, v };
+                }).sort((a, b) => b.v - a.v);
+                const best = sanitize(req, chooseSwitch(ctx, req), ctx);
+                const top = scored.length ? scored[0].v : 0;
+                const baseWp = boardWinProb(battle, side);
+                return {
+                    kind: 'switch', engine: 'heuristic', winProb: baseWp, topValue: top, best,
+                    candidates: scored.map((c) => ({ decisions: req.slots.map((_, k) => (k === 0 ? c.teamIdx : best[k])), v: c.v, winProb: Math.max(0.02, Math.min(0.98, baseWp - (top - c.v) / 250)), delta: Math.max(0, (top - c.v) / 250) }))
+                };
+            }
+            const ctx = makeCtx(battle, side, rand); ctx.collect = [];
+            const rawBest = chooseMove(ctx, req);
+            const best = sanitize(req, rawBest, ctx);
+            const byKey = new Map();
+            const keyOf = (cs) => req.active.map((a, slot) => {
+                if (!a) return null;
+                const c = Array.isArray(cs) ? cs.find((x) => (x.slot != null ? x.slot : slot) === slot) || cs[slot] : null;
+                if (!c || c.kind === 'forced') return 'F';
+                if (c.kind === 'switch') return 's' + c.teamIdx;
+                return 'm' + c.moveIndex + ':' + (c.target ? c.target.side + '.' + c.target.slot : '-');
+            }).filter((x) => x !== null).join('|');
+            (ctx.collect || []).forEach((item) => {
+                const k = keyOf(item.cs);
+                const prev = byKey.get(k);
+                if (!prev || item.v > prev.v) {
+                    const dec = req.active.map((a, slot) => {
+                        if (!a) return null;
+                        if (a.forced) return { kind: 'forced' };
+                        const c = item.cs.find((x) => x.slot === slot);
+                        if (!c) return best[slot];
+                        if (c.kind === 'switch') return { kind: 'switch', teamIdx: c.teamIdx };
+                        const bSlot = best[slot] || {};
+                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera) };
+                    });
+                    byKey.set(k, { key: k, v: item.v, decisions: sanitize(req, dec, ctx) });
+                }
+            });
+            const list = Array.from(byKey.values()).sort((a, b) => b.v - a.v);
+            const top = list.length ? list[0].v : 0;
+            const baseWp = boardWinProb(battle, side);
+            const mapWp = (v) => Math.max(0.02, Math.min(0.98, baseWp - Math.max(0, (top - v) / 300)));
+            return {
+                kind: 'move', engine: 'heuristic', winProb: baseWp, topValue: top, best,
+                candidates: list.map((c) => ({ decisions: c.decisions, key: c.key, v: c.v, winProb: mapWp(c.v), delta: Math.max(0, (top - c.v) / 300) }))
+            };
+        } catch (err) {
+            return { kind: req.type, engine: 'heuristic', winProb: boardWinProb(battle, side), topValue: 0, best: sanitize(req, null, null), candidates: [] };
+        }
+    }
+    function boardWinProb(bt, side) {
+        const hpSum = (sd) => {
+            const team = (bt.sides[sd].bring && bt.sides[sd].bring.length) ? bt.sides[sd].bring : bt.sides[sd].team;
+            return team.reduce((s, m) => s + (m.fainted ? 0 : (m.maxHp ? m.hp / m.maxHp : 0)), 0) / Math.max(1, team.length);
+        };
+        const diff = hpSum(side) - hpSum(1 - side);
+        return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
+    }
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });

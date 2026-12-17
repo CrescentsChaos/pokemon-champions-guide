@@ -482,6 +482,33 @@ button.sheet-cell { cursor: pointer; }
 @keyframes bx-ability-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bx-ability { animation: none; } }
 
+/* Live Coach in-battle optional hint & post-match analysis */
+.bx-coach-btn.on { border-color: #7c5cff !important; color: #c4b5fd !important; }
+.bx-coach-hint { margin: 0 0 .5rem; padding: .65rem .85rem; background: #101827; border: 1px solid #4c3b99; border-left: 4px solid #7c5cff; border-radius: 6px; font-size: .84rem; color: #e8eef6; }
+.bx-coach-hint-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .4rem; }
+.bx-coach-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.bx-coach-opt { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .3rem .5rem; border-radius: 5px; background: rgba(255, 255, 255, .04); }
+.bx-coach-opt.top { background: rgba(124, 92, 255, .16); border: 1px solid rgba(124, 92, 255, .35); }
+.sim-coach-report { margin-top: 1rem; padding: 1rem 1.15rem; background: var(--bt-card, #111824); border: 1px solid var(--bt-line, #27384a); border-radius: 10px; color: var(--bt-text, #e8eef6); display: flex; flex-direction: column; gap: .9rem; }
+.sim-coach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.sim-coach-head h3 { margin: 0; font-size: 1.05rem; }
+.sim-coach-route { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .9rem; border-radius: 8px; background: rgba(124, 92, 255, .11); border: 1px solid rgba(124, 92, 255, .35); }
+.sim-coach-graph { background: rgba(8, 13, 22, .6); border: 1px solid rgba(255, 255, 255, .09); border-radius: 8px; padding: .75rem .9rem; }
+.sim-coach-bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; padding-top: 8px; }
+.sim-coach-col { flex: 1; min-width: 16px; max-width: 38px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.sim-coach-well { width: 100%; flex: 1; background: rgba(255, 255, 255, .06); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }
+.sim-coach-bar { width: 100%; background: linear-gradient(180deg, #60a5fa, #2563eb); transition: height .2s; }
+.sim-coach-col.v-inaccuracy .sim-coach-bar { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.sim-coach-col.v-mistake .sim-coach-bar { background: linear-gradient(180deg, #fb923c, #ea580c); }
+.sim-coach-col.v-blunder .sim-coach-bar { background: linear-gradient(180deg, #f87171, #dc2626); }
+.sim-coach-lbl { font: 700 9.5px ui-monospace, Menlo, monospace; color: #94a3b8; }
+.sim-verdict { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.v-best, .v-good { background: rgba(34, 197, 94, .2); color: #4ade80; }
+.v-alternative { background: rgba(148, 163, 184, .2); color: #cbd5e1; }
+.v-inaccuracy { background: rgba(250, 204, 21, .2); color: #fde047; }
+.v-mistake { background: rgba(251, 146, 60, .22); color: #fdba74; }
+.v-blunder { background: rgba(239, 68, 68, .25); color: #fca5a5; }
+
 /* Detailed Pokemon hover tooltip inside the battle scene */
 .bx-tooltip { position: absolute; z-index: 25; width: min(335px, 60%); max-height: calc(100% - 18px); overflow-y: auto; pointer-events: none; padding: 9px 11px; background: rgba(8, 13, 22, .96); border: 2px solid #3d5674; border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, .68); color: #e8eef6; font-size: 11.5px; line-height: 1.35; backdrop-filter: blur(6px); }
 .bx-tooltip.own { top: 9px; left: 9px; border-color: #2f7bff; }

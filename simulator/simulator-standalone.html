@@ -3667,6 +3667,33 @@ button.sheet-cell { cursor: pointer; }
 @keyframes bx-ability-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .bx-ability { animation: none; } }
 
+/* Live Coach in-battle optional hint & post-match analysis */
+.bx-coach-btn.on { border-color: #7c5cff !important; color: #c4b5fd !important; }
+.bx-coach-hint { margin: 0 0 .5rem; padding: .65rem .85rem; background: #101827; border: 1px solid #4c3b99; border-left: 4px solid #7c5cff; border-radius: 6px; font-size: .84rem; color: #e8eef6; }
+.bx-coach-hint-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .4rem; }
+.bx-coach-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.bx-coach-opt { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .3rem .5rem; border-radius: 5px; background: rgba(255, 255, 255, .04); }
+.bx-coach-opt.top { background: rgba(124, 92, 255, .16); border: 1px solid rgba(124, 92, 255, .35); }
+.sim-coach-report { margin-top: 1rem; padding: 1rem 1.15rem; background: var(--bt-card, #111824); border: 1px solid var(--bt-line, #27384a); border-radius: 10px; color: var(--bt-text, #e8eef6); display: flex; flex-direction: column; gap: .9rem; }
+.sim-coach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.sim-coach-head h3 { margin: 0; font-size: 1.05rem; }
+.sim-coach-route { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .9rem; border-radius: 8px; background: rgba(124, 92, 255, .11); border: 1px solid rgba(124, 92, 255, .35); }
+.sim-coach-graph { background: rgba(8, 13, 22, .6); border: 1px solid rgba(255, 255, 255, .09); border-radius: 8px; padding: .75rem .9rem; }
+.sim-coach-bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; padding-top: 8px; }
+.sim-coach-col { flex: 1; min-width: 16px; max-width: 38px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.sim-coach-well { width: 100%; flex: 1; background: rgba(255, 255, 255, .06); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }
+.sim-coach-bar { width: 100%; background: linear-gradient(180deg, #60a5fa, #2563eb); transition: height .2s; }
+.sim-coach-col.v-inaccuracy .sim-coach-bar { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.sim-coach-col.v-mistake .sim-coach-bar { background: linear-gradient(180deg, #fb923c, #ea580c); }
+.sim-coach-col.v-blunder .sim-coach-bar { background: linear-gradient(180deg, #f87171, #dc2626); }
+.sim-coach-lbl { font: 700 9.5px ui-monospace, Menlo, monospace; color: #94a3b8; }
+.sim-verdict { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.v-best, .v-good { background: rgba(34, 197, 94, .2); color: #4ade80; }
+.v-alternative { background: rgba(148, 163, 184, .2); color: #cbd5e1; }
+.v-inaccuracy { background: rgba(250, 204, 21, .2); color: #fde047; }
+.v-mistake { background: rgba(251, 146, 60, .22); color: #fdba74; }
+.v-blunder { background: rgba(239, 68, 68, .25); color: #fca5a5; }
+
 /* Detailed Pokemon hover tooltip inside the battle scene */
 .bx-tooltip { position: absolute; z-index: 25; width: min(335px, 60%); max-height: calc(100% - 18px); overflow-y: auto; pointer-events: none; padding: 9px 11px; background: rgba(8, 13, 22, .96); border: 2px solid #3d5674; border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, .68); color: #e8eef6; font-size: 11.5px; line-height: 1.35; backdrop-filter: blur(6px); }
 .bx-tooltip.own { top: 9px; left: 9px; border-color: #2f7bff; }
@@ -12327,7 +12354,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         let pick = near[0];
         for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
         const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
-        return pick.leads.slice().sort(byPower).concat(pick.set.filter((o) => !pick.leads.includes(o)).sort(byPower)).map((o) => o.mon.teamIdx);
+        const toOrder = (o) => o.leads.slice().sort(byPower).concat(o.set.filter((x) => !o.leads.includes(x)).sort(byPower)).map((x) => x.mon.teamIdx);
+        if (ctx.opts && Array.isArray(ctx.opts.collect)) {
+            options.slice(0, 12).forEach((o) => ctx.opts.collect.push({ order: toOrder(o), v: o.v, leads: o.leads.map((x) => x.mon.teamIdx) }));
+        }
+        return toOrder(pick);
     }
 
     // ================================================================== legality net
@@ -12384,8 +12415,550 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const req = battle.getRequest(side); if (!req || req.type !== 'move') return null;
         try { const ctx = makeCtx(battle, side, rand); ctx.collect = []; chooseMove(ctx, req); return ctx.collect; } catch (e) { return null; }
     }
-    const HeuristicAI = { choose, previewWith, moveScores, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    /** Structured analysis of the current request for Live Coach (never mutates battle state permanently or leaks unrevealed foe info). */
+    function analyze(battle, side, rand, opts) {
+        const req = battle.getRequest(side); if (!req) return null;
+        try {
+            if (req.type === 'preview') {
+                const collect = [];
+                const pick = previewWith(battle, side, rand, Object.assign({ collect }, opts || {}));
+                const sorted = collect.sort((a, b) => b.v - a.v);
+                const top = sorted.length ? sorted[0].v : 0;
+                return {
+                    kind: 'preview', engine: 'heuristic', winProb: 0.5, topValue: top, best: pick,
+                    candidates: sorted.map((c) => ({ order: c.order, v: c.v, winProb: 0.5, delta: Math.max(0, (top - c.v) / 250) }))
+                };
+            }
+            if (req.type === 'switch') {
+                const ctx = makeCtx(battle, side, rand);
+                const activeAllies = battle.sides[side].active.filter((m) => m && !m.fainted);
+                const scored = req.bench.map((bq) => {
+                    const bm = battle.sides[side].team[bq.teamIdx];
+                    const v = (ctx.foes.length ? matchup(ctx, bm) * 42 : 0) + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null);
+                    return { teamIdx: bq.teamIdx, v };
+                }).sort((a, b) => b.v - a.v);
+                const best = sanitize(req, chooseSwitch(ctx, req), ctx);
+                const top = scored.length ? scored[0].v : 0;
+                const baseWp = boardWinProb(battle, side);
+                return {
+                    kind: 'switch', engine: 'heuristic', winProb: baseWp, topValue: top, best,
+                    candidates: scored.map((c) => ({ decisions: req.slots.map((_, k) => (k === 0 ? c.teamIdx : best[k])), v: c.v, winProb: Math.max(0.02, Math.min(0.98, baseWp - (top - c.v) / 250)), delta: Math.max(0, (top - c.v) / 250) }))
+                };
+            }
+            const ctx = makeCtx(battle, side, rand); ctx.collect = [];
+            const rawBest = chooseMove(ctx, req);
+            const best = sanitize(req, rawBest, ctx);
+            const byKey = new Map();
+            const keyOf = (cs) => req.active.map((a, slot) => {
+                if (!a) return null;
+                const c = Array.isArray(cs) ? cs.find((x) => (x.slot != null ? x.slot : slot) === slot) || cs[slot] : null;
+                if (!c || c.kind === 'forced') return 'F';
+                if (c.kind === 'switch') return 's' + c.teamIdx;
+                return 'm' + c.moveIndex + ':' + (c.target ? c.target.side + '.' + c.target.slot : '-');
+            }).filter((x) => x !== null).join('|');
+            (ctx.collect || []).forEach((item) => {
+                const k = keyOf(item.cs);
+                const prev = byKey.get(k);
+                if (!prev || item.v > prev.v) {
+                    const dec = req.active.map((a, slot) => {
+                        if (!a) return null;
+                        if (a.forced) return { kind: 'forced' };
+                        const c = item.cs.find((x) => x.slot === slot);
+                        if (!c) return best[slot];
+                        if (c.kind === 'switch') return { kind: 'switch', teamIdx: c.teamIdx };
+                        const bSlot = best[slot] || {};
+                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera) };
+                    });
+                    byKey.set(k, { key: k, v: item.v, decisions: sanitize(req, dec, ctx) });
+                }
+            });
+            const list = Array.from(byKey.values()).sort((a, b) => b.v - a.v);
+            const top = list.length ? list[0].v : 0;
+            const baseWp = boardWinProb(battle, side);
+            const mapWp = (v) => Math.max(0.02, Math.min(0.98, baseWp - Math.max(0, (top - v) / 300)));
+            return {
+                kind: 'move', engine: 'heuristic', winProb: baseWp, topValue: top, best,
+                candidates: list.map((c) => ({ decisions: c.decisions, key: c.key, v: c.v, winProb: mapWp(c.v), delta: Math.max(0, (top - c.v) / 300) }))
+            };
+        } catch (err) {
+            return { kind: req.type, engine: 'heuristic', winProb: boardWinProb(battle, side), topValue: 0, best: sanitize(req, null, null), candidates: [] };
+        }
+    }
+    function boardWinProb(bt, side) {
+        const hpSum = (sd) => {
+            const team = (bt.sides[sd].bring && bt.sides[sd].bring.length) ? bt.sides[sd].bring : bt.sides[sd].team;
+            return team.reduce((s, m) => s + (m.fainted ? 0 : (m.maxHp ? m.hp / m.maxHp : 0)), 0) / Math.max(1, team.length);
+        };
+        const diff = hpSum(side) - hpSum(1 - side);
+        return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
+    }
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
+});
+
+</script>
+<script>
+/**
+ * Live Coach controller (DOM-free): evaluates player decisions on an isolated clone battle (Track A)
+ * and plays a parallel shadow game on the exact same seed to discover alternative win routes (Track B).
+ * Never mutates the live battle or consumes its PRNG.
+ * UMD: Node (require) and browser (window.Sim.Coach).
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory(require('../engine.js'), require('../prng.js'), require('./heuristic.js'), require('./random-bot.js'));
+    } else {
+        root.Sim = root.Sim || {};
+        root.Sim.Coach = factory(root.Sim.Engine, root.Sim.PRNG, root.Sim.HeuristicAI, root.Sim.RandomBot);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Engine, PRNG, HeuristicAI, RandomBot) {
+    'use strict';
+
+    const pct = (p) => Math.round(Math.max(0, Math.min(1, p || 0)) * 100);
+    const cloneJson = (x) => JSON.parse(JSON.stringify(x));
+
+    function choiceKey(req, choice) {
+        if (!req || !choice) return '';
+        if (req.type === 'preview') return Array.isArray(choice) ? 'p:' + choice.join(',') : '';
+        if (req.type === 'switch') return Array.isArray(choice) ? 'sw:' + choice.map((x) => (x == null ? '-' : x)).join(',') : '';
+        return req.active.map((a, slot) => {
+            if (!a) return null;
+            const c = Array.isArray(choice) ? choice[slot] : null;
+            if (!c || c.kind === 'pass') return null;
+            if (a.forced || c.kind === 'forced') return 'F';
+            if (c.kind === 'switch') return 's' + c.teamIdx;
+            const t = c.target ? (c.target.side + '.' + c.target.slot) : '-';
+            return 'm' + c.moveIndex + ':' + t;
+        }).filter((x) => x !== null).join('|');
+    }
+
+    function describeChoice(bt, side, req, choice) {
+        if (!req || !choice) return '—';
+        const team = bt.sides[side].team;
+        if (req.type === 'preview') {
+            if (!Array.isArray(choice)) return '—';
+            const names = choice.map((idx) => (team[idx] ? team[idx].name : '#' + idx));
+            const leads = names.slice(0, req.leads || 2).join(' + ');
+            const back = names.slice(req.leads || 2).join(', ');
+            return back ? `Lead: ${leads} · Back: ${back}` : `Lead: ${leads}`;
+        }
+        if (req.type === 'switch') {
+            if (!Array.isArray(choice)) return '—';
+            return choice.filter((x) => x != null).map((idx) => 'Send in ' + (team[idx] ? team[idx].name : '#' + idx)).join(' | ') || '—';
+        }
+        const parts = [];
+        req.active.forEach((a, slot) => {
+            if (!a) return;
+            const c = Array.isArray(choice) ? choice[slot] : null;
+            if (!c) { parts.push(a.name + ': —'); return; }
+            if (c.kind === 'forced' || a.forced) { parts.push(a.name + ': locked'); return; }
+            if (c.kind === 'switch') {
+                const to = team[c.teamIdx];
+                parts.push(a.name + ' → ' + (to ? to.name : '#' + c.teamIdx));
+                return;
+            }
+            const mv = c.moveIndex === -1 ? { name: 'Struggle' } : (a.moves && a.moves[c.moveIndex]) || { name: 'Move #' + c.moveIndex };
+            let tgt = '';
+            if (c.target && bt.sides[c.target.side]) {
+                const tm = bt.sides[c.target.side].active[c.target.slot];
+                if (tm) tgt = ' → ' + tm.name;
+            }
+            const flags = [c.mega ? 'Mega' : null, c.tera ? 'Tera' : null].filter(Boolean);
+            parts.push(`${a.name}: ${mv.name}${tgt}${flags.length ? ' [' + flags.join('+') + ']' : ''}`);
+        });
+        return parts.join(' · ') || '—';
+    }
+
+    function boardSummary(bt, side) {
+        const fmtSide = (s) => bt.sides[s].active.filter(Boolean).map((m) => {
+            const hp = m.maxHp ? Math.round((m.hp / m.maxHp) * 100) : 0;
+            const sp = (s !== side && m.displaySpecies) || m.speciesRec.Name;
+            return `${sp} (${hp}%)`;
+        }).join(' & ') || 'None';
+        const tags = [];
+        if (bt.field.weather) tags.push(bt.field.weather);
+        if (bt.field.terrain) tags.push(bt.field.terrain + ' terrain');
+        if (bt.field.trickRoom) tags.push('TR');
+        return { own: fmtSide(side), foe: fmtSide(1 - side), field: tags.join(', ') };
+    }
+
+    function verdictFor(req, matchedTop, delta) {
+        if (req.type === 'preview') {
+            return matchedTop ? 'Best' : delta <= 0.04 ? 'Good' : 'Alternative';
+        }
+        if (matchedTop || delta <= 0.02) return 'Best';
+        if (delta <= 0.08) return 'Inaccuracy';
+        if (delta <= 0.20) return 'Mistake';
+        return 'Blunder';
+    }
+
+    function normalizeDecision(choice) {
+        if (choice && Array.isArray(choice.decisions)) return choice.decisions;
+        return choice;
+    }
+
+    class Coach {
+        constructor(o) {
+            this.env = o.env;
+            this.data = o.data;
+            this.setup = cloneJson(o.setup);
+            this.side = o.side || 0;
+            this.mode = o.mode || 'silent'; // 'silent' | 'hint' | 'off'
+            this.coachEngine = o.coachAi || HeuristicAI;
+            this.fallbackEngine = o.fallbackAi || HeuristicAI;
+            this.oppEngine = o.oppAi || HeuristicAI;
+            this.coachName = o.coachName || (this.coachEngine && this.coachEngine.name) || 'Heuristic AI';
+            this.onUpdate = typeof o.onUpdate === 'function' ? o.onUpdate : () => {};
+
+            this.cancelled = false;
+            this.records = [];
+            this.previewRecord = null;
+            this.currentHint = null;
+            this._pendingKey = null;
+            this._pendingPromise = null;
+            this._analysisCache = new Map();
+
+            // Track B state (parallel shadow battle on same seed)
+            this.shadow = {
+                battle: null,
+                running: false,
+                finished: false,
+                error: null,
+                winner: null,
+                turns: 0,
+                ourLeads: [],
+                oppLeads: [],
+                replay: null
+            };
+            this._oppRng = new PRNG('bot:' + this.setup.seed);
+            this._coachRng = new PRNG('coach:' + this.setup.seed);
+            this._shadowPromises = [];
+        }
+
+        get enabled() { return this.mode !== 'off'; }
+
+        cancel() {
+            this.cancelled = true;
+            this.shadow.running = false;
+        }
+
+        _cloneBattle(choiceHistory) {
+            const bt = new Engine.Battle(this.env, this.data, {
+                seed: this.setup.seed,
+                rules: this.setup.rules || {},
+                teams: cloneJson(this.setup.teams)
+            });
+            for (let i = 0; i < choiceHistory.length; i++) {
+                const h = choiceHistory[i];
+                const r = bt.choose(h.side, cloneJson(h.choice));
+                if (!r.ok) break;
+            }
+            return bt;
+        }
+
+        async _analyzeState(bt, req, historyLen) {
+            const randSeed = 'coach-a:' + this.setup.seed + ':' + bt.turn + ':' + req.type + ':' + historyLen;
+            const rng = new PRNG(randSeed);
+            const rand = (n) => rng.int(n);
+            const engine = this.coachEngine;
+            let raw = null;
+            if (engine && typeof engine.analyze === 'function') {
+                raw = await engine.analyze(bt, this.side, rand, { ms: 160 });
+            } else if (engine && typeof engine.choose === 'function') {
+                const ch = normalizeDecision(await engine.choose(bt, this.side, rand));
+                raw = { kind: req.type, engine: this.coachName, winProb: 0.5, topValue: 0, best: ch, candidates: [{ decisions: ch, winProb: 0.5, delta: 0 }] };
+            }
+            if ((!raw || !raw.candidates || !raw.candidates.length) && this.fallbackEngine && this.fallbackEngine !== engine && typeof this.fallbackEngine.analyze === 'function') {
+                raw = this.fallbackEngine.analyze(bt, this.side, rand);
+            }
+            if (!raw) return null;
+
+            const topOptions = (raw.candidates || []).slice(0, 4).map((c) => {
+                const dec = req.type === 'preview' ? c.order : c.decisions;
+                return {
+                    key: choiceKey(req, dec),
+                    decision: dec,
+                    desc: describeChoice(bt, this.side, req, dec),
+                    winProb: c.winProb != null ? c.winProb : raw.winProb,
+                    delta: c.delta || 0
+                };
+            });
+            // Deduplicate top options by key (preserving highest rank)
+            const seen = new Set();
+            const uniqueTop = topOptions.filter((o) => {
+                if (!o.key || seen.has(o.key)) return false;
+                seen.add(o.key); return true;
+            }).slice(0, 3);
+
+            const bestDec = raw.best || (uniqueTop[0] && uniqueTop[0].decision);
+            return {
+                historyLen,
+                turn: bt.turn,
+                reqType: req.type,
+                engine: raw.engine || this.coachName,
+                winProb: raw.winProb != null ? raw.winProb : 0.5,
+                board: boardSummary(bt, this.side),
+                bestKey: choiceKey(req, bestDec),
+                bestDesc: describeChoice(bt, this.side, req, bestDec),
+                bestDecision: bestDec,
+                topOptions: uniqueTop,
+                rawCandidates: raw.candidates || []
+            };
+        }
+
+        /** Start analyzing the player's currently pending decision in the background without blocking UI. */
+        prepareDecision(choiceHistory) {
+            if (!this.enabled || this.cancelled) return Promise.resolve(null);
+            const len = choiceHistory.length;
+            if (this._analysisCache.has(len)) {
+                const existing = this._analysisCache.get(len);
+                if (existing && typeof existing.then === 'function') return existing;
+                this.currentHint = existing;
+                return Promise.resolve(existing);
+            }
+            const bt = this._cloneBattle(choiceHistory);
+            const req = bt.getRequest(this.side);
+            if (!req) return Promise.resolve(null);
+            const snap = cloneJson(choiceHistory);
+            const run = Promise.resolve().then(() => {
+                if (this.cancelled) return null;
+                return this._analyzeState(bt, req, snap.length);
+            }).then((res) => {
+                if (this.cancelled || !res) return null;
+                this._analysisCache.set(len, res);
+                this.currentHint = res;
+                this.onUpdate();
+                return res;
+            }).catch(() => null);
+            this._analysisCache.set(len, run);
+            return run;
+        }
+
+        /** Evaluate a choice the player just submitted against Coach's analysis at that exact state. */
+        recordPlayerChoice(historyBefore, playerChoice) {
+            if (!this.enabled || this.cancelled) return Promise.resolve(null);
+            const snapHistory = cloneJson(historyBefore);
+            const snapChoice = cloneJson(playerChoice);
+            const len = snapHistory.length;
+            const bt = this._cloneBattle(snapHistory);
+            const req = bt.getRequest(this.side);
+            if (!req) return Promise.resolve(null);
+
+            const pKey = choiceKey(req, snapChoice);
+            const pDesc = describeChoice(bt, this.side, req, snapChoice);
+            const board = boardSummary(bt, this.side);
+            const rec = {
+                historyLen: len,
+                turn: bt.turn,
+                reqType: req.type,
+                board,
+                playerKey: pKey,
+                playerDesc: pDesc,
+                playerChoice: snapChoice,
+                coachKey: '',
+                coachDesc: 'Analyzing…',
+                winProb: 0.5,
+                playerWinProb: 0.5,
+                delta: 0,
+                verdict: 'Pending',
+                topOptions: [],
+                pending: true
+            };
+            if (req.type === 'preview') this.previewRecord = rec;
+            this.records.push(rec);
+            this.currentHint = null;
+
+            const p = this.prepareDecision(snapHistory).then((an) => {
+                if (this.cancelled) return rec;
+                if (!an) {
+                    rec.coachDesc = pDesc;
+                    rec.verdict = 'Best';
+                    rec.pending = false;
+                    this.onUpdate();
+                    return rec;
+                }
+                rec.coachKey = an.bestKey;
+                rec.coachDesc = an.bestDesc;
+                rec.winProb = an.winProb;
+                rec.topOptions = an.topOptions;
+
+                let match = an.rawCandidates.find((c) => choiceKey(req, req.type === 'preview' ? c.order : c.decisions) === pKey);
+                let delta = 0;
+                let matchedTop = pKey === an.bestKey;
+
+                if (req.type === 'preview' && Array.isArray(snapChoice) && Array.isArray(an.bestDecision)) {
+                    const leads = req.leads || 2;
+                    const sEq = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+                    const sameLeads = sEq(snapChoice.slice(0, leads), an.bestDecision.slice(0, leads));
+                    const sameBring = sEq(snapChoice, an.bestDecision);
+                    matchedTop = sameLeads && sameBring;
+                    if (matchedTop) delta = 0;
+                    else if (match) delta = match.delta || 0;
+                    else if (sameBring) delta = 0.03;
+                    else delta = 0.09;
+                } else if (match) {
+                    delta = match.delta || 0;
+                    if (matchedTop) delta = 0;
+                } else {
+                    // Player chose a line outside top pruned candidates
+                    const worstKnown = an.rawCandidates.length ? Math.max(...an.rawCandidates.map((c) => c.delta || 0)) : 0.12;
+                    delta = Math.min(0.45, Math.max(0.14, worstKnown + 0.08));
+                }
+
+                rec.delta = Math.round(delta * 1000) / 1000;
+                rec.playerWinProb = Math.max(0.02, Math.min(0.98, rec.winProb - rec.delta));
+                rec.verdict = verdictFor(req, matchedTop, rec.delta);
+                rec.pending = false;
+                this.onUpdate();
+                return rec;
+            });
+            this._shadowPromises.push(p);
+            return p;
+        }
+
+        // ---------------------------------------------------------------- Track B: shadow battle on same seed
+        startShadow() {
+            if (!this.enabled || this.cancelled || this.shadow.battle) return;
+            this.shadow.battle = new Engine.Battle(this.env, this.data, {
+                seed: this.setup.seed,
+                rules: this.setup.rules || {},
+                teams: cloneJson(this.setup.teams)
+            });
+            this.shadow.running = true;
+            this._shadowPromises.push(this._stepShadowUntilPause(4));
+        }
+
+        stepShadow(turnsToStep) {
+            if (!this.enabled || this.cancelled || this.shadow.finished) return Promise.resolve();
+            if (!this.shadow.battle) this.startShadow();
+            const p = this._stepShadowUntilPause(turnsToStep || 4);
+            this._shadowPromises.push(p);
+            return p;
+        }
+
+        async _chooseForShadow(bt, s) {
+            const isCoachSide = s === this.side;
+            const agent = isCoachSide ? this.coachEngine : (this.setup.mode === 'hotseat' ? HeuristicAI : this.oppEngine);
+            const rng = isCoachSide ? this._coachRng : this._oppRng;
+            const rand = (n) => rng.int(n);
+            let ch = null;
+            if (agent && typeof agent.choose === 'function') {
+                ch = normalizeDecision(await agent.choose(bt, s, rand, isCoachSide ? { ms: 120 } : undefined));
+            }
+            if (ch == null) ch = RandomBot.chooseRandom(bt, s, rand);
+            return ch;
+        }
+
+        async _stepShadowUntilPause(maxSteps) {
+            if (this._shadowStepping) return this._shadowStepping;
+            this._shadowStepping = (async () => {
+                const sb = this.shadow.battle;
+                if (!sb || this.shadow.finished || this.cancelled) return;
+                let steps = 0;
+                try {
+                    while (!sb.ended && sb.pending && steps++ < (maxSteps || 6) && sb.turn < 60 && !this.cancelled) {
+                        const p = sb.pending;
+                        const todo = p.sides.filter((s) => p.got[s] === undefined);
+                        if (!todo.length) break;
+                        for (const s of todo) {
+                            const ch = await this._chooseForShadow(sb, s);
+                            if (this.cancelled) return;
+                            const r = sb.choose(s, ch);
+                            if (!r.ok) {
+                                const fb = RandomBot.chooseRandom(sb, s, (n) => (s === this.side ? this._coachRng : this._oppRng).int(n));
+                                sb.choose(s, fb);
+                            }
+                        }
+                    }
+                    if (sb.ended || sb.turn >= 60) {
+                        this.shadow.finished = true;
+                        this.shadow.running = false;
+                        this.shadow.winner = sb.ended ? sb.winner : 'tie';
+                        this.shadow.turns = sb.turn;
+                        this.shadow.ourLeads = sb.sides[this.side].bring.slice(0, sb.rules.leads || 2).map((m) => m.baseRec.Name);
+                        this.shadow.oppLeads = sb.sides[1 - this.side].bring.slice(0, sb.rules.leads || 2).map((m) => m.baseRec.Name);
+                        this.shadow.replay = {
+                            version: 1,
+                            seed: this.setup.seed,
+                            rules: cloneJson(this.setup.rules || {}),
+                            mode: this.setup.mode,
+                            teams: cloneJson(this.setup.teams),
+                            choices: cloneJson(sb.choiceHistory),
+                            result: sb.ended ? { winner: sb.winner, turns: sb.turn } : null,
+                            unimplemented: cloneJson(sb.unimplemented || [])
+                        };
+                        this.onUpdate();
+                    }
+                } catch (err) {
+                    this.shadow.error = String(err && err.message || err);
+                    this.shadow.finished = true;
+                    this.shadow.running = false;
+                    this.onUpdate();
+                } finally {
+                    this._shadowStepping = null;
+                }
+            })();
+            return this._shadowStepping;
+        }
+
+        /** Finish all pending turn analyses and complete the parallel shadow battle immediately (for end-of-match UI & tests). */
+        async finishAll() {
+            if (!this.enabled || this.cancelled) return this.summary();
+            if (!this.shadow.battle) this.startShadow();
+            await Promise.all(this._shadowPromises.slice());
+            if (!this.shadow.finished && !this.cancelled) {
+                await this._stepShadowUntilPause(400);
+            }
+            return this.summary();
+        }
+
+        summary(playerResult) {
+            const moveRecs = this.records.filter((r) => r.reqType !== 'preview' && !r.pending);
+            const counts = { Best: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 };
+            let scoreSum = 0;
+            moveRecs.forEach((r) => {
+                if (counts[r.verdict] !== undefined) counts[r.verdict]++;
+                scoreSum += Math.max(0, Math.min(1, 1 - (r.delta || 0) * 2.5));
+            });
+            const accuracy = moveRecs.length ? Math.round((scoreSum / moveRecs.length) * 100) : 100;
+            const turningPoints = moveRecs.filter((r) => r.verdict !== 'Best').slice().sort((a, b) => b.delta - a.delta).slice(0, 3);
+            const busy = this.records.some((r) => r.pending) || (this.shadow.running && !this.shadow.finished);
+            return {
+                mode: this.mode,
+                coachName: this.coachName,
+                busy,
+                accuracy,
+                counts,
+                totalDecisions: moveRecs.length,
+                preview: this.previewRecord,
+                turns: this.records.slice(),
+                turningPoints,
+                shadow: {
+                    finished: this.shadow.finished,
+                    winner: this.shadow.winner,
+                    turns: this.shadow.turns,
+                    ourLeads: this.shadow.ourLeads,
+                    oppLeads: this.shadow.oppLeads,
+                    replay: this.shadow.replay,
+                    error: this.shadow.error,
+                    comparison: buildComparison(this.shadow, playerResult, this.side)
+                }
+            };
+        }
+    }
+
+    function buildComparison(sh, playerResult, side) {
+        if (!sh.finished) return 'Simulating alternative Coach line…';
+        const cw = sh.winner === 'tie' ? 'tied' : (sh.winner === side ? 'won' : 'lost');
+        if (!playerResult) return `Coach AI ${cw} in ${sh.turns} turns on this seed.`;
+        const pw = playerResult.winner === 'tie' ? 'tied' : (playerResult.winner === side ? 'won' : 'lost');
+        if (cw === 'won' && pw !== 'won') return `Alternative win route found! Coach AI won in ${sh.turns} turns (leads: ${sh.ourLeads.join(' + ')}) on the exact same seed.`;
+        if (cw === 'won' && pw === 'won' && sh.turns < playerResult.turns) return `Both routes won — Coach AI closed out ${playerResult.turns - sh.turns} turn(s) faster (${sh.turns} vs ${playerResult.turns} turns).`;
+        if (cw === 'won' && pw === 'won') return `Both you and Coach AI won (${playerResult.turns} turns vs Coach ${sh.turns} turns).`;
+        return `Coach AI ${cw} in ${sh.turns} turns on this seed (${sh.ourLeads.join(' + ')} lead).`;
+    }
+
+    return Coach;
 });
 
 </script>
@@ -14434,9 +15007,9 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
  * UMD: Node (require) and browser (window.Sim.App).
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('./fieldfx.js'));
-    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.FieldFX); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, FieldFX) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('./fieldfx.js'), require('../ai/coach.js'));
+    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.FieldFX, root.Sim.Coach); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, FieldFX, Coach) {
     'use strict';
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
@@ -14452,7 +15025,8 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
-            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; } } catch (e) { /* storage is optional */ }
+            this.coachMode = 'silent'; this.coachEngine = 'auto'; this.coach = null; this.coachHintOpen = false; this.coachFilter = 'all'; this._coachEl = null;
+            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; this.coachMode = ls.getItem('sim_coach_mode') || 'silent'; this.coachEngine = ls.getItem('sim_coach_engine') || 'auto'; } } catch (e) { /* storage is optional */ }
             if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
             this.batch = {
@@ -14518,7 +15092,10 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             }
             this._proFocus = null;
         }
-        go(screen) { this.screen = screen; this.render(); }
+        go(screen) {
+            if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
+            this.screen = screen; this.render();
+        }
 
         // -------------------------------------------------------------- setup
         teamFor(i) {
@@ -14541,6 +15118,31 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                         h('option', { value: 'random', text: 'Random legal-move bot' })].concat(this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })), [h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]));
                     sel.value = this.mode === 'ai' ? 'ai:' + this.aiKind : this.mode; sel.addEventListener('change', () => { const [mode, kind] = sel.value.split(':'); this.mode = mode; if (kind) this.aiKind = kind; this.render(); }); return sel;
                 })()]),
+                h('label', { class: 'sim-field' }, ['Live Coach ', (() => {
+                    const sel = h('select', { class: 'sim-input', 'aria-label': 'Live Coach mode' }, [
+                        h('option', { value: 'silent', text: 'Hidden (post-match analysis)' }),
+                        h('option', { value: 'hint', text: 'Optional in-battle hint' }),
+                        h('option', { value: 'off', text: 'Off' })
+                    ]);
+                    sel.value = this.coachMode;
+                    sel.addEventListener('change', () => {
+                        this.coachMode = sel.value;
+                        try { if (this.win.localStorage) this.win.localStorage.setItem('sim_coach_mode', this.coachMode); } catch (e) { /* ignore */ }
+                    });
+                    return sel;
+                })()]),
+                (this.ai && this.ai.isHybrid) ? h('label', { class: 'sim-field' }, ['Coach AI ', (() => {
+                    const sel = h('select', { class: 'sim-input', 'aria-label': 'Coach AI engine' }, [
+                        h('option', { value: 'auto', text: 'Hybrid AI (with Heuristic)' }),
+                        h('option', { value: 'heuristic', text: 'Heuristic AI only' })
+                    ]);
+                    sel.value = this.coachEngine;
+                    sel.addEventListener('change', () => {
+                        this.coachEngine = sel.value;
+                        try { if (this.win.localStorage) this.win.localStorage.setItem('sim_coach_engine', this.coachEngine); } catch (e) { /* ignore */ }
+                    });
+                    return sel;
+                })()]) : null,
                 h('label', { class: 'sim-field sim-check' }, [(() => { const c = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); c.addEventListener('change', () => { this.tera = c.checked; }); return c; })(), ' Terastallization allowed']),
             ]);
             const pickers = h('div', { class: 'sim-grid2' }, [0, 1].map((i) => this.viewPicker(i)));
@@ -14662,6 +15264,21 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
+            if (this.coach) { this.coach.cancel(); this.coach = null; }
+            this.coachHintOpen = false;
+            if (Coach && this.coachMode !== 'off') {
+                const hybrid = this.ai && this.ai.isHybrid ? this.ai : null;
+                const heur = (this.win && this.win.Sim && this.win.Sim.HeuristicAI) || (globalThis.Sim && globalThis.Sim.HeuristicAI) || (!hybrid ? this.ai : null);
+                const cAi = this.coachEngine === 'heuristic' ? (heur || this.ai) : (hybrid || heur || this.ai);
+                const oAi = this.mode === 'ai' ? this.agent(this.aiKind) : VM.randomAI;
+                this.coach = new Coach({
+                    env: this.env, data: this.data, setup, side: 0, mode: this.coachMode,
+                    coachAi: cAi, fallbackAi: heur || cAi, oppAi: oAi,
+                    coachName: this.coachEngine === 'heuristic' ? 'Heuristic AI' : (cAi && cAi.name) || 'Heuristic AI',
+                    onUpdate: () => this.refreshCoachViews()
+                });
+                this.coach.startShadow();
+            }
             this.afterChange();
         }
 
@@ -15160,8 +15777,18 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
         }
         finishChange() {
             const s = this.session; const bt = s.battle; this._hidden = null;
-            if (s.ended) { this.screen = 'result'; this.render(); return; }
-            this.screen = bt.pending && bt.pending.type === 'preview' ? 'preview' : 'battle'; this.draft = null; this.render();
+            if (s.ended) {
+                this.screen = 'result';
+                if (this.coach && this.coach.enabled) this.coach.finishAll();
+                this.render();
+                return;
+            }
+            this.screen = bt.pending && bt.pending.type === 'preview' ? 'preview' : 'battle'; this.draft = null;
+            if (this.coach && this.coach.enabled && bt.pending && bt.pending.sides.includes(this.coach.side) && bt.pending.got[this.coach.side] === undefined) {
+                this.coach.prepareDecision(bt.choiceHistory);
+                this.coach.stepShadow(2);
+            }
+            this.render();
         }
         /** Shows these log entries in the log panel right now (they were held back while the turn plays) and keeps the panel scrolled to the newest line. */
         revealLog(bt, list) {
@@ -15476,7 +16103,17 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             scene.setAttribute('data-scene', name); scene.setAttribute('data-weather', e.weather); scene.setAttribute('data-terrain', e.terrain);
             ['ground', 'air'].forEach((layer) => { const old = scene.querySelector('.bx-canvas.' + layer); if (old) old.replaceWith(this.fxLayer(layer, next, own)); });
         }
-        submit(side, choice) { if (this.busy) return { ok: false, error: 'Turn still playing.' }; const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
+        submit(side, choice) {
+            if (this.busy) return { ok: false, error: 'Turn still playing.' };
+            const historyBefore = this.session.battle.choiceHistory.slice();
+            const r = this.session.submit(side, choice);
+            if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; }
+            if (this.coach && this.coach.enabled && side === this.coach.side) {
+                this.coach.recordPlayerChoice(historyBefore, choice);
+                this.coachHintOpen = false;
+            }
+            this.flash = null; this.afterChange(); return r;
+        }
 
         // -------------------------------------------------------------- team preview (team sheet)
         /** Picture from assets/ (type-icons/<type>_type.png, move-<category>.png); if the file is missing the plain element passed as `fallback` is shown instead. */
@@ -15524,6 +16161,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
                 open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));
             const hideBox = h('input', { type: 'checkbox', checked: this.hideFoe, 'aria-label': 'Hide opponent team' }); hideBox.addEventListener('change', () => { this.hideFoe = hideBox.checked; this.render(); });
+            const canHint = this.coach && this.coach.mode === 'hint' && side === this.coach.side;
             return h('section', { class: 'sheet' }, [
                 h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Team sheet mode' }, [tab('Open team sheet', 'open'), tab('Closed team sheet', 'closed')]),
                 h('h2', { class: 'sr-only', text: 'Team preview: ' + bt.sides[side].name }),
@@ -15532,7 +16170,10 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                     h('div', { class: 'sheet-vs', 'aria-hidden': 'true', text: 'VS' }),
                     h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag foe', text: bt.sides[foe].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[foe] }), h('label', { class: 'sim-check sheet-hide' }, [hideBox, ' Hide'])]), h('div', { class: 'sheet-grid' }, foes)])]),
                 h('p', { class: 'sheet-help', text: 'Choose ' + req.bring + ' Pokemon. The first ' + req.leads + ' you pick are your leads.' }),
-                h('div', { class: 'sim-actions' }, [this.btn('Confirm ' + pick.length + ' / ' + req.bring, () => { const order = this.previewPick.slice(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: pick.length !== req.bring, 'data-autofocus': '1' }), this.btn('Back to setup', () => this.go('setup'))])]);
+                canHint ? this.viewCoachHintWrap() : null,
+                h('div', { class: 'sim-actions' }, [this.btn('Confirm ' + pick.length + ' / ' + req.bring, () => { const order = this.previewPick.slice(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: pick.length !== req.bring, 'data-autofocus': '1' }),
+                    canHint ? this.btn(this.coachHintOpen ? 'Hide Coach Hint' : 'Coach Hint', () => { this.coachHintOpen = !this.coachHintOpen; this.refreshCoachViews(true); }, { class: 'sim-btn bx-coach-btn' + (this.coachHintOpen ? ' on' : '') }) : null,
+                    this.btn('Back to setup', () => this.go('setup'))])]);
         }
 
         // -------------------------------------------------------------- battle
@@ -15807,8 +16448,11 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const h = this.h.bind(this); const s = this.session; const bt = s.battle; const viewer = this.viewer(); const v = VM.battleView(bt, viewer);
             const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
             this._nextHp = {}; this._prompt = null; this._kb = null; this._selHits = [];
+            const canHint = this.coach && this.coach.mode === 'hint' && hum.includes(this.coach.side);
             const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
-                h('span', { class: 'sim-spacer' }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
+                h('span', { class: 'sim-spacer' }),
+                canHint ? this.btn(this.coachHintOpen ? 'Hide Hint' : 'Coach Hint', () => { this.coachHintOpen = !this.coachHintOpen; this.refreshCoachViews(true); }, { class: 'sim-btn bx-coach-btn' + (this.coachHintOpen ? ' on' : ''), 'aria-expanded': this.coachHintOpen ? 'true' : 'false' }) : null,
+                this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
             let panel;
             if (!hum.length) { panel = h('p', { text: 'Waiting\u2026' }); this._prompt = this.lastLine(bt); }
             else if (s.mode === 'hotseat' && this.pass !== hum[0] && hum[0] === 1 && bt.pending.type !== 'preview') { panel = h('div', { class: 'bx-pass' }, [h('h3', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name, () => { this.pass = 1; this.render(); }, { 'data-autofocus': '1', class: 'sim-btn primary' })]); this._prompt = 'Pass the device to ' + bt.sides[1].name + '.'; }
@@ -15817,7 +16461,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const scene = this.arena(v, own); this.prevHp = this._nextHp;
             return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [top, h('div', { class: 'bx-app' }, [
                 h('div', { class: 'bx-left' }, [scene, this.dock(this._prompt, scene.getAttribute('data-scene'))]),
-                h('aside', { class: 'bx-cmd', 'aria-label': 'Choices and battle log' }, [h('section', { class: 'bx-choices', 'aria-label': 'Your choices' }, panel), this.viewLog(bt, own)])])]);
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Choices and battle log' }, [h('section', { class: 'bx-choices', 'aria-label': 'Your choices' }, [canHint ? this.viewCoachHintWrap() : null, panel]), this.viewLog(bt, own)])])]);
         }
 
         viewChoice(side) {
@@ -15996,6 +16640,111 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
         }
 
         // -------------------------------------------------------------- result / replay
+        refreshCoachViews(toggleHint) {
+            if (this.screen === 'result' && this._coachReportHost && this.session && this.session.ended) {
+                this._coachReportHost.textContent = '';
+                const el = this.viewCoachAnalysis(this.session.battle, (this.session.humanSides()[0] || 0));
+                if (el) this._coachReportHost.appendChild(el);
+                return;
+            }
+            if ((this.screen === 'battle' || this.screen === 'preview') && this._coachHintHost) {
+                this._coachHintHost.textContent = '';
+                const box = this.viewCoachHintBox();
+                if (box) this._coachHintHost.appendChild(box);
+                if (toggleHint && this.root && this.root.querySelectorAll) {
+                    const btns = this.root.querySelectorAll('.bx-coach-btn');
+                    for (let i = 0; i < btns.length; i++) {
+                        const b = btns[i];
+                        if (b.classList) b.classList[this.coachHintOpen ? 'add' : 'remove']('on');
+                        b.textContent = this.coachHintOpen ? 'Hide Hint' : 'Coach Hint';
+                        if (b.setAttribute) b.setAttribute('aria-expanded', this.coachHintOpen ? 'true' : 'false');
+                    }
+                }
+            }
+        }
+        viewCoachHintWrap() {
+            const host = this.h('div', { 'data-coach-hint': '1' });
+            this._coachHintHost = host;
+            const box = this.viewCoachHintBox();
+            if (box) host.appendChild(box);
+            return host;
+        }
+        viewCoachHintBox() {
+            if (!this.coach || this.coach.mode !== 'hint' || !this.coachHintOpen) return null;
+            const h = this.h.bind(this);
+            const cur = this.coach.currentHint;
+            if (!cur) return h('div', { class: 'bx-coach-hint' }, h('span', { class: 'sim-muted', text: 'Coach AI analyzing position…' }));
+            const wp = Math.round((cur.winProb || 0.5) * 100);
+            return h('div', { class: 'bx-coach-hint' }, [
+                h('div', { class: 'bx-coach-hint-head' }, [
+                    h('strong', { text: 'Live Coach (' + (cur.engine || this.coach.coachName) + ')' }),
+                    h('span', { class: 'sim-verdict ' + (wp >= 55 ? 'v-best' : wp <= 40 ? 'v-mistake' : 'v-alternative'), text: 'Win est: ' + wp + '%' })
+                ]),
+                h('ul', { class: 'bx-coach-opts' }, (cur.topOptions || []).map((o, idx) => h('li', { class: 'bx-coach-opt' + (idx === 0 ? ' top' : '') }, [
+                    h('span', { text: (idx + 1) + '. ' + o.desc }),
+                    h('span', { class: 'sim-muted', text: Math.round((o.winProb || 0.5) * 100) + '%' })
+                ])))
+            ]);
+        }
+        viewCoachAnalysis(b, own) {
+            if (!this.coach || !this.coach.enabled) return null;
+            const h = this.h.bind(this);
+            const rep = this.coach.summary({ winner: b.winner, turns: b.turn });
+            const c = rep.counts;
+            const rows = rep.turns.filter((r) => this.coachFilter === 'all' || (r.verdict !== 'Best' && r.verdict !== 'Good'));
+            const pctStr = (x) => Math.round((x || 0) * 100) + '%';
+            const routeBox = h('div', { class: 'sim-coach-route' }, [
+                h('div', {}, [
+                    h('strong', { text: 'Same-Seed Alternative Route (' + rep.coachName + '): ' }),
+                    h('span', { text: rep.shadow.comparison })
+                ]),
+                rep.shadow.finished && rep.shadow.replay ? this.btn('Watch Coach Route Replay', () => this.loadReplay(JSON.stringify(rep.shadow.replay)), { class: 'sim-btn primary' }) : null
+            ]);
+            const kpis = h('div', { class: 'sim-kpis' }, [
+                this.kpiCard('Move Accuracy', rep.accuracy + '%', `${rep.totalDecisions} evaluated decisions`, rep.accuracy >= 80 ? 'up' : rep.accuracy <= 60 ? 'down' : ''),
+                this.kpiCard('Play Quality', `${c.Best} Best`, `${c.Inaccuracy} Inacc · ${c.Mistake} Mistake · ${c.Blunder} Blunder`, c.Blunder > 0 ? 'down' : 'up'),
+                rep.preview ? this.kpiCard('Team Preview', rep.preview.verdict, `You: ${rep.preview.playerDesc}`, rep.preview.verdict === 'Best' ? 'up' : '') : null
+            ].filter(Boolean));
+            const graph = rep.turns.length ? h('div', { class: 'sim-coach-graph' }, [
+                h('div', { class: 'sim-outcome-head' }, [
+                    h('strong', { text: 'Estimated Win Probability by Turn' }),
+                    h('span', { class: 'sim-muted', text: rep.turningPoints.length ? 'Biggest swings: ' + rep.turningPoints.map((tp) => `T${tp.turn} (-${Math.round(tp.delta * 100)}%)`).join(', ') : 'Clean execution — no major swings' })
+                ]),
+                h('div', { class: 'sim-coach-bars' }, rep.turns.map((r) => {
+                    const wp = Math.max(4, Math.min(100, Math.round((r.playerWinProb || r.winProb || 0.5) * 100)));
+                    const vCls = 'v-' + String(r.verdict || 'best').toLowerCase();
+                    return h('div', { class: 'sim-coach-col ' + vCls, title: `Turn ${r.turn}: ${wp}% (${r.verdict})` }, [
+                        h('span', { class: 'sim-hist-num', text: wp + '%' }),
+                        h('div', { class: 'sim-coach-well' }, h('div', { class: 'sim-coach-bar', style: 'height:' + wp + '%' })),
+                        h('span', { class: 'sim-coach-lbl', text: r.reqType === 'preview' ? 'Lead' : 'T' + r.turn })
+                    ]);
+                }))
+            ]) : null;
+            const table = rows.length ? h('div', { class: 'sim-table-wrap' }, h('table', { class: 'sim-table' }, [
+                h('thead', {}, h('tr', {}, ['Turn', 'Situation', 'Your Play', 'Coach Top Line', 'Win% / Swing', 'Verdict'].map((t) => h('th', { scope: 'col', text: t })))),
+                h('tbody', {}, rows.map((r) => h('tr', {}, [
+                    h('th', { scope: 'row', text: r.reqType === 'preview' ? 'Preview' : 'Turn ' + r.turn + (r.reqType === 'switch' ? ' (Sw)' : '') }),
+                    h('td', { text: r.board ? `${r.board.own} vs ${r.board.foe}` : '—' }),
+                    h('td', { text: r.playerDesc }),
+                    h('td', { text: r.coachDesc }),
+                    h('td', { text: `${pctStr(r.winProb)} ${r.delta > 0.01 ? '(\u2212' + pctStr(r.delta) + ')' : ''}` }),
+                    h('td', {}, h('span', { class: 'sim-verdict v-' + String(r.verdict || 'pending').toLowerCase(), text: r.verdict }))
+                ])))
+            ])) : h('p', { class: 'sim-muted', text: this.coachFilter === 'issues' ? 'No inaccuracies, mistakes, or blunders found.' : 'No decisions recorded.' });
+
+            return h('section', { class: 'sim-coach-report', 'aria-label': 'Live Coach post-match analysis' }, [
+                h('div', { class: 'sim-coach-head' }, [
+                    h('h3', { text: 'Live Coach Post-Match Analysis' + (rep.busy ? ' (finishing…)' : '') }),
+                    h('div', { class: 'sim-filter-pills' }, [['all', 'All turns (' + rep.turns.length + ')'], ['issues', 'Mistakes & Blunders']].map(([k, lbl]) =>
+                        h('button', { type: 'button', class: 'sim-btn sim-pill' + (this.coachFilter === k ? ' sel' : ''), text: lbl, on: { click: () => { this.coachFilter = k; this.refreshCoachViews(); } } })
+                    ))
+                ]),
+                routeBox,
+                kpis,
+                graph,
+                table
+            ]);
+        }
         viewResult() {
             const h = this.h.bind(this); const s = this.session; const b = s.battle;
             const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
@@ -16007,8 +16756,12 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
                 this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);
             const missing = b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null;
+            const coachHost = h('div', { 'data-coach-report': '1' });
+            this._coachReportHost = coachHost;
+            const coachEl = this.viewCoachAnalysis(b, own);
+            if (coachEl) coachHost.appendChild(coachEl);
             return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
-                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])])]);
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])]), coachHost]);
         }
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
         viewReplay() {

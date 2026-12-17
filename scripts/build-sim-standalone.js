@@ -4,7 +4,7 @@ const fs = require('fs'); const path = require('path');
 const root = path.join(__dirname, '..'); const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(root, p));
 const scripts = ['js/mega-sprites.js', 'js/utils.js', 'js/battle/type-chart.js', 'js/battle/move-index.js', 'js/battle/ability-effects.js', 'js/battle/stat-modifiers.js', 'js/battle/move-power.js', 'js/battle/field-effects.js', 'js/battle/damage-core.js', 'js/battle/ko-chance.js', 'js/battle/pokemon-state.js', 'js/damage-calc.js',
-    'js/sim/prng.js', 'js/sim/data.js', 'js/sim/paste.js', 'js/sim/team.js', 'js/sim/calc-bridge.js', 'js/sim/effects.js', 'js/sim/abilities.js', 'js/sim/items.js', 'js/sim/moves.js', 'js/sim/engine.js', 'js/sim/ai/random-bot.js', 'js/sim/ai/heuristic.js', 'js/sim/props.js', 'js/sim/ui/fieldfx.js', 'js/sim/ui/viewmodel.js', 'js/sim/ui/movefx.js', 'js/sim/ui/app.js', 'js/sim/ui/boot.js'];
+    'js/sim/prng.js', 'js/sim/data.js', 'js/sim/paste.js', 'js/sim/team.js', 'js/sim/calc-bridge.js', 'js/sim/effects.js', 'js/sim/abilities.js', 'js/sim/items.js', 'js/sim/moves.js', 'js/sim/engine.js', 'js/sim/ai/random-bot.js', 'js/sim/ai/heuristic.js', 'js/sim/ai/coach.js', 'js/sim/props.js', 'js/sim/ui/fieldfx.js', 'js/sim/ui/viewmodel.js', 'js/sim/ui/movefx.js', 'js/sim/ui/app.js', 'js/sim/ui/boot.js'];
 const names = ['pokemon', 'moves', 'abilities', 'items', 'builds', 'best_teams', 'top_pokemons'];
 const data = {}; names.forEach((n) => { data[n] = JSON.parse(rd('assets/' + n + '.json')); });
 const css = ['css/theme.css', 'css/style.css', 'css/simulator.css'].filter(exists).map(rd).join('\n');
