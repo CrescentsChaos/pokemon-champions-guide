@@ -37,10 +37,11 @@
      *   weather     setters, weather dependents, weather war, weather in matchups / search (profileOf, speciesProfile, weatherGain, setterGain; Hybrid: weather model)
      *   support     Fake Out flinch, Taunt / Encore / Quash, Will-O-Wisp, screens, pivots, healing and the utility term in worth() / matchup() / preview
      *   counterLead foePlans (which four / which two the opponent plans) and the counter-lead + Intimidate-drop terms; off = every foe equally likely, no counter term
+     *   targeting   which foe slot to aim at: Lightning Rod / Storm Drain / Rage Powder redirection and the bonus for KOing a foe before it moves; off = the older per-foe damage scoring only
      *   usage       real ladder usage data (Hybrid belief priors, likely foe moves, teammate / lead priors); off = base-stat guesses. No effect when usage.json is absent.
      * Flags are read while a decision is being made, so use withFlags() to give each agent its own set.
      */
-    const FLAG_DEFAULTS = { weather: true, support: true, counterLead: true, usage: true };
+    const FLAG_DEFAULTS = { weather: true, support: true, counterLead: true, usage: true, targeting: true };
     const FLAGS = Object.assign({}, FLAG_DEFAULTS);
     function withFlags(o, fn) { const old = Object.assign({}, FLAGS); Object.assign(FLAGS, FLAG_DEFAULTS, o || {}); try { return fn(); } finally { Object.assign(FLAGS, old); } }
     function setFlags(o) { Object.assign(FLAGS, o || {}); return FLAGS; }
@@ -537,8 +538,8 @@
         const hitOn = (f, solo) => {
             const c = calc(ctx, mon, f.def, rec, solo); const im = 1 - abilityImmunity(f, type);
             if (!c || im <= 0) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: 0 };
-            const p = acc * surv(u, rec) * (1 - pProtect(ctx, f)) * im * mults * redirectMod(ctx, f, spread);
-            return { f, mean: c.mean, min: c.min * im, max: c.max * im, ko: c.ko, p, sec: sec(f, c, p) };
+            const p = acc * surv(u, rec) * (1 - pProtect(ctx, f)) * im * mults * redirectMod(ctx, f, spread, mon, type, inf);
+            return { f, mean: c.mean, min: c.min * im, max: c.max * im, ko: c.ko, p, sec: sec(f, c, p), before: FLAGS.targeting ? actsBefore(ctx, mon, rec, f) : 0 };
         };
         const finish = (hits, target, extra) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
@@ -552,7 +553,15 @@
         if (spread || inf.target === 'allAdjacent') {
             const solo = live.length < 2;
             const hits = live.map((f) => hitOn(f, solo)); let ff = 0;
-            if (inf.target === 'allAdjacent' && allyReal) { const c = calc(ctx, mon, allyReal, rec, false); if (c) ff = -(Math.min(1, c.mean) * 100 * 1.25 + c.ko * 40); }
+            if (inf.target === 'allAdjacent' && allyReal && !allyReal.fainted) { // friendly fire: hurting my own partner costs at least what the same damage on a foe would be worth
+                const immune = !allyReal.abilitySuppressed && (IMMUNITY_ABILITIES[type] || []).includes(norm(allyReal.ability || ''));
+                const c = immune ? null : calc(ctx, mon, allyReal, rec, false);
+                if (c && (c.ko > 0 || c.mean >= 0.45)) return; // never knock out or gut my own partner with a spread move: pick something else
+                if (c) {
+                    const avgDanger = live.length ? live.reduce((s, f) => s + (f.danger || 1), 0) / live.length : 1;
+                    ff = -2.5 * Math.max(1, worth(ctx, allyReal)) * Math.max(1, avgDanger) * (100 * Math.min(1, c.mean) + 60 * c.ko);
+                }
+            }
             finish(hits, null, ff); return;
         }
         if (!targets.length || !mq.needsTarget) { finish(live.map((f) => hitOn(f, true)), null); return; }
@@ -561,10 +570,30 @@
             finish([hitOn(f, true)], { side: t.side, slot: t.slot });
         });
     }
-    function redirectMod(ctx, f, spread) {
+    /** Chance that a foe's unrevealed (or revealed) ability is the given one: 1 / 0 once revealed, else the share of the species' abilities. */
+    function abilityChance(f, keys) {
+        if (f.kn.ability) return keys.includes(norm(f.kn.ability)) ? 1 : 0;
+        const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
+        return list.length ? list.filter((a) => keys.includes(norm(a))).length / list.length : 0;
+    }
+    /**
+     * Share of a single-target attack that still lands on foe f. Another foe that used Follow Me / Rage Powder recently, or whose
+     * Lightning Rod / Storm Drain matches the move's type, pulls the attack onto itself (engine _redirect). Spread moves, Stalwart and
+     * Propeller Tail users, and Grass-type users against Rage Powder are not redirected.
+     */
+    function redirectMod(ctx, f, spread, mon, type, inf) {
         if (spread) return 1;
-        const other = ctx.foes.find((g) => g !== f && hasRevealed(g, ['followme', 'ragepowder']) && g.kn.lastTurn >= ctx.battle.turn - 2);
-        return other ? 0.45 : 1;
+        if (FLAGS.targeting && mon && (['stalwart', 'propellertail'].includes(norm(mon.ability || '')) || (inf && inf.hand && inf.hand.noRedirect))) return 1;
+        const others = ctx.foes.filter((g) => g !== f);
+        const grass = !!mon && ctx.battle.typesOf(mon).includes('Grass');
+        const pull = others.find((g) => g.kn.lastTurn >= ctx.battle.turn - 2 && (hasRevealed(g, ['followme']) || (hasRevealed(g, ['ragepowder']) && !(FLAGS.targeting && grass))));
+        let keep = pull ? 0.45 : 1;
+        if (FLAGS.targeting && type && (type === 'Electric' || type === 'Water')) {
+            const keys = type === 'Electric' ? ['lightningrod'] : ['stormdrain'];
+            const rod = others.reduce((m, g) => Math.max(m, abilityChance(g, keys)), 0);
+            keep *= 1 - rod;
+        }
+        return keep;
     }
 
     function debuffValue(ctx, user, f, g) {
@@ -763,6 +792,10 @@
             if (hs.length > 1 && sumMax > sumMin) { const joint = Math.max(0, Math.min(1, (sumMax - 1) / (sumMax - sumMin))) * hs.reduce((s, h) => s * Math.min(1, h.p + 0.15), 1); pKo = Math.max(pKo, joint); }
             const share = f.share == null ? 0.5 : f.share;
             total += (0.8 + 0.4 * share) * (f.danger || 1) * (100 * Math.min(1, sumMean) + 45 * pKo * (1 + share));
+            if (FLAGS.targeting) { // a KO that lands before the foe moves also removes its attack this turn: worth more the more it threatens me
+                const pKoFirst = 1 - hs.reduce((x, h) => x * (1 - Math.min(1, h.ko) * h.p * (h.before || 0)), 1);
+                total += 38 * Math.min(1, f.threatTotal == null ? 0.4 : f.threatTotal) * (f.danger || 1) * pKoFirst;
+            }
         });
         return total;
     }

@@ -4,7 +4,7 @@
 **On the real site:** copy the files from the zip into the site (paths are preserved), then run `npm run seo` once so the sitemap and meta tags include `/simulator/`. The header and footer links are added by `js/main.js`.
 
 ## What the tab does
-- **Setup:** seed (editable, "New seed" button), opponent (random legal-move bot, hot-seat, heuristic AI (`js/sim/ai/heuristic.js`)), Terastallization toggle (off by default), and a team picker per side: Best teams, Builds library (illegal builds are shown disabled with the reason), Saved teams from the Team Builder, a PokePaste box, or a random legal team. Teams are validated with the rules from `docs/sim-assumptions.md`.
+- **Setup:** seed (editable, "New seed" button), opponent (heuristic AI (`js/sim/ai/heuristic.js`) by default; also random legal-move bot, hot-seat, Hybrid AI), Terastallization toggle (off by default), and a team picker per side: Pro Teams (searchable by team name or Pokemon, every row shows the full team, **Randomize** button), Builds library (illegal builds are shown disabled with the reason), Saved teams from the Team Builder, a PokePaste box, or a random legal team. Teams are validated with the rules from `docs/sim-assumptions.md`.
 - **Team preview:** pick 4 of 6; the first two are leads.
 - **Battle:** four Pokemon with sprites, HP bars (exact HP for your side, percent for the foe), status, stat stages, types, ability/item shown once revealed, field and side badges, turn counter. Per active Pokemon: move buttons (type, category, power, accuracy, PP, disabled moves show the reason), target picker, switch buttons, Mega Evolve / Terastallize toggles, forced-move continue button. "Damage preview" shows the BattleCalc range and KO chance per target. A screen-reader live region announces new log lines.
 - **Log and replay:** plain-English log by turn; Export log; Export replay (seed + every choice); Load a replay and step turn by turn.
@@ -25,10 +25,20 @@ No browser was available in the build environment, so the **visual layout, color
 
 ## Batch simulation (AI vs AI)
 
-The setup screen has a **Batch simulation (AI vs AI)** card. It plays your team (the "Your team" picker above) against the best teams with the Heuristic AI on both sides and shows won / lost / tied, win rate and average turns per opponent and overall.
+The setup screen has a **Batch simulation (AI vs AI)** card. It plays your team (the "Your team" picker above) against the Pro Teams with the Heuristic AI on both sides and shows won / lost / tied, win rate and average turns per opponent and overall.
 
-- **Matches:** 1 to 1000. **Opponents:** all best teams (matches are split evenly, round-robin) or one best team. Illegal best teams are skipped and counted.
+- **Matches:** 1 to 1000. **Opponents:** all Pro Teams (matches are split evenly, round-robin) or one Pro Team. Illegal Pro Teams are skipped and counted.
 - **Fair seating:** your side alternates every full round, so neither team gets a seat advantage.
 - **Reproducible:** every match uses the setup seed plus its match number (shown in the "Every match" list); the Terastallization checkbox applies.
 - **Responsive:** matches run in small slices so the page stays usable; **Cancel** stops early and keeps the results so far. Roughly 100 ms per match on a desktop.
 - Code: `VM.BatchRun` in `js/sim/ui/viewmodel.js` (headless, tested in `tests/sim/batch.test.js`) and `fillBatch` / `startBatch` in `js/sim/ui/app.js`.
+
+## Pro Teams picker
+
+- Source **Pro Teams** (the curated `best_teams.json` list). The list under the source menu shows every team with sprites and species names, so you can see a team while you search. Typing in the search box filters by team name or by any Pokemon on the team (all words must match; case, spaces and dashes are ignored). Click a row to select it; **Show sets** under the preview lists items, abilities, natures and moves.
+- **Randomize** picks a random legal Pro Team (never the one already selected), clears the search and scrolls the pick into view. Each side has its own button.
+- Code: `viewProPicker`, `proMatches`, `randomPro`, `teamSummary` in `js/sim/ui/app.js`; tests in `tests/sim/pro-teams.test.js`.
+
+## Heuristic AI target choice
+
+Besides per-foe damage, the Heuristic AI now (flag `targeting`, on by default) credits a KO that lands before the foe moves (it removes that foe's attack), and treats Lightning Rod / Storm Drain (revealed, or by the species' ability list) and Rage Powder / Follow Me as redirection: it will not fire an Electric or Water move that gets pulled onto an absorbing foe, and Grass-type, Stalwart and Propeller Tail users are not redirected by Rage Powder / Stalwart rules.

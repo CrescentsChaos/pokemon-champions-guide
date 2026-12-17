@@ -19,9 +19,9 @@
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
-            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
+            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
-            this.aiKind = this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic'; this.sideAI = [this.aiKind, 'heuristic'];
+            this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
             try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; } } catch (e) { /* storage is optional */ }
             if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
@@ -30,7 +30,7 @@
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
-        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', random: null }; }
+        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', random: null }; }
 
         // -------------------------------------------------------------- tiny DOM helper
         h(tag, attrs, kids) {
@@ -73,6 +73,10 @@
             this.root.appendChild(view);
             const lg = this.root.querySelector ? this.root.querySelector('[data-log]') : null; if (lg) lg.scrollTop = lg.scrollHeight;
             const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null; if (af && af.focus) af.focus();
+            if (this._proFocus != null && this.root.querySelector) { // after Randomize: bring the picked Pro Team into view inside its list
+                const row = this.root.querySelector('[data-pro-list="' + this._proFocus + '"] .selected'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+            }
+            this._proFocus = null;
         }
         go(screen) { this.screen = screen; this.render(); }
 
@@ -80,7 +84,7 @@
         teamFor(i) {
             const s = this.sel[i];
             if (s.mode === 'library') return VM.fromBuildIds(this.data, s.ids);
-            if (s.mode === 'best') { const b = this.best[s.best]; return b ? { slots: b.slots, validation: b.validation } : { slots: [], validation: { ok: false, errors: ['No best teams available'] } }; }
+            if (s.mode === 'best') { const b = this.best[s.best]; return b ? { slots: b.slots, validation: b.validation } : { slots: [], validation: { ok: false, errors: ['No Pro Teams available'] } }; }
             if (s.mode === 'saved') { const t = this.saved[s.saved]; return t ? { slots: t.slots, validation: t.validation, warnings: t.parseWarnings } : { slots: [], validation: { ok: false, errors: ['No saved teams in the Team Builder yet'] } }; }
             if (s.mode === 'random') return s.random ? { slots: s.random, validation: require_validate(this, s.random) } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
             const r = VM.fromPaste(this.data, s.paste); return { slots: r.slots, validation: r.validation, warnings: r.parseWarnings };
@@ -114,10 +118,11 @@
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
             const title = i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team');
-            const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Best teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
+            const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
+            const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => { summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i)); };
             let body;
-            if (s.mode === 'best') { const sel = h('select', { class: 'sim-input', 'aria-label': 'Best team' }, this.best.map((b, k) => h('option', { value: k, text: b.name }))); sel.value = String(s.best); sel.addEventListener('change', () => { s.best = +sel.value; this.render(); }); body = sel; }
+            if (s.mode === 'best') body = this.viewProPicker(i, paint);
             else if (s.mode === 'saved') { if (!this.saved.length) body = h('p', { class: 'sim-muted', text: 'No saved teams yet. Save one in the Team Builder first.' }); else { const sel = h('select', { class: 'sim-input', 'aria-label': 'Saved team' }, this.saved.map((b, k) => h('option', { value: k, text: b.name }))); sel.value = String(s.saved); sel.addEventListener('change', () => { s.saved = +sel.value; this.render(); }); body = sel; } }
             else if (s.mode === 'paste') { const ta = h('textarea', { class: 'sim-input sim-paste', rows: 8, placeholder: 'Paste a PokePaste / Showdown team here', 'aria-label': 'PokePaste' }); ta.value = s.paste; ta.addEventListener('input', () => { s.paste = ta.value; }); body = h('div', {}, [ta, this.btn('Check team', () => this.render())]); }
             else if (s.mode === 'random') body = this.btn('Roll a random team', () => this.roll(i));
@@ -134,11 +139,59 @@
                 const f = h('input', { type: 'search', class: 'sim-input', placeholder: 'Filter by Pokemon', 'aria-label': 'Filter builds' }); f.value = s.filter; f.addEventListener('input', () => { s.filter = f.value; fill(); });
                 fill(); body = h('div', {}, [f, h('p', { class: 'sim-muted', text: s.ids.length + ' / 6 chosen' }), list]);
             }
-            const t = this.teamFor(i); const v = t.validation;
+            paint();
+            return h('section', { class: 'sim-card' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel]), body, summaryHost]);
+        }
+        /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
+        teamSummary(i) {
+            const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
             const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
-            const summary = h('div', { class: 'sim-summary' }, [strip, h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none',
-                v.ok ? h('p', { class: 'sim-ok', text: 'Legal' }) : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null)]);
-            return h('section', { class: 'sim-card' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel]), body, summary]);
+            const sets = t.slots.length ? h('details', { class: 'sim-sets' }, [h('summary', { text: 'Show sets' }), h('ul', { class: 'sim-sets-list' }, t.slots.map((x) => h('li', {}, [
+                h('strong', { text: x.species }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''), (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
+            return h('div', { class: 'sim-summary' }, [strip, h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none',
+                v.ok ? h('p', { class: 'sim-ok', text: 'Legal' }) : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
+        }
+        /** Does Pro Team b match the search text? Every word must hit the team name or one of its Pokemon (spaces, dashes and case are ignored). */
+        proMatches(b, q) {
+            const n = (x) => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
+            const words = String(q || '').toLowerCase().split(/\s+/).map(n).filter(Boolean); if (!words.length) return true;
+            const hay = [n(b.name)].concat(b.slots.map((x) => n(x.species)));
+            return words.every((w) => hay.some((x) => x.includes(w)));
+        }
+        /** Searchable Pro Teams list: every row shows the whole team (sprites + names), so you can see it while you search. */
+        viewProPicker(i, paint) {
+            const h = this.h.bind(this); const s = this.sel[i];
+            const search = h('input', { type: 'search', class: 'sim-input', placeholder: 'Search team name or Pokemon, e.g. rain, Garchomp', 'aria-label': 'Search Pro Teams' }); search.value = s.proq || '';
+            const count = h('p', { class: 'sim-muted', 'aria-live': 'polite' });
+            const list = h('div', { class: 'sim-pro-list', role: 'radiogroup', 'aria-label': 'Pro Teams', 'data-pro-list': String(i) });
+            const rows = [];
+            const fill = () => {
+                list.textContent = ''; rows.length = 0; const q = s.proq || ''; let shown = 0;
+                this.best.forEach((b, k) => {
+                    if (!this.proMatches(b, q)) return; shown++;
+                    const on = s.best === k; const rb = h('input', { type: 'radio', name: 'pro-team-' + i, value: String(k), checked: on, 'aria-label': b.name });
+                    const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (b.validation.ok ? '' : ' illegal'), title: b.validation.ok ? '' : b.validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
+                        h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), b.validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
+                            h('div', { class: 'sim-pro-sprites', 'aria-hidden': 'true' }, b.slots.map((x) => h('span', { class: 'sim-pro-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))),
+                            h('div', { class: 'sim-muted sim-pro-names', text: b.slots.map((x) => x.species).join(', ') })])]);
+                    rb.addEventListener('change', () => { if (!rb.checked) return; s.best = k; rows.forEach((r) => { r.el.className = r.el.className.replace(/ selected/g, '') + (r.k === k ? ' selected' : ''); }); paint(); this.say('Selected ' + b.name); });
+                    rows.push({ el: row, k }); list.appendChild(row);
+                });
+                if (!shown) list.appendChild(h('p', { class: 'sim-muted sim-pro-empty', text: 'No Pro Teams match "' + q + '".' }));
+                count.textContent = (q ? shown + ' of ' + this.best.length : this.best.length) + ' Pro Teams' + (q ? ' match' : '');
+            };
+            search.addEventListener('input', () => { s.proq = search.value; fill(); });
+            fill();
+            return h('div', { class: 'sim-pro' }, [h('div', { class: 'sim-pro-bar' }, [search, this.btn('Randomize', () => this.randomPro(i), { 'aria-label': 'Pick a random Pro Team' })]), count, list]);
+        }
+        /** Pick a random (legal, when there are legal ones) Pro Team for side i; clears the search so the pick is visible. */
+        randomPro(i) {
+            const s = this.sel[i]; if (!this.best.length) return;
+            const legal = this.best.map((b, k) => (b.validation.ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
+            if (pool.length > 1) pool = pool.filter((k) => k !== s.best);
+            const rng = new PRNG('pro:' + this.seed + ':' + i + ':' + Date.now() + ':' + Math.random());
+            s.best = pool[rng.int(pool.length)]; s.proq = ''; s.mode = 'best'; this._proFocus = i;
+            this.say('Randomized: ' + this.best[s.best].name); this.render();
         }
         start() {
             this.errors = [];
@@ -154,7 +207,7 @@
 
 
         // -------------------------------------------------------------- batch simulation (AI vs AI)
-        teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Best team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
+        teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Pro Team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
         aiChoices() {
             const hybrid = this.ai && this.ai.isHybrid ? this.ai : null;
             const heur = (globalThis.Sim && globalThis.Sim.HeuristicAI) || (hybrid ? null : this.ai);
@@ -175,11 +228,11 @@
             const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
             nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? v : 1; });
             const rnd = h('input', { type: 'checkbox', checked: b.randomSeeds, disabled: b.running }); rnd.addEventListener('change', () => { b.randomSeeds = rnd.checked; });
-            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent best teams', disabled: b.running }, [h('option', { value: 'all', text: 'All best teams (matches split evenly)' })].concat(this.best.map((t, k) => h('option', { value: String(k), text: t.name }))));
+            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent Pro Teams', disabled: b.running }, [h('option', { value: 'all', text: 'All Pro Teams (matches split evenly)' })].concat(this.best.map((t, k) => h('option', { value: String(k), text: t.name }))));
             oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
             const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
-                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the AI you pick for each side. The Hybrid AI thinks for about 0.2 s per turn and its games do not repeat exactly from a seed. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
+                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the Pro Teams, with the AI you pick for each side. The Hybrid AI thinks for about 0.2 s per turn and its games do not repeat exactly from a seed. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
                 h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel])].concat([0, 1].map((k) => {
                     const label = k ? 'Opponent AI' : 'Your team AI';
                     const s = h('select', { class: 'sim-input', 'aria-label': label, disabled: b.running }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
@@ -187,7 +240,7 @@
                     return h('label', { class: 'sim-field' }, [label + ' ', s]);
                 }), [go]))];
             if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'No AI is loaded on this page.' }));
-            else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No best teams are available to play against.' }));
+            else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No Pro Teams are available to play against.' }));
             if (b.error) kids.push(h('p', { class: 'sim-error', role: 'alert', text: b.error }));
             if (b.run) kids.push(this.viewBatchResults(b));
             el.appendChild(h('div', {}, kids));
@@ -203,8 +256,8 @@
             const now = b.usesHybrid && b.base ? this.ai.stats : null;
             const used = now ? 'Hybrid move turns: ' + (now.searched - b.base.searched) + ' decided by the Hybrid AI, ' + (now.fallback - b.base.fallback) + ' handed to the Heuristic AI.' : '';
             return h('div', { class: 'sim-batch-results' }, [status, h('p', { class: 'sim-muted', text: b.matchup + '. ' + used }), sm.finished ? null : prog,
-                h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all best teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
-                b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' best team(s) skipped because they are not legal.' }) : null,
+                h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all Pro Teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
+                b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' Pro Team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
                 this.viewBatchStats(b),
                 (() => { const d = h('details', { open: b.listOpen }, [h('summary', { text: 'Every match (first 300)' }), h('ol', { class: 'sim-matchlist' }, list)]); d.addEventListener('toggle', () => { b.listOpen = !!d.open; }); return d; })()]);
@@ -244,7 +297,7 @@
             if (!t.validation.ok) { b.error = 'Your team is not ready: ' + t.validation.errors.slice(0, 3).join('; '); this.renderBatch(); return; }
             const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
             const legal = all.filter((x) => x.validation && x.validation.ok);
-            if (!legal.length) { b.error = 'None of the selected best teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
+            if (!legal.length) { b.error = 'None of the selected Pro Teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
             b.skipped = all.length - legal.length; const picked = this.sideAI.map((id) => this.choice(id)); b.label = this.teamLabel(0);
             b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
             b.usesHybrid = picked.some((c) => c.id === 'hybrid' || c.id === 'fast');
