@@ -566,6 +566,22 @@
             this._itemUpdate(mon);
             this._updateFormAbilities();
         }
+        /** Fire entry/weather/terrain/stat/form hooks when a Pokemon gains an ability mid-battle (Skill Swap, Trace, Role Play, Entrainment, Doodle, Receiver, Mummy, etc.). */
+        _onGainAbility(mon, opts) {
+            if (!mon || mon.fainted || mon.slot === null) return;
+            mon.abilitySuppressed = false;
+            this._refreshGas();
+            this._checkPrimal();
+            const ab = this.abilityKey(mon);
+            const ah = Abilities.HOOKS[ab];
+            if (!(opts && opts.skipHook) && ah && ah.onSwitchIn) {
+                if (!(opts && opts.from === 'trace' && ab === 'trace') && !(opts && opts.from === 'transform' && ab === 'imposter')) {
+                    ah.onSwitchIn(this, mon);
+                }
+            }
+            this._updateParadox(mon);
+            this._updateFormAbilities();
+        }
 
         _applyHazards(mon) {
             const c = this.sides[mon.side].cond;
@@ -653,6 +669,7 @@
                 if (o.volatiles.trapped && o.volatiles.trapped.source === mon) delete o.volatiles.trapped;
             });
             mon.slot = null; mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.status = null; mon.statusTurns = 0; mon.toxicN = 0;
+            this._refreshGas(); this._checkPrimal();
             if (mon.mega) { // forme reverts on faint (the side keeps its used Mega Evolution)
                 mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.ability = mon.baseAbility;
                 this._recalcStats(mon, false); mon.hp = 0;
@@ -1828,6 +1845,7 @@
             user.ability = t.ability; user.abilitySuppressed = false;
             user.moves = t.moves.map((m) => ({ name: m.name, rec: m.rec, pp: 5, maxPp: 5 }));
             this.addLog('volatile', user.name + ' transformed into ' + t.name + '!', { mon: user.uid });
+            this._onGainAbility(user, { from: 'transform' });
             return true;
         }
         _revertTransform(mon) {
@@ -1885,9 +1903,9 @@
         _receiver(mon) {
             const a = this.sides[mon.side].active.find((x) => x && !x.fainted && x !== mon);
             if (!a || !['receiver', 'powerofalchemy'].includes(this.abilityKey(a)) || this.itemKey(a) === 'abilityshield' || !mon.ability || Abilities.NO_COPY.has(norm(mon.ability))) return;
-            a.ability = mon.ability; a.abilitySuppressed = false;
+            a.ability = mon.ability;
             this.addLog('ability', a.name + ' received ' + mon.name + "'s " + mon.ability + '!');
-            const h = Abilities.HOOKS[this.abilityKey(a)]; if (h && h.onSwitchIn) h.onSwitchIn(this, a);
+            this._onGainAbility(a);
         }
         /** Symbiosis: pass the holder's item to an ally whose item was used up. */
         _symbiosis() {

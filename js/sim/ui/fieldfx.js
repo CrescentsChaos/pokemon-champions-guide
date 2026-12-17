@@ -1,8 +1,8 @@
 /** Code-drawn field effects. Stateless: every frame is a function of time, so re-renders never restart an animation. */
 (function (root) {
 'use strict';
-const W = 700, H = 440, HZ = 192, TAU = Math.PI * 2;
-const SIDE = { own: { x: 175, y: 385, d: 1 }, foe: { x: 470, y: 195, d: -1 } };
+const W = 700, H = 440, HZ = 172, TAU = Math.PI * 2;
+const SIDE = { own: { x: 203, y: 392, d: 1 }, foe: { x: 486, y: 208, d: -1 } };
 const r = (i, k) => { const v = Math.sin(i * 127.1 + (k || 0) * 311.7) * 43758.5453; return v - Math.floor(v); };
 const loop = (v, m) => ((v % m) + m) % m;
 function line(c, pts, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
@@ -11,18 +11,106 @@ function oval(c, x, y, rx, ry, col, w) { c.strokeStyle = col; c.lineWidth = w ||
 function glow(c, x, y, rad, rgb, a) { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
 function tint(c, col, y) { c.fillStyle = col; c.fillRect(0, y || 0, W, H - (y || 0)); }
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
-const floorY = (i) => HZ + 8 + r(i, 2) * (H - HZ - 10);
+const floorY = (i) => HZ + 10 + r(i, 2) * (H - HZ - 14);
 
 const TERRAIN = {
-  electric(c, t) { tint(c, 'rgba(250,220,40,.13)', HZ); each(16, (i) => { const s = Math.floor(t * 9 + i * 3); if (r(s, i) > .55) return; const x = r(i, 1) * W, y = floorY(i), p = [];
-    each(6, (k) => p.push([x + k * 13, y + (r(s + k, i) - .5) * 18])); line(c, p, 'rgba(255,230,60,.45)', 5); line(c, p, '#fffbe0', 1.5); });
-    each(30, (i) => { const q = loop(t * .7 + r(i), 1); c.fillStyle = `rgba(255,240,120,${1 - q})`; c.fillRect(r(i, 1) * W, floorY(i) - q * 30, 2, 5); }); },
-  grassy(c, t) { tint(c, 'rgba(60,200,80,.14)', HZ); each(150, (i) => { const x = r(i, 1) * W, y = floorY(i), h = 5 + (y - HZ) / 18, s = Math.sin(t * 2 + x / 60) * h * .35; line(c, [[x - 3, y], [x + s, y - h], [x + 3, y]], i % 3 ? '#6fd15a' : '#b6ee72', 1.6); });
-    each(22, (i) => { const q = loop(t * .18 + r(i), 1), x = r(i, 1) * W + Math.sin(t + i) * 18, y = floorY(i) - q * 90; c.globalAlpha = Math.sin(q * Math.PI); c.fillStyle = '#c9f58a'; c.beginPath(); c.ellipse(x, y, 4, 2, t * 2 + i, 0, TAU); c.fill(); }); c.globalAlpha = 1; },
-  misty(c, t) { tint(c, 'rgba(255,180,225,.12)', HZ); each(20, (i) => glow(c, loop(r(i) * W + t * (8 + r(i, 3) * 14), W + 200) - 100, floorY(i) + Math.sin(t * .6 + i) * 6, 55 + r(i, 4) * 45, '255,200,235', .3));
-    each(24, (i) => { c.fillStyle = `rgba(255,255,255,${Math.max(0, Math.sin(t * 2 + i * 7))})`; poly(c, r(i, 1) * W, floorY(i) - 12, 3, 4, 0, c.fillStyle); }); },
-  psychic(c, t) { tint(c, 'rgba(160,60,230,.16)', HZ); each(3, (s) => each(4, (i) => { const q = loop(t * .3 + i / 4 + s * .13, 1), x = [175, 470, 360][s], y = [385, 215, 300][s]; oval(c, x, y, q * 170, q * 48, `rgba(240,130,255,${(1 - q) * .8})`, 2); }));
-    each(26, (i) => { const q = loop(t * .25 + r(i), 1); poly(c, r(i, 1) * W, floorY(i) - q * 70, 3, 4, t + i, `rgba(255,170,250,${1 - q})`); }); }
+  electric(c, t) {
+    tint(c, 'rgba(250,210,30,.12)', HZ);
+    // Perspective circuit grid lines scrolling smoothly across the court
+    each(9, (i) => {
+      const xTop = 140 + i * 52, xBot = 20 + i * 82;
+      const pulse = 0.14 + 0.1 * Math.sin(t * 3 + i);
+      line(c, [[xTop, HZ + 6], [xBot, H - 4]], `rgba(255,235,80,${pulse})`, 1.4);
+    });
+    each(5, (i) => {
+      const q = (i + 0.5) / 5, y = HZ + 12 + q * q * (H - HZ - 18);
+      line(c, [[150 - q * 125, y], [550 + q * 125, y]], 'rgba(255,240,110,.2)', 1.2);
+    });
+    // Crackling lightning arcs jumping across floor nodes
+    each(18, (i) => {
+      const s = Math.floor(t * 10 + i * 3); if (r(s, i) > .58) return;
+      const x = 40 + r(i, 1) * (W - 80), y = floorY(i), p = [];
+      each(6, (k) => p.push([x + k * 14, y + (r(s + k, i) - .5) * 20]));
+      line(c, p, 'rgba(255,220,40,.5)', 4.5); line(c, p, '#fffce0', 1.6);
+    });
+    // Pulsing voltage hexagons & rising sparks
+    each(10, (i) => {
+      const x = 60 + r(i, 3) * (W - 120), y = floorY(i);
+      const a = Math.max(0, Math.sin(t * 3.5 + i * 1.3));
+      poly(c, x, y, 10 + a * 6, 6, 0, `rgba(255,240,90,${a * .18})`, `rgba(255,250,150,${a * .6})`, .45);
+    });
+    each(34, (i) => { const q = loop(t * .75 + r(i), 1); c.fillStyle = `rgba(255,245,130,${1 - q})`; c.fillRect(r(i, 1) * W, floorY(i) - q * 34, 2.5, 6); });
+  },
+  grassy(c, t) {
+    tint(c, 'rgba(48,185,78,.15)', HZ);
+    // Sun-dappled lush meadow ground glow
+    glow(c, 350, 290, 240, '110,235,120', .14 + .04 * Math.sin(t * 1.6));
+    // Swaying multi-tone pixel grass blades across perspective rows
+    each(185, (i) => {
+      const x = r(i, 1) * W, y = floorY(i), h = 6 + (y - HZ) / 16;
+      const s = Math.sin(t * 2.4 + x / 55 + y / 70) * h * .38;
+      line(c, [[x - 3, y], [x + s, y - h], [x + 3, y]], i % 3 === 0 ? '#86efac' : i % 3 === 1 ? '#4ade80' : '#22c55e', 1.7);
+    });
+    // Blooming colorful pixel wildflowers
+    each(26, (i) => {
+      const x = r(i, 4) * W, y = floorY(i), sway = Math.sin(t * 2.2 + i) * 3;
+      const col = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fbcfe8' : '#e0f2fe';
+      c.fillStyle = col;
+      c.fillRect(x + sway - 2, y - 6, 4, 4);
+      c.fillStyle = '#facc15';
+      c.fillRect(x + sway - 1, y - 5, 2, 2);
+    });
+    // Drifting sunlit petals & golden healing motes
+    each(28, (i) => {
+      const q = loop(t * .22 + r(i), 1), x = r(i, 1) * W + Math.sin(t * 1.4 + i) * 24, y = floorY(i) - q * 95;
+      c.globalAlpha = Math.sin(q * Math.PI);
+      c.fillStyle = i % 4 === 0 ? '#fef08a' : '#bef264';
+      c.beginPath(); c.ellipse(x, y, 4.5, 2.2, t * 2.5 + i, 0, TAU); c.fill();
+    });
+    c.globalAlpha = 1;
+  },
+  misty(c, t) {
+    tint(c, 'rgba(255,175,230,.14)', HZ);
+    // Undulating pastel silk mist bands rolling across the floor
+    each(5, (band) => {
+      const baseY = HZ + 24 + band * 48;
+      c.beginPath(); c.moveTo(0, baseY + 26);
+      for (let x = 0; x <= W; x += 28) {
+        const yOff = Math.sin(x * .018 + t * (1.1 + band * .2) + band) * 10;
+        c.lineTo(x, baseY + yOff);
+      }
+      c.lineTo(W, baseY + 42); c.lineTo(0, baseY + 42); c.closePath();
+      c.fillStyle = band % 2 ? 'rgba(255,210,245,.16)' : 'rgba(225,185,255,.16)';
+      c.fill();
+    });
+    each(22, (i) => glow(c, loop(r(i) * W + t * (12 + r(i, 3) * 18), W + 220) - 110, floorY(i) + Math.sin(t * .7 + i) * 7, 56 + r(i, 4) * 44, '255,205,240', .32));
+    // Sparkling prism four-point stars
+    each(28, (i) => {
+      const a = Math.max(0, Math.sin(t * 2.6 + i * 5));
+      c.fillStyle = `rgba(255,255,255,${a})`;
+      poly(c, r(i, 1) * W, floorY(i) - 14, 3.5 + a * 2, 4, t + i, c.fillStyle);
+    });
+  },
+  psychic(c, t) {
+    tint(c, 'rgba(155,55,235,.16)', HZ);
+    // Expanding psionic wave ripples across center & both sides
+    each(3, (s) => each(4, (i) => {
+      const q = loop(t * .34 + i / 4 + s * .15, 1), x = [203, 486, 350][s], y = [388, 208, 294][s];
+      oval(c, x, y, q * 180, q * 50, `rgba(240,130,255,${(1 - q) * .85})`, 2.2);
+    }));
+    // Rotating concentric arcane rune polygons at center court
+    poly(c, 350, 294, 96, 6, t * .35, null, 'rgba(232,121,249,.45)', .34);
+    poly(c, 350, 294, 72, 6, -t * .45, null, 'rgba(167,139,250,.5)', .34);
+    each(8, (i) => {
+      const a = i / 8 * TAU + t * .6;
+      poly(c, 350 + Math.cos(a) * 112, 294 + Math.sin(a) * 34, 6, 4, -t * 1.4, 'rgba(245,165,255,.55)', '#fff');
+    });
+    // Rising psionic sparkles & crystals
+    each(30, (i) => {
+      const q = loop(t * .28 + r(i), 1);
+      poly(c, r(i, 1) * W, floorY(i) - q * 82, 3.5, 4, t * 1.5 + i, `rgba(255,175,252,${1 - q})`);
+    });
+  }
 };
 const WEATHER = {
   rain(c, t) { tint(c, 'rgba(30,60,130,.14)'); each(170, (i) => { const y = loop(r(i, 1) * H + t * (620 + r(i, 2) * 240), H), x = loop(r(i) * W - y * .22, W); line(c, [[x, y], [x - 4, y + 17]], 'rgba(160,205,255,.6)', 1.2); });
@@ -48,71 +136,134 @@ const ROOM = {
   magicRoom(c, t) { [[175, 340, 130], [480, 170, 90]].forEach(([x, y, R], n) => { each(3, (i) => oval(c, x, y, R - i * 16, (R - i * 16) * .34, 'rgba(195,120,255,.6)', 2)); each(10, (i) => { const a = i / 10 * TAU + t * (n ? -.6 : .6); poly(c, x + Math.cos(a) * (R - 8), y + Math.sin(a) * (R - 8) * .34, 6, 3 + i % 3, a, null, '#e6c4ff'); }); });
     each(20, (i) => { const q = loop(t * .2 + r(i), 1); poly(c, r(i, 1) * W, H - q * H, 4, 4, t, `rgba(200,140,255,${Math.sin(q * Math.PI)})`); }); }
 };
-function pane(c, t, s, rgb, off) { const x = s.x + s.d * (105 + off), y = s.y - 45; each(12, (i) => { const hx = x + (i % 3) * 24 - 24, hy = y + Math.floor(i / 3) * 28 - 42 + (i % 3 % 2) * 14, g = Math.max(0, Math.sin(t * 3 - (hx + hy) / 40)); poly(c, hx, hy, 15, 6, 0, `rgba(${rgb},${.08 + g * .28})`, `rgba(${rgb},.75)`); }); }
+function pane(c, t, s, rgb, off, style) {
+  const x = s.x + s.d * (112 + off), y = s.y - 46;
+  const cols = 4, rows = 3;
+  // Energy pillar anchors & outer shield bevel
+  const wSpan = 74, hSpan = 96;
+  const gP = c.createLinearGradient(x - wSpan * .5, y - hSpan * .5, x + wSpan * .5, y + hSpan * .5);
+  gP.addColorStop(0, `rgba(${rgb},.04)`);
+  gP.addColorStop(.5, `rgba(${rgb},${.2 + .07 * Math.sin(t * 3)})`);
+  gP.addColorStop(1, `rgba(${rgb},.04)`);
+  c.fillStyle = gP;
+  c.fillRect(x - wSpan * .5, y - hSpan * .5, wSpan, hSpan);
+  line(c, [[x - wSpan * .5, y - hSpan * .5], [x - wSpan * .5, y + hSpan * .5]], `rgba(${rgb},.9)`, 2.5);
+  line(c, [[x + wSpan * .5, y - hSpan * .5], [x + wSpan * .5, y + hSpan * .5]], `rgba(${rgb},.9)`, 2.5);
+  // Sweeping hexagonal prism lattice
+  const sweep = loop(t * .9, 1);
+  each(cols * rows, (i) => {
+    const cx = x + (i % cols - 1.5) * 20, cy = y + (Math.floor(i / cols) - 1) * 28 + (i % 2 ? 12 : 0);
+    const wave = Math.max(0, Math.sin(t * 3.4 - (cx + cy) / 36));
+    const sheen = Math.max(0, 1 - Math.abs(((cx - (x - wSpan * .5)) / wSpan) - sweep) * 4);
+    const fa = .10 + wave * .26 + sheen * .28;
+    poly(c, cx, cy, 13, 6, 0, `rgba(${rgb},${fa})`, sheen > .3 ? '#ffffff' : `rgba(${rgb},.82)`);
+  });
+  // Top & bottom border scan beams
+  if (style === 'light') {
+    each(6, (k) => {
+      const sy = y - hSpan * .5 + loop(t * .6 + k / 6, 1) * hSpan;
+      poly(c, x + Math.sin(t * 3 + k) * 26, sy, 3.5, 4, t * 2, '#fffef0');
+    });
+  }
+}
 const HAZARD = {
-  spikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 5) - .5) * 190, y = s.y + (r(i, 6) - .3) * 26; poly(c, x, y, 8, 3, -Math.PI / 2, '#c9ced8', '#4a5060'); }); },
-  toxicSpikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 8) - .5) * 180, y = s.y + (r(i, 9) - .3) * 26, q = loop(t * .8 + r(i), 1); poly(c, x, y, 8, 3, -Math.PI / 2, '#a14fd0', '#3d1260'); oval(c, x, y - 8 - q * 22, 2 + q * 2, 2 + q * 2, `rgba(210,130,255,${1 - q})`); }); },
-  stickyWeb(c, t, s) { const col = 'rgba(245,250,255,.7)'; each(10, (i) => { const a = i * TAU / 10; line(c, [[s.x, s.y], [s.x + Math.cos(a) * 105, s.y + Math.sin(a) * 30]], col); }); each(4, (i) => oval(c, s.x, s.y, 25 + i * 24, 7 + i * 7, col, 1));
-    const q = loop(t * .4, 1); c.fillStyle = `rgba(255,255,255,${1 - q})`; c.beginPath(); c.arc(s.x + Math.cos(t) * 60 * q, s.y + Math.sin(t) * 17 * q, 3, 0, TAU); c.fill(); }
+  spikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 5) - .5) * 210, y = s.y + (r(i, 6) - .3) * 28; poly(c, x, y, 8, 3, -Math.PI / 2, '#c9ced8', '#4a5060'); }); },
+  toxicSpikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 8) - .5) * 200, y = s.y + (r(i, 9) - .3) * 28, q = loop(t * .8 + r(i), 1); poly(c, x, y, 8, 3, -Math.PI / 2, '#a14fd0', '#3d1260'); oval(c, x, y - 8 - q * 22, 2 + q * 2, 2 + q * 2, `rgba(210,130,255,${1 - q})`); }); },
+  stickyWeb(c, t, s) { const col = 'rgba(245,250,255,.72)'; each(10, (i) => { const a = i * TAU / 10; line(c, [[s.x, s.y], [s.x + Math.cos(a) * 115, s.y + Math.sin(a) * 32]], col); }); each(4, (i) => oval(c, s.x, s.y, 26 + i * 25, 7 + i * 7, col, 1));
+    const q = loop(t * .4, 1); c.fillStyle = `rgba(255,255,255,${1 - q})`; c.beginPath(); c.arc(s.x + Math.cos(t) * 62 * q, s.y + Math.sin(t) * 18 * q, 3, 0, TAU); c.fill(); }
 };
 const AIR = {
-  tailwind(c, t, s) { each(12, (i) => { const q = loop(t * .9 + r(i), 1), x = s.x + s.d * (q * 260 - 140), y = s.y - 120 + r(i, 1) * 125, p = []; each(10, (k) => p.push([x - s.d * k * 8, y + Math.sin(k / 2.5 + t * 6 + i) * 5])); c.globalAlpha = Math.sin(q * Math.PI); line(c, p, '#bdf3ff', 2.5); if (i % 3 === 0) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x + s.d * 8, y, 7, 2.5, Math.sin(t * 5 + i), 0, TAU); c.fill(); } }); c.globalAlpha = 1; },
-  reflect(c, t, s) { pane(c, t, s, '255,150,120', 0); },
-  lightScreen(c, t, s) { pane(c, t, s, '255,235,110', 16); },
-  auroraVeil(c, t, s) { each(34, (i) => { const x = s.x - 130 + i * 8, h = 105 + Math.sin(t * 1.6 + i / 4) * 24, y = s.y - 130 + Math.sin(t + i / 6) * 9, g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `hsla(${160 + Math.sin(t + i / 5) * 90},95%,70%,0)`); g.addColorStop(.45, `hsla(${160 + Math.sin(t + i / 5) * 90},95%,70%,.3)`); g.addColorStop(1, 'hsla(200,95%,70%,0)'); c.fillStyle = g; c.fillRect(x, y, 8, h); }); },
-  safeguard(c, t, s) { c.strokeStyle = 'rgba(140,255,170,.7)'; c.lineWidth = 2; c.beginPath(); c.ellipse(s.x, s.y, 120, 125, 0, Math.PI, TAU); c.stroke(); each(10, (i) => { const a = Math.PI + loop(t * .15 + i / 10, 1) * Math.PI; poly(c, s.x + Math.cos(a) * 120, s.y + Math.sin(a) * 125, 4, 4, t * 2, '#d8ffe0'); }); },
+  tailwind(c, t, s) { each(14, (i) => { const q = loop(t * .95 + r(i), 1), x = s.x + s.d * (q * 270 - 140), y = s.y - 115 + r(i, 1) * 120, p = []; each(10, (k) => p.push([x - s.d * k * 8, y + Math.sin(k / 2.5 + t * 6 + i) * 5])); c.globalAlpha = Math.sin(q * Math.PI); line(c, p, '#bdf3ff', 2.5); if (i % 3 === 0) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x + s.d * 8, y, 7, 2.5, Math.sin(t * 5 + i), 0, TAU); c.fill(); } }); c.globalAlpha = 1; },
+  reflect(c, t, s) { pane(c, t, s, '255,135,90', 0, 'reflect'); },
+  lightScreen(c, t, s) { pane(c, t, s, '255,228,90', 18, 'light'); },
+  auroraVeil(c, t, s) {
+    // Undulating spectral curtain + ice diamond shimmer along side perimeter
+    each(38, (i) => {
+      const x = s.x - 138 + i * 7.5, h = 112 + Math.sin(t * 1.9 + i / 3.5) * 26, y = s.y - 128 + Math.sin(t * 1.2 + i / 5) * 10;
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      const hue = 155 + Math.sin(t * 1.3 + i / 4.5) * 85;
+      g.addColorStop(0, `hsla(${hue},95%,72%,0)`);
+      g.addColorStop(.42, `hsla(${hue},95%,72%,.38)`);
+      g.addColorStop(.78, `hsla(${hue + 35},90%,78%,.25)`);
+      g.addColorStop(1, 'hsla(200,95%,70%,0)');
+      c.fillStyle = g; c.fillRect(x, y, 8, h);
+    });
+    each(10, (i) => {
+      const q = loop(t * .35 + i * .1, 1), ix = s.x + (i - 4.5) * 26, iy = s.y - 18 - q * 88;
+      poly(c, ix, iy, 4.5, 4, t * 2 + i, `rgba(225,250,255,${Math.sin(q * Math.PI) * .9})`, '#7dd3fc');
+    });
+  },
+  safeguard(c, t, s) { c.strokeStyle = 'rgba(140,255,170,.72)'; c.lineWidth = 2; c.beginPath(); c.ellipse(s.x, s.y, 125, 120, 0, Math.PI, TAU); c.stroke(); each(12, (i) => { const a = Math.PI + loop(t * .18 + i / 12, 1) * Math.PI; poly(c, s.x + Math.cos(a) * 125, s.y + Math.sin(a) * 120, 4, 4, t * 2, '#d8ffe0'); }); },
   mist(c, t, s) { each(8, (i) => glow(c, s.x + Math.sin(t * .5 + i * 2) * 100, s.y - 30 - r(i) * 60, 55, '230,245,255', .35)); },
-  stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 115, y = s.y - 55 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
+  stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 120, y = s.y - 52 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
 };
 const PADS = [
-  { x: 399, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
-  { x: 546, y: 215, rx: 58, ry: 17, rgb: '232,39,47' },
-  { x: 119, y: 406, rx: 82, ry: 24, rgb: '47,123,255' },
-  { x: 301, y: 406, rx: 82, ry: 24, rgb: '47,123,255' }
+  { x: 406, y: 208, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 567, y: 208, rx: 58, ry: 17, rgb: '232,39,47' },
+  { x: 119, y: 396, rx: 78, ry: 22, rgb: '47,123,255' },
+  { x: 287, y: 396, rx: 78, ry: 22, rgb: '47,123,255' }
 ];
 function stadiumGround(c, t) {
-  // Subtle perspective court boundary & mid-court line
   c.save();
-  line(c, [[155, HZ + 6], [545, HZ + 6], [684, H - 6], [16, H - 6], [155, HZ + 6]], 'rgba(255,255,255,.16)', 2);
-  line(c, [[94, 294], [606, 294]], 'rgba(255,255,255,.14)', 1.5);
-  // Center-court Pokeball emblem
-  const cx = 350, cy = 294, rx = 86, ry = 26;
-  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232,39,47,.12)'; c.fill();
-  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(226,238,255,.10)'; c.fill();
-  oval(c, cx, cy, rx, ry, 'rgba(255,255,255,.22)', 2);
-  line(c, [[cx - rx, cy], [cx - 18, cy]], 'rgba(255,255,255,.24)', 2);
-  line(c, [[cx + 18, cy], [cx + rx, cy]], 'rgba(255,255,255,.24)', 2);
-  c.beginPath(); c.ellipse(cx, cy, 18, 6.5, 0, 0, TAU); c.fillStyle = 'rgba(255,255,255,.24)'; c.fill();
-  oval(c, cx, cy, 18, 6.5, 'rgba(255,255,255,.35)', 1.5);
-  // Championship spotlights & pulsing ring halos around all 4 battle pads
+  // Isometric court boundary & directional team baselines (Red away, Blue home)
+  line(c, [[150, HZ + 6], [550, HZ + 6]], 'rgba(232,39,47,.42)', 2.4);
+  line(c, [[14, H - 6], [686, H - 6]], 'rgba(47,123,255,.48)', 2.4);
+  line(c, [[150, HZ + 6], [14, H - 6]], 'rgba(255,255,255,.22)', 2);
+  line(c, [[550, HZ + 6], [686, H - 6]], 'rgba(255,255,255,.22)', 2);
+  line(c, [[86, 286], [614, 286]], 'rgba(255,255,255,.18)', 1.6);
+  // Subtle perspective court grid tracks
+  each(3, (k) => {
+    const f = (k + 1) / 4;
+    line(c, [[150 + 400 * f, HZ + 6], [14 + 672 * f, H - 6]], 'rgba(255,255,255,.06)', 1);
+  });
+  // Animated Center-Court Pokeball Hologram Emblem
+  const cx = 350, cy = 286, rx = 86, ry = 26;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232,39,47,.15)'; c.fill();
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(226,238,255,.12)'; c.fill();
+  oval(c, cx, cy, rx, ry, 'rgba(255,255,255,.28)', 2);
+  // Rotating outer telemetry nodes around the Pokeball center ring
+  each(6, (i) => {
+    const a = i / 6 * TAU + t * .45;
+    poly(c, cx + Math.cos(a) * (rx + 8), cy + Math.sin(a) * (ry + 3), 3, 4, a, 'rgba(147,197,253,.55)');
+  });
+  line(c, [[cx - rx, cy], [cx - 18, cy]], 'rgba(255,255,255,.26)', 2);
+  line(c, [[cx + 18, cy], [cx + rx, cy]], 'rgba(255,255,255,.26)', 2);
+  c.beginPath(); c.ellipse(cx, cy, 18, 6.5, 0, 0, TAU); c.fillStyle = `rgba(255,255,255,${.22 + .08 * Math.sin(t * 3)})`; c.fill();
+  oval(c, cx, cy, 18, 6.5, 'rgba(255,255,255,.42)', 1.5);
+  // Championship pad spotlights & pulsing ring halos
   const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
   PADS.forEach((p, idx) => {
-    const q = loop(t * .4 + idx * .25, 1);
-    glow(c, p.x, p.y, p.rx * 1.4, p.rgb, 0.14 + 0.05 * pulse);
-    oval(c, p.x, p.y, p.rx * (0.94 + q * 0.16), p.ry * (0.94 + q * 0.16), `rgba(${p.rgb},${(1 - q) * 0.28})`, 1.5);
+    const q = loop(t * .42 + idx * .25, 1);
+    glow(c, p.x, p.y, p.rx * 1.45, p.rgb, 0.16 + 0.06 * pulse);
+    oval(c, p.x, p.y, p.rx * (0.94 + q * 0.18), p.ry * (0.94 + q * 0.18), `rgba(${p.rgb},${(1 - q) * 0.34})`, 1.6);
+  });
+  // Corner light pylons
+  [[152, HZ + 8, '232,39,47'], [548, HZ + 8, '232,39,47'], [20, H - 8, '47,123,255'], [680, H - 8, '47,123,255']].forEach(([px, py, rgb], i) => {
+    glow(c, px, py, 16, rgb, .45 + .25 * Math.sin(t * 4 + i));
+    c.fillStyle = '#fff'; c.fillRect(px - 1.5, py - 1.5, 3, 3);
   });
   c.restore();
 }
 function stadiumAir(c, t, hasWeather) {
   c.save();
-  // Soft volumetric stadium floodlight cones from upper truss towers
-  const beams = hasWeather ? 0.035 : 0.065;
-  [[65, 22, 119, 408], [135, 18, 301, 408], [565, 18, 399, 215], [635, 22, 546, 215]].forEach(([x0, y0, tx, ty], idx) => {
-    const sway = Math.sin(t * 0.7 + idx * 1.7) * 14;
+  // Soft overhead volumetric stadium floodlights (drawn behind Pokemon sprites at z-index 2!)
+  const beams = hasWeather ? 0.04 : 0.075;
+  [[65, 16, 119, 396], [135, 14, 287, 396], [565, 14, 406, 208], [635, 16, 567, 208]].forEach(([x0, y0, tx, ty], idx) => {
+    const sway = Math.sin(t * 0.75 + idx * 1.7) * 18;
     const g = c.createLinearGradient(x0, y0, tx + sway, ty);
-    g.addColorStop(0, `rgba(210,232,255,${beams * 1.4})`);
+    g.addColorStop(0, `rgba(215,236,255,${beams * 1.45})`);
     g.addColorStop(0.6, `rgba(180,215,255,${beams * 0.6})`);
     g.addColorStop(1, 'rgba(180,215,255,0)');
     c.fillStyle = g;
-    c.beginPath(); c.moveTo(x0 - 8, y0); c.lineTo(x0 + 8, y0); c.lineTo(tx + sway + 78, ty); c.lineTo(tx + sway - 78, ty); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x0 - 8, y0); c.lineTo(x0 + 8, y0); c.lineTo(tx + sway + 76, ty); c.lineTo(tx + sway - 76, ty); c.closePath(); c.fill();
   });
-  // Crowd camera flashes along grandstand tiers (y: 108..178)
-  each(16, (i) => {
-    const ph = loop(t * (0.65 + r(i, 4) * 0.9) + r(i, 7) * 5, 1);
-    if (ph > 0.12) return;
-    const a = Math.sin((ph / 0.12) * Math.PI);
-    const fx = 28 + r(i, 2) * (W - 56), fy = 110 + r(i, 3) * 66;
-    glow(c, fx, fy, 11 * a + 2, '255,250,230', 0.75 * a);
+  // Crowd camera flashes & glowsticks along grandstand tiers (y: 88..154)
+  each(22, (i) => {
+    const ph = loop(t * (0.7 + r(i, 4) * 1.0) + r(i, 7) * 6, 1);
+    if (ph > 0.14) return;
+    const a = Math.sin((ph / 0.14) * Math.PI);
+    const fx = 24 + r(i, 2) * (W - 48), fy = 90 + r(i, 3) * 62;
+    glow(c, fx, fy, 11 * a + 2, i % 3 === 0 ? '255,250,230' : i % 3 === 1 ? '147,197,253' : '252,165,165', 0.8 * a);
     c.fillStyle = `rgba(255,255,255,${a})`;
     c.fillRect(fx - 1, fy - 1, 2, 2);
   });

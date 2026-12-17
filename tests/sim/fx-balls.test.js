@@ -86,10 +86,11 @@ test('log: ballOf gives the same ball for the same Pokemon and the same battle s
 // ---------------------------------------------------------------- move animations (movefx.js) with a stub DOM
 let anims = 0;
 const mk = (tag, ns) => {
-    const e = { tag, ns, children: [], attrs: {}, style: { cssText: '' }, className: '', parentNode: null, innerHTML: '', textContent: '', classList: { contains: (c) => (e.className || '').split(' ').includes(c) },
+    const e = { tag, ns, children: [], attrs: {}, style: { cssText: '' }, className: '', parentNode: null, innerHTML: '', textContent: '', isConnected: true, classList: { contains: (c) => (e.className || '').split(' ').includes(c) },
         setAttribute(k, v) { e.attrs[k] = String(v); }, getAttribute(k) { return e.attrs[k] === undefined ? null : e.attrs[k]; }, removeAttribute(k) { delete e.attrs[k]; },
         appendChild(c) { c.parentNode = e; e.children.push(c); return c; }, insertBefore(c, ref) { c.parentNode = e; const i = e.children.indexOf(ref); e.children.splice(i < 0 ? e.children.length : i, 0, c); return c; },
         remove() { if (e._onRemove) e._onRemove(); if (e.parentNode) e.parentNode.children = e.parentNode.children.filter((x) => x !== e); },
+        getContext(kind) { if (tag !== 'canvas' || kind !== '2d') return null; return { fillStyle: '', strokeStyle: '', globalAlpha: 1, imageSmoothingEnabled: false, clearRect() {}, fillRect() { anims++; }, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { anims++; }, stroke() {} }; },
         animate() { anims++; return { finished: Promise.resolve(), cancel() {} }; }, getAnimations() { return []; }, getBoundingClientRect() { return e._rect || { left: 0, top: 0, width: 64, height: 64 }; },
         cloneNode() { const c = mk(tag, ns); c.style = Object.assign({}, e.style); return c; }, querySelector(sel) { return sel === '.bx-sprite' ? e._sprite || null : null; }, querySelectorAll() { return []; } };
     return e;

@@ -81,10 +81,10 @@
         'heals the ally by 1/4 max HP (the data says "a small amount"; Showdown value)');
     def('slowstart', 'engine', { onSwitchIn(b, m) { m.volatiles.slowStart = { turns: 5 }; b.addLog('ability', m.name + " can't get it going!"); }, onResidual(b, m) { const s = m.volatiles.slowStart; if (s && --s.turns <= 0) { delete m.volatiles.slowStart; b.addLog('ability', m.name + ' finally got its act together!'); } } });
     def('trace', 'engine', { onSwitchIn(b, m) {
-        const cands = b.foesOf(m).filter((f) => f.ability && !['trace', 'illusion', 'imposter', 'commander', 'receiver'].includes(b.abilityKey(f)));
+        const cands = b.foesOf(m).filter((f) => f.ability && !['trace', 'illusion', 'imposter', 'commander', 'receiver', 'powerofalchemy'].includes(b.abilityKey(f)));
         if (!cands.length) return;
         const f = cands[b.random(cands.length, 'Trace target')]; m.ability = f.ability;
-        b.addLog('ability', m.name + ' traced ' + f.name + "'s " + f.ability + '!'); b._onEnter(m, { skipHazards: true });
+        b.addLog('ability', m.name + ' traced ' + f.name + "'s " + f.ability + '!'); b._onGainAbility(m, { from: 'trace' });
     } });
     def('naturalcure', 'engine', { onSwitchOut(b, m) { if (m.status) { m.status = null; m.statusTurns = 0; m.toxicN = 0; } } });
     def('regenerator', 'engine', { onSwitchOut(b, m) { m.hp = Math.min(m.maxHp, m.hp + Math.floor(m.maxHp / 3)); } });
@@ -146,8 +146,8 @@
     def('roughskin', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info)) b.damage(user, Math.max(1, Math.floor(user.maxHp / 8)), user.name + ' was hurt by ' + t.name + "'s Rough Skin", { indirect: true }); } });
     def('gooey', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info)) b.boost(user, { spe: -1 }, t, 'Gooey'); } });
     def('cutecharm', 'engine', { onDamagingHit(b, user, t, info, out) { if (out.hitSub || user.fainted || !b.makesContact(user, info) || user.volatiles.infatuation) return; if (!(user.gender && t.gender && user.gender !== t.gender)) return; if (b.randomChance(30, 100, "Cute Charm")) { user.volatiles.infatuation = { sourceName: t.name, side: t.side, slot: t.slot }; b.addLog('volatile', user.name + ' fell in love with ' + t.name + '!'); } } });
-    def('mummy', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && b.abilityKey(user) !== 'mummy') { user.ability = t.ability; b.addLog('ability', user.name + "'s ability became Mummy!"); } } });
-    def('wanderingspirit', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info)) { const a = user.ability; user.ability = t.ability; t.ability = a; b.addLog('ability', t.name + ' swapped abilities with ' + user.name + '!'); } } });
+    def('mummy', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && b.abilityKey(user) !== 'mummy') { user.ability = t.ability; b.addLog('ability', user.name + "'s ability became Mummy!"); b._onGainAbility(user); } } });
+    def('wanderingspirit', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info)) { const a = user.ability; user.ability = t.ability; t.ability = a; b.addLog('ability', t.name + ' swapped abilities with ' + user.name + '!'); b._onGainAbility(t); b._onGainAbility(user); } } });
     def('pickpocket', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && !t.item && user.item && !user.itemConsumed) { const it = b.takeItem(user, t); if (it) { t.item = it; t.itemConsumed = false; b.addLog('ability', t.name + ' stole ' + user.name + "'s " + it + '!'); } } } });
     def('cursedbody', 'engine', { onDamagingHit(b, user, t, info, out) { if (out.hitSub || user.fainted || user.volatiles.disable) return; if (b.randomChance(30, 100, "Cursed Body")) { user.volatiles.disable = { move: info.rec.name, turns: 5 }; b.addLog('ability', user.name + "'s " + info.rec.name + ' was disabled!'); } } });
     def('spicyspray', 'engine', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted) b.setStatus(user, 'brn', t, 'Spicy Spray', { quiet: true }); } }, 'burns the attacker whenever it takes move damage (the data states no chance)');
@@ -338,7 +338,7 @@
     on('wimpout', HOOKS.emergencyexit);
     on('ironbarbs', HOOKS.roughskin);
     on('tanglinghair', HOOKS.gooey);
-    on('lingeringaroma', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && b.abilityKey(user) !== 'lingeringaroma' && b.itemKey(user) !== 'abilityshield') { user.ability = t.ability; b.addLog('ability', user.name + "'s ability became Lingering Aroma!"); } } });
+    on('lingeringaroma', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && b.abilityKey(user) !== 'lingeringaroma' && b.itemKey(user) !== 'abilityshield') { user.ability = t.ability; b.addLog('ability', user.name + "'s ability became Lingering Aroma!"); b._onGainAbility(user); } } });
     on('cottondown', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub) b.allActive().filter((m) => m !== t).forEach((m) => b.boost(m, { spe: -1 }, t, 'Cotton Down')); } });
     on('steamengine', reactBoost('Steam Engine', null, (b, info, out) => out.moveType === 'Fire' || out.moveType === 'Water', { spe: 6 }));
     on('windpower', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && info.tags.includes('Wind')) { t.volatiles.charge = 2; b.addLog('ability', t.name + ' became charged!'); } } });

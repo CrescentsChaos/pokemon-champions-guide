@@ -34,40 +34,46 @@ const ART = { fire: '...#...|..##...|..###.#|.##+##.|##+++##|##+++##|.##+##.', w
  ghost: '..###..|.#####.|##+#+##|##+#+##|#######|#######|#.#.#.#', fairy: '...#...|...#...|..+#+..|###+###|..+#+..|.#...#.|#.....#', poison: '..###..|.#++##.|#+#####|#+#####|#######|.#####.|..###..',
  flying: '.....##|..####.|.##+...|##.....|.##++..|..####.|.......', dragon: '.##....|..###..|#..+##.|##..+##|.##.++#|..####.|.......', steel: '...+...|..+#+..|.+###+.|+#####+|.+###+.|..+#+..|...+...' };
 const ALIAS = { ground: 'rock', bug: 'grass', dark: 'ghost', normal: 'steel' };
-function pixelShow(ctx, type, ci, motion, U, targets, col, z) {
+function pixelShow(ctx, type, ci, motion, U, targets, col, z, targetEls, animFn) {
  const t0 = String(type).toLowerCase(), art = (ART[t0] || ART[ALIAS[t0]] || ART.steel).split('|');
  const scene = ctx.scene, box = scene.getBoundingClientRect(), cv = document.createElement('canvas');
- cv.width = Math.round(box.width); cv.height = Math.round(box.height); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;image-rendering:pixelated'; scene.appendChild(cv);
+ cv.width = Math.round(box.width); cv.height = Math.round(box.height); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;image-rendering:pixelated'; scene.appendChild(cv);
  const g = cv.getContext && cv.getContext('2d'); if (!g) { cv.remove(); return Promise.resolve(); }
  const [c, c2] = col, unit = Math.max(2, Math.round(3 * z));
+ const pw = !ctx.mult || ctx.mult === 1 ? 1 : ctx.mult > 1 ? 1.35 : .7;
  let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same spread every frame
  const clamp = (v) => Math.max(0, Math.min(1, v)), lerp = (a, b, q) => a + (b - a) * q;
  const px = (x, y, w, h, color, a) => { g.globalAlpha = clamp(a == null ? 1 : a); g.fillStyle = color; g.fillRect(Math.round(x / unit) * unit, Math.round(y / unit) * unit, w, h); };
  const sprite = (x, y, s, a, flip) => { const u = Math.max(1, Math.round(unit * s)); art.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[flip ? row.length - 1 - i : i]; if (ch !== '.') { g.globalAlpha = clamp(a); g.fillStyle = ch === '+' ? '#fff' : c; g.fillRect(Math.round(x + (i - 3.5) * u), Math.round(y + (j - 3.5) * u), u, u); } } }); };
  const line = (x1, y1, x2, y2, color, w, a, jag) => { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / unit) || 1; let off = 0; for (let i = 0; i <= n; i++) { if (jag && i % 5 === 0) off = (rand() - .5) * jag; px(lerp(x1, x2, i / n) + off, lerp(y1, y2, i / n), w, w, color, a); } };
  const ring = (x, y, rx, ry, color, a) => { for (let i = 0; i < 48; i++) { const q = i / 48 * 6.283; px(x + Math.cos(q) * rx, y + Math.sin(q) * ry, unit, unit, color, a); } };
- const total = ci === 0 ? 900 : ci === 1 ? 1500 : 1400, hitAt = ci === 0 ? .15 : ci === 1 ? .55 : .5;
+ const total = ci === 0 ? 850 : ci === 1 ? 1250 : 1100, hitAt = ci === 0 ? .2 : ci === 1 ? .52 : .45;
  const beamy = ['beam', 'jet', 'stream', 'swirlin', 'wave'].includes(motion), lobbed = ['rock', 'ground', 'poison'].includes(t0);
  let struck = false;
  const frame = (p, tick) => {
   seed = 11 + Math.floor(tick / 3); g.clearRect(0, 0, cv.width, cv.height);
+  // Subtle user wind-up charge on early frames
+  if (p < .32) {
+   const q = p / .32, uFeet = U.y + 34 * z;
+   ring(U.x, uFeet, 62 * z * (1 - q * .5), 16 * z * (1 - q * .5), c2, q * .8);
+   for (let i = 0; i < 12; i++) { const a = i * 2.4 + q * 3, r = (1 - q) * 76 * z + 12; sprite(U.x + Math.cos(a) * r, U.y + Math.sin(a) * r * .7, .65, q); }
+  }
   targets.forEach((T, ti) => {
    const dx = T.x - U.x, dy = T.y - U.y, feet = T.y + 42 * z;
-   if (ci === 1 && p < .3) { const q = p / .3; for (let i = 0; i < 14; i++) { const a = i * 2.4 + q * 3, r = (1 - q) * 80 * z + 12; sprite(U.x + Math.cos(a) * r, U.y + Math.sin(a) * r * .7, .6, q); } ring(U.x, U.y + 40 * z, 55 * z * q, 14 * z * q, c2, q); }
-   if (ci === 1 && p >= .25 && p < .7) { const q = clamp((p - .25) / .3), fade = 1 - clamp((p - .55) / .15);
+   if (ci === 1 && p >= .22 && p < .7) { const q = clamp((p - .22) / .3), fade = 1 - clamp((p - .54) / .16);
     if (t0 === 'electric') { for (let i = 0; i < 3; i++) line(T.x + (i - 1) * 24 * z, 0, T.x, T.y, i === 1 ? '#fff' : c, unit * (i === 1 ? 3 : 1), fade * q, 40 * z); }
     else if (beamy) { const ex = U.x + dx * q, ey = U.y + dy * q; line(U.x, U.y, ex, ey, c, unit * 6, fade * .55); line(U.x, U.y, ex, ey, c2, unit * 3, fade); line(U.x, U.y, ex, ey, '#fff', unit, fade); }
     for (let i = 0; i < 16; i++) { const w = clamp(q * 1.6 - i * .04); if (w <= 0 || w >= 1) continue; const wave = Math.sin(w * 12 + i) * (10 + i) * z; sprite(U.x + dx * w + wave * .4, U.y + dy * w + wave - (lobbed ? Math.sin(w * Math.PI) * 120 * z : 0), .7 + (i % 3) * .3, 1, dx < 0); } }
-   if (ci === 2) { const fade = Math.sin(p * Math.PI); ring(T.x, feet, (30 + 40 * p) * z, (8 + 10 * p) * z, c, fade); ring(T.x, feet, 70 * z * (1 - p), 18 * z * (1 - p), c2, fade);
+   if (ci === 2) { const fade = Math.sin(p * Math.PI); ring(T.x, feet, (30 + 40 * p) * z * pw, (8 + 10 * p) * z * pw, c, fade); ring(T.x, feet, 70 * z * (1 - p), 18 * z * (1 - p), c2, fade);
     for (let i = 0; i < 12; i++) { const q = (p * 1.4 + i / 12) % 1, a = i * .52 + p * 7; sprite(T.x + Math.cos(a) * 50 * z, feet - q * 110 * z + Math.sin(a) * 8, .55 + .25 * (i % 2), fade * (1 - q * .5)); }
     for (let i = 0; i < 6; i++) line(T.x + (i - 2.5) * 18 * z, feet, T.x + (i - 2.5) * 18 * z, feet - 90 * z * fade, c2, unit, fade * .35); }
    const h = clamp((p - hitAt - ti * .03) / (1 - hitAt)); if (ci === 2 || h <= 0 || h >= 1) return;
    const out = 1 - Math.pow(1 - h, 3), fade = 1 - h * h;
-   if (h < .15) sprite(T.x, T.y, 5 + h * 12, 1 - h * 5);
+   if (h < .15) sprite(T.x, T.y, (5 + h * 12) * pw, 1 - h * 5);
    if (motion === 'slash') for (let i = -1; i <= 1; i++) { const q = clamp(h * 4 - (i + 1) * .35), x = T.x + i * 22 * z + 45 * z, y = T.y - 55 * z; if (q > 0) { line(x, y, x - 90 * z * q, y + 110 * z * q, c, unit * 3, fade); line(x, y, x - 90 * z * q, y + 110 * z * q, '#fff', unit, fade); } }
-   ring(T.x, T.y, 110 * z * out, 80 * z * out, '#fff', fade); ring(T.x, T.y, 75 * z * out, 55 * z * out, c2, fade);
-   for (let i = 0; i < 26; i++) { const a = rand2(i) * 6.283, v = (50 + rand2(i + 40) * 90) * z, x = T.x + Math.cos(a) * v * out, y = T.y + Math.sin(a) * v * out * .8 + 130 * z * h * h; if (i % 3) px(x, y, unit * 2, unit * 2, i % 2 ? c : c2, fade); else sprite(x, y, .7, fade, i % 2); }
-   for (let i = 0; i < 9; i++) { const x = T.x + (i - 4) * 17 * z * (.4 + out); if (t0 === 'fire' || t0 === 'ice' || t0 === 'ground' || t0 === 'rock') { const hgt = (30 + rand2(i + 9) * 60) * z * Math.sin(h * Math.PI); for (let k = 0; k < hgt; k += unit) px(x, feet - k, Math.max(unit, unit * 4 * (1 - k / hgt)), unit, k > hgt * .6 ? c2 : c, fade); } else px(x, feet, unit * 3, unit, c2, fade); }
+   ring(T.x, T.y, 110 * z * out * pw, 80 * z * out * pw, '#fff', fade); ring(T.x, T.y, 75 * z * out * pw, 55 * z * out * pw, c2, fade);
+   for (let i = 0; i < 26; i++) { const a = rand2(i) * 6.283, v = (50 + rand2(i + 40) * 90) * z * pw, x = T.x + Math.cos(a) * v * out, y = T.y + Math.sin(a) * v * out * .8 + 130 * z * h * h; if (i % 3) px(x, y, unit * 2, unit * 2, i % 2 ? c : c2, fade); else sprite(x, y, .7, fade, i % 2); }
+   for (let i = 0; i < 9; i++) { const x = T.x + (i - 4) * 17 * z * (.4 + out); if (t0 === 'fire' || t0 === 'ice' || t0 === 'ground' || t0 === 'rock') { const hgt = (30 + rand2(i + 9) * 60) * z * pw * Math.sin(h * Math.PI); for (let k = 0; k < hgt; k += unit) px(x, feet - k, Math.max(unit, unit * 4 * (1 - k / hgt)), unit, k > hgt * .6 ? c2 : c, fade); } else px(x, feet, unit * 3, unit, c2, fade); }
   });
  };
  function rand2(i) { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); }
@@ -77,7 +83,22 @@ function pixelShow(ctx, type, ci, motion, U, targets, col, z) {
   const step = () => {
    if (!scene.isConnected) return done();
    const now = Date.now(); p += (now - last) / (total * Math.max(.05, ctx.k())); last = now; tick++;
-   if (!struck && p >= hitAt) { struck = true; if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; } if (ci !== 2 && scene.animate) scene.animate([0, -9, 8, -6, 4, -2, 0].map((x, i) => ({ translate: x * z + 'px ' + (i % 2 ? 3 : 0) * z + 'px' })), { duration: 330 * ctx.k() }); }
+   if (!struck && p >= hitAt) {
+    struck = true;
+    if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
+    if (targetEls && animFn) {
+     targetEls.forEach((el) => {
+      const img = el.querySelector('.bx-sprite'); if (!img) return;
+      if (ci < 2) animFn(img, [{ translate: '0', scale: '1', filter: 'none' }, { translate: '-9px', scale: '1.18 .82', filter: `brightness(1.8) drop-shadow(0 0 16px ${c})` }, { translate: '8px', scale: '.92 1.08' }, { translate: '-4px', scale: '1.04 .97' }, { translate: '0', scale: '1', filter: 'none' }], 420, 0, { fill: 'none' });
+      else animFn(img, [{ filter: 'none', scale: '1' }, { filter: `drop-shadow(0 0 18px ${c}) brightness(1.3)`, scale: '1.07' }, { filter: 'none', scale: '1' }], 650, 0, { fill: 'none' });
+     });
+    }
+    if (ci < 2 && targets[0] && scene.animate) {
+     scene.style.transformOrigin = `${targets[0].x}px ${targets[0].y}px`;
+     scene.animate([{ scale: '1' }, { scale: String(1 + .06 * pw), offset: .25 }, { scale: '1' }], { duration: 380 * ctx.k(), easing: 'ease-out' });
+     if (pw > 1) scene.animate([0, -7, 7, -5, 5, -2, 0].map((x) => ({ translate: x * z + 'px 0' })), { duration: 380 * ctx.k() });
+    }
+   }
    try { frame(Math.min(1, p), tick); } catch (err) { return done(); }
    if (p >= 1) done(); else setTimeout(step, 30);
   };
@@ -99,99 +120,8 @@ function make(ctx) {
   layer.appendChild(e); return e;
  }
  const at = (dx, dy, sc, rot, op) => ({ transform: `translate(${dx}px,${dy}px) rotate(${rot || 0}deg) scale(${sc == null ? 1 : sc})`, opacity: op == null ? 1 : op });
- /* fading afterimages that follow a flying particle */
  const trail = (el, frames, dur, delay, o) => { for (let i = 1; i <= 3; i++) { const t = el.cloneNode(true); layer.insertBefore(t, el); anim(t, frames.map((f) => Object.assign({}, f, { opacity: (f.opacity == null ? 1 : f.opacity) * (.5 - i * .12) })), dur, delay + i * 32, o); } return anim(el, frames, dur, delay, o); };
- /* inline SVG at a spot: strokes marked data-d are drawn on (stroke-dashoffset), then the whole drawing fades out */
- const svg = (x, y, w, h, inner) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('viewBox', `0 0 ${w} ${h}`); e.style.cssText = `position:absolute;left:${x}px;top:${y}px;overflow:visible;opacity:0;pointer-events:none`; e.innerHTML = inner; layer.appendChild(e); return e; };
- const stroke = (d, col, w) => `<path data-d d="${d}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
- const draw = (e, dur, delay) => { Array.from(e.querySelectorAll('[data-d]')).forEach((q, i) => anim(q, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: .4 }, { strokeDashoffset: 0 }], dur, (delay || 0) + i * 45, { easing: 'ease-out' })); return anim(e, [{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .65 }, { opacity: 0 }], dur, delay || 0, { easing: 'linear' }); };
- const zig = (x1, y1, x2, y2, n, j) => { let d = `M${x1} ${y1}`; for (let i = 1; i < n; i++) { const q = i / n; d += ` L${x1 + (x2 - x1) * q + rnd(j)} ${y1 + (y2 - y1) * q + rnd(j)}`; } return d + ` L${x2} ${y2}`; };
- const rays = (n, r1, r2, col, w, jit) => { let o = ''; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rnd(.2), r = r2 + rnd(jit || 0); o += stroke(`M${Math.cos(a) * r1} ${Math.sin(a) * r1} L${Math.cos(a) * r} ${Math.sin(a) * r}`, col, w); } return o; };
- return { layer, wait, anim, part, at, trail, svg, stroke, draw, zig, rays };
-}
-
-
-/**
- * Pokemon-style detail layered on top of the basic motion: what each type looks like when it lands (embers and flame pillars, splashes and ripples,
- * a jagged lightning bolt, growing ice crystals, ground cracks, claw marks ...). T = target centre, z = scene scale, pw = 1.35 super effective / .7 not very effective.
- */
-function signature(F, ctx, type, ci, T, z, pw, c, c2) {
- const { part, anim, at, svg, draw, stroke, zig, rays } = F; const many = (n, fn) => { for (let i = 0; i < n; i++) fn(i, i / n * Math.PI * 2); };
- const base = T.y + 30 * z; const S = (n) => Math.max(2, Math.round(n * pw));
- const rise = (shape, a, b, n, size, h, spread, dur, gap, d0) => many(n, (i) => anim(part(shape, a, b, T.x + rnd(spread * z), base, size * z), [at(0, 0, .3, 0, 0), at(rnd(12 * z), -h * .5 * z, 1, rnd(40)), at(rnd(24 * z), -h * z, .4, rnd(90), 0)], dur, (d0 || 0) + i * gap));
- const fling = (shape, a, b, n, size, vx, up, down, dur, delay) => many(n, (i) => { const x = rnd(vx * z); anim(part(shape, a, b, T.x, T.y, size * z), [at(0, 0, .6), at(x * .55, -up * (.6 + Math.random() * .6) * z, 1, rnd(120)), at(x, down * z, .5, rnd(240), 0)], dur, delay + i * 12, { easing: 'cubic-bezier(.2,.6,.4,1)' }); });
- const flash = (col, op, dur) => { const f = part('flat', col, col, 0, 0, 1); f.style.cssText = `position:absolute;inset:0;background:${col};opacity:0`; anim(f, [{ opacity: 0 }, { opacity: op, offset: .2 }, { opacity: 0 }], dur); };
- const ripple = (col, n, size, delay) => many(n, (i) => anim(part('ring', col, col, T.x, base, size * z), [{ transform: 'scale(.2,.07)', opacity: .9 }, { transform: 'scale(2.6,.7)', opacity: 0 }], 650, delay + i * 120));
- const ray = (n, r1, r2, col, w, delay, jit) => { const R = r2 * 1.35 * z; draw(svg(T.x - R, T.y - R, 2 * R, 2 * R, `<g transform="translate(${R} ${R})">${rays(n, r1 * z, r2 * z, col, w * z, (jit || 0) * z)}</g>`), 420, delay || 0); };
- const claws = (col, col2, delay, deg) => { const L = 110 * z; let o = ''; for (let i = -1; i <= 1; i++) { const d = i * 24 * z; o += stroke(`M${L - 70 * z + d} ${L - 80 * z - d * .2} Q${L + 10 * z + d} ${L - 10 * z} ${L + 60 * z + d} ${L + 85 * z}`, col, 9 * z) + stroke(`M${L - 66 * z + d} ${L - 76 * z - d * .2} Q${L + 12 * z + d} ${L - 8 * z} ${L + 56 * z + d} ${L + 80 * z}`, col2, 3 * z); } const e = svg(T.x - L, T.y - L, 2 * L, 2 * L, o); e.style.rotate = deg + 'deg'; draw(e, 520, delay); };
- // -- by category
- if (ci === 0) { ray(9, 18, 58 * pw, '#fff', 3.2); ray(12, 26, 80 * pw, c, 4.5, 50, 12); if (ctx.motion === 'slash') claws(c, c2, 0, rnd(25)); }
- else if (ci === 1) { const o = part('dot', c2, c, T.x, T.y, 120 * z * pw); anim(o, [at(0, 0, .2, 0, 1), at(0, 0, 1.4, 0, .9), at(0, 0, 2.2, 0, 0)], 460); ray(14, 30, 90 * pw, c2, 3, 40, 16); }
- else many(3, (i) => anim(part('ring', c, c2, T.x, T.y + 36 * z, 70 * z), [{ transform: 'translateY(0) scale(1,.35)', opacity: 0 }, { transform: `translateY(${-30 * z}px) scale(1.05,.35)`, opacity: .9, offset: .25 }, { transform: `translateY(${-85 * z}px) scale(1,.35)`, opacity: 0 }], 850, i * 220));
- // -- by type
- switch (String(type).toLowerCase()) {
-  case 'fire':
-   rise('dot', '#ff7a1f', '#ffd25a', S(16), 9, 95, 55, 900, 35);
-   many(S(4), (i) => { const f = part('flame', c, c2, T.x + (i - 1.5) * 22 * z, base, 56 * z); f.style.transformOrigin = '50% 100%'; anim(f, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1,1.5)', opacity: 1, offset: .35 }, { transform: 'scale(.6,1.9)', opacity: 0 }], 650, i * 70); });
-   ripple('#ff8a1f', 2, 70, 0); flash('#ff6a1a', .26, 380); break;
-  case 'water':
-   fling('dot', '#60a5fa', '#e0f2fe', S(18), 11, 70, 55, 50, 750, 0);
-   many(8, (i) => { const a = -Math.PI * (.15 + .7 * i / 7), dg = a * 57 + 90; anim(part('shard', '#bfe7ff', '#fff', T.x, base, 30 * z), [at(0, 0, .3, dg), at(Math.cos(a) * 50 * z, Math.sin(a) * 50 * z, 1.1, dg, .9), at(Math.cos(a) * 60 * z, Math.sin(a) * 60 * z + 40 * z, .4, dg, 0)], 650, i * 20); });
-   ripple('#a5d8ff', 3, 60, 100); break;
-  case 'grass': {
-   many(S(14), (i, a) => { const f = []; for (let k = 0; k <= 8; k++) { const q = k / 8, t = a + q * 6; f.push(at(Math.cos(t) * (50 - q * 38) * z, Math.sin(t) * 18 * z - q * 55 * z, 1, t * 57 + 40, k && k < 8 ? 1 : 0)); } anim(part('leaf', i % 2 ? c : c2, c2, T.x, T.y + 10 * z, 24 * z), f, 900, i * 30, { easing: 'linear' }); });
-   const L = 70 * z; [1, -1].forEach((m, i) => { const x = (v) => L + m * (v - L); draw(svg(T.x - L, base - 2 * L + 10 * z, 2 * L, 2 * L, stroke(`M${x(L * .3)} ${2 * L} C${x(L * .2)} ${L * 1.2} ${x(L * 1.1)} ${L * 1.3} ${x(L * .8)} ${L * .6}`, '#2f8f3a', 7 * z) + stroke(`M${x(L * .5)} ${2 * L} C${x(L * .4)} ${L * 1.4} ${x(L * .9)} ${L * 1.2} ${x(L * .7)} ${L * .9}`, '#86efac', 3 * z)), 800, i * 80); }); break; }
-  case 'electric': {
-   const W = 120 * z; const d = zig(W + rnd(30 * z), 0, W, T.y, 8, 20 * z), d2 = zig(W, T.y * .45, W + rnd(90 * z), T.y * .85, 4, 12 * z);
-   const bolt = () => svg(T.x - W, 0, W * 2, T.y + 20 * z, stroke(d, c, 10 * z) + stroke(d, '#fff', 3.5 * z) + stroke(d2, c, 6 * z));
-   draw(bolt(), 380, 0); draw(bolt(), 300, 200); flash('#fff7a0', .5, 260);
-   many(7, (i, a) => { const x1 = T.x + Math.cos(a) * 30 * z, y1 = T.y + Math.sin(a) * 24 * z; const e = svg(x1 - 20 * z, y1 - 20 * z, 40 * z, 40 * z, stroke(zig(5 * z, 20 * z, 35 * z, 20 * z + rnd(14 * z), 4, 7 * z), c2, 2.5 * z)); e.style.rotate = a * 57 + 'deg'; draw(e, 320, 80 + i * 40); }); break; }
-  case 'ice':
-   many(S(5), (i) => { const sh = part('shard', '#bfeaff', '#fff', T.x + (i - 2) * 22 * z, base, 70 * z); sh.style.transformOrigin = '50% 100%'; const r1 = `rotate(${(i - 2) * 8}deg)`; anim(sh, [{ transform: 'scale(.1,0)', opacity: 1 }, { transform: 'scale(1,1.25) ' + r1, opacity: 1, offset: .35 }, { transform: 'scale(1,1.25) ' + r1, opacity: 1, offset: .7 }, { transform: `scale(1.2,1.5) rotate(${(i - 2) * 14}deg)`, opacity: 0 }], 900, i * 50); });
-   fling('shard', '#e0f7ff', '#fff', S(12), 18, 90, 40, 50, 600, 650); rise('puff', '#d6f1ff', '#fff', 6, 34, 45, 50, 900, 60);
-   many(4, (i) => anim(part('spark', '#fff', '#bae6fd', T.x + rnd(40 * z), T.y + rnd(35 * z), 20 * z), [at(0, 0, 0), at(0, 0, 1.3, 45), at(0, 0, 0, 90, 0)], 450, 200 + i * 110)); break;
-  case 'fighting':
-   many(3, (i) => anim(part('star', '#ff6a3d', '#fff', T.x + rnd(24 * z), T.y + rnd(20 * z), 70 * z * pw), [at(0, 0, .2), at(0, 0, 1.1, rnd(30)), at(0, 0, 1.5, rnd(60), 0)], 320, i * 120));
-   ripple(c, 2, 90, 0); fling('rock', '#a8977a', '#756448', S(8), 14, 80, 35, 55, 550, 0); break;
-  case 'poison':
-   rise('bubble', '#a855f7', '#e9d5ff', S(10), 16, 70, 45, 800, 55);
-   many(S(5), (i) => anim(part('blob', c, c2, T.x + rnd(30 * z), T.y + rnd(25 * z), 46 * z), [at(0, 0, .2, 0, 0), at(0, 0, 1.2, rnd(30), .95), at(rnd(6), 36 * z, 1, 0, 0)], 800, i * 70)); break;
-  case 'ground': {
-   const L = 110 * z; let o = ''; for (let i = 0; i < 6; i++) { const sx = i % 2 ? 1 : -1, ex = L + sx * (50 + Math.random() * 60) * z; o += stroke(zig(L, 25 * z, ex, 25 * z + rnd(16 * z), 5, 8 * z), '#3b2410', 4.5 * z); }
-   draw(svg(T.x - L, base - 25 * z, 2 * L, 50 * z, o), 700, 0);
-   many(3, (i) => anim(part('rock', c, c2, T.x + (i - 1) * 30 * z, base, 50 * z), [at(0, 10 * z, .3, 0, 0), at(0, -50 * z, 1.2, rnd(20)), at(0, -30 * z, 1, rnd(30), 0)], 700, 100 + i * 70));
-   rise('puff', '#d6b370', '#fff', 8, 32, 40, 70, 800, 40); break; }
-  case 'flying':
-   [0, 1, 2].forEach((i) => { const L = 90 * z; const e = svg(T.x - L, T.y - L * .6, 2 * L, L * 1.2, stroke(`M${L * .1} ${L * (.2 + i * .35)} Q${L} ${L * (.1 + i * .35) - 12 * z} ${L * 1.9} ${L * (.5 + i * .35)}`, '#fff', 4 * z)); draw(e, 450, i * 90); });
-   many(8, () => anim(part('ribbon', '#f1f5f9', '#bae6fd', T.x + rnd(50 * z), T.y - 60 * z, 26 * z), [at(0, 0, .5, 0, 0), at(rnd(24 * z), 35 * z, 1, rnd(60)), at(rnd(40 * z), 80 * z, .8, rnd(120), 0)], 900, Math.random() * 300)); break;
-  case 'psychic':
-   many(3, (i) => anim(part('ring', i % 2 ? c : c2, c, T.x, T.y, 60 * z), [at(0, 0, .2, 0, 1), at(0, 0, 2.8 * pw, 0, 0)], 700, i * 150));
-   anim(part('dot', c, c2, T.x, T.y, 140 * z), [at(0, 0, .5, 0, 0), at(0, 0, 1, 0, .55), at(0, 0, .8, 0, .25), at(0, 0, 1.1, 0, .55), at(0, 0, 1.5, 0, 0)], 900);
-   rise('spark', '#f0abfc', '#fff', 8, 16, 70, 50, 800, 60); break;
-  case 'bug':
-   many(S(7), (i) => anim(part('shard', c, c2, T.x + rnd(40 * z), T.y - 90 * z, 40 * z), [at(0, 0, 1, 180, 1), at(rnd(10), 90 * z, 1, 180, 1), at(rnd(10), 90 * z, .8, 180, 0)], 340, i * 70, { easing: 'ease-in' }));
-   fling('dot', c2, c, 10, 7, 70, 30, 40, 600, 200); break;
-  case 'rock':
-   many(3, (i) => anim(part('rock', '#8d7b5a', '#6b5b43', T.x + (i - 1) * 30 * z, T.y - 140 * z, 48 * z), [at(0, 0, 1, 0, 1), at(0, 130 * z, 1.1, rnd(60), 1), at(rnd(10), 145 * z, .9, rnd(90), 0)], 480, i * 110, { easing: 'ease-in' }));
-   rise('puff', '#cfc7b2', '#fff', 8, 34, 40, 60, 700, 40, 330); ripple('#cfc7b2', 2, 80, 330); break;
-  case 'ghost':
-   many(6, (i, a) => anim(part('blob', '#6d28d9', '#1e1038', T.x, T.y, 34 * z), [at(Math.cos(a) * 70 * z, Math.sin(a) * 50 * z, .6, 0, 0), at(Math.cos(a + 1.5) * 40 * z, Math.sin(a + 1.5) * 30 * z, 1, 0, 1), at(0, 0, .2, 0, 0)], 700, i * 60));
-   rise('flame', '#7c3aed', '#c4b5fd', S(6), 30, 80, 40, 900, 70); break;
-  case 'dragon':
-   many(2, (i) => anim(part('ring', i ? c2 : c, c, T.x, T.y, 70 * z), [at(0, 0, .3, i ? 180 : 0, 1), at(0, 0, 2.2 * pw, i ? -90 : 90, 0)], 650, i * 130));
-   ray(12, 25, 80 * pw, '#818cf8', 4, 100, 12); ripple(c, 2, 90, 150); flash('#4338ca', .25, 400); break;
-  case 'dark': {
-   const v = part('flat', '#000', '#000', 0, 0, 1); v.style.cssText = `position:absolute;inset:0;background:radial-gradient(circle at ${T.x}px ${T.y}px,#00000000 8%,#000000b0 75%);opacity:0`; anim(v, [{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .65 }, { opacity: 0 }], 800);
-   many(4, (i) => { const L = 60 * z, x = L + rnd(30 * z); draw(svg(T.x - L + (i - 1.5) * 24 * z, base - 2 * L + 20 * z, 2 * L, 2 * L, stroke(`M${x} ${2 * L} C${x - 30 * z} ${L * 1.4} ${x + 30 * z} ${L} ${x} ${L * .3}`, '#2b1a4a', 6 * z) + stroke(`M${x} ${2 * L} C${x - 30 * z} ${L * 1.4} ${x + 30 * z} ${L} ${x} ${L * .3}`, '#c084fc', 1.8 * z)), 700, i * 70); });
-   rise('blob', '#0a0a0a', '#2b2340', 6, 26, 60, 40, 800, 70); break; }
-  case 'steel':
-   fling('dot', '#ffd27a', '#fff', S(16), 6, 90, 60, 60, 600, 0); ray(8, 16, 70, '#fff', 3, 0, 10); ripple('#e5e7eb', 2, 80, 0);
-   anim(part('star', '#fff', '#cbd5e1', T.x, T.y, 90 * z), [at(0, 0, .1), at(0, 0, 1.1, 20), at(0, 0, 1.4, 40, 0)], 300); break;
-  case 'fairy':
-   rise('heart', '#f9a8d4', '#fff0f8', 6, 24, 80, 50, 1000, 80); fling('spark', '#fde68a', '#fff', S(14), 16, 80, 50, 10, 700, 0);
-   many(2, (i) => anim(part('ring', '#f9a8d4', '#fff', T.x, T.y, 80 * z), [at(0, 0, .3, 0, 1), at(0, 0, 2.2, 0, 0)], 700, i * 160)); flash('#fbcfe8', .25, 500); break;
-  default: ripple('#fff', 2, 70, 0); fling('star', '#fff', '#ddd', S(8), 14, 70, 40, 40, 500, 0);
- }
+ return { layer, wait, anim, part, at, trail };
 }
 
 /* Multi-tone pixel bitmaps used by custom animations via stamp(art, x, y, scale, palette, alpha, flip). */
@@ -228,7 +158,7 @@ function runPixelFX(ctx, opts, drawFn) {
  const z = W / 640, u = Math.max(2, Math.round(2.5 * z));
  const cv = document.createElement('canvas');
  cv.width = W; cv.height = H;
- cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;image-rendering:pixelated';
+ cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;image-rendering:pixelated';
  scene.appendChild(cv);
  const g = cv.getContext && cv.getContext('2d');
  if (!g) { cv.remove(); return Promise.resolve(); }
@@ -1054,67 +984,28 @@ async function move(ctx, userEl, targetEls, type, cat) {
  }
  const set = FX[String(type).toLowerCase()] || FX.normal; const ci = /^phys/i.test(cat) ? 0 : /^spec/i.test(cat) ? 1 : 2;
  const [motion, shape, c, c2] = set[ci].split(' ');
- ctx.type = type; ctx.motion = motion; const F = make(ctx); const { part, anim, at, trail } = F; const box = ctx.scene.getBoundingClientRect(); const z = box.width / 640;
+ ctx.type = type; ctx.motion = motion; const F = make(ctx); const { anim } = F; const box = ctx.scene.getBoundingClientRect(); const z = box.width / 640;
  const mid = (el) => { const r = (el.querySelector('.bx-sprite') || el).getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }; };
  const U = mid(userEl);
- const hits = targetEls;
- await windUp(ctx, F, userEl, U, type, c, c2, z);
- if (ci === 0 && userEl !== targetEls[0]) { const T = mid(targetEls[0]); const img = userEl.querySelector('.bx-sprite');
-  if (img) { const lunge = `${(T.x - U.x) * .65}px ${(T.y - U.y) * .65}px`; anim(img, [{ translate: '0 0' }, { translate: lunge, offset: .5 }, { translate: '0 0' }], 520, 0, { fill: 'none' });
-   /* three fading afterimages trail the lunge, and speed streaks fly along it */
-   const r = img.getBoundingClientRect(), cs = root.getComputedStyle ? root.getComputedStyle(img) : null;
-   for (let i = 1; i <= 3; i++) { const g = img.cloneNode(); g.className = ''; g.removeAttribute('id'); g.style.cssText = `position:absolute;left:${r.left - box.left}px;top:${r.top - box.top}px;width:${r.width}px;height:${r.height}px;opacity:0;pointer-events:none;image-rendering:${cs ? cs.imageRendering : 'auto'};filter:brightness(1.6) drop-shadow(0 0 6px ${c})`; if (cs && cs.transform && cs.transform !== 'none') g.style.transform = cs.transform; F.layer.appendChild(g);
-    anim(g, [{ translate: '0 0', opacity: 0 }, { translate: lunge, opacity: .38 - i * .07, offset: .5 }, { translate: '0 0', opacity: 0 }], 520, i * 55); }
-   const a0 = Math.atan2(T.y - U.y, T.x - U.x) * 180 / Math.PI, dist = Math.hypot(T.x - U.x, T.y - U.y) || 1, nx = -(T.y - U.y) / dist, ny = (T.x - U.x) / dist;
-   for (let i = 0; i < 6; i++) { const o = (i - 2.5) * 11 * z; const st = part('flat', c2, c2, U.x + nx * o, U.y + ny * o, 1); st.style.cssText = `position:absolute;left:${U.x + nx * o - 35 * z}px;top:${U.y + ny * o - z}px;width:${70 * z}px;height:${2.5 * z}px;border-radius:2px;background:linear-gradient(90deg,transparent,${c2});opacity:0`; anim(st, [at(0, 0, .6, a0, 0), at((T.x - U.x) * .4, (T.y - U.y) * .4, 1, a0, .85), at((T.x - U.x) * .7, (T.y - U.y) * .7, .5, a0, 0)], 300, 60 + i * 25); }
-  }
-  if (motion === 'dash') for (let i = 0; i < 8; i++) anim(part(shape, c, c2, U.x, U.y, 24 * z), [at(0, 0, .4), at((T.x - U.x) * .8, (T.y - U.y) * .8, 1, rnd(60), 0)], 300, i * 30);
-  await F.wait(220); }
- if (motion === 'blackout') { const d = part('flat', '#000', '#000', 0, 0, 1); d.style.cssText = 'position:absolute;inset:0;background:#000'; anim(d, [{ opacity: 0 }, { opacity: .92, offset: .3 }, { opacity: 0 }], 600); await F.wait(200); }
- await pixelShow(ctx, type, ci, motion, U, hits.map(mid), [c, c2], z);
- await F.wait(ci === 2 ? 900 : 620);
- impact(ctx, F, targetEls, mid, c, c2, z, ci);
+ const hits = targetEls && targetEls.length ? targetEls : [userEl];
+ const tag = document.createElement('b'); tag.textContent = (ctx.name || type).toUpperCase();
+ tag.style.cssText = `position:absolute;left:50%;top:8%;translate:-50% 0;color:#fff;background:#0f172acc;border:2px solid ${c};box-shadow:0 0 14px ${c};border-radius:20px;padding:3px 16px;font-size:13px;letter-spacing:1px;white-space:nowrap;opacity:0`;
+ F.layer.appendChild(tag);
+ anim(tag, [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 1200);
+ const img = userEl.querySelector('.bx-sprite');
+ if (ci === 0 && userEl !== hits[0] && img) {
+  const T = mid(hits[0]);
+  anim(img, [{ translate: '0 0', scale: '1' }, { translate: `${(T.x - U.x) * .55}px ${(T.y - U.y) * .55}px`, scale: '1.12 .9', offset: .4 }, { translate: '0 0', scale: '1' }], 560, 0, { fill: 'none' });
+ } else if (img) {
+  anim(img, [{ scale: '1', filter: 'none' }, { scale: '1.1 .92', filter: `drop-shadow(0 0 12px ${c}) brightness(1.2)`, offset: .45 }, { scale: '1', filter: 'none' }], 480, 0, { fill: 'none' });
+ }
+ await pixelShow(ctx, type, ci, motion, U, hits.map(mid), [c, c2], z, hits, anim);
  if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
- await F.wait(ci === 2 ? 450 : 620); F.layer.remove();
-}
-
-/** The field takes on the type's colour, the move is named, and the user gathers energy. */
-async function windUp(ctx, F, userEl, U, type, c, c2, z) {
- const { part, anim, at } = F;
- const wash = part('flat', c, c2, 0, 0, 1); wash.style.cssText = `position:absolute;inset:0;background:radial-gradient(circle at ${U.x}px ${U.y}px,${c}55,#0b102088 75%);opacity:0`;
- anim(wash, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 1900);
- const tag = document.createElement('b'); tag.textContent = (ctx.name || type).toUpperCase(); tag.style.cssText = `position:absolute;left:50%;top:8%;translate:-50% 0;color:#fff;background:#0f172acc;border:2px solid ${c};box-shadow:0 0 14px ${c};border-radius:20px;padding:3px 16px;font-size:13px;letter-spacing:1px;white-space:nowrap;opacity:0`; F.layer.appendChild(tag);
- anim(tag, [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 1600);
- for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; anim(part('dot', c, '#fff', U.x, U.y, 9 * z), [at(Math.cos(a) * 62 * z, Math.sin(a) * 48 * z, .3, 0, 0), at(Math.cos(a + .8) * 32 * z, Math.sin(a + .8) * 25 * z, 1.2), at(0, 0, .2, 0, 0)], 420, i * 12, { easing: 'ease-in' }); }
- for (let i = 0; i < 2; i++) anim(part('ring', c, c2, U.x, U.y + 34 * z, 110 * z), [{ transform: 'scale(1.6,.5)', opacity: 0 }, { transform: 'scale(1.2,.4)', opacity: .9, offset: .4 }, { transform: 'scale(.35,.12)', opacity: 0 }], 460, i * 150); // charge ring closing in on the feet
- for (let i = 0; i < 8; i++) anim(part('spark', c2, c, U.x + rnd(26 * z), U.y + 30 * z, 12 * z), [at(0, 0, .3, 0, 0), at(rnd(8 * z), -38 * z, 1, rnd(60)), at(rnd(14 * z), -75 * z, .2, rnd(120), 0)], 520, i * 45); // motes rising off the user
- const img = userEl.querySelector('.bx-sprite'); if (img) anim(img, [{ scale: '1', filter: 'none' }, { scale: '1.12 .9', filter: `drop-shadow(0 0 14px ${c}) brightness(1.25)`, offset: .65 }, { scale: '1', filter: 'none' }], 520, 0, { fill: 'none' });
- await F.wait(440);
-}
-
-/** Every target reacts: shockwave, sparks, squash and a coloured flash. Attacks also punch the camera in. */
-function impact(ctx, F, targetEls, mid, c, c2, z, ci) {
- const { part, anim, at } = F; const pw = !ctx.mult || ctx.mult === 1 ? 1 : ctx.mult > 1 ? 1.35 : .7; // bigger burst and camera punch for a super effective hit, smaller for a resisted one
- targetEls.forEach((el) => {
-  const T = mid(el); const img = el.querySelector('.bx-sprite');
-  try { signature(F, ctx, ctx.type, ci, T, z, pw, c, c2); } catch (err) { /* the extra detail is decoration: never let it break the turn */ }
-  anim(part('ring', c, c2, T.x, T.y, 46 * z), [at(0, 0, .3), at(0, 0, 2.8, 0, 0)], 500);
-  if (ci < 2) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(.3); anim(part('spark', c2, '#fff', T.x, T.y, 16 * z), [at(0, 0, 1), at(Math.cos(a) * 55 * z, Math.sin(a) * 42 * z, .8, 90), at(Math.cos(a) * 70 * z, Math.sin(a) * 55 * z + 20 * z, .1, 180, 0)], 550); }
-  if (!img) return;
-  if (ci < 2) anim(img, [{ translate: '0', scale: '1', filter: 'none' }, { translate: '-9px', scale: '1.18 .82', filter: `brightness(1.8) drop-shadow(0 0 16px ${c})` }, { translate: '8px', scale: '.92 1.08' }, { translate: '-4px', scale: '1.04 .97' }, { translate: '0', scale: '1', filter: 'none' }], 420, 0, { fill: 'none' });
-  else anim(img, [{ filter: 'none', scale: '1' }, { filter: `drop-shadow(0 0 18px ${c}) brightness(1.3)`, scale: '1.07' }, { filter: 'none', scale: '1' }], 650, 0, { fill: 'none' });
- });
- if (ci < 2) { const T = mid(targetEls[0]); ctx.scene.style.transformOrigin = `${T.x}px ${T.y}px`; ctx.scene.animate([{ scale: '1' }, { scale: String(1 + .06 * pw), offset: .25 }, { scale: '1' }], { duration: 380 * ctx.k(), easing: 'ease-out' });
-  if (pw > 1) ctx.scene.animate([0, -7, 7, -5, 5, -2, 0].map((x) => ({ translate: x + 'px 0' })), { duration: 380 * ctx.k() }); }
+ F.layer.remove();
 }
 
 async function protect(ctx, el) {
  if (ctx.scene) return customProtect(ctx, el, { dur: 920, noBanner: !ctx.name });
- const F = make(ctx); const b = ctx.scene.getBoundingClientRect(), r = (el.querySelector('.bx-sprite') || el).getBoundingClientRect(); const x = r.left + r.width / 2 - b.left, y = r.top + r.height / 2 - b.top, s = b.width / 640 * 120;
- const d = F.part('ring', '#7ee8ff', '#38bdf8', x, y, s); d.style.background = 'radial-gradient(circle,#ffffff22 40%,#38bdf899)';
- F.anim(d, [F.at(0, 0, .2, 0, 0), F.at(0, 0, 1.15), F.at(0, 0, 1), F.at(0, 0, 1.08), F.at(0, 0, 1.3, 0, 0)], 900);
- F.anim(F.part('hex', '#e0faff', '#7dd3fc', x, y, s * .9), [F.at(0, 0, .3, 0, 0), F.at(0, 0, 1, 30, .9), F.at(0, 0, 1.2, 60, 0)], 900);
- await F.wait(900); F.layer.remove();
 }
 
 /** Stat change: orange arrows rise for a boost, blue arrows sink for a drop (more arrows for bigger changes). */

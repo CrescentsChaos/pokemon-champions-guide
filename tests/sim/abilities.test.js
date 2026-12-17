@@ -203,3 +203,42 @@ test('Parental Bond / Skill Link / Mold Breaker / Scrappy / Unseen Fist go throu
     const mb = duel(['Thunderbolt'], null, { a1: fast(['Thunderbolt'], { ability: 'Mold Breaker' }), b1: tank('Blastoise', ['Splash'], { ability: 'Volt Absorb' }) }); const t = mb.sides[1].active[0]; t.hp -= 50;
     turn(mb, A(0), IDLE()); assert.ok(t.hp < t.maxHp - 50, 'Mold Breaker ignores Volt Absorb');
 });
+
+test('abilities gained mid-battle (Skill Swap, Role Play, Entrainment, Doodle, Trace) trigger entry hooks immediately', () => {
+    // 1. Skill Swap swapping Intimidate and Drought triggers both on their new holders
+    let bt = duel(['Skill Swap'], null, {
+        a1: fast(['Skill Swap'], { ability: 'Drought' }),
+        b1: tank('Blastoise', ['Splash'], { ability: 'Intimidate' })
+    });
+    bt.field.weather = null; bt.field.weatherTurns = 0; bt.sides[0].active[0].boosts.atk = 0; bt.sides[0].active[1].boosts.atk = 0;
+    turn(bt, [mv(0, T(1, 0)), mv(0)], IDLE());
+    assert.equal(bt.field.weather, 'sun', 'Blastoise gained Drought via Skill Swap and set Sun');
+    assert.equal(bt.sides[0].active[0].boosts.atk, 0, 'User boosts unchanged after gaining Intimidate');
+    assert.equal(bt.sides[1].active[0].boosts.atk, -1, 'Garchomp gained Intimidate via Skill Swap and dropped foe Attack');
+
+    // 2. Role Play triggers copied Drizzle / Terrain
+    bt = duel(['Role Play'], null, { a1: fast(['Role Play'], { ability: 'Blaze' }), b1: tank('Blastoise', ['Splash'], { ability: 'Drizzle' }) });
+    bt.field.weather = null; bt.field.weatherTurns = 0;
+    turn(bt, [mv(0, T(1, 0)), mv(0)], IDLE());
+    assert.equal(bt.field.weather, 'rain', 'Role Play triggered copied Drizzle');
+
+    // 3. Entrainment triggers bestowed Grassy Surge on ally
+    bt = duel(['Entrainment'], null, { a1: fast(['Entrainment'], { ability: 'Grassy Surge' }), a2: tank('Snorlax', ['Splash'], { ability: 'Thick Fat' }) });
+    bt.field.terrain = null; bt.field.terrainTurns = 0;
+    turn(bt, [mv(0, T(0, 1)), mv(0)], IDLE());
+    assert.equal(bt.field.terrain, 'grassy', 'Entrainment triggered Grassy Surge on target');
+
+    // 4. Doodle triggers copied Electric Surge on user + ally
+    bt = duel(['Doodle'], null, { a1: fast(['Doodle'], { ability: 'Blaze' }), b1: tank('Blastoise', ['Splash'], { ability: 'Electric Surge' }) });
+    bt.field.terrain = null; bt.field.terrainTurns = 0;
+    turn(bt, [mv(0, T(1, 0)), mv(0)], IDLE());
+    assert.equal(bt.field.terrain, 'electric', 'Doodle triggered copied Electric Surge');
+
+    // 5. Trace triggers traced Drought without re-running items or hazards
+    bt = rig(battle(
+        [fast(['Tackle'], { ability: 'Trace', item: 'Electric Seed' }), tank('Snorlax', ['Splash']), ...filler()],
+        [tank('Charizard', ['Splash'], { ability: 'Drought' }), tank('Venusaur', ['Splash'], { ability: 'Drought' }), ...filler()]
+    ));
+    assert.equal(bt.field.weather, 'sun', 'Trace triggered Drought');
+    assert.equal(bt.sides[0].active[0].itemConsumed, false, 'Trace did not re-trigger non-matching entry items');
+});

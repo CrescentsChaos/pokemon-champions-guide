@@ -35,10 +35,10 @@
         b.addLog('item', u.name + ' and ' + t.name + ' swapped items!'); return true;
     };
     S('trick', 'normal', swapItems); S('switcheroo', 'normal', swapItems);
-    S('skillswap', 'normal', (b, u, t) => { const x = u.ability; u.ability = t.ability; t.ability = x; b.addLog('ability', u.name + ' and ' + t.name + ' swapped abilities!'); return true; });
-    S('roleplay', 'normal', (b, u, t) => { u.ability = t.ability; b.addLog('ability', u.name + ' copied ' + t.name + "'s " + t.ability + '!'); return true; });
-    S('entrainment', 'normal', (b, u, t) => { t.ability = u.ability; b.addLog('ability', t.name + ' acquired ' + u.ability + '!'); return true; });
-    S('worryseed', 'normal', (b, u, t) => { t.ability = 'Insomnia'; if (t.status === 'slp') b.cureStatus(t, t.name + ' woke up!'); b.addLog('ability', t.name + ' acquired Insomnia!'); return true; });
+    S('skillswap', 'normal', (b, u, t) => { const x = u.ability; u.ability = t.ability; t.ability = x; b.addLog('ability', u.name + ' and ' + t.name + ' swapped abilities!'); b._onGainAbility(u); b._onGainAbility(t); return true; });
+    S('roleplay', 'normal', (b, u, t) => { u.ability = t.ability; b.addLog('ability', u.name + ' copied ' + t.name + "'s " + t.ability + '!'); b._onGainAbility(u); return true; });
+    S('entrainment', 'normal', (b, u, t) => { t.ability = u.ability; b.addLog('ability', t.name + ' acquired ' + u.ability + '!'); b._onGainAbility(t); return true; });
+    S('worryseed', 'normal', (b, u, t) => { t.ability = 'Insomnia'; if (t.status === 'slp') b.cureStatus(t, t.name + ' woke up!'); b.addLog('ability', t.name + ' acquired Insomnia!'); b._onGainAbility(t); return true; });
     S('speedswap', 'normal', (b, u, t) => { const x = u.stats.spe; u.stats.spe = t.stats.spe; t.stats.spe = x; b.addLog('volatile', u.name + ' and ' + t.name + ' switched Speed!'); return true; });
     S('powerswap', 'normal', (b, u, t) => { ['atk', 'spa'].forEach((k) => { const x = u.boosts[k]; u.boosts[k] = t.boosts[k]; t.boosts[k] = x; }); b.addLog('boost', u.name + ' switched Attack and Sp. Atk changes with ' + t.name + '!'); return true; });
     S('guardswap', 'normal', (b, u, t) => { ['def', 'spd'].forEach((k) => { const x = u.boosts[k]; u.boosts[k] = t.boosts[k]; t.boosts[k] = x; }); b.addLog('boost', u.name + ' switched Defense and Sp. Def changes with ' + t.name + '!'); return true; });
@@ -167,7 +167,7 @@
     const UNSIMPLE = new Set(['simple', 'truant', 'multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile', 'zenmode', 'commander', 'zerotohero', 'hungerswitch']);
     S('simplebeam', 'normal', (b, u, t) => {
         const k = b.abilityKey(t); if (k === 'simple' || UNSIMPLE.has(k)) return b._fail(u);
-        t.ability = 'Simple'; t.abilitySuppressed = false; b.addLog('ability', t.name + ' acquired Simple!'); return true;
+        t.ability = 'Simple'; t.abilitySuppressed = false; b.addLog('ability', t.name + ' acquired Simple!'); b._onGainAbility(t); return true;
     });
     const addType = (ty) => (b, u, t) => {
         if (t.terastallized || b.hasType(t, ty)) return b._fail(u);
@@ -192,8 +192,11 @@
     let _ab = null; const require_abilities = () => _ab || (_ab = (typeof module === 'object' && module.exports ? require('./abilities.js') : root.Sim.Abilities));
     S('doodle', 'normal', (b, u, t) => {
         const k = b.abilityKey(t); if (!t.ability || NO_COPY().has(k)) return b._fail(u);
-        [u, b.allyOf(u)].filter(Boolean).forEach((m) => { if (!NO_COPY().has(b.abilityKey(m))) { m.ability = t.ability; m.abilitySuppressed = false; } });
-        b.addLog('ability', 'The ability of ' + u.name + ' and its ally became ' + t.ability + '!'); return true;
+        const got = [];
+        [u, b.allyOf(u)].filter(Boolean).forEach((m) => { if (!NO_COPY().has(b.abilityKey(m))) { m.ability = t.ability; m.abilitySuppressed = false; got.push(m); } });
+        b.addLog('ability', 'The ability of ' + u.name + ' and its ally became ' + t.ability + '!');
+        got.forEach((m) => b._onGainAbility(m));
+        return true;
     });
     S('dragoncheer', 'adjacentAlly', (b, u, t) => {
         if (t === u || t.volatiles.dragonCheer) return b._fail(u);
