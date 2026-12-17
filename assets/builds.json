@@ -7874,5 +7874,53 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "907",
+        "pokemon": "Froslass",
+        "build": "Froslass @ Froslassite\nAbility: Snow Cloak\nLevel: 50\nTera Type: Ice\nEVs: 26 HP / 1 Def / 9 SpA / 15 SpD / 15 Spe\nModest Nature\n- Protect\n- Aurora Veil\n- Blizzard\n- Shadow Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "908",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Focus Sash\nAbility: Flame Body\nLevel: 50\nTera Type: Water\nEVs: 20 HP / 11 Def / 2 SpA / 1 SpD / 32 Spe\nTimid Nature\n- Struggle Bug\n- Overheat\n- Rage Powder\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "909",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Life Orb\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 31 Atk / 2 SpD / 1 Spe\nAdamant Nature\n- Swords Dance\n- Protect\n- Kowtow Cleave\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "910",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nLevel: 50\nTera Type: Fighting\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Gunk Shot\n- Protect\n- Fake Out\n- Close Combat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "911",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nLevel: 50\nTera Type: Steel\nEVs: 32 HP / 20 SpD / 14 Spe\nBold Nature\n- Snarl\n- Electro Shot\n- Dragon Pulse\n- Aura Sphere",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "912",
+        "pokemon": "Venusaur",
+        "build": "Venusaur @ Leftovers\nAbility: Chlorophyll\nLevel: 50\nEVs: 30 HP / 18 SpA / 18 Spe\nCalm Nature\n- Leech Seed\n- Sludge Bomb\n- Sleep Powder\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

@@ -92,7 +92,10 @@
         // -------------------------------------------------------------- render dispatch
         render() {
             // never redraw the field while a turn is still playing on it; finishChange() redraws once it is done
-            if (this.busy && this.screen === 'battle' && this._playScene && this._playScene.isConnected && this._playSession === this.session) return;
+            if (this.busy && this._playScene && this._playScene.isConnected) {
+                if (this.screen === 'battle' && this._playSession === this.session) return;
+                if (this.screen === 'replay' && this._playReplay === this.replayer) return;
+            }
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
                 : this.screen === 'result' ? this.viewResult() : this.viewReplay();
             if (this.root.replaceChildren) this.root.replaceChildren(view);
@@ -753,6 +756,17 @@
 
         // -------------------------------------------------------------- flow
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
+        /** Battle the playback is walking through: the open replay, or the live match. */
+        actingBattle() {
+            if (this.screen === 'replay' && this.replayer) return this.replayer.battle;
+            return this.session ? this.session.battle : null;
+        }
+        /** Side drawn at the bottom of the field (your side in a match, side 0 in a replay). */
+        actingSide() {
+            if (this.screen === 'replay') return 0;
+            const hum = this.session && this.session.humanSides ? this.session.humanSides() : [];
+            return hum.length ? hum[0] : 0;
+        }
         afterChange() {
             const s = this.session; const bt = s.battle;
             if (this.busy && this._playSession === s && this._playScene && this._playScene.isConnected) return; // picked up when the current playback ends
@@ -775,7 +789,7 @@
         /** "Politoed's / Drizzle" banner on the owner's side of the field. Resolves once it has been readable; it fades out by itself. */
         abilityPop(scene, pop, k) {
             if (!scene.isConnected) return Promise.resolve();
-            const own = pop.side === ((this.session && this.session.humanSides()[0]) || 0);
+            const own = pop.side === this.actingSide();
             const old = scene.querySelector('.bx-ability.' + (own ? 'own' : 'foe')); if (old) old.remove();
             const el = this.h('div', { class: 'bx-ability ' + (own ? 'own' : 'foe'), role: 'status' }, [this.h('span', { text: pop.name + '\u2019s' }), this.h('strong', { text: pop.ability })]);
             scene.appendChild(el);
@@ -803,8 +817,7 @@
             const old = this.root && this.root.querySelector ? this.root.querySelector('.bx-log') : null; if (!old || !old.replaceWith) return;
             const oldLg = old.querySelector ? old.querySelector('[data-log]') : null;
             const prevTop = oldLg ? oldLg.scrollTop : null;
-            const hum = this.session.humanSides();
-            const next = this.viewLog(bt, hum.length ? hum[0] : 0);
+            const next = this.viewLog(bt, this.actingSide());
             old.replaceWith(next);
             const newLg = next && next.querySelector ? next.querySelector('[data-log]') : null;
             if (newLg && prevTop != null) newLg.scrollTop = prevTop;
@@ -886,8 +899,8 @@
             scene.addEventListener('dblclick', () => { fast = true; });
             const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
-            const el = (uid) => q('.bx-mon', uid); const viewer = this.viewer(); const v = VM.battleView(bt, viewer); const msg = this.root.querySelector('.bx-msg');
-            const hum0 = (this.session.humanSides()[0] || 0);
+            const el = (uid) => q('.bx-mon', uid); const viewer = this.screen === 'replay' ? null : this.viewer(); const v = VM.battleView(bt, viewer); const msg = this.root.querySelector('.bx-msg');
+            const hum0 = this.actingSide();
             const liveMons = new Map(this._sceneMons || []);
             this._sceneMons = liveMons;
             const gone = {}; const shown = new Set();
@@ -947,7 +960,7 @@
                 }
             };
             for (let i = 0; i < entries.length; i++) {
-                if (this.session.battle !== bt || !scene.isConnected) return;
+                if (this.actingBattle() !== bt || !scene.isConnected) return;
                 try {
                 const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]);
                 if (e.pop) {
@@ -1108,7 +1121,7 @@
         /** Changes the sky, scene and field effects of the battlefield that is already on screen. */
         applyField(scene, v, e) {
             const field = Object.assign({}, v.field, { weather: e.weather || null, terrain: e.terrain || null });
-            const next = Object.assign({}, v, { field }); const own = this.session.humanSides()[0] || 0;
+            const next = Object.assign({}, v, { field }); const own = this.actingSide();
             const name = this.sceneName(next);
             Array.from(scene.classList).filter((c) => /^(sc|w|t)-/.test(c)).forEach((c) => scene.classList.remove(c));
             ['sc-' + name, e.weather && 'w-' + e.weather, e.terrain && 't-' + e.terrain].filter(Boolean).forEach((c) => scene.classList.add(c));
@@ -1469,7 +1482,12 @@
         blip(kind) {
             if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
             try {
-                this.audio = this.audio || new AC(); const a = this.audio; const o = a.createOscillator(); const g = a.createGain(); const f = kind === 'faint' ? 150 : kind === 'super' ? 720 : kind === 'hit' ? 330 : 440;
+                this.audio = this.audio || new AC(); const a = this.audio;
+                const tone = (f, t, dur, vol) => { const o = a.createOscillator(); const g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur); };
+                if (kind === 'win') { tone(523, a.currentTime, .16, .05); tone(659, a.currentTime + .12, .16, .05); tone(784, a.currentTime + .24, .28, .05); return; }
+                if (kind === 'loss') { tone(392, a.currentTime, .2, .05); tone(311, a.currentTime + .16, .22, .045); tone(196, a.currentTime + .34, .4, .04); return; }
+                if (kind === 'tie') { tone(440, a.currentTime, .18, .04); tone(440, a.currentTime + .2, .22, .03); return; }
+                const o = a.createOscillator(); const g = a.createGain(); const f = kind === 'faint' ? 150 : kind === 'super' ? 720 : kind === 'hit' ? 330 : 440;
                 o.type = 'square'; o.frequency.value = f; if (kind === 'faint') o.frequency.linearRampToValueAtTime(70, a.currentTime + .25); g.gain.value = .04; g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .18 + (kind === 'faint' ? .12 : 0));
                 o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .32);
             } catch (e) { /* audio is optional */ }
@@ -1777,22 +1795,38 @@
                 table
             ]);
         }
-        viewResult() {
-            const h = this.h.bind(this); const s = this.session; const b = s.battle;
-            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
-            const solo = hum.length === 1; const tie = b.winner === 'tie'; const lost = solo && !tie && b.winner !== own;
-            const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : b.sides[b.winner].name + ' won!';
-            this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
+        /** Win / loss / draw card. `solo` is the player's own result; a hotseat match names the winner instead. */
+        endCard(bt, own, solo) {
+            const h = this.h.bind(this);
+            const tie = bt.winner === 'tie'; const lost = !tie && bt.winner !== own;
+            const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : bt.sides[bt.winner].name + ' won!';
             const kicker = tie ? 'DRAW MATCH' : solo ? (lost ? 'DEFEAT' : 'VICTORY') : 'MATCH COMPLETE';
-            scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [
+            const kind = tie ? 'tie' : (solo ? (lost ? 'loss' : 'win') : 'win');
+            const node = h('div', { class: 'bx-end' + (kind === 'loss' ? ' lost' : kind === 'tie' ? ' tie' : ' won') }, [
                 h('span', { class: 'bx-end-kicker', text: kicker }),
                 h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }),
                 h('div', { class: 'bx-end-meta' }, [
-                    h('span', { class: 'bx-end-pill', text: 'Turns: ' + b.turn }),
-                    h('span', { class: 'bx-end-pill', text: 'Seed: ' + b.seed })
+                    h('span', { class: 'bx-end-pill', text: 'Turns: ' + bt.turn }),
+                    h('span', { class: 'bx-end-pill', text: 'Seed: ' + bt.seed })
                 ])
-            ]));
-            const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, tie ? 'tie' : lost ? 'loss' : 'win', own);
+            ]);
+            return { tie, lost, kind, node };
+        }
+        /** Gold celebration, a cold defeat, or a quiet draw. Plays once per battle. */
+        showEnding(scene, bt, own, kind) {
+            scene.classList.add(kind === 'tie' ? 'bx-draw' : kind === 'loss' ? 'bx-defeat' : 'bx-victory');
+            const key = (this.screen === 'replay' ? 'replay:' : 'live:') + bt.seed + ':' + bt.winner;
+            if (this._endSting !== key) { this._endSting = key; this.blip(kind === 'tie' ? 'tie' : kind); }
+            const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, kind, own);
+        }
+        viewResult() {
+            const h = this.h.bind(this); const s = this.session; const b = s.battle;
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
+            const solo = hum.length === 1;
+            this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
+            const end = this.endCard(b, own, solo);
+            scene.appendChild(end.node);
+            this.showEnding(scene, b, own, end.kind);
             const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
                 this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);
             const missing = b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null;
@@ -1803,13 +1837,44 @@
             return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
                 h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])]), coachHost]);
         }
-        loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
+        loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this._endSting = null; this.go('replay'); }
+        /** Jump the replay without playing it (start, back, or straight to the end). */
+        replayJump(fn) {
+            if (this.busy || !this.replayer) return;
+            fn(); this.logTurn = null; this.render();
+        }
+        /** Step one decision forward and play that slice the same way a live turn plays: move, hit, faint, then the result. */
+        async advanceReplay() {
+            const r = this.replayer;
+            if (!r || r.atEnd || this.busy) return;
+            const bt = r.battle;
+            const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
+            const before = bt.log.length;
+            try { r.stepTurn(); } catch (e) { this.say(e.message); this.logTurn = null; this.render(); return; }
+            const entries = bt.log.slice(before).filter((e) => e.kind !== 'rng');
+            const fx = this.win.MoveFX;
+            const live = fx && !this.reduced && scene && scene.animate && scene.isConnected && entries.length;
+            if (!live) { this.logTurn = null; this.render(); return; }
+            this.busy = true; this._playScene = scene; this._playReplay = r; this._hidden = new Set(entries);
+            const joined = entries.map((e) => e.text).join(' ');
+            if (/fainted/.test(joined)) this.blip('faint'); else if (/super effective/.test(joined)) this.blip('super'); else if (/lost \d+ HP/.test(joined)) this.blip('hit');
+            try { await this.playback(scene, bt, entries); } catch (e) { /* a broken effect should not freeze the replay */ }
+            this.busy = false; this._hidden = null; this._playReplay = null;
+            if (this.screen !== 'replay' || this.replayer !== r) return;
+            this.logTurn = null; this.render();
+        }
         viewReplay() {
             const h = this.h.bind(this); const r = this.replayer; const bt = r.battle; const v = VM.battleView(bt, null);
             this._nextHp = {}; this._kb = null; const scene = this.arena(v, 0); this.prevHp = this._nextHp;
-            const nav = h('div', { class: 'bx-actrow bx-replay' }, [this.btn('To start', () => { r.toTurn(0); this.logTurn = null; this.render(); }, { class: 'sim-btn bx-act' }), this.btn('Previous turn', () => { r.toTurn(Math.max(0, bt.turn - 1)); this.logTurn = null; this.render(); }, { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
-                this.btn('Next turn', () => { r.stepTurn(); this.logTurn = null; this.render(); }, { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'data-autofocus': '1' }), this.btn('To end', () => { r.finish(); this.logTurn = null; this.render(); }, { disabled: r.atEnd, class: 'sim-btn bx-act' })]);
-            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => this.go('setup'), { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed })]),
+            if (!(bt.ended && r.atEnd) && this._endSting && String(this._endSting).indexOf('replay:') === 0) this._endSting = null;
+            if (bt.ended && r.atEnd) {
+                const end = this.endCard(bt, 0, true);
+                scene.appendChild(end.node);
+                this.showEnding(scene, bt, 0, end.kind);
+            }
+            const nav = h('div', { class: 'bx-actrow bx-replay' }, [this.btn('To start', () => this.replayJump(() => r.toTurn(0)), { class: 'sim-btn bx-act' }), this.btn('Previous turn', () => this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))), { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
+                this.btn('Next turn', () => this.advanceReplay(), { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'data-autofocus': '1' }), this.btn('To end', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act' })]);
+            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => this.go('setup'), { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed + (r.atEnd ? '' : ' · double-click the field to skip the animation') })]),
                 h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(bt), scene.getAttribute('data-scene'))]), h('aside', { class: 'bx-cmd', 'aria-label': 'Replay controls and battle log' }, [h('section', { class: 'bx-choices' }, nav), this.viewLog(bt, 0)])])]);
         }
     }

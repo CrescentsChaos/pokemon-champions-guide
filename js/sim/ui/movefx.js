@@ -3263,34 +3263,38 @@ async function mega(ctx, el, change) {
  await F.wait(1000); F.layer.remove();
 }
 
-/** Result screen. kind: 'win' (confetti, fireworks, hopping team), 'loss' (dusk, rain, slumped team) or 'tie' (slow drifting lights). */
+/** Result screen. kind: 'win' (confetti, fireworks, your team hops), 'loss' (cold rain, your team slumps, no celebration) or 'tie'. */
 function ending(scene, kind, own) {
  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;container-type:size'; scene.appendChild(layer);
  const add = (css) => { const e = document.createElement('i'); e.style.cssText = 'position:absolute;opacity:0;' + css; layer.appendChild(e); return e; };
  const loop = (e, frames, duration, delay) => e.animate(frames, { duration, delay: delay || 0, iterations: Infinity, fill: 'backwards' });
  const R = Math.random;
  const shade = add('inset:0');
- shade.style.background = kind === 'win' ? 'radial-gradient(circle at 50% 40%,#fde04766,transparent 70%)' : kind === 'loss' ? 'linear-gradient(#020617cc,#1e1b4b99 60%,#450a0acc)' : 'linear-gradient(#64748b55,#33415555)';
- shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, fill: 'forwards' });
+ shade.style.background = kind === 'win' ? 'radial-gradient(circle at 50% 30%,#fde04788,transparent 62%)' : kind === 'loss' ? 'linear-gradient(#020617e6,#0f172acc 45%,#450a0ae0)' : 'linear-gradient(#64748b55,#33415555)';
+ shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: kind === 'loss' ? 1400 : 700, fill: 'forwards' });
  if (kind === 'win') {
   const c = ['#f43f5e', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
   for (let i = 0; i < 70; i++) loop(add(`left:${R() * 100}%;top:-4%;width:7px;height:12px;background:${c[i % 5]}`), [{ translate: '0 0', rotate: '0deg', opacity: 1 }, { translate: `${rnd(60)}px 110cqh`, rotate: `${rnd(900)}deg`, opacity: 1 }], 2200 + R() * 1600, R() * 1800);
   for (let b = 0; b < 4; b++) for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; loop(add(`left:${15 + b * 23}%;top:${18 + (b % 2) * 16}%;width:6px;height:6px;border-radius:50%;background:${c[b]};box-shadow:0 0 8px ${c[b]}`), [{ translate: '0 0', opacity: 0 }, { translate: '0 0', opacity: 1, offset: .05 }, { translate: `${Math.cos(a) * 60}px ${Math.sin(a) * 60}px`, opacity: 0, offset: .6 }, { opacity: 0 }], 1800, b * 450); }
+  for (let i = 0; i < 5; i++) loop(add(`left:${12 + i * 18}%;bottom:0;width:18%;height:70%;background:linear-gradient(transparent,#fde04755);clip-path:polygon(40% 100%,60% 100%,80% 0,20% 0)`), [{ opacity: 0 }, { opacity: .85, offset: .4 }, { opacity: .2 }], 1600, i * 180);
  } else if (kind === 'loss') {
-  for (let i = 0; i < 80; i++) loop(add(`left:${R() * 110}%;top:-8%;width:2px;height:16px;rotate:12deg;background:linear-gradient(transparent,#93c5fd)`), [{ translate: '0 0', opacity: .7 }, { translate: '-45px 115cqh', opacity: .5 }], 650 + R() * 400, R() * 900);
+  for (let i = 0; i < 90; i++) loop(add(`left:${R() * 110}%;top:-8%;width:2px;height:${14 + (i % 5) * 4}px;rotate:18deg;background:linear-gradient(transparent,#64748b)`), [{ translate: '0 0', opacity: .55 }, { translate: '-70px 120cqh', opacity: .25 }], 900 + R() * 700, R() * 1200);
+  for (let i = 0; i < 18; i++) loop(add(`left:${R() * 100}%;top:${R() * 80}%;width:3px;height:3px;border-radius:50%;background:#94a3b8`), [{ translate: '0 0', opacity: 0 }, { opacity: .5 }, { translate: `${rnd(20)}px 40px`, opacity: 0 }], 3200, R() * 2000);
+  shade.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.72)', offset: .08 }, { filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
  } else {
   for (let i = 0; i < 24; i++) loop(add(`left:${R() * 100}%;top:${20 + R() * 70}%;width:8px;height:8px;border-radius:50%;background:#e2e8f0;box-shadow:0 0 10px #fff`), [{ translate: '0 0', opacity: 0 }, { opacity: .8 }, { translate: `${rnd(30)}px -50px`, opacity: 0 }], 2600, R() * 2000);
  }
  scene.querySelectorAll('.bx-mon:not(.ko)').forEach((m, i) => {
   const img = m.querySelector('.bx-sprite'); if (!img || kind === 'tie') return;
-  const won = m.classList.contains('own') === (kind === 'win');
-  if (won) loop(img, [{ translate: '0 0' }, { translate: '0 -22px', offset: .25 }, { translate: '0 0', offset: .5 }, { translate: '0 0' }], 1100, i * 180);
-  else img.animate([{ translate: '0 0', filter: 'none' }, { translate: '0 12px', filter: 'grayscale(1) brightness(.55)' }], { duration: 900, fill: 'forwards' });
+  const mine = m.classList.contains('own');
+  if (kind === 'win' && mine) loop(img, [{ translate: '0 0' }, { translate: '0 -22px', offset: .25 }, { translate: '0 0', offset: .5 }, { translate: '0 0' }], 1100, i * 180);
+  else if (kind === 'win') img.animate([{ translate: '0 0', filter: 'none' }, { translate: '0 10px', filter: 'grayscale(.85) brightness(.6)' }], { duration: 900, fill: 'forwards' });
+  else if (mine) img.animate([{ translate: '0 0', filter: 'none' }, { translate: '0 16px', filter: 'grayscale(1) brightness(.45)' }], { duration: 1100, easing: 'ease-in', fill: 'forwards' });
  });
  const end = scene.querySelector('.bx-end'); if (!end) return;
  end.style.zIndex = 5; const title = end.querySelector('h2'); if (!title) return;
- if (kind === 'win') { title.style.textShadow = '0 0 18px #facc15'; title.animate([{ scale: '0', rotate: '-12deg' }, { scale: '1.35', rotate: '4deg', offset: .7 }, { scale: '1', rotate: '0deg' }], { duration: 700, easing: 'ease-out' }); }
- else if (kind === 'loss') title.animate([{ translate: '0 -90px', opacity: 0 }, { translate: '0 6px', opacity: 1, offset: .75 }, { translate: '0 0', opacity: 1 }], { duration: 1400, easing: 'ease-in' });
+ if (kind === 'win') { title.style.color = '#fef9c3'; title.style.textShadow = '0 0 18px #facc15'; title.animate([{ scale: '0', rotate: '-8deg' }, { scale: '1.2', rotate: '3deg', offset: .7 }, { scale: '1', rotate: '0deg' }], { duration: 700, easing: 'ease-out' }); }
+ else if (kind === 'loss') { title.style.color = '#fecdd3'; title.style.textShadow = '0 8px 18px #7f1d1d'; title.animate([{ translate: '0 -36px', opacity: 0 }, { translate: '0 4px', opacity: 1, offset: .8 }, { translate: '0 0', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 

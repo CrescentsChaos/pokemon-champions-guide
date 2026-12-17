@@ -6,8 +6,8 @@
         "Big Six": ["250","251","415","532","356","570"],
         "Rain Team": ["563","520","524","562","614","564"],
         "RevZardVGC's team": ["784","876","775","877","502","250"],
-        "Emilio/Raghav Malaviya's team":["487","743","561","778","585","742"],
-        "Ian Holdeman":["264","779","529","636","780","745"],
+        "Raghav Malaviya's team (Las Vegas Regional Championships #1)":["487","743","561","778","585","742"],
+        "Ian Holdeman's team (Las Vegas Regional Championships #2)":["264","779","529","636","780","745"],
         "Wolfey's Heatran Team":["781","743","348","415","782","783"],
         "Ian Tal's team (Nexus #1)":["578","521","784","785","568","259"],
         "babylay's team (Synergy Saga S3)":["250","521","575","718","415","259"],
@@ -38,7 +38,9 @@
         "Tey_vgc's team (Local Cup Champion)":["608","775","894","800","582","895"],
         "Riggsze1's team":["264","526","896","906","784","897"],
         "Elise's team":["264","898","899","745","900","521"],
-        "Ez_ThFlores's team":["901","902","903","904","843","905"]
+        "Ez_ThFlores's team":["901","902","903","904","843","905"],
+        "Conner Pietrusinski's team (Las Vegas Regional Championships #2)":["907","908","909","724","547","910"],
+        "arzcher's team (Alpensee Tour (Reg M-D) #1)":["520","911","250","586","555","912"]
     },
     "Singles": {}
 }
