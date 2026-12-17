@@ -217,10 +217,19 @@
             if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
             if (!this.opps.length) throw new Error('No opponent teams to play against');
             this.total = Math.max(1, Math.floor(Number(o.n)) || 1); this.randomSeeds = !!o.randomSeeds; this.firstError = null;
-            const blank = (name, slots) => ({ name, games: 0, mons: slots.map((s) => ({ name: s.species, brought: 0, led: 0, benched: 0, wins: 0, dealt: 0, taken: 0, kos: 0 })), pairs: {} });
+            const blank = (name, slots) => ({ name, games: 0, wins: 0, dealt: 0, taken: 0, kos: 0, remainSum: 0, megaUsed: 0, teraUsed: 0, mons: slots.map((s) => ({ name: s.species, brought: 0, led: 0, leadWins: 0, benched: 0, wins: 0, dealt: 0, taken: 0, kos: 0, fainted: 0, megas: 0, teras: 0 })), pairs: {} });
             this.teamStats = [blank(this.team.name + ' (yours)', this.team.slots)].concat(this.opps.map((x) => blank(x.name, x.slots)));
             this.done = 0; this.matches = [];
-            this.rows = this.opps.map((x) => ({ name: x.name, played: 0, wins: 0, losses: 0, ties: 0, errors: 0, turns: 0 }));
+            this.rows = this.opps.map((x) => ({ name: x.name, played: 0, wins: 0, losses: 0, ties: 0, errors: 0, turns: 0, minTurns: null, maxTurns: 0, dealt: 0, taken: 0, kos: 0, remain: 0 }));
+            this.seats = [{ played: 0, wins: 0, losses: 0, ties: 0 }, { played: 0, wins: 0, losses: 0, ties: 0 }];
+            this.turnFreq = {};
+            this.turnBuckets = [
+                { key: '1-4', label: '1–4', min: 1, max: 4, total: 0, wins: 0, losses: 0, ties: 0 },
+                { key: '5-7', label: '5–7', min: 5, max: 7, total: 0, wins: 0, losses: 0, ties: 0 },
+                { key: '8-10', label: '8–10', min: 8, max: 10, total: 0, wins: 0, losses: 0, ties: 0 },
+                { key: '11-15', label: '11–15', min: 11, max: 15, total: 0, wins: 0, losses: 0, ties: 0 },
+                { key: '16+', label: '16+', min: 16, max: Infinity, total: 0, wins: 0, losses: 0, ties: 0 }
+            ];
         }
         get finished() { return this.done >= this.total; }
         playOne(i) { return drive(this.playGen(i)); }
@@ -228,7 +237,7 @@
             const k = this.opps.length; const oi = i % k; const opp = this.opps[oi]; const ourSide = Math.floor(i / k) % 2;
             const teams = []; teams[ourSide] = { name: 'You', slots: this.team.slots }; teams[1 - ourSide] = { name: opp.name, slots: opp.slots };
             const seed = this.randomSeeds ? randomSeed() : this.seed + ':' + i; const rngs = [0, 1].map((side) => new PRNG('batch:' + seed + ':' + side));
-            const row = this.rows[oi]; const rec = { index: i, opponent: opp.name, ourSide, seed, outcome: 'error', turns: 0, error: null };
+            const row = this.rows[oi]; const rec = { index: i, opponent: opp.name, ourSide, seed, outcome: 'error', turns: 0, error: null, ourLeads: [], oppLeads: [], remain: [0, 0], ourDealt: 0, oppDealt: 0, ourKos: 0, mega: '', tera: '' };
             try {
                 const bt = new Engine.Battle(this.env, this.data, { seed, rules: this.rules, teams }); let guard = 0;
                 while (!bt.ended) {
@@ -244,7 +253,25 @@
                     }
                 }
                 rec.turns = bt.turn; rec.outcome = bt.winner === 'tie' ? 'tie' : bt.winner === ourSide ? 'win' : 'loss';
-                this.collect(this.teamStats[0], bt, ourSide); this.collect(this.teamStats[1 + oi], bt, 1 - ourSide);
+                const ours = bt.sides[ourSide], foes = bt.sides[1 - ourSide];
+                const ourStat = this.collect(this.teamStats[0], bt, ourSide);
+                const oppStat = this.collect(this.teamStats[1 + oi], bt, 1 - ourSide);
+                rec.ourLeads = ours.bring.slice(0, bt.rules.leads).map((m) => m.name);
+                rec.oppLeads = foes.bring.slice(0, bt.rules.leads).map((m) => m.name);
+                rec.remain = [ourStat.remain, oppStat.remain];
+                rec.ourDealt = Math.round(ourStat.dealt);
+                rec.oppDealt = Math.round(oppStat.dealt);
+                rec.ourKos = ourStat.kos;
+                rec.mega = ourStat.mega;
+                rec.tera = ourStat.tera;
+                row.dealt += ourStat.dealt; row.taken += ourStat.taken; row.kos += ourStat.kos; row.remain += ourStat.remain;
+                if (row.minTurns == null || rec.turns < row.minTurns) row.minTurns = rec.turns;
+                if (rec.turns > row.maxTurns) row.maxTurns = rec.turns;
+                this.turnFreq[rec.turns] = (this.turnFreq[rec.turns] || 0) + 1;
+                const tb = this.turnBuckets.find((b) => rec.turns >= b.min && rec.turns <= b.max) || this.turnBuckets[this.turnBuckets.length - 1];
+                tb.total++; if (rec.outcome === 'win') tb.wins++; else if (rec.outcome === 'loss') tb.losses++; else if (rec.outcome === 'tie') tb.ties++;
+                const seat = this.seats[ourSide];
+                seat.played++; if (rec.outcome === 'win') seat.wins++; else if (rec.outcome === 'loss') seat.losses++; else if (rec.outcome === 'tie') seat.ties++;
             } catch (e) { rec.error = e && e.message ? e.message : String(e); }
             row.played++; row.turns += rec.turns;
             if (rec.outcome === 'win') row.wins++; else if (rec.outcome === 'loss') row.losses++; else if (rec.outcome === 'tie') row.ties++; else row.errors++;
@@ -255,16 +282,28 @@
         /** Adds one finished battle to a team's lead / bench / damage totals. Damage is in % of the target's max HP. */
         collect(ts, bt, side) {
             const s = bt.sides[side]; const won = bt.winner === side ? 1 : 0; const leads = s.bring.slice(0, bt.rules.leads);
-            ts.games++;
+            let dealt = 0, taken = 0, kos = 0, remain = 0, mega = '', tera = '';
+            ts.games++; ts.wins += won;
             s.team.forEach((m) => {
                 const x = ts.mons[m.teamIdx];
                 if (!s.bring.includes(m)) { x.benched++; return; }
-                x.brought++; x.wins += won; if (leads.includes(m)) x.led++;
-                x.dealt += m.statDealt || 0; x.taken += m.statTaken || 0; x.kos += m.statKos || 0;
+                const isLead = leads.includes(m);
+                const d = m.statDealt || 0, tk = m.statTaken || 0, k = m.statKos || 0;
+                x.brought++; x.wins += won;
+                if (isLead) { x.led++; x.leadWins += won; }
+                if (m.fainted) x.fainted++; else remain++;
+                if (m.mega) { x.megas++; mega = mega || m.name; }
+                if (m.terastallized) { x.teras++; tera = tera || m.name; }
+                x.dealt += d; x.taken += tk; x.kos += k;
+                dealt += d; taken += tk; kos += k;
             });
+            ts.dealt += dealt; ts.taken += taken; ts.kos += kos; ts.remainSum += remain;
+            if (mega) ts.megaUsed++;
+            if (tera) ts.teraUsed++;
             const key = leads.map((m) => m.teamIdx).sort((a, b) => a - b).join('+');
             const p = ts.pairs[key] || (ts.pairs[key] = { name: key.split('+').map((k) => ts.mons[+k].name).join(' + '), games: 0, wins: 0 });
             p.games++; p.wins += won;
+            return { dealt, taken, kos, remain, mega, tera };
         }
         /** Play matches until the time budget (ms) is used up or the batch is finished; returns how many were played. */
         step(budgetMs) {
@@ -274,11 +313,43 @@
         }
         summary() {
             const add = (f) => this.rows.reduce((s, r) => s + r[f], 0);
-            const t = { name: 'All', played: add('played'), wins: add('wins'), losses: add('losses'), ties: add('ties'), errors: add('errors'), turns: add('turns') };
+            const t = { name: 'All', played: add('played'), wins: add('wins'), losses: add('losses'), ties: add('ties'), errors: add('errors'), turns: add('turns'), dealt: add('dealt'), taken: add('taken'), kos: add('kos'), remain: add('remain') };
             const rate = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.wins / ok : 0; };
-            const avg = (r) => { const ok = r.played - r.errors; return ok > 0 ? r.turns / ok : 0; };
-            return { total: this.total, done: this.done, finished: this.finished, overall: Object.assign({ winRate: rate(t), avgTurns: avg(t) }, t),
-                rows: this.rows.map((r) => Object.assign({ winRate: rate(r), avgTurns: avg(r) }, r)), firstError: this.firstError };
+            const perOk = (r, f) => { const ok = r.played - r.errors; return ok > 0 ? r[f] / ok : 0; };
+            const wilson = (w, n) => {
+                if (!n) return { low: 0, high: 0 };
+                const z = 1.96, z2 = z * z, p = w / n, den = 1 + z2 / n;
+                const center = (p + z2 / (2 * n)) / den;
+                const half = (z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n)) / den;
+                return { low: Math.max(0, center - half), high: Math.min(1, center + half) };
+            };
+            const turnKeys = Object.keys(this.turnFreq).map(Number).sort((a, b) => a - b);
+            const turnTotal = turnKeys.reduce((s, k) => s + this.turnFreq[k], 0);
+            let medianTurns = 0, seen = 0;
+            for (let i = 0; i < turnKeys.length; i++) {
+                seen += this.turnFreq[turnKeys[i]];
+                if (seen >= turnTotal / 2) { medianTurns = turnKeys[i]; break; }
+            }
+            const minAll = turnKeys.length ? turnKeys[0] : 0, maxAll = turnKeys.length ? turnKeys[turnKeys.length - 1] : 0;
+            const enrich = (r, extra) => {
+                const ok = r.played - r.errors;
+                const ci = wilson(r.wins, ok);
+                const avgDealt = perOk(r, 'dealt'), avgTaken = perOk(r, 'taken');
+                return Object.assign({
+                    winRate: rate(r), ciLow: ci.low, ciHigh: ci.high,
+                    avgTurns: perOk(r, 'turns'), avgDealt, avgTaken, dmgDiff: avgDealt - avgTaken,
+                    avgKos: perOk(r, 'kos'), avgRemain: perOk(r, 'remain')
+                }, extra, r);
+            };
+            const seats = this.seats.map((s, idx) => ({ side: idx + 1, played: s.played, wins: s.wins, losses: s.losses, ties: s.ties, winRate: s.played > 0 ? s.wins / s.played : 0 }));
+            return {
+                total: this.total, done: this.done, finished: this.finished,
+                overall: enrich(t, { medianTurns, minTurns: minAll, maxTurns: maxAll }),
+                rows: this.rows.map((r) => enrich(r, { minTurns: r.minTurns == null ? 0 : r.minTurns, maxTurns: r.maxTurns })),
+                turnBuckets: this.turnBuckets.map((b) => Object.assign({}, b)),
+                seats,
+                firstError: this.firstError
+            };
         }
     }
 

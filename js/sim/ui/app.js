@@ -25,7 +25,15 @@
             try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; } } catch (e) { /* storage is optional */ }
             if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
-            this.batch = { n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
+            this.batch = {
+                n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '',
+                oppSort: { key: 'winRate', dir: -1 },
+                monSort: { key: 'dealt', dir: -1 },
+                pairSort: { key: 'games', dir: -1 },
+                matchSort: { key: 'index', dir: 1 },
+                matchFilter: 'all',
+                chartMetric: 'dealt'
+            }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
@@ -246,27 +254,233 @@
             if (b.run) kids.push(this.viewBatchResults(b));
             el.appendChild(h('div', {}, kids));
         }
+        sortRows(list, sortObj, getters) {
+            const g = getters[sortObj.key] || Object.values(getters)[0];
+            const dir = sortObj.dir || -1;
+            return list.slice().sort((a, c) => {
+                const av = g(a), cv = g(c);
+                if (typeof av === 'string' || typeof cv === 'string') return dir * String(av).localeCompare(String(cv));
+                return dir * ((av || 0) - (cv || 0));
+            });
+        }
+        sortHead(label, sortObj, key, onSort) {
+            const h = this.h.bind(this);
+            const active = sortObj.key === key;
+            const arrow = active ? (sortObj.dir > 0 ? ' \u25B2' : ' \u25BC') : ' \u2195';
+            return h('th', { scope: 'col', 'aria-sort': active ? (sortObj.dir > 0 ? 'ascending' : 'descending') : 'none' },
+                h('button', {
+                    type: 'button',
+                    class: 'sim-sort-btn' + (active ? ' on' : ''),
+                    text: label + arrow,
+                    on: {
+                        click: () => {
+                            if (sortObj.key === key) sortObj.dir = -sortObj.dir;
+                            else { sortObj.key = key; sortObj.dir = key === 'name' || key === 'opponent' || key === 'index' ? 1 : -1; }
+                            if (onSort) onSort(); else this.renderBatch();
+                        }
+                    }
+                })
+            );
+        }
+        kpiCard(label, value, sub, tone) {
+            const h = this.h.bind(this);
+            return h('div', { class: 'sim-kpi' + (tone ? ' ' + tone : '') }, [
+                h('span', { class: 'sim-kpi-lbl', text: label }),
+                h('strong', { class: 'sim-kpi-val', text: value }),
+                sub ? h('span', { class: 'sim-kpi-sub', text: sub }) : null
+            ]);
+        }
+        stackedBar(wins, losses, ties, total, title) {
+            const h = this.h.bind(this);
+            const ok = Math.max(1, total || (wins + losses + ties));
+            const wp = (wins / ok * 100), lp = (losses / ok * 100), tp = Math.max(0, 100 - wp - lp);
+            return h('div', { class: 'sim-stacked', title: title || '', 'aria-hidden': 'true' }, [
+                wp > 0 ? h('span', { class: 'sim-seg-win', style: 'width:' + wp.toFixed(1) + '%' }) : null,
+                tp > 0 ? h('span', { class: 'sim-seg-tie', style: 'width:' + tp.toFixed(1) + '%' }) : null,
+                lp > 0 ? h('span', { class: 'sim-seg-loss', style: 'width:' + lp.toFixed(1) + '%' }) : null
+            ]);
+        }
         viewBatchResults(b) {
-            const h = this.h.bind(this); const sm = b.run.summary(); const pct = (x) => (x * 100).toFixed(1) + '%';
-            const bar = (x) => h('span', { class: 'sim-bar', 'aria-hidden': 'true' }, h('span', { class: 'sim-bar-fill', style: 'width:' + Math.round(x * 100) + '%' }));
-            const row = (r, cls) => h('tr', { class: cls || '' }, [h('th', { scope: 'row', text: r.name }), h('td', { text: r.played }), h('td', { text: r.wins }), h('td', { text: r.losses }), h('td', { text: r.ties }), h('td', {}, [pct(r.winRate), ' ', bar(r.winRate)]), h('td', { text: r.avgTurns.toFixed(1) })]);
-            const head = h('tr', {}, ['Opponent', 'Played', 'Won', 'Lost', 'Tied', 'Win rate', 'Avg turns'].map((t) => h('th', { scope: 'col', text: t })));
-            const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(sm.overall.winRate) + ' of its matches.' : '') });
+            const h = this.h.bind(this); const sm = b.run.summary(); const ov = sm.overall;
+            const pct = (x) => (x * 100).toFixed(1) + '%';
+            const signed = (v) => (v > 0 ? '+' : '') + Math.round(v) + '%';
+            const okTotal = Math.max(0, ov.played - ov.errors);
+
+            const oppGetters = {
+                name: (r) => r.name, played: (r) => r.played, wins: (r) => r.wins, losses: (r) => r.losses, ties: (r) => r.ties,
+                winRate: (r) => r.winRate, avgTurns: (r) => r.avgTurns, maxTurns: (r) => r.maxTurns, avgKos: (r) => r.avgKos, dmgDiff: (r) => r.dmgDiff, avgRemain: (r) => r.avgRemain
+            };
+            const sortedRows = this.sortRows(sm.rows, b.oppSort, oppGetters);
+
+            const row = (r, cls) => h('tr', { class: cls || '' }, [
+                h('th', { scope: 'row', text: r.name }),
+                h('td', { text: r.played }),
+                h('td', { class: 'num-win', text: r.wins }),
+                h('td', { class: 'num-loss', text: r.losses }),
+                h('td', { text: r.ties }),
+                h('td', {}, h('div', { class: 'sim-wr-cell' }, [
+                    h('span', { text: pct(r.winRate) }),
+                    this.stackedBar(r.wins, r.losses, r.ties, r.played - r.errors, `${r.wins}W / ${r.losses}L / ${r.ties}T`)
+                ])),
+                h('td', { text: r.avgTurns.toFixed(1) }),
+                h('td', { text: (r.minTurns || 0) + '–' + (r.maxTurns || 0) }),
+                h('td', { text: (r.avgKos || 0).toFixed(2) }),
+                h('td', { class: r.dmgDiff >= 0 ? 'num-win' : 'num-loss', text: signed(r.dmgDiff || 0) }),
+                h('td', { text: (r.avgRemain || 0).toFixed(2) })
+            ]);
+            const head = h('tr', {}, [
+                this.sortHead('Opponent', b.oppSort, 'name'),
+                this.sortHead('Played', b.oppSort, 'played'),
+                this.sortHead('Won', b.oppSort, 'wins'),
+                this.sortHead('Lost', b.oppSort, 'losses'),
+                this.sortHead('Tied', b.oppSort, 'ties'),
+                this.sortHead('Win rate', b.oppSort, 'winRate'),
+                this.sortHead('Avg turns', b.oppSort, 'avgTurns'),
+                this.sortHead('Turn range', b.oppSort, 'maxTurns'),
+                this.sortHead('Avg KOs', b.oppSort, 'avgKos'),
+                this.sortHead('Dmg diff', b.oppSort, 'dmgDiff'),
+                this.sortHead('Survivors', b.oppSort, 'avgRemain')
+            ]);
+
+            const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(ov.winRate) + ' of its matches.' : '') });
             const prog = h('progress', { max: sm.total, value: sm.done, 'aria-label': 'Batch progress' });
-            const list = b.run.matches.map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
             const now = b.usesHybrid && b.base ? this.ai.stats : null;
             const used = now ? 'Hybrid move turns: ' + (now.searched - b.base.searched) + ' decided by the Hybrid AI, ' + (now.fallback - b.base.fallback) + ' handed to the Heuristic AI.' : '';
-            return h('div', { class: 'sim-batch-results' }, [status, h('p', { class: 'sim-muted', text: b.matchup + '. ' + used }), sm.finished ? null : prog,
-                h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all Pro Teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
+
+            // KPI Cards
+            const s0 = sm.seats[0] || { winRate: 0, wins: 0, played: 0 }, s1 = sm.seats[1] || { winRate: 0, wins: 0, played: 0 };
+            const kpis = h('div', { class: 'sim-kpis' }, [
+                this.kpiCard('Overall Win Rate', pct(ov.winRate), `${ov.wins}W – ${ov.losses}L – ${ov.ties}T · 95% CI [${pct(ov.ciLow)}, ${pct(ov.ciHigh)}]`, ov.winRate >= 0.55 ? 'up' : ov.winRate <= 0.45 ? 'down' : ''),
+                this.kpiCard('Turn Pace', ov.avgTurns.toFixed(1) + ' avg', `Median ${ov.medianTurns} · Range ${ov.minTurns}–${ov.maxTurns} turns`),
+                this.kpiCard('Seat Fairness', `${pct(s0.winRate)} / ${pct(s1.winRate)}`, `Side 1 (${s0.wins}/${s0.played}) vs Side 2 (${s1.wins}/${s1.played})`),
+                this.kpiCard('Damage Exchange', signed(ov.dmgDiff), `${Math.round(ov.avgDealt)}% dealt vs ${Math.round(ov.avgTaken)}% taken / game`, ov.dmgDiff >= 0 ? 'up' : 'down'),
+                this.kpiCard('Avg Survivors & KOs', (ov.avgRemain || 0).toFixed(2) + ' left', `${(ov.avgKos || 0).toFixed(2)} KOs per game`)
+            ]);
+
+            // Outcome split + CI graph & Visual Graphs grid
+            const splitBar = h('div', { class: 'sim-outcome-panel' }, [
+                h('div', { class: 'sim-outcome-head' }, [
+                    h('strong', { text: 'Outcome Distribution (' + okTotal + ' completed)' }),
+                    h('span', { class: 'sim-muted', text: `Win ${pct(okTotal ? ov.wins / okTotal : 0)} · Loss ${pct(okTotal ? ov.losses / okTotal : 0)} · Tie ${pct(okTotal ? ov.ties / okTotal : 0)}` })
+                ]),
+                this.stackedBar(ov.wins, ov.losses, ov.ties, okTotal),
+                h('div', { class: 'sim-legend' }, [
+                    h('span', { class: 'sim-leg sim-leg-win', text: 'Wins (' + ov.wins + ')' }),
+                    h('span', { class: 'sim-leg sim-leg-tie', text: 'Ties (' + ov.ties + ')' }),
+                    h('span', { class: 'sim-leg sim-leg-loss', text: 'Losses (' + ov.losses + ')' })
+                ])
+            ]);
+
+            const maxBucket = Math.max(1, ...sm.turnBuckets.map((tb) => tb.total));
+            const turnGraph = h('figure', { class: 'sim-chart sim-graph-card' }, [
+                h('figcaption', { text: 'Match Length Histogram (Turns)' }),
+                h('div', { class: 'sim-hist' }, sm.turnBuckets.map((tb) => {
+                    const hTot = (tb.total / maxBucket) * 100;
+                    const hWin = tb.total ? (tb.wins / tb.total) * 100 : 0;
+                    const hTie = tb.total ? (tb.ties / tb.total) * 100 : 0;
+                    const hLoss = Math.max(0, 100 - hWin - hTie);
+                    return h('div', { class: 'sim-hist-col', title: `${tb.label} turns: ${tb.wins}W / ${tb.losses}L / ${tb.ties}T (${tb.total})` }, [
+                        h('span', { class: 'sim-hist-num', text: tb.total }),
+                        h('div', { class: 'sim-hist-well' }, h('div', { class: 'sim-hist-stack', style: 'height:' + hTot.toFixed(1) + '%' }, [
+                            hLoss > 0 ? h('span', { class: 'sim-seg-loss', style: 'height:' + hLoss.toFixed(1) + '%' }) : null,
+                            hTie > 0 ? h('span', { class: 'sim-seg-tie', style: 'height:' + hTie.toFixed(1) + '%' }) : null,
+                            hWin > 0 ? h('span', { class: 'sim-seg-win', style: 'height:' + hWin.toFixed(1) + '%' }) : null
+                        ])),
+                        h('span', { class: 'sim-hist-lbl', text: tb.label })
+                    ]);
+                }))
+            ]);
+
+            const oppGraph = h('figure', { class: 'sim-chart sim-graph-card' }, [
+                h('figcaption', { text: 'Win Rate & Breakdown by Opponent' }),
+                h('div', { class: 'sim-opp-bars' }, sortedRows.slice(0, 12).map((r) => h('div', { class: 'sim-chart-row' }, [
+                    h('span', { class: 'sim-chart-name', title: r.name, text: r.name }),
+                    this.stackedBar(r.wins, r.losses, r.ties, Math.max(1, r.played - r.errors), `${r.name}: ${r.wins}W-${r.losses}L`),
+                    h('span', { class: 'sim-chart-val', text: pct(r.winRate) + ` (${r.wins}/${r.played})` })
+                ])))
+            ]);
+
+            const topGraphs = h('div', { class: 'sim-charts sim-graphs-top' }, [oppGraph, turnGraph]);
+
+            // Match history filter + sortable table
+            const matchGetters = {
+                index: (m) => m.index,
+                opponent: (m) => m.opponent,
+                ourSide: (m) => m.ourSide,
+                outcome: (m) => (m.outcome === 'win' ? 3 : m.outcome === 'tie' ? 2 : m.outcome === 'loss' ? 1 : 0),
+                turns: (m) => m.turns,
+                ourDealt: (m) => m.ourDealt || 0,
+                remain: (m) => (m.remain ? m.remain[0] - m.remain[1] : 0)
+            };
+            const filteredMatches = b.run.matches.filter((m) => b.matchFilter === 'all' || m.outcome === b.matchFilter);
+            const sortedMatches = this.sortRows(filteredMatches, b.matchSort, matchGetters);
+            const filterBar = h('div', { class: 'sim-match-controls' }, [
+                h('div', { class: 'sim-filter-pills' }, [['all', 'All (' + b.run.matches.length + ')'], ['win', 'Wins'], ['loss', 'Losses'], ['tie', 'Ties']].map(([k, lbl]) =>
+                    h('button', { type: 'button', class: 'sim-btn sim-pill' + (b.matchFilter === k ? ' sel' : ''), text: lbl, on: { click: () => { b.matchFilter = k; this.renderBatch(); } } })
+                )),
+                h('span', { class: 'sim-muted', text: `Showing ${sortedMatches.length} of ${b.run.matches.length} logged matches (first 300)` })
+            ]);
+            const matchRows = sortedMatches.map((m) => h('tr', {}, [
+                h('td', { text: '#' + (m.index + 1) }),
+                h('th', { scope: 'row', text: m.opponent }),
+                h('td', { text: 'Side ' + (m.ourSide + 1) }),
+                h('td', {}, h('span', { class: 'sim-badge-res res-' + m.outcome, text: m.error ? 'error' : m.outcome.toUpperCase() })),
+                h('td', { text: m.turns }),
+                h('td', { text: (m.ourLeads || []).join(' + ') || '—' }),
+                h('td', { text: (m.ourDealt || 0) + '% / ' + (m.oppDealt || 0) + '%' }),
+                h('td', { text: m.remain ? (m.remain[0] + ' – ' + m.remain[1]) : '—' }),
+                h('td', { class: 'sim-seed-cell', text: m.seed })
+            ]));
+            const matchTable = h('table', { class: 'sim-table sim-match-table' }, [
+                h('thead', {}, h('tr', {}, [
+                    this.sortHead('#', b.matchSort, 'index'),
+                    this.sortHead('Opponent', b.matchSort, 'opponent'),
+                    this.sortHead('Seat', b.matchSort, 'ourSide'),
+                    this.sortHead('Result', b.matchSort, 'outcome'),
+                    this.sortHead('Turns', b.matchSort, 'turns'),
+                    h('th', { scope: 'col', text: 'Your leads' }),
+                    this.sortHead('Dealt / Opp', b.matchSort, 'ourDealt'),
+                    this.sortHead('Alive (Y–O)', b.matchSort, 'remain'),
+                    h('th', { scope: 'col', text: 'Seed' })
+                ])),
+                h('tbody', {}, matchRows)
+            ]);
+
+            return h('div', { class: 'sim-batch-results' }, [
+                status,
+                h('p', { class: 'sim-muted', text: b.matchup + '. ' + used }),
+                sm.finished ? null : prog,
+                kpis,
+                splitBar,
+                topGraphs,
+                h('div', { class: 'sim-table-wrap' }, h('table', { class: 'sim-table' }, [
+                    h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all Pro Teams (click any column header to sort)' : b.run.opps[0].name) }),
+                    h('thead', {}, head),
+                    h('tbody', {}, sortedRows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(ov, 'sim-total')] : []))
+                ])),
                 b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' Pro Team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
                 this.viewBatchStats(b),
-                (() => { const d = h('details', { open: b.listOpen }, [h('summary', { text: 'Every match (first 300)' }), h('ol', { class: 'sim-matchlist' }, list)]); d.addEventListener('toggle', () => { b.listOpen = !!d.open; }); return d; })()]);
+                (() => {
+                    const d = h('details', { open: b.listOpen }, [
+                        h('summary', { text: 'Every match (sortable & filterable, first 300)' }),
+                        filterBar,
+                        h('div', { class: 'sim-table-wrap' }, matchTable)
+                    ]);
+                    d.addEventListener('toggle', () => { b.listOpen = !!d.open; });
+                    return d;
+                })()
+            ]);
         }
-        chart(title, items, fmt, max) {
-            const h = this.h.bind(this); const top = max || Math.max(1e-9, ...items.map((x) => x.value));
-            return h('figure', { class: 'sim-chart' }, [h('figcaption', { text: title })].concat(items.slice().sort((a, c) => c.value - a.value).map((x) => h('div', { class: 'sim-chart-row' }, [
-                h('span', { class: 'sim-chart-name', title: x.name, text: x.name }), h('span', { class: 'sim-chart-track', 'aria-hidden': 'true' }, h('span', { class: 'sim-bar-fill', style: 'width:' + (x.value / top * 100).toFixed(1) + '%' })), h('span', { class: 'sim-chart-val', text: fmt(x) })]))));
+        chart(title, items, fmt, max, sortDir, colorCls) {
+            const h = this.h.bind(this);
+            const sorted = items.slice().sort((a, c) => (sortDir || -1) * (a.value - c.value));
+            const top = max || Math.max(1e-9, ...sorted.map((x) => Math.abs(x.value)));
+            return h('figure', { class: 'sim-chart sim-graph-card' }, [h('figcaption', { text: title })].concat(sorted.map((x) => h('div', { class: 'sim-chart-row' }, [
+                h('span', { class: 'sim-chart-name', title: x.name, text: x.name }),
+                h('span', { class: 'sim-chart-track', 'aria-hidden': 'true' }, h('span', { class: 'sim-bar-fill' + (colorCls ? ' ' + colorCls : ''), style: 'width:' + Math.min(100, Math.max(0, Math.abs(x.value) / top * 100)).toFixed(1) + '%' })),
+                h('span', { class: 'sim-chart-val', text: fmt(x) })
+            ]))));
         }
         viewBatchStats(b) {
             const h = this.h.bind(this); const all = b.run.teamStats; const ts = all[b.statsTeam] || all[0];
@@ -274,22 +488,112 @@
             const sel = h('select', { class: 'sim-input', 'aria-label': 'Statistics for team' }, all.map((t, k) => h('option', { value: String(k), text: t.name })));
             sel.value = String(all.indexOf(ts)); sel.addEventListener('change', () => { b.statsTeam = +sel.value; this.renderBatch(); });
             const pct = (v) => Math.round(v * 100) + '%';
-            const items = (value, extra) => ts.mons.map((m) => Object.assign({ name: m.name, value: value(m), m }, extra));
-            const per = (k) => items((m) => (m.brought ? m[k] / m.brought : 0));
-            const rate = (k) => items((m) => m[k] / ts.games);
+            const monRows = ts.mons.map((m) => {
+                const br = m.brought || 0, survived = Math.max(0, br - (m.fainted || 0));
+                const avgDealt = br ? m.dealt / br : 0, avgTaken = br ? m.taken / br : 0;
+                return Object.assign({
+                    broughtRate: br / ts.games,
+                    ledRate: m.led / ts.games,
+                    benchRate: m.benched / ts.games,
+                    winRate: br ? m.wins / br : 0,
+                    leadWinRate: m.led ? (m.leadWins || 0) / m.led : 0,
+                    avgDealt, avgTaken, dmgDiff: avgDealt - avgTaken,
+                    avgKos: br ? m.kos / br : 0,
+                    survRate: br ? survived / br : 0,
+                    megaRate: br ? (m.megas || 0) / br : 0,
+                    teraRate: br ? (m.teras || 0) / br : 0
+                }, m);
+            });
+            const monGetters = {
+                name: (m) => m.name, brought: (m) => m.broughtRate, led: (m) => m.ledRate, benched: (m) => m.benchRate,
+                winRate: (m) => m.winRate, leadWinRate: (m) => m.leadWinRate, dealt: (m) => m.avgDealt, taken: (m) => m.avgTaken,
+                dmgDiff: (m) => m.dmgDiff, kos: (m) => m.avgKos, survRate: (m) => m.survRate
+            };
+            const sortedMons = this.sortRows(monRows, b.monSort, monGetters);
+            const monTable = h('div', { class: 'sim-table-wrap' }, h('table', { class: 'sim-table' }, [
+                h('caption', { class: 'sim-muted', text: 'Per-Pokémon breakdown (click any header to sort)' }),
+                h('thead', {}, h('tr', {}, [
+                    this.sortHead('Pokémon', b.monSort, 'name'),
+                    this.sortHead('Brought', b.monSort, 'brought'),
+                    this.sortHead('Led', b.monSort, 'led'),
+                    this.sortHead('Benched', b.monSort, 'benched'),
+                    this.sortHead('Win %', b.monSort, 'winRate'),
+                    this.sortHead('Lead Win %', b.monSort, 'leadWinRate'),
+                    this.sortHead('Dealt / gm', b.monSort, 'dealt'),
+                    this.sortHead('Taken / gm', b.monSort, 'taken'),
+                    this.sortHead('Net Dmg', b.monSort, 'dmgDiff'),
+                    this.sortHead('Avg KOs', b.monSort, 'kos'),
+                    this.sortHead('Survive %', b.monSort, 'survRate')
+                ])),
+                h('tbody', {}, sortedMons.map((m) => h('tr', {}, [
+                    h('th', { scope: 'row', text: m.name + (m.megas ? ' (M)' : m.teras ? ' (T)' : '') }),
+                    h('td', { text: pct(m.broughtRate) + ' (' + m.brought + ')' }),
+                    h('td', { text: pct(m.ledRate) + ' (' + m.led + ')' }),
+                    h('td', { text: pct(m.benchRate) + ' (' + m.benched + ')' }),
+                    h('td', { text: m.brought ? pct(m.winRate) : '—' }),
+                    h('td', { text: m.led ? pct(m.leadWinRate) : '—' }),
+                    h('td', { text: m.brought ? Math.round(m.avgDealt) + '%' : '—' }),
+                    h('td', { text: m.brought ? Math.round(m.avgTaken) + '%' : '—' }),
+                    h('td', { class: m.dmgDiff >= 0 ? 'num-win' : 'num-loss', text: m.brought ? ((m.dmgDiff > 0 ? '+' : '') + Math.round(m.dmgDiff) + '%') : '—' }),
+                    h('td', { text: m.brought ? m.avgKos.toFixed(2) : '—' }),
+                    h('td', { text: m.brought ? pct(m.survRate) : '—' })
+                ])))
+            ]));
+
+            const pairList = Object.values(ts.pairs).map((p) => Object.assign({ winRate: p.games ? p.wins / p.games : 0, pickRate: p.games / ts.games }, p));
+            const sortedPairs = this.sortRows(pairList, b.pairSort, { name: (p) => p.name, games: (p) => p.games, winRate: (p) => p.winRate }).slice(0, 6);
+            const pairChart = h('figure', { class: 'sim-chart sim-graph-card' }, [
+                h('div', { class: 'sim-chart-head' }, [
+                    h('figcaption', { text: 'Lead Pairs' }),
+                    h('div', { class: 'sim-mini-sort' }, [
+                        h('button', { type: 'button', class: 'sim-btn sim-pill' + (b.pairSort.key === 'games' ? ' sel' : ''), text: 'Most picked', on: { click: () => { b.pairSort = { key: 'games', dir: -1 }; this.renderBatch(); } } }),
+                        h('button', { type: 'button', class: 'sim-btn sim-pill' + (b.pairSort.key === 'winRate' ? ' sel' : ''), text: 'Best win%', on: { click: () => { b.pairSort = { key: 'winRate', dir: -1 }; this.renderBatch(); } } })
+                    ])
+                ])
+            ].concat(sortedPairs.map((p) => h('div', { class: 'sim-chart-row' }, [
+                h('span', { class: 'sim-chart-name', title: p.name, text: p.name }),
+                this.stackedBar(p.wins, p.games - p.wins, 0, Math.max(1, p.games), `${p.wins}W / ${p.games - p.wins}L`),
+                h('span', { class: 'sim-chart-val', text: `${pct(p.pickRate)} · ${pct(p.winRate)} W` })
+            ]))));
+
+            const items = (value, extra) => monRows.map((m) => Object.assign({ name: m.name, value: value(m), m }, extra));
             const count = (k) => (x) => pct(x.value) + ' (' + x.m[k] + ')';
-            const pairs = Object.values(ts.pairs).sort((a, c) => c.games - a.games).slice(0, 5).map((p) => ({ name: p.name, value: p.games / ts.games, p }));
-            return h('div', { class: 'sim-stats' }, [h('h4', { text: 'Team statistics' }), h('label', { class: 'sim-field' }, ['Team ', sel]),
-                h('p', { class: 'sim-muted', text: ts.games + ' games. Damage is in % of the target\'s max HP (100 = one full health bar), averaged over games the Pokemon was brought. Damage dealt and KOs count move hits only.' }),
+            const metricSel = h('select', { class: 'sim-input', 'aria-label': 'Pokémon chart metric' }, [
+                ['dealt', 'Avg damage dealt'], ['taken', 'Avg damage taken'], ['kos', 'Avg KOs'],
+                ['winRate', 'Win rate when brought'], ['led', 'Led the match'], ['brought', 'Brought to battle'], ['survRate', 'Survival rate']
+            ].map(([val, lbl]) => h('option', { value: val, text: lbl })));
+            metricSel.value = b.chartMetric || 'dealt';
+            metricSel.addEventListener('change', () => { b.chartMetric = metricSel.value; this.renderBatch(); });
+
+            const chartSpecs = {
+                dealt: { title: 'Avg Damage Dealt', list: items((m) => m.avgDealt), fmt: (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought'), max: null, cls: '' },
+                taken: { title: 'Avg Damage Taken', list: items((m) => m.avgTaken), fmt: (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought'), max: null, cls: 'loss' },
+                kos: { title: 'Avg KOs', list: items((m) => m.avgKos), fmt: (x) => (x.m.brought ? x.value.toFixed(2) : 'never brought'), max: null, cls: '' },
+                winRate: { title: 'Win Rate When Brought', list: items((m) => m.winRate), fmt: (x) => (x.m.brought ? pct(x.value) : 'never brought'), max: 1, cls: 'win' },
+                led: { title: 'Led the Match', list: items((m) => m.ledRate), fmt: count('led'), max: 1, cls: '' },
+                brought: { title: 'Brought to Battle', list: items((m) => m.broughtRate), fmt: count('brought'), max: 1, cls: '' },
+                survRate: { title: 'Survival Rate', list: items((m) => m.survRate), fmt: (x) => (x.m.brought ? pct(x.value) : 'never brought'), max: 1, cls: 'win' }
+            };
+            const activeSpec = chartSpecs[b.chartMetric] || chartSpecs.dealt;
+            const customBar = this.chart(activeSpec.title, activeSpec.list, activeSpec.fmt, activeSpec.max, -1, activeSpec.cls);
+
+            return h('div', { class: 'sim-stats' }, [
+                h('div', { class: 'sim-stats-toolbar' }, [
+                    h('h4', { text: 'Team analytics' }),
+                    h('label', { class: 'sim-field' }, ['Team ', sel]),
+                    h('label', { class: 'sim-field' }, ['Highlight graph ', metricSel])
+                ]),
+                h('p', { class: 'sim-muted', text: `${ts.games} games · ${pct(ts.wins / Math.max(1, ts.games))} win rate · Mega rate ${pct((ts.megaUsed || 0) / Math.max(1, ts.games))} · Tera rate ${pct((ts.teraUsed || 0) / Math.max(1, ts.games))}. Damage is in % of target max HP per game brought.` }),
+                monTable,
                 h('div', { class: 'sim-charts' }, [
-                    this.chart('Most common lead pairs', pairs, (x) => pct(x.value) + ' \u00b7 won ' + pct(x.p.wins / x.p.games), 1),
-                    this.chart('Led the match', rate('led'), count('led'), 1),
-                    this.chart('Not taken to the match', rate('benched'), count('benched'), 1),
-                    this.chart('Avg damage dealt', per('dealt'), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought')),
-                    this.chart('Avg damage taken', per('taken'), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought')),
-                    this.chart('Avg KOs', per('kos'), (x) => (x.m.brought ? x.value.toFixed(2) : 'never brought')),
-                    this.chart('Win rate when brought', per('wins'), (x) => (x.m.brought ? pct(x.value) : 'never brought'), 1),
-                ])]);
+                    pairChart,
+                    customBar,
+                    this.chart('Avg damage dealt', items((m) => m.avgDealt), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought')),
+                    this.chart('Avg damage taken', items((m) => m.avgTaken), (x) => (x.m.brought ? Math.round(x.value) + '%' : 'never brought'), null, -1, 'loss'),
+                    this.chart('Avg KOs', items((m) => m.avgKos), (x) => (x.m.brought ? x.value.toFixed(2) : 'never brought')),
+                    this.chart('Win rate when brought', items((m) => m.winRate), (x) => (x.m.brought ? pct(x.value) : 'never brought'), 1, -1, 'win')
+                ])
+            ]);
         }
         startBatch() {
             const b = this.batch; b.error = '';
