@@ -32,6 +32,13 @@
     var THREAT_CHOICES = 8;
 
     var STAT_LABELS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+    var TYPE_COLORS = {
+        normal: '#A8A878', fire: '#F08030', water: '#6890F0', electric: '#F8D030',
+        grass: '#78C850', ice: '#98D8D8', fighting: '#C03028', poison: '#A040A0',
+        ground: '#E0C068', flying: '#A890F0', psychic: '#F85888', bug: '#A8B820',
+        rock: '#B8A038', ghost: '#705898', dragon: '#7038F8', dark: '#705848',
+        steel: '#B8B8D0', fairy: '#EE99AC'
+    };
 
     function $(id) { return document.getElementById(id); }
     function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -42,6 +49,20 @@
     }
     function isMeta(b) { return b && (b.isMeta === true || b.isMeta === 1 || b.isMeta === 'true'); }
     function fmtKey(b) { return String(b.format || 'Singles').toLowerCase() === 'doubles' ? 'Doubles' : 'Singles'; }
+    function typeTagHtml(type) {
+        if (!type || type === 'None' || type === '???') return '';
+        var slug = String(type).toLowerCase().replace(/[^a-z]/g, '');
+        return '<span class="type-tag type-' + slug + '">' + esc(type) + '</span>';
+    }
+    function catFile(damageClass) {
+        var dc = String(damageClass || 'Status').toLowerCase();
+        return dc === 'physical' ? 'move-physical' : dc === 'special' ? 'move-special' : 'move-status';
+    }
+    function speciesTypes(species, item) {
+        var db = effectiveData(species, item);
+        if (!db) return [];
+        return [db.Type_1, db.Type_2].filter(function (t) { return t && t !== 'None'; });
+    }
 
     /* ---------- data: fetched once, shared with the inline stats script in index.html ---------- */
     function fetchJson(url, fallback) {
@@ -68,17 +89,25 @@
     /* ---------- damage engine glue ---------- */
     var BC = null;          // BattleCalc, once data is loaded and the engine is usable
     var pokemonMap = {};
+    var movesMap = {};
     var movesList = [];
     var allBuilds = [];
 
+    function indexCoreData(data) {
+        pokemonMap = {};
+        movesMap = {};
+        (data.pokemon || []).forEach(function (p) { if (p && p.Name) pokemonMap[norm(p.Name)] = p; });
+        (data.moves || []).forEach(function (m) { if (m && m.name) movesMap[norm(m.name)] = m; });
+        movesList = data.moves || [];
+    }
+
     function initEngine(data) {
+        indexCoreData(data);
         var g = typeof globalThis !== 'undefined' ? globalThis : window;
         var bc = g.BattleCalc;
         if (!bc || !bc.calculateDamage || !bc.buildCalcStateFromSlot || !bc.MoveIndex || typeof g.calculateStat !== 'function') return false;
         if (!data.pokemon.length || !data.moves.length) return false;
         try { bc.initMoveIndex(data.moves); } catch (e) { return false; }
-        data.pokemon.forEach(function (p) { pokemonMap[norm(p.Name)] = p; });
-        movesList = data.moves;
         BC = bc;
         return true;
     }
@@ -164,7 +193,13 @@
             try { res = BC.calculateDamage(atk, def, mv, field); } catch (e) { return; }
             var max = parseFloat(res.maxPercent) || 0;
             if (max > 0 && (!best || max > best.max)) {
-                best = { idx: idx, move: mv.name, min: parseFloat(res.minPercent) || 0, max: max, rolls: res.rolls };
+                var rec = movesMap[norm(mv.name)] || {};
+                best = {
+                    idx: idx, move: mv.name,
+                    moveType: rec.type || mv.type || 'Normal',
+                    moveCat: rec.damage_class || mv.damage_class || 'Physical',
+                    min: parseFloat(res.minPercent) || 0, max: max, rolls: res.rolls
+                };
             }
         });
         if (best) {
@@ -382,15 +417,34 @@
             '</div>'
             : '';
 
+        var evTotal = p.evs.reduce(function (sum, e) { return sum + (parseInt(e.value, 10) || 0); }, 0);
+        var evMax = p.evs.reduce(function (mx, e) { return Math.max(mx, parseInt(e.value, 10) || 0); }, 0);
+        var isChampPts = evTotal <= 66 && evMax <= 32;
+        var evLabelTitle = isChampPts ? 'Stat points (66/32 rule)' : 'EV spread (508/252)';
+        var evLabelCap = isChampPts ? (evTotal + '/66 pts') : (evTotal + '/508 EVs');
         var evs = p.evs.map(function (e) {
-            return '<li><span>' + esc(e.label) + '</span><b>' + e.value + '</b></li>';
+            return '<li><span>' + esc(e.label) + '</span><b>' + e.value + '</b>' + (isChampPts ? '<small>/32</small>' : '') + '</li>';
         }).join('');
-        var moves = p.moves.slice(0, 4).map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('');
+        var moves = p.moves.slice(0, 4).map(function (m) {
+            var rec = movesMap[norm(m)];
+            var mType = rec && rec.type ? rec.type : '';
+            var mCat = rec && rec.damage_class ? rec.damage_class : '';
+            var tc = mType ? (TYPE_COLORS[mType.toLowerCase()] || '') : '';
+            var styleAttr = tc ? ' style="--move-tc:' + tc + '"' : '';
+            return '<li class="feat__move"' + styleAttr + '>' +
+                '<span class="feat__move-main">' +
+                    (mCat ? '<img class="feat__move-cat" src="assets/' + catFile(mCat) + '.png" alt="' + esc(mCat) + '" width="19" height="19" decoding="async">' : '') +
+                    '<span class="feat__move-name">' + esc(m) + '</span>' +
+                '</span>' +
+                (mType ? typeTagHtml(mType) : '') +
+            '</li>';
+        }).join('');
+        var typesHtml = speciesTypes(species, item).map(typeTagHtml).join('');
         var facts = [
             p.ability ? ['Ability', p.ability] : null,
             p.nature ? ['Nature', p.nature] : null,
-            p.tera ? ['Tera', p.tera] : null,
-            item ? ['Item', item] : null
+            p.tera ? ['Tera Type', p.tera] : null,
+            item ? ['Held Item', item] : null
         ].filter(Boolean).map(function (f) {
             return '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>';
         }).join('');
@@ -400,8 +454,8 @@
         host.innerHTML =
             '<div class="feat__mon">' +
                 '<div class="feat__sprite">' +
-                    '<img src="' + esc(spriteUrl(species, item)) + '" alt="' + esc(species) + '" width="120" height="120" decoding="async">' +
-                    (itemUrl(item) ? '<img class="feat__item" src="' + esc(itemUrl(item)) + '" alt="' + esc(item) + '" width="32" height="32" decoding="async">' : '') +
+                    '<img src="' + esc(spriteUrl(species, item)) + '" alt="' + esc(species) + '" width="156" height="156" decoding="async">' +
+                    (itemUrl(item) ? '<img class="feat__item" src="' + esc(itemUrl(item)) + '" alt="' + esc(item) + '" width="36" height="36" decoding="async">' : '') +
                 '</div>' +
                 '<div class="feat__id">' +
                     '<div class="feat__badges">' +
@@ -409,6 +463,10 @@
                         (rank ? '<span class="feat__badge feat__badge--rank">#' + rank + ' in ' + fmt + ' meta</span>' : (isMeta(build) ? '<span class="feat__badge feat__badge--rank">Meta set</span>' : '')) +
                     '</div>' +
                     '<h3 class="feat__name">' + esc(species) + '</h3>' +
+                    '<div class="feat__types">' +
+                        typesHtml +
+                        (p.tera ? '<span class="feat__tera">Tera ' + esc(p.tera) + '</span>' : '') +
+                    '</div>' +
                     '<p class="feat__sub">Build #' + esc(build.id) + '</p>' +
                 '</div>' +
             '</div>' +
@@ -420,7 +478,7 @@
                 '<div class="feat__col">' +
                     '<h4>Set</h4>' +
                     '<dl class="feat__facts">' + facts + '</dl>' +
-                    (evs ? '<ul class="feat__evs" aria-label="EV spread">' + evs + '</ul>' : '') +
+                    (evs ? '<div class="feat__evhead"><span class="feat__evhead-tag">' + evLabelTitle + '</span><span class="feat__evhead-cap">' + evLabelCap + '</span></div><ul class="feat__evs" aria-label="Stat point spread">' + evs + '</ul>' : '') +
                 '</div>' +
             '</div>' +
             calcHtml +
@@ -500,20 +558,35 @@
         return rows.filter(function (r) { return r.items.length; });
     }
 
+    function buildCountsFor(format) {
+        var counts = {};
+        allBuilds.forEach(function (b) {
+            if (fmtKey(b) !== format) return;
+            var k = norm(b.pokemon);
+            counts[k] = (counts[k] || 0) + 1;
+        });
+        return counts;
+    }
+
     function renderTiers(top, format) {
         var host = $('tier-rows');
-        if (!host) return;
+        if (!host) return [];
         var names = (top[format] || []).filter(Boolean).slice(0, TIER_LIMIT);
         var rows = tierRows(names);
         if (!rows.length) {
             host.innerHTML = '<p class="tier__empty">No ranking data for ' + esc(format) + ' yet.</p>';
-            return;
+            return [];
         }
+        var counts = buildCountsFor(format);
         host.innerHTML = rows.map(function (r) {
             var chips = r.items.map(function (it) {
-                var label = esc(it.name) + ', #' + it.rank + ' ' + format + '. See builds';
-                return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(it.name) + '" aria-label="' + label + '">' +
-                    '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="64" height="64" loading="lazy" decoding="async" data-species="' + esc(it.name) + '">' +
+                var nBuilds = counts[norm(it.name)] || 0;
+                var buildLabel = nBuilds === 1 ? '1 build' : nBuilds > 1 ? nBuilds + ' builds' : 'Ranked';
+                var ariaLabel = esc(it.name) + ', #' + it.rank + ' ' + format + ', ' + buildLabel + '. See builds';
+                return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(it.name) + ' · #' + it.rank + ' (' + buildLabel + ')" aria-label="' + ariaLabel + '">' +
+                    '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="52" height="52" loading="lazy" decoding="async" data-species="' + esc(it.name) + '">' +
+                    '<span class="tier__mon-name">' + esc(it.name) + '</span>' +
+                    '<span class="tier__mon-builds">' + buildLabel + '</span>' +
                 '</a>';
             }).join('');
             return '<div class="tier__row tier__row--' + r.tier.label.toLowerCase() + '">' +
@@ -524,6 +597,24 @@
         host.querySelectorAll('img').forEach(function (img) {
             img.addEventListener('error', function () { spriteError(this, this.getAttribute('data-species')); });
         });
+        return rows;
+    }
+
+    function updateTierNote(rows, totalShown) {
+        var note = $('tier-note');
+        if (!note) return;
+        var prefix = window.ChampionsAPI ? window.ChampionsAPI.statusLabel() + '. ' : '';
+        if (!rows.length || !totalShown) {
+            note.textContent = prefix + 'Showing ladder-ranked Pokémon when data is available.';
+            return;
+        }
+        var summary = rows.map(function (r) {
+            var first = r.items[0].rank;
+            var last = r.items[r.items.length - 1].rank;
+            var span = first === last ? '#' + first : '#' + first + ' to #' + last;
+            return r.tier.label + ' (' + span + ')';
+        }).join(', ');
+        note.textContent = prefix + 'Showing top ' + totalShown + ' ranked Pokémon: ' + summary + '.';
     }
 
     function initTiers(top) {
@@ -542,9 +633,11 @@
             });
             var panel = $('tier-rows');
             if (panel) panel.setAttribute('aria-labelledby', 'tier-tab-' + format.toLowerCase());
-            renderTiers(top, format);
+            var rows = renderTiers(top, format);
+            var shown = Math.min(TIER_LIMIT, (top[format] || []).length);
             var count = $('tier-count');
-            if (count) count.textContent = 'Top ' + Math.min(TIER_LIMIT, (top[format] || []).length) + ' ' + format.toLowerCase();
+            if (count) count.textContent = 'Top ' + shown + ' ' + format.toLowerCase();
+            updateTierNote(rows, shown);
         }
 
         tabs.forEach(function (t, i) {
@@ -556,28 +649,42 @@
                 select(n.getAttribute('data-tier-format'), true);
             });
         });
-        var note = $('tier-note');
-        if (note) {
-            var prev = 0;
-            note.textContent = (window.ChampionsAPI ? window.ChampionsAPI.statusLabel() + '. ' : '') + 'Tiers follow ladder rank order: ' + TIERS.map(function (t) {
-                var r = prev + 1 === t.upTo ? '#' + t.upTo : '#' + (prev + 1) + ' to #' + t.upTo;
-                prev = t.upTo;
-                return t.label + ' is ' + r;
-            }).join(', ') + '.';
-        }
         select(current);
     }
 
     /* ---------- live hero ---------- */
     var STATIC_SAMPLES = [
-        { atk: 'Garchomp', def: 'Corviknight', move: 'Earthquake', field: 'Singles', min: 31.4, max: 37.2, verdict: '3HKO' },
-        { atk: 'Dragonite', def: 'Rillaboom', move: 'Ice Spinner', field: 'Doubles', min: 58.6, max: 69.1, verdict: '2HKO' },
-        { atk: 'Kingambit', def: 'Gholdengo', move: 'Sucker Punch', field: 'Singles', min: 84.3, max: 99.4, verdict: 'Possible 2HKO' },
-        { atk: 'Dragapult', def: 'Sinistcha', move: 'Shadow Ball', field: 'Doubles', min: 91.8, max: 108.0, verdict: 'Chance to OHKO' }
+        {
+            atk: 'Garchomp', def: 'Incineroar', move: 'Earthquake', moveType: 'Ground', moveCat: 'Physical',
+            field: 'Doubles', min: 112.1, max: 132.5, verdict: 'Guaranteed OHKO',
+            atkTypes: ['Dragon', 'Ground'], defTypes: ['Fire', 'Dark'],
+            atkItem: 'Choice Band', defItem: 'Safety Goggles',
+            atkSub: 'Choice Band · Jolly', defSub: 'Safety Goggles · Careful'
+        },
+        {
+            atk: 'Dragonite', def: 'Rillaboom', move: 'Ice Spinner', moveType: 'Ice', moveCat: 'Physical',
+            field: 'Doubles', min: 58.6, max: 69.1, verdict: 'Guaranteed 2HKO',
+            atkTypes: ['Dragon', 'Flying'], defTypes: ['Grass'],
+            atkItem: 'Clear Amulet', defItem: 'Assault Vest',
+            atkSub: 'Clear Amulet · Adamant', defSub: 'Assault Vest · Adamant'
+        },
+        {
+            atk: 'Kingambit', def: 'Gholdengo', move: 'Sucker Punch', moveType: 'Dark', moveCat: 'Physical',
+            field: 'Singles', min: 84.3, max: 99.4, verdict: 'Guaranteed 2HKO',
+            atkTypes: ['Dark', 'Steel'], defTypes: ['Steel', 'Ghost'],
+            atkItem: 'Black Glasses', defItem: 'Leftovers',
+            atkSub: 'Black Glasses · Adamant', defSub: 'Leftovers · Modest'
+        },
+        {
+            atk: 'Dragapult', def: 'Sinistcha', move: 'Shadow Ball', moveType: 'Ghost', moveCat: 'Special',
+            field: 'Doubles', min: 91.8, max: 108.0, verdict: '50% chance to OHKO',
+            atkTypes: ['Dragon', 'Ghost'], defTypes: ['Grass', 'Ghost'],
+            atkItem: 'Choice Specs', defItem: 'Sitrus Berry',
+            atkSub: 'Choice Specs · Timid', defSub: 'Sitrus Berry · Calm'
+        }
     ];
 
-    /** Matchups for the hero: today's featured build vs #1, then the next builds vs #2, #3, ... */
-    function liveMatchups(pool, top) {
+    function pickBestLiveMatchup(pool, top, minMaxPct) {
         var out = [], seen = {};
         var start = pool._start || 0;
         for (var step = 0; step < pool.length && out.length < HERO_ROLLS; step++) {
@@ -585,15 +692,52 @@
             var fmt = fmtKey(a);
             if (seen[norm(a.pokemon)]) continue;
             var list = top[fmt] || [];
-            for (var r = out.length; r < list.length && r < out.length + 6; r++) {
+            var bestForAtk = null;
+            for (var r = 0; r < list.length && r < 14; r++) {
                 if (norm(list[r]) === norm(a.pokemon)) continue;
                 var d = findMetaBuildForSpecies(list[r], fmt, allBuilds);
                 if (!d) continue;
                 var m = calcMatchup(a, d);
-                if (m && m.best) { seen[norm(a.pokemon)] = true; out.push(m); break; }
+                if (!m || !m.best || m.best.max < minMaxPct) continue;
+                if (!bestForAtk || (m.best.max <= 150 && bestForAtk.best.max > 150) || m.best.max > bestForAtk.best.max) {
+                    bestForAtk = m;
+                    if (m.best.max >= 55 && m.best.max <= 140) break;
+                }
             }
+            if (bestForAtk) { seen[norm(a.pokemon)] = true; out.push(bestForAtk); }
         }
         return out;
+    }
+
+    /** Matchups for the hero: prefer decisive meta calcs (45%+ damage) rather than 1% resisted hits. */
+    function liveMatchups(pool, top) {
+        var out = pickBestLiveMatchup(pool, top, 45);
+        if (out.length < 2) out = pickBestLiveMatchup(pool, top, 25);
+        if (!out.length) out = pickBestLiveMatchup(pool, top, 1);
+        return out;
+    }
+
+    function setRollItemSub(hostId, subId, item, subText) {
+        var host = $(hostId);
+        if (!host) return;
+        host.innerHTML = '';
+        var url = itemUrl(item);
+        if (url) {
+            var icon = document.createElement('img');
+            icon.className = 'roll__item-icon';
+            icon.src = url;
+            icon.alt = '';
+            icon.width = 18;
+            icon.height = 18;
+            icon.decoding = 'async';
+            icon.addEventListener('error', function () { itemError(icon, item); });
+            host.appendChild(icon);
+        }
+        var role = document.createElement('span');
+        role.className = 'roll__role';
+        if (subId) role.id = subId;
+        role.textContent = subText || 'Meta set';
+        host.appendChild(role);
     }
 
     function initHero(matchups) {
@@ -601,9 +745,14 @@
         if (!maxEl || !minEl) return;
         var live = matchups.length > 0;
         var samples = live ? matchups.map(function (m) {
+            var atkDbTypes = [m.atk.type1, m.atk.type2].filter(function (t) { return t && t !== 'None'; });
+            var defDbTypes = [m.def.type1, m.def.type2].filter(function (t) { return t && t !== 'None'; });
             return {
-                atk: m.atkBuild.pokemon, def: m.defBuild.pokemon, move: m.best.move, field: m.fmt,
-                min: m.best.min, max: m.best.max, verdict: koText(m.best.ko),
+                atk: m.atkBuild.pokemon, def: m.defBuild.pokemon,
+                atkTypes: atkDbTypes.length ? atkDbTypes : speciesTypes(m.atkBuild.pokemon, m.atk.item),
+                defTypes: defDbTypes.length ? defDbTypes : speciesTypes(m.defBuild.pokemon, m.def.item),
+                move: m.best.move, moveType: m.best.moveType, moveCat: m.best.moveCat,
+                field: m.fmt, min: m.best.min, max: m.best.max, verdict: koText(m.best.ko),
                 atkItem: m.atk.item, defItem: m.def.item,
                 atkSub: [m.atk.item !== 'None' ? m.atk.item : '', m.atk.nature].filter(Boolean).join(' · '),
                 defSub: [m.def.item !== 'None' ? m.def.item : '', m.def.nature].filter(Boolean).join(' · '),
@@ -615,6 +764,9 @@
             $('roll-chip').textContent = 'Live calc';
             $('roll-foot').textContent = 'Real spreads from the build library, Champions stat rules, default field.';
             $('roll-link').hidden = false;
+        } else {
+            $('roll-chip').textContent = 'Meta calc';
+            $('roll-foot').textContent = 'Illustrative Champions calcs. Open the calculator for exact rolls.';
         }
 
         var i = 0, raf = 0;
@@ -625,13 +777,30 @@
             $('roll-def').textContent = s.def;
             buildSpriteInto($('roll-atk-sprite'), s.atk, s.atkItem);
             buildSpriteInto($('roll-def-sprite'), s.def, s.defItem);
-            $('roll-atk-sub').textContent = s.atkSub || 'Attacker';
-            $('roll-def-sub').textContent = s.defSub || 'Defender';
+            var atkTypesEl = $('roll-atk-types'), defTypesEl = $('roll-def-types');
+            if (atkTypesEl) atkTypesEl.innerHTML = (s.atkTypes || speciesTypes(s.atk, s.atkItem)).map(typeTagHtml).join('');
+            if (defTypesEl) defTypesEl.innerHTML = (s.defTypes || speciesTypes(s.def, s.defItem)).map(typeTagHtml).join('');
+            setRollItemSub('roll-atk-item', 'roll-atk-sub', s.atkItem, s.atkSub || 'Attacker');
+            setRollItemSub('roll-def-item', 'roll-def-sub', s.defItem, s.defSub || 'Defender');
+
             $('roll-move').textContent = s.move;
+            var catEl = $('roll-move-cat');
+            if (catEl && s.moveCat) {
+                catEl.src = 'assets/' + catFile(s.moveCat) + '.png';
+                catEl.alt = s.moveCat + ' move';
+                catEl.hidden = false;
+            }
+            var typeEl = $('roll-move-type');
+            if (typeEl) {
+                var mvType = s.moveType || 'Normal';
+                typeEl.className = 'type-tag type-' + mvType.toLowerCase().replace(/[^a-z]/g, '') + ' roll__move-type';
+                typeEl.textContent = mvType;
+            }
             document.querySelector('.roll__field').textContent = s.field;
             $('roll-verdict').textContent = s.verdict;
             if (s.link) $('roll-link').href = s.link;
-            var remMax = Math.max(0, 100 - s.min), remMin = Math.max(0, 100 - s.max);
+            var remMax = Math.max(0, 100 - Math.min(100, s.min));
+            var remMin = Math.max(0, 100 - Math.min(100, s.max));
             var dur = animate ? 1100 : 0;
             maxEl.style.transition = minEl.style.transition = animate ? 'transform 1.1s cubic-bezier(0.22,1,0.36,1)' : 'none';
             maxEl.style.transform = 'scaleX(' + remMax / 100 + ')';

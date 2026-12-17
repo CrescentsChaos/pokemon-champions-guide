@@ -141,23 +141,43 @@
             body.insertAdjacentElement('afterbegin', skip);
         }
 
+        var caretSVG = '<svg class="nav-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
         var headerHTML =
             '<header id="main-header">' +
             '  <div class="container nav-container">' +
-            '    <a href="' + prefix + '" class="logo" aria-label="Champions Guide home">' +
-            '      <img src="' + prefix + 'assets/champions-logo.png" alt="" width="30" height="30">' +
+            '    <a href="' + prefix + '" class="logo" aria-label="Pokémon Champions Guide home">' +
+            '      <img src="' + prefix + 'assets/champions-logo.png" alt="" width="67" height="40">' +
             '      <span class="logo-text"><span class="logo-text__brand">Champions</span><span class="logo-text__accent">Guide</span></span>' +
             '    </a>' +
             '    <nav class="nav-links" id="primary-nav" aria-label="Primary">' +
-            '      <a href="' + prefix + '" data-page="home">Home</a>' +
-            '      <a href="' + prefix + 'pokedex/" data-page="pokedex">Pokédex</a>' +
-            '      <a href="' + prefix + 'teambuilder/" data-page="teambuilder">Builder</a>' +
-            '      <a href="' + prefix + 'builds/" data-page="builds">Builds</a>' +
-            '      <a href="' + prefix + 'calc/" data-page="calc">Calc</a>' +
-            '      <a href="' + prefix + 'compare/" data-page="compare">Compare</a>' +
-            '      <a href="' + prefix + 'counter/" data-page="counter">Counters</a>' +
-            '      <a href="' + prefix + 'simulator/" data-page="simulator">Simulator</a>' +
-            '      <a href="' + prefix + 'settings/" data-page="settings">Settings</a>' +
+            '      <a href="' + prefix + '" class="nav-top-link" data-page="home">Home</a>' +
+            '      <div class="nav-group" data-group="pokedex">' +
+            '        <a href="' + prefix + 'pokedex/" class="nav-top-link" data-page="pokedex">Pokédex' + caretSVG + '</a>' +
+            '        <div class="nav-dropdown">' +
+            '          <a href="' + prefix + 'pokedex/" data-sub="pokedex">Elite Pokédex</a>' +
+            '          <a href="' + prefix + 'pokemon/" data-sub="pokemon">All Pokémon</a>' +
+            '          <a href="' + prefix + 'movedex/" data-sub="movedex">Move Dex</a>' +
+            '          <a href="' + prefix + 'abilitydex/" data-sub="abilitydex">Ability Dex</a>' +
+            '          <a href="' + prefix + 'itemdex/" data-sub="itemdex">Item Dex</a>' +
+            '        </div>' +
+            '      </div>' +
+            '      <div class="nav-group" data-group="builds">' +
+            '        <a href="' + prefix + 'builds/" class="nav-top-link" data-page="builds">Builds' + caretSVG + '</a>' +
+            '        <div class="nav-dropdown">' +
+            '          <a href="' + prefix + 'builds/" data-sub="builds">Competitive Builds</a>' +
+            '          <a href="' + prefix + 'teambuilder/" data-sub="teambuilder">Team Builder</a>' +
+            '        </div>' +
+            '      </div>' +
+            '      <div class="nav-group" data-group="calc">' +
+            '        <a href="' + prefix + 'calc/" class="nav-top-link" data-page="calc">Calc' + caretSVG + '</a>' +
+            '        <div class="nav-dropdown">' +
+            '          <a href="' + prefix + 'calc/" data-sub="calc">Damage Calculator</a>' +
+            '          <a href="' + prefix + 'compare/" data-sub="compare">Compare Builds</a>' +
+            '          <a href="' + prefix + 'counter/" data-sub="counter">Counter Tool</a>' +
+            '        </div>' +
+            '      </div>' +
+            '      <a href="' + prefix + 'simulator/" class="nav-top-link" data-page="simulator">Simulator</a>' +
             '    </nav>' +
             '    <div class="header-actions">' +
             '      <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch light / dark">' + ICON_SUN + ICON_MOON + '</button>' +
@@ -174,19 +194,24 @@
             '  <div class="container site-footer__inner">' +
             '    <div class="site-footer__grid">' +
             '      <div class="site-footer__brand">' +
-            '        <a href="' + prefix + '" class="logo" aria-label="Champions Guide home">' +
-            '          <img src="' + prefix + 'assets/champions-logo.png" alt="" width="34" height="34">' +
+            '        <a href="' + prefix + '" class="logo" aria-label="Pokémon Champions Guide home">' +
+            '          <img src="' + prefix + 'assets/champions-logo.png" alt="" width="74" height="44">' +
             '          <span class="logo-text"><span class="logo-text__brand">Champions</span><span class="logo-text__accent">Guide</span></span>' +
             '        </a>' +
-            '        <p class="site-footer__blurb">Data, legal builds and battle tools for Pokémon Champions, with the 66/32 EV rules built in.</p>' +
+            '        <p class="site-footer__blurb">Data, legal builds and battle tools for Pokémon Champions, with the 66/32 stat-point rules built in.</p>' +
             '      </div>' +
             '      <div>' +
-            '        <h4 class="site-footer__heading">Tools</h4>' +
+            '        <h4 class="site-footer__heading">Database &amp; Builds</h4>' +
             '        <ul class="site-footer__list">' +
             '          <li><a href="' + prefix + 'pokedex/">Elite Pokédex</a></li>' +
             '          <li><a href="' + prefix + 'pokemon/">All Pokémon pages</a></li>' +
             '          <li><a href="' + prefix + 'builds/">Competitive builds</a></li>' +
             '          <li><a href="' + prefix + 'teambuilder/">Team builder</a></li>' +
+            '        </ul>' +
+            '      </div>' +
+            '      <div>' +
+            '        <h4 class="site-footer__heading">Battle Tools</h4>' +
+            '        <ul class="site-footer__list">' +
             '          <li><a href="' + prefix + 'calc/">Damage calculator</a></li>' +
             '          <li><a href="' + prefix + 'compare/">Compare builds</a></li>' +
             '          <li><a href="' + prefix + 'counter/">Counter tool</a></li>' +
@@ -197,14 +222,14 @@
             '        <h4 class="site-footer__heading">Preferences</h4>' +
             '        <ul class="site-footer__list">' +
             '          <li><a href="#quick-settings" id="footer-settings-link">Quick settings</a></li>' +
-            '          <li><a href="' + prefix + 'settings/">All settings and accessibility</a></li>' +
-            '          <li><a href="#main-content">Back to content</a></li>' +
+            '          <li><a href="' + prefix + 'settings/">Settings &amp; accessibility</a></li>' +
+            '          <li><a href="#main-content">Back to top</a></li>' +
             '        </ul>' +
             '      </div>' +
             '    </div>' +
             '    <div class="site-footer__bottom">' +
             '      <p class="site-footer__copy">&copy; 2026 Pokémon Champions Guide. For educational use. Not affiliated with Nintendo or The Pokémon Company.</p>' +
-            '      <span class="mono site-footer__patch">Patch 10.0.1</span>' +
+            '      <span class="mono site-footer__patch" aria-label="Game version">Champions · Patch 10.0.1</span>' +
             '    </div>' +
             '  </div>' +
             '</footer>';
@@ -255,12 +280,15 @@
         /* Active page */
         var isDexAlias = /\/(movedex|itemdex|abilitydex)\//.test(path);
         var isSubPage = SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; });
+        var topLinks = Array.prototype.slice.call(nav.querySelectorAll('.nav-top-link'));
         var current = null;
-        navLinks.forEach(function (link) {
+        topLinks.forEach(function (link) {
             var page = link.getAttribute('data-page');
             var match = false;
             if (page === 'home') match = !isSubPage;
             else if (page === 'pokedex') match = path.indexOf('/pokedex/') !== -1 || path.indexOf('/pokemon/') !== -1 || isDexAlias;
+            else if (page === 'builds') match = path.indexOf('/builds/') !== -1 || path.indexOf('/teambuilder/') !== -1;
+            else if (page === 'calc') match = path.indexOf('/calc/') !== -1 || path.indexOf('/compare/') !== -1 || path.indexOf('/counter/') !== -1;
             else match = path.indexOf('/' + page + '/') !== -1;
             if (match) {
                 link.classList.add('is-active');
@@ -268,8 +296,15 @@
                 current = link;
             }
         });
+        nav.querySelectorAll('.nav-dropdown a[data-sub]').forEach(function (subLink) {
+            var sub = subLink.getAttribute('data-sub');
+            if (path.indexOf('/' + sub + '/') !== -1) {
+                subLink.classList.add('is-active');
+                subLink.setAttribute('aria-current', 'page');
+            }
+        });
 
-        /* Sliding indicator behind the active / hovered link */
+        /* Sliding indicator behind the active / hovered top-level link */
         var pill = document.createElement('span');
         pill.className = 'nav-pill';
         pill.setAttribute('aria-hidden', 'true');
@@ -277,15 +312,18 @@
 
         function placePill(el, hover) {
             if (!el || window.innerWidth <= 1040) { pill.classList.remove('is-ready'); nav.classList.remove('has-pill'); return; }
+            var navRect = nav.getBoundingClientRect();
+            var elRect = el.getBoundingClientRect();
             nav.classList.add('has-pill');
-            pill.style.width = el.offsetWidth + 'px';
-            pill.style.transform = 'translateX(' + el.offsetLeft + 'px)';
+            pill.style.width = elRect.width + 'px';
+            pill.style.transform = 'translateX(' + (elRect.left - navRect.left) + 'px)';
             pill.classList.toggle('is-hover', !!hover && el !== current);
             pill.classList.add('is-ready');
         }
         function restorePill() { placePill(current, false); }
-        navLinks.forEach(function (a) {
-            a.addEventListener('mouseenter', function () { placePill(a, true); });
+        topLinks.forEach(function (a) {
+            var holder = a.closest('.nav-group') || a;
+            holder.addEventListener('mouseenter', function () { placePill(a, true); });
             a.addEventListener('focus', function () { placePill(a, true); });
         });
         nav.addEventListener('mouseleave', restorePill);

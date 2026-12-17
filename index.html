@@ -37,7 +37,7 @@
     <main id="main-content" tabindex="-1">
     <section class="home-hero" aria-labelledby="hero-title">
         <div class="home-hero__bg" aria-hidden="true">
-            <img src="assets/hero_bg.png" alt="" onerror="this.remove()">
+            <img src="assets/hero_bg1.png" alt="" onerror="this.remove()">
         </div>
 
         <div class="container home-hero__inner">
@@ -55,36 +55,53 @@
                 </p>
                 <div class="home-hero__actions" data-seq="3">
                     <a href="builds/" class="home-btn home-btn--primary">Browse meta builds</a>
-                    <a href="counter/" class="home-btn home-btn--ghost">Counter threats</a>
                     <a href="teambuilder/" class="home-btn home-btn--ghost">Open team builder</a>
                 </div>
-                <ul class="home-hero__points" data-seq="4">
-                    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Champions EV rules by default (66/32)</li>
-                    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Champions-eligible builds and Pokédex</li>
-                    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Singles and doubles workflows</li>
-                </ul>
             </div>
 
             <aside class="roll" aria-label="Live damage calculation" data-seq="2">
                 <div class="roll__head">
                     <span class="roll__title">Damage roll</span>
-                    <span class="roll__chip" id="roll-chip">Example</span>
+                    <span class="roll__chip" id="roll-chip">Live calc</span>
                 </div>
                 <div class="roll__matchup">
-                    <div class="roll__mon"><span class="mon" id="roll-atk-sprite" aria-hidden="true"></span><span class="roll__role" id="roll-atk-sub">Attacker</span><strong id="roll-atk">Garchomp</strong></div>
+                    <div class="roll__mon">
+                        <span class="mon" id="roll-atk-sprite" aria-hidden="true"><img class="mon__sprite" src="https://play.pokemonshowdown.com/sprites/ani/garchomp.gif" alt="" width="76" height="76"></span>
+                        <div class="roll__types" id="roll-atk-types">
+                            <span class="type-tag type-dragon">Dragon</span>
+                            <span class="type-tag type-ground">Ground</span>
+                        </div>
+                        <strong id="roll-atk">Garchomp</strong>
+                        <span class="roll__item" id="roll-atk-item"><span class="roll__role" id="roll-atk-sub">Choice Band · Jolly</span></span>
+                    </div>
                     <svg class="roll__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
-                    <div class="roll__mon roll__mon--right"><span class="mon" id="roll-def-sprite" aria-hidden="true"></span><span class="roll__role" id="roll-def-sub">Defender</span><strong id="roll-def">Corviknight</strong></div>
+                    <div class="roll__mon roll__mon--right">
+                        <span class="mon" id="roll-def-sprite" aria-hidden="true"><img class="mon__sprite" src="https://play.pokemonshowdown.com/sprites/ani/incineroar.gif" alt="" width="76" height="76"></span>
+                        <div class="roll__types" id="roll-def-types">
+                            <span class="type-tag type-fire">Fire</span>
+                            <span class="type-tag type-dark">Dark</span>
+                        </div>
+                        <strong id="roll-def">Incineroar</strong>
+                        <span class="roll__item" id="roll-def-item"><span class="roll__role" id="roll-def-sub">Safety Goggles · Careful</span></span>
+                    </div>
                 </div>
-                <div class="roll__move"><span id="roll-move">Earthquake</span><span class="roll__field">Singles</span></div>
+                <div class="roll__move">
+                    <span class="roll__move-info">
+                        <img class="roll__move-cat" id="roll-move-cat" src="assets/move-physical.png" alt="Physical move" width="20" height="20">
+                        <span class="type-tag type-ground roll__move-type" id="roll-move-type">Ground</span>
+                        <span id="roll-move">Earthquake</span>
+                    </span>
+                    <span class="roll__field">Doubles</span>
+                </div>
                 <div class="roll__hp" role="img" aria-label="Defender HP after the roll">
                     <div class="roll__hp-max" id="roll-max"></div>
                     <div class="roll__hp-min" id="roll-min"></div>
                 </div>
                 <div class="roll__readout">
-                    <span class="roll__range mono" id="roll-range">0% – 0%</span>
-                    <span class="roll__verdict" id="roll-verdict">Calculating</span>
+                    <span class="roll__range mono" id="roll-range">112.1% – 132.5%</span>
+                    <span class="roll__verdict" id="roll-verdict">Guaranteed OHKO</span>
                 </div>
-                <p class="roll__foot" id="roll-foot">Illustrative values. Open the calculator for exact rolls with your own spreads.</p>
+                <p class="roll__foot" id="roll-foot">Illustrative Champions calc. Loading live library sets…</p>
                 <a class="roll__link" id="roll-link" href="calc/" hidden>Open this roll in the calculator</a>
             </aside>
         </div>
@@ -118,7 +135,7 @@
             <div class="home-featured__head fade-in">
                 <div>
                     <h2 id="featured-title">Build of the day</h2>
-                    <p>A meta set from the library, picked fresh each day. Open it in the builds page or copy the paste straight into your team.</p>
+                    <p>A meta set from the library, picked fresh each day. Open it in the builds page or copy the paste/pokepaste straight into your team.</p>
                 </div>
                 <span class="home-featured__date" id="featured-date">Today</span>
             </div>
@@ -146,58 +163,15 @@
         </div>
     </section>
 
-    <section class="home-workflow" aria-labelledby="workflow-title">
-        <div class="container">
-            <div class="home-section__head fade-in">
-                <h2 id="workflow-title">From meta scan to matchup answers</h2>
-                <p>Four connected steps. Each tool feeds the next so your prep stays consistent.</p>
-            </div>
-            <ol class="home-workflow__steps">
-                <li class="home-workflow__step fade-in">
-                    <span class="home-workflow__num">1</span>
-                    <div>
-                        <h3>Browse meta builds</h3>
-                        <p>Filter singles and doubles sets by role, typing and Champions eligibility.</p>
-                        <a href="builds/">Open library</a>
-                    </div>
-                </li>
-                <li class="home-workflow__step fade-in">
-                    <span class="home-workflow__num">2</span>
-                    <div>
-                        <h3>Import or draft a team</h3>
-                        <p>Paste Showdown sets into the team builder or adapt a library build.</p>
-                        <a href="teambuilder/">Build a team</a>
-                    </div>
-                </li>
-                <li class="home-workflow__step fade-in">
-                    <span class="home-workflow__num">3</span>
-                    <div>
-                        <h3>Pressure-test damage</h3>
-                        <p>Validate OHKOs, speed tiers and field conditions with the damage calculator.</p>
-                        <a href="calc/">Run calcs</a>
-                    </div>
-                </li>
-                <li class="home-workflow__step fade-in">
-                    <span class="home-workflow__num">4</span>
-                    <div>
-                        <h3>Find counters</h3>
-                        <p>Load any premade or pasted threat and rank answers from the build database.</p>
-                        <a href="counter/">Counter tool</a>
-                    </div>
-                </li>
-            </ol>
-        </div>
-    </section>
-
     <section class="home-section" id="tools" aria-labelledby="tools-title">
         <div class="container">
             <div class="home-section__head fade-in">
                 <h2 id="tools-title">Everything you need in one place</h2>
-                <p>Each module is built for competitive workflows: fast lookups, accurate calculations and outputs you can trust in prep and on stream.</p>
+                <p>Six integrated modules tuned for Champions: accurate calcs, live ladder sets and 66/32 EV validation.</p>
             </div>
 
             <div class="home-tools">
-                <a href="calc/" class="home-tool-card home-tool-card--wide fade-in">
+                <a href="calc/" class="home-tool-card fade-in">
                     <span class="home-tool-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg></span>
                     <h3>Damage calculator</h3>
                     <p>Model OHKO thresholds, multi-hit sequences, screens, weather and item-boosted scenarios.</p>
@@ -234,39 +208,6 @@
                     <span class="home-tool-card__link">Find counters</span>
                 </a>
             </div>
-        </div>
-    </section>
-
-    <section class="home-section home-section--alt" aria-labelledby="platform-title">
-        <div class="container home-split home-split--single">
-            <div class="fade-in">
-                <h2 id="platform-title">Built for preparation, not guesswork</h2>
-                <p class="home-section__lead">
-                    Whether you are tuning EV spreads for a regional or theorycrafting a new core for ladder,
-                    the platform keeps your analysis consistent across every tool.
-                </p>
-                <ul class="home-feature-list">
-                    <li>
-                        <div>
-                            <h4>Accurate battle math</h4>
-                            <p>Damage calculations account for Gen 9 mechanics, abilities, items, terrain, weather and multi-hit move combinations.</p>
-                        </div>
-                    </li>
-                    <li>
-                        <div>
-                            <h4>Format-aware workflows</h4>
-                            <p>Switch between singles and doubles across builds, calcs and team analysis without rebuilding from scratch.</p>
-                        </div>
-                    </li>
-                    <li>
-                        <div>
-                            <h4>Champions EV rules</h4>
-                            <p>A 66-total, 32-per-stat EV mode with direct stat conversion for the Champions format.</p>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-
         </div>
     </section>
 
