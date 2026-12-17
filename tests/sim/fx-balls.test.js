@@ -68,7 +68,7 @@ test('log: lines of the turn being played stay out of the log until revealLog sh
     let replaced = 0, scrolled = false; const lg = { scrollTop: 0, scrollHeight: 99 };
     const panel = { replaceWith() { replaced++; } }; app.root = { querySelector: (s) => (s === '.bx-log' ? panel : s === '[data-log]' ? lg : null) };
     app.session = { humanSides: () => [0] }; app.viewLog = () => ({});
-    app.revealLog(bt, [fresh[0]]); assert.equal(replaced, 1); assert.deepEqual(app.logTurns(bt).map((g) => g.turn), [1, 2]); assert.equal(lg.scrollTop, 99, 'scrolled to the newest line');
+    app.revealLog(bt, [fresh[0]]); assert.equal(replaced, 1); assert.deepEqual(app.logTurns(bt).map((g) => g.turn), [1, 2]); assert.equal(lg.scrollTop, 0, 'does not auto-scroll the log');
     assert.equal(app.logTurns(bt)[1].entries.length, 1);
     app.revealLog(bt, [fresh[1]]); assert.equal(replaced, 2); assert.equal(app.logTurns(bt)[1].entries.length, 2);
     app.revealLog(bt, [fresh[1]]); assert.equal(replaced, 2, 'revealing a line that is already shown does nothing');

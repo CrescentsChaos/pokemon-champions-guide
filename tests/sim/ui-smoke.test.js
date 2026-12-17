@@ -76,3 +76,30 @@ test('hot-seat battle (one person controls both sides) plays through, with damag
     const { app, root } = mkApp('hotseat'); app.tera = true; app.showPreview = true; app.start();
     playUi(app, root); assert.equal(app.screen, 'result');
 });
+
+test('render does not auto-scroll and randomPro/roll are not tied to app.seed', () => {
+    const { app, root } = mkApp('random');
+    let focusOpts = null, scrolledIntoView = 0;
+    const fakeAf = { focus(o) { focusOpts = o; } };
+    const fakeLg = { scrollTop: 12, scrollHeight: 400 };
+    const fakeRow = { scrollIntoView() { scrolledIntoView++; } };
+    const origQs = root.querySelector.bind(root);
+    root.querySelector = (s) => (s === '[data-autofocus]' ? fakeAf : s === '[data-log]' ? fakeLg : s.includes('.selected') ? fakeRow : origQs(s));
+    app.render();
+    assert.deepEqual(focusOpts, { preventScroll: true });
+    assert.equal(fakeLg.scrollTop, 12);
+    if (app.best.length > 2) {
+        const origNow = Date.now; Date.now = () => 1234567890;
+        try {
+            app.seed = 'fixed-seed';
+            const picks = new Set();
+            for (let k = 0; k < 12; k++) { app.randomPro(0); picks.add(app.sel[0].best); }
+            assert.ok(picks.size >= 2, 'randomPro should vary even with fixed seed and timestamp');
+            assert.equal(scrolledIntoView, 0, 'randomPro must not call scrollIntoView');
+            app.roll(0); const first = app.sel[0].random.map((s) => s.species).join(',');
+            let differed = false;
+            for (let k = 0; k < 6; k++) { app.roll(0); if (app.sel[0].random.map((s) => s.species).join(',') !== first) differed = true; }
+            assert.ok(differed, 'roll should vary even with fixed seed and timestamp');
+        } finally { Date.now = origNow; }
+    }
+});

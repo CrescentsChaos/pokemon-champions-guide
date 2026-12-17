@@ -16703,6 +16703,21 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
     const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    function trueRandInt(n, win) {
+        if (!(n > 0)) return 0;
+        const c = (win && win.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto);
+        if (c && typeof c.getRandomValues === 'function') {
+            const buf = new Uint32Array(1);
+            const limit = Math.floor(0x100000000 / n) * n;
+            let x;
+            do {
+                c.getRandomValues(buf);
+                x = buf[0];
+            } while (x >= limit);
+            return x % n;
+        }
+        return Math.floor(Math.random() * n);
+    }
     // nature -> [boosted stat, lowered stat]
     const NATURE = { adamant: ['atk', 'spa'], bold: ['def', 'atk'], brave: ['atk', 'spe'], calm: ['spd', 'atk'], careful: ['spd', 'spa'], gentle: ['spd', 'def'], hasty: ['spe', 'def'], impish: ['def', 'spa'], jolly: ['spe', 'spa'], lax: ['def', 'spd'], lonely: ['atk', 'def'], mild: ['spa', 'def'], modest: ['spa', 'atk'], naive: ['spe', 'spd'], naughty: ['atk', 'spd'], quiet: ['spa', 'spe'], rash: ['spa', 'spd'], relaxed: ['def', 'spe'], sassy: ['spd', 'spe'], timid: ['spe', 'atk'] };
 
@@ -16770,16 +16785,12 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
         render() {
             // never redraw the field while a turn is still playing on it; finishChange() redraws once it is done
             if (this.busy && this.screen === 'battle' && this._playScene && this._playScene.isConnected && this._playSession === this.session) return;
-            this.root.textContent = '';
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
                 : this.screen === 'result' ? this.viewResult() : this.viewReplay();
-            this.root.appendChild(view);
-            const lg = this.root.querySelector ? this.root.querySelector('[data-log]') : null; if (lg) lg.scrollTop = lg.scrollHeight;
-            const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null; if (af && af.focus) af.focus();
-            if (this._proFocus != null && this.root.querySelector) { // after Randomize: bring the picked Pro Team into view inside its list
-                const row = this.root.querySelector('[data-pro-list="' + this._proFocus + '"] .selected'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-            }
-            this._proFocus = null;
+            if (this.root.replaceChildren) this.root.replaceChildren(view);
+            else { this.root.textContent = ''; this.root.appendChild(view); }
+            const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null;
+            if (af && af.focus) { try { af.focus({ preventScroll: true }); } catch (e) { af.focus(); } }
         }
         go(screen) {
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
@@ -16795,7 +16806,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             if (s.mode === 'random') return s.random ? { slots: s.random, validation: require_validate(this, s.random) } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
             const r = VM.fromPaste(this.data, s.paste); return { slots: r.slots, validation: r.validation, warnings: r.parseWarnings };
         }
-        roll(i) { const rng = new PRNG('roll:' + this.seed + ':' + i + ':' + Date.now()); this.sel[i].random = VM.randomLegalTeam(this.data, (n) => rng.int(n), 6); this.render(); }
+        roll(i) { this.sel[i].random = VM.randomLegalTeam(this.data, (n) => trueRandInt(n, this.win), 6); this.render(); }
         viewSetup() {
             const h = this.h.bind(this);
             const seedInput = h('input', { type: 'text', class: 'sim-input', value: this.seed, 'aria-label': 'Random seed' }); seedInput.addEventListener('input', () => { this.seed = seedInput.value; });
@@ -16940,8 +16951,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const s = this.sel[i]; if (!this.best.length) return;
             const legal = this.best.map((b, k) => (b.validation.ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
             if (pool.length > 1) pool = pool.filter((k) => k !== s.best);
-            const rng = new PRNG('pro:' + this.seed + ':' + i + ':' + Date.now() + ':' + Math.random());
-            s.best = pool[rng.int(pool.length)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best'; this._proFocus = i;
+            s.best = pool[trueRandInt(pool.length, this.win)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best';
             this.say('Randomized: ' + this.best[s.best].name); this.render();
         }
         start() {
@@ -17409,7 +17419,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
             b.usesHybrid = picked.some((c) => c.id === 'hybrid' || c.id === 'fast');
             if (b.run) b.run.cancelled = true;
-            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai, ais: picked.map((c) => c.ai) }); }
+            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, randomSeeds: b.randomSeeds, tera: this.tera, ai: this.ai, ais: picked.map((c) => c.ai) }); }
             catch (e) { b.error = e.message; this.renderBatch(); return; }
             b.running = true; this.say('Batch simulation started: ' + b.run.total + ' matches.'); this.renderBatch(); this.scheduleBatch();
         }
@@ -17479,12 +17489,17 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             }
             this.render();
         }
-        /** Shows these log entries in the log panel right now (they were held back while the turn plays) and keeps the panel scrolled to the newest line. */
+        /** Shows these log entries in the log panel right now (they were held back while the turn plays) without auto-scrolling. */
         revealLog(bt, list) {
             if (!this._hidden) return; let changed = false; list.forEach((e) => { if (this._hidden.delete(e)) changed = true; }); if (!changed) return;
             const old = this.root && this.root.querySelector ? this.root.querySelector('.bx-log') : null; if (!old || !old.replaceWith) return;
-            const hum = this.session.humanSides(); old.replaceWith(this.viewLog(bt, hum.length ? hum[0] : 0));
-            const lg = this.root.querySelector('[data-log]'); if (lg) lg.scrollTop = lg.scrollHeight;
+            const oldLg = old.querySelector ? old.querySelector('[data-log]') : null;
+            const prevTop = oldLg ? oldLg.scrollTop : null;
+            const hum = this.session.humanSides();
+            const next = this.viewLog(bt, hum.length ? hum[0] : 0);
+            old.replaceWith(next);
+            const newLg = next && next.querySelector ? next.querySelector('[data-log]') : null;
+            if (newLg && prevTop != null) newLg.scrollTop = prevTop;
         }
         /** The pokeball a Pokemon uses in this battle: random, but the same every time for the same Pokemon and seed (so replays match). Art: assets/props/<ball>.png, see js/sim/props.js. */
         ballOf(uid) {
