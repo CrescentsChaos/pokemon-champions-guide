@@ -102,6 +102,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
  });
  await F.wait(ci === 2 ? 900 : 620);
  impact(ctx, F, targetEls, mid, c, c2, z, ci);
+ if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
  await F.wait(ci === 2 ? 450 : 620); F.layer.remove();
 }
 
@@ -271,7 +272,7 @@ async function swap(ctx, el, entering) {
 
 /** Mega Evolution: energy spirals in, the Pokemon is sealed in a prism sphere that bursts to reveal the new form. change() swaps the sprite. */
 async function mega(ctx, el, change) {
- const img = el.querySelector('.bx-sprite') || el; const F = make(ctx), p = spot(ctx, el), z = p.z;
+ let img = el.querySelector('.bx-sprite') || el; const F = make(ctx), p = spot(ctx, el), z = p.z;
  const hues = ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a78bfa'];
  const dim = F.part('flat', '#000', '#000', 0, 0, 1); dim.style.cssText = 'position:absolute;inset:0;background:#0b0620;opacity:0';
  F.anim(dim, [{ opacity: 0 }, { opacity: .65, offset: .15 }, { opacity: .65, offset: .85 }, { opacity: 0 }], 2300);
@@ -281,10 +282,10 @@ async function mega(ctx, el, change) {
  const orb = F.part('dot', '#a78bfa', '#fff', p.x, p.y, 125 * z); orb.style.background = 'conic-gradient(#f472b6,#facc15,#34d399,#38bdf8,#a78bfa,#f472b6)';
  F.anim(orb, [F.at(0, 0, .1, 0, 0), F.at(0, 0, 1, 180), F.at(0, 0, 1.08, 360), F.at(0, 0, 1.9, 480, 0)], 1000);
  await F.wait(600);
- change();
+ img.getAnimations().forEach((a) => a.cancel());
+ img = change() || img;
  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; F.anim(F.part('shard', hues[i % 5], '#fff', p.x, p.y, 34 * z), [F.at(0, 0, .3, a * 57 + 90), F.at(Math.cos(a) * 120 * z, Math.sin(a) * 90 * z, 1.2, a * 57 + 90, 0)], 600, 100); }
  F.anim(ctx.scene, [0, -7, 7, -4, 4, 0].map((x) => ({ translate: x + 'px 0' })), 400, 100, { fill: 'none' });
- img.getAnimations().forEach((a) => a.cancel());
  img.animate([{ filter: 'brightness(8)', scale: '.8' }, { filter: 'brightness(1.6) drop-shadow(0 0 18px #c4b5fd)', scale: '1.25', offset: .45 }, { filter: 'none', scale: '1' }], { duration: 800 * ctx.k() });
  label(F, p, 'MEGA EVOLUTION!', '#7c3aed');
  await F.wait(1000); F.layer.remove();

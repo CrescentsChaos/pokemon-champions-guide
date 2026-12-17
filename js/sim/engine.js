@@ -133,6 +133,8 @@
         // ---------------------------------------------------------------- log / rng
         addLog(kind, text, extra) {
             const e = Object.assign({ turn: this.turn, kind, text }, extra || {});
+            // Field messages carry the weather and terrain at that moment, so the UI can change the sky mid-turn.
+            if (kind === 'field' && this.field) Object.assign(e, { weather: this.field.weather || '', terrain: this.field.terrain || '' });
             this.log.push(e);
             return e;
         }

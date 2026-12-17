@@ -334,7 +334,9 @@
             this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
             const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
             const fx = this.win.MoveFX; const live = fx && !this.reduced && scene && scene.animate && this.screen === 'battle';
-            if (live) { this.busy = true; this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; if (this.session === s && scene.isConnected) this.finishChange(); }); return; }
+            if (live) { this.busy = true; this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; if (this.session !== s || !scene.isConnected) return;
+                    VM.battleView(bt, this.viewer()).sides.forEach((sd) => sd.active.forEach((m) => { if (m) this.prevHp[m.uid] = m.hpPct; }));
+                    this.finishChange(); }); return; }
             this.finishChange();
             const born = !this.reduced && fx && this.screen === 'battle' && this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
             Array.from(born).forEach((el) => { if (el.animate) fx.swap({ k: () => 1 / this.speed }, el, true); });
@@ -351,12 +353,20 @@
             const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
             const el = (uid) => q('.bx-mon', uid); const v = VM.battleView(bt, this.viewer()); const msg = this.root.querySelector('.bx-msg');
-            const gone = {};
+            const gone = {}; const shown = new Set();
+            const setHp = (x) => {
+                const hp = /\((\d+)\/(\d+) HP\)/.exec(x.text); const p = hp && q('.bx-plate', x.mon); if (!p) return;
+                const pct = 100 * hp[1] / hp[2]; const bar = p.querySelector('.bx-hp > *'); const num = p.querySelector('.bx-hpnum');
+                if (bar) bar.style.width = pct + '%';
+                if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? hp[1] + '/' + hp[2] : Math.round(pct) + '%';
+                this.prevHp[x.mon] = pct; // so the end-of-turn redraw does not replay the drop
+            };
             for (let i = 0; i < entries.length; i++) {
                 if (this.session.battle !== bt || !scene.isConnected) return;
                 const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text;
                 if (!m) v.sides.forEach((sd) => sd.active.forEach((a) => { if (!m && a && e.text.indexOf(a.name + ' ') === 0) m = el(a.uid); }));
                 const ail = m && !e.moveType && !['switch', 'fail', 'ability', 'heal'].includes(e.kind) && !/cured|woke|thaw|snapped|defrost|no longer/i.test(e.text) ? (e.status || (/badly poison/i.test(e.text) ? 'tox' : /poison/i.test(e.text) ? 'psn' : /burn/i.test(e.text) ? 'brn' : /paraly/i.test(e.text) ? 'par' : /asleep|sleeping/i.test(e.text) ? 'slp' : /frozen|frostb/i.test(e.text) ? 'frz' : /confus/i.test(e.text) ? 'cnf' : null)) : null;
+                if (e.kind === 'damage' && !shown.has(e)) setHp(e);
                 if (ail) await fx.ailment(ctx, m, ail === 'frb' ? 'frz' : ail);
                 if (e.kind === 'miss' && m) { await fx.miss(ctx, m); continue; }
                 if (e.crit && m) { await fx.crit(ctx, m); continue; }
@@ -366,25 +376,57 @@
                     if (!e.targets) continue;
                     const hit = e.targets.map((uid) => el(uid)).filter(Boolean);
                     if (!hit.length) { const foe = /status/i.test(e.category) ? null : Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
+                    // The first damage each target takes from this move lands together with the impact.
+                    const first = new Map(); for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); }
+                    ctx.onImpact = () => first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); });
                     ctx.name = e.move; await fx.move(ctx, m, hit, e.moveType, e.category);
                 } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
-                    await fx.mega(ctx, m, () => { const img = m.querySelector('.bx-sprite'); if (form && img) img.src = this.spriteUrl(form.spriteName, m.classList.contains('own')); });
+                    // A new image (not a new src on the old one): its load fallbacks use the Mega name and the right side. Built early so it preloads.
+                    const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = (form && form.spriteName) || (into && into[1]);
+                    const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                    if (next) await this.ready(next);
+                    await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
+                } else if (e.kind === 'field' && e.weather !== undefined && (e.weather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'))) {
+                    this.applyField(scene, v, e); await new Promise((r) => setTimeout(r, 800 * ctx.k()));
                 } else if (e.kind === 'boost' && e.delta && m) await fx.stat(ctx, m, e.stat, e.delta);
                 else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
                 else if (e.kind === 'damage' || e.kind === 'heal') {
-                    if (m && e.kind === 'heal') await fx.ailment(ctx, m, 'heal'); else if (m) await fx.hit(ctx, m);
-                    const hp = /\((\d+)\/(\d+) HP\)/.exec(e.text); const p = q('.bx-plate', e.mon); const bar = p && p.querySelector('.bx-hp > *');
-                    if (hp && bar) bar.style.width = (100 * hp[1] / hp[2]) + '%'; await new Promise((r) => setTimeout(r, 450 * ctx.k()));
+                    if (shown.has(e)) continue;
+                    setHp(e); if (m) await (e.kind === 'heal' ? fx.ailment(ctx, m, 'heal') : fx.hit(ctx, m));
+                    await new Promise((r) => setTimeout(r, 200 * ctx.k()));
                 } else if (e.kind === 'faint' && m) { await fx.faint(ctx, m); gone[e.mon] = 1; }
                 else if (e.kind === 'switch' && m && /withdrawn|dragged/.test(e.text) && /withdrawn/.test(e.text)) { await fx.swap(ctx, m, false); gone[e.mon] = 1; }
                 else if (e.kind === 'switch') {
                     let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
-                    const box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
-                    if (box) { const old = box.querySelector('.bx-sprite'); const own = box.classList.contains('own'); old.getAnimations().forEach((a) => a.cancel()); old.src = this.spriteUrl(found.a.spriteName, own); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
+                    let box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
+                    if (found && !box) { // the fainted Pokemon left no element behind: make one for the replacement
+                        const mine = found.si === (this.session.humanSides()[0] || 0);
+                        box = this.h('div', { class: 'bx-mon ' + (mine ? 'own' : 'foe') + ' s' + found.k, 'data-side': found.si, 'data-slot': found.k }, [this.h('img', { class: 'bx-sprite' }), this.h('span', { class: 'bx-shadow' })]);
+                        scene.insertBefore(box, scene.querySelector('.bx-canvas.air'));
+                    }
+                    if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'));
+                        await this.ready(next); // the ball is aimed using the sprite's size, so it has to be loaded
+                        box.querySelector('.bx-sprite').replaceWith(next); box.style.transition = 'none';
+                        box.querySelectorAll('.bx-shadow').forEach((x) => x.getAnimations().forEach((a) => a.cancel())); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
                 } else if (e.kind !== 'turn' && !ail) await new Promise((r) => setTimeout(r, 550 * ctx.k()));
             }
             await new Promise((r) => setTimeout(r, 500 * ctx.k()));
+        }
+        /** Resolves once a sprite has loaded (including its fallbacks), or after 2.5 seconds. */
+        ready(img) {
+            if (img.complete && img.naturalWidth) return Promise.resolve();
+            return new Promise((r) => { img.addEventListener('load', r, { once: true }); setTimeout(r, 2500); });
+        }
+        /** Changes the sky, scene and field effects of the battlefield that is already on screen. */
+        applyField(scene, v, e) {
+            const field = Object.assign({}, v.field, { weather: e.weather || null, terrain: e.terrain || null });
+            const next = Object.assign({}, v, { field }); const own = this.session.humanSides()[0] || 0;
+            const name = this.sceneName(next);
+            Array.from(scene.classList).filter((c) => /^(sc|w|t)-/.test(c)).forEach((c) => scene.classList.remove(c));
+            ['sc-' + name, e.weather && 'w-' + e.weather, e.terrain && 't-' + e.terrain].filter(Boolean).forEach((c) => scene.classList.add(c));
+            scene.setAttribute('data-scene', name); scene.setAttribute('data-weather', e.weather); scene.setAttribute('data-terrain', e.terrain);
+            ['ground', 'air'].forEach((layer) => { const old = scene.querySelector('.bx-canvas.' + layer); if (old) old.replaceWith(this.fxLayer(layer, next, own)); });
         }
         submit(side, choice) { if (this.busy) return { ok: false, error: 'Turn still playing.' }; const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
 
@@ -500,7 +542,7 @@
             const h = this.h.bind(this); if (!m) return null;
             const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
-            const picked = (this._selHits || []).some((t) => t.side === sideIdx && t.slot === k) ? ' flash-tgt' : '';
+            const picked = '';
             return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
         }
@@ -508,7 +550,7 @@
         flashTargets(list) {
             const els = this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
             for (let i = 0; i < els.length; i++) {
-                const e = els[i]; const on = (list && list.length ? list : this._selHits || []).some((t) => String(t.side) === e.getAttribute('data-side') && String(t.slot) === e.getAttribute('data-slot'));
+                const e = els[i]; const on = (list || []).some((t) => String(t.side) === e.getAttribute('data-side') && String(t.slot) === e.getAttribute('data-slot'));
                 if (on) e.classList.add('flash-tgt'); else e.classList.remove('flash-tgt');
             }
         }
@@ -620,7 +662,7 @@
                         const ko = !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
                         return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
                     }).filter(Boolean) : [];
-                    const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { mouseenter: () => this.flashTargets(this.moveHits(bt, side, slot, m)), focus: () => this.flashTargets(this.moveHits(bt, side, slot, m)), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => this.pickMove(d, slot, a, m, advance) } }, [
+                    const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets(this.moveHits(bt, side, slot, m)), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets(this.moveHits(bt, side, slot, m)), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => this.pickMove(d, slot, a, m, advance) } }, [
                         h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), this.catImg(m.category, h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' }))]),
                         lines.length ? h('span', { class: 'bx-pvs' }, lines) : null,
                         m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null,
@@ -640,7 +682,7 @@
                         const dmg = p ? (p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%') : null;
                         const ko = p && !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
                         return this.h('button', { type: 'button', class: 'sim-btn target-btn target-card ' + (foeT ? 'foe' : 'ally'), 'data-autofocus': i === 0 ? '1' : null, title: (foeT ? 'Foe: ' : 'Ally: ') + nm, 'aria-label': (foeT ? 'Foe ' : 'Ally ') + nm,
-                            on: { mouseenter: () => this.flashTargets([{ side: t.side, slot: t.slot }]), focus: () => this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
+                            on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets([{ side: t.side, slot: t.slot }]), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { this.flashTargets([]); d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
                             h('span', { class: 'tc-tag', text: foeT ? 'FOE' : 'ALLY' }),
                             m ? this.spriteImg(m.displaySpecies || m.speciesRec.Name, { class: 'tc-sprite', alt: '' }, null, false) : null,
                             h('span', { class: 'tc-name', text: nm }),
