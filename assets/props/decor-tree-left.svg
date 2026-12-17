@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect x="3" y="3" width="194" height="294" rx="8" fill="#9aa7b8" fill-opacity="0.28" stroke="#9aa7b8" stroke-width="3" stroke-dasharray="10 6"/>
+  <text x="50%" y="146" text-anchor="middle" font-family="monospace" font-weight="700" font-size="15" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">TREE</text>
+  <text x="50%" y="164" text-anchor="middle" font-family="monospace" font-size="10" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">PLACEHOLDER decor-tree-left.svg</text>
+</svg>

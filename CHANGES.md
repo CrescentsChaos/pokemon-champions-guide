@@ -152,3 +152,12 @@ Unzip over the project root (overwrites existing files). No new assets needed.
   focus trap, focus returns to the card.
 - Pokémon cards: larger sprite, one stat strip with the peak stat in the accent colour; list view as a second layout.
 - Moves are paged, skeleton / empty / error states, `?q=` on the Pokédex so roster items link through.
+
+## Battlefield: weather, terrain, rooms and props
+- Weather, terrain and rooms are separate visual layers that overlap; new DAY backdrop; hail and strong winds have their own effects.
+- New `js/sim/props.js` + `assets/props/` (30 placeholder SVGs, `props.json`, README) for custom field art; `VM.fieldState()`; `tests/sim/props.test.js`.
+
+## Pivot moves
+- Parting Shot now debuffs the chosen foe (Atk/SpA -1) instead of the user, then switches the user out; Flip Turn / U-turn / Volt Switch always switch the user out (defined in `Engine.moveInfo`, not dependent on moves.json). Tests: `tests/sim/pivot.test.js`.
+
+- Props: PNG (also webp/gif/jpg) named after the prop replaces its placeholder automatically; svg placeholder is the last fallback.

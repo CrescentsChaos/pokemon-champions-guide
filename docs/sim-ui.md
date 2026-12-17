@@ -42,3 +42,11 @@ The setup screen has a **Batch simulation (AI vs AI)** card. It plays your team 
 ## Heuristic AI target choice
 
 Besides per-foe damage, the Heuristic AI now (flag `targeting`, on by default) credits a KO that lands before the foe moves (it removes that foe's attack), and treats Lightning Rod / Storm Drain (revealed, or by the species' ability list) and Rage Powder / Follow Me as redirection: it will not fire an Electric or Water move that gets pulled onto an absorbing foe, and Grass-type, Stalwart and Propeller Tail users are not redirected by Rage Powder / Stalwart rules.
+
+## Battlefield layers and props (weather / terrain / rooms)
+
+- The scene is built from independent layers, back to front: sky, props(sky), hills, ground, props(back), platforms, props(floor), **terrain effect**, Pokemon, **weather effect**, props(front), **room effects**, HUD. Weather, terrain and every active room each get their own element (`.wx-*`, `.tr-*`, `.rm-*`) and a class on the scene (`w-rain`, `t-grassy`, `r-trickRoom`...), so any mix shows at once, like the games.
+- Backdrop in AUTO follows the weather: sun = day, rain = storm, sand = desert, snow/hail = snow, strong winds = dusk, else meadow. Terrain tints the platforms and floor; Trick Room / Wonder Room shift the sky colours; Gravity darkens the edges. The backdrop button also has a new DAY option.
+- Weather shown is the *effective* weather (Cloud Nine / Air Lock hide it), from `VM.fieldState()` / `view.field`.
+- **Props** (`js/sim/props.js`, images in `assets/props/`, config in `assets/props/props.json`): see `assets/props/README.md`. Missing images fall back to a labelled dashed box. `node scripts/gen-prop-placeholders.js` writes the placeholder SVGs without overwriting existing files. Tests: `tests/sim/props.test.js`.
+- `simulator-standalone.html` is rebuilt by `scripts/build-sim-standalone.js` (now includes `props.js`); props load from `../assets/props/`, and `window.SIM_PROPS = {...}` can replace props.json when opened from disk.

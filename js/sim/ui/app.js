@@ -4,21 +4,20 @@
  * UMD: Node (require) and browser (window.Sim.App).
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'));
-    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('../props.js'));
+    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.Props); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, Props) {
     'use strict';
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
     const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
     // nature -> [boosted stat, lowered stat]
     const NATURE = { adamant: ['atk', 'spa'], bold: ['def', 'atk'], brave: ['atk', 'spe'], calm: ['spd', 'atk'], careful: ['spd', 'spa'], gentle: ['spd', 'def'], hasty: ['spe', 'def'], impish: ['def', 'spa'], jolly: ['spe', 'spa'], lax: ['def', 'spd'], lonely: ['atk', 'def'], mild: ['spa', 'def'], modest: ['spa', 'atk'], naive: ['spe', 'spd'], naughty: ['atk', 'spd'], quiet: ['spa', 'spe'], rash: ['spa', 'spd'], relaxed: ['def', 'spe'], sassy: ['spd', 'spe'], timid: ['spe', 'atk'] };
-    const weatherKind = (t) => { t = String(t || '').toLowerCase(); return /rain|drizzle/.test(t) ? 'rain' : /sun|drought/.test(t) ? 'sun' : /sand/.test(t) ? 'sand' : /snow|hail/.test(t) ? 'snow' : 'other'; };
 
     class App {
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
-            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
+            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {}); this.props = o.props === undefined ? (Props || null) : o.props;
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
@@ -397,10 +396,11 @@
         // -------------------------------------------------------------- battle screen (scene + command panel + turn log)
         tyTag(t) { return this.h('span', { class: 'bx-ty mvt-' + slug(t), title: t, text: String(t).slice(0, 3).toUpperCase() }); }
         typeIcon(t) { return this.h('span', { class: 'bx-ticon mvt-' + slug(t), title: t, 'aria-hidden': 'true' }); }
+        /** Backdrop for AUTO: follows the weather (terrain and rooms are drawn as separate layers on top, so everything can overlap). */
         sceneName(v) {
             if (this.scene && this.scene !== 'auto') return this.scene;
-            const w = v && v.badges.field.find((b) => b.kind === 'weather'); const k = w ? weatherKind(w.text) : null;
-            return k === 'rain' ? 'storm' : k === 'sand' ? 'desert' : k === 'snow' ? 'snow' : 'meadow';
+            const w = v && v.field && v.field.weather;
+            return w === 'rain' ? 'storm' : w === 'sand' ? 'desert' : (w === 'snow' || w === 'hail') ? 'snow' : w === 'sun' ? 'day' : w === 'strongwinds' ? 'dusk' : 'meadow';
         }
         /** Little pokeball row: one ball per Pokemon brought, dimmed when fainted. */
         balls(sd) {
@@ -439,14 +439,38 @@
             v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
             return items.length ? h('div', { class: 'bx-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
         }
-        /** The pixel-style battlefield: sky, hills, two platforms, sprites, plates on the left (foe) and bottom right (you). */
+        /** One battlefield prop (an image from assets/props/ with a labelled placeholder box that shows when the image is missing). */
+        propEl(p) {
+            const h = this.h.bind(this);
+            const el = h('span', { class: 'bx-prop an-' + p.anim + (p.side ? ' ' + p.side : '') + (p.flip ? ' flip' : ''), 'data-prop': p.key,
+                style: 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.w + '%;height:' + p.h + '%;opacity:' + p.opacity });
+            const img = h('img', { class: 'bx-prop-img', src: p.url, alt: '', draggable: 'false' });
+            let tried = 0; // png / webp / gif / jpg / svg: walk the list until one loads, then fall back to the labelled box
+            if (img.addEventListener) img.addEventListener('error', () => {
+                if (this.props && this.props.markFailed) this.props.markFailed(p.urls[tried]);
+                if (++tried < p.urls.length) img.setAttribute('src', p.urls[tried]); else { el.className += ' missing'; img.className += ' bad'; }
+            });
+            el.appendChild(img); el.appendChild(h('span', { class: 'bx-prop-label', text: p.label }));
+            if (p.count > 1) el.appendChild(h('span', { class: 'bx-prop-count', text: '\u00d7' + p.count }));
+            return el;
+        }
+        /**
+         * The pixel-style battlefield. Layers, back to front: sky, props(sky), hills, ground, props(back), platforms, props(floor), terrain effect,
+         * Pokemon, weather effect, props(front), room effects, HUD. Weather, terrain and rooms are independent layers, so any mix can be on at once.
+         */
         arena(v, own) {
-            const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v);
-            const w = v.badges.field.find((b) => b.kind === 'weather');
-            return h('div', { class: 'bx-scene sc-' + sc + (w ? ' w-' + weatherKind(w.text) : ''), 'data-scene': sc }, [
-                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }),
+            const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
+            const props = this.props ? this.props.resolve(v, own) : [];
+            const layer = (name) => h('div', { class: 'bx-pl pl-' + name, 'aria-hidden': 'true' }, props.filter((p) => p.layer === name).map((p) => this.propEl(p)));
+            const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
+            return h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), layer('sky'), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                layer('back'), h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), layer('floor'),
+                h('div', { class: 'bx-fx terrain', 'aria-hidden': 'true' }, f.terrain ? h('span', { class: 'tr tr-' + f.terrain }) : null),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k)),
+                h('div', { class: 'bx-fx weather', 'aria-hidden': 'true' }, f.weather ? h('span', { class: 'wx wx-' + f.weather }) : null),
+                layer('front'),
+                h('div', { class: 'bx-fx room', 'aria-hidden': 'true' }, (f.rooms || []).map((r) => h('span', { class: 'rm rm-' + r }))),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m) => this.plate(m, false)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m) => this.plate(m, true)), this.balls(v.sides[own])]),
                 h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)])]);
@@ -454,8 +478,8 @@
         lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }
         /** Message box + sound / scene / speed controls under the field. */
         dock(text, eff) {
-            const h = this.h.bind(this); const names = { auto: 'AUTO', meadow: 'MEADOW', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
-            const cyc = ['auto', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
+            const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'MEADOW', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
+            const cyc = ['auto', 'day', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? ((eff || 'meadow').toUpperCase() + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),

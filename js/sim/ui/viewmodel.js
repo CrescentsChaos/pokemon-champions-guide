@@ -145,11 +145,22 @@
         });
         return { field: out, sides };
     }
-    function battleView(bt, viewerSide) {
+    /** Raw field state for the battlefield renderer (js/sim/props.js, app.js): keys, not text. */
+    function fieldState(bt) {
+        const f = bt.field; const ew = bt.effectiveWeather ? bt.effectiveWeather() : f.weather;
         return {
+            weather: ew || null, terrain: f.terrain || null, primal: f.primal || null,
+            rooms: ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'].filter((k) => f[k]),
+            sides: bt.sides.map((s) => { const c = {}; Object.keys(s.cond || {}).forEach((k) => { if (s.cond[k]) c[k] = s.cond[k]; }); return c; })
+        };
+    }
+    function battleView(bt, viewerSide) {
+        const fs = fieldState(bt);
+        return {
+            field: { weather: fs.weather, terrain: fs.terrain, primal: fs.primal, rooms: fs.rooms },
             turn: bt.turn, phase: bt.phase, ended: bt.ended, winner: bt.winner, seed: bt.seed, badges: fieldBadges(bt),
             sides: bt.sides.map((s, i) => ({
-                idx: i, name: s.name, megaUsed: s.megaUsed, teraUsed: s.teraUsed,
+                idx: i, name: s.name, megaUsed: s.megaUsed, teraUsed: s.teraUsed, conds: fs.sides[i],
                 active: s.active.map((m) => monView(bt, m, viewerSide)),
                 bench: s.bring.filter((m) => m.slot === null).map((m) => monView(bt, m, viewerSide))
             }))
@@ -295,5 +306,5 @@
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });

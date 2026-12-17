@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60">
+  <rect x="3" y="3" width="194" height="54" rx="8" fill="#4aa3ff" fill-opacity="0.28" stroke="#4aa3ff" stroke-width="3" stroke-dasharray="10 6"/>
+  <text x="50%" y="26" text-anchor="middle" font-family="monospace" font-weight="700" font-size="15" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">HAIL CLOUD</text>
+  <text x="50%" y="44" text-anchor="middle" font-family="monospace" font-size="10" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">PLACEHOLDER weather-hail.svg</text>
+</svg>

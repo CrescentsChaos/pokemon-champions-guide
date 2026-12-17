@@ -39,6 +39,8 @@
         spikes: { target: 'foeSide', hazard: 'spikes', max: 3 },
         toxicspikes: { target: 'foeSide', hazard: 'toxicSpikes', max: 2 },
         stickyweb: { target: 'foeSide', hazard: 'stickyWeb' },
+        // --- pivots: Parting Shot hits the chosen foe (not the user); its switch-out is added in Engine.moveInfo ---
+        partingshot: { target: 'normal' },
         // --- doubles support / redirection ---
         helpinghand: { target: 'adjacentAlly', volatile: 'helpingHand' },
         followme: { target: 'self', volatile: 'followMe' },

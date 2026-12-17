@@ -1,0 +1,32 @@
+{
+  "_help": "Optional. Edit this file to use your own art or add new field elements. Delete any key you do not need. See assets/props/README.md.",
+  "base": "../assets/props/",
+  "enabled": true,
+  "disable": [],
+  "overrides": {},
+  "props": [],
+  "_example": {
+    "props": [
+      {
+        "key": "decor-lamp",
+        "file": "decor-lamp.png",
+        "layer": "back",
+        "x": 82,
+        "y": 20,
+        "w": 6,
+        "hRatio": 2.2,
+        "anim": "none",
+        "label": "LAMP",
+        "when": {
+          "always": true
+        }
+      }
+    ],
+    "overrides": {
+      "weather-rain": {
+        "file": "my-rain-cloud.png",
+        "w": 70
+      }
+    }
+  }
+}

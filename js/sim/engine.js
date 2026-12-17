@@ -12,6 +12,7 @@
     }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (PRNG, DataMod, CalcBridge, Effects, Team, Abilities, Items, Moves) {
     'use strict';
+    const PIVOT = new Set(['uturn', 'voltswitch', 'flipturn']);
     const norm = DataMod.norm;
 
     const DEFAULT_RULES = {
@@ -234,6 +235,10 @@
             const extraEff = { roaroftime: { recharge: true }, prismaticlaser: { recharge: true }, eternabeam: { recharge: true } }[key];
             const tags = rec.tags || [];
             if (extraEff) eff = Object.assign({}, eff, extraEff);
+            // Pivot moves are defined here, not by moves.json, so a data gap can't break them: U-turn / Volt Switch / Flip Turn switch the USER out after hitting;
+            // Parting Shot lowers the TARGET's Atk and SpA (the foe you picked), then switches the user out.
+            if (PIVOT.has(key) && !(eff.forceSwitch && eff.forceSwitch.target === 'user')) eff = Object.assign({}, eff, { forceSwitch: { target: 'user' } });
+            if (key === 'partingshot') eff = Object.assign({}, eff, { statChanges: [{ target: 'target', stat: 'atk', stages: -1 }, { target: 'target', stat: 'spa', stages: -1 }], forceSwitch: { target: 'user' } });
             if (key === 'secretpower') eff = Object.assign({}, eff, { status: undefined }); // terrain-dependent effect is in Moves.AFTER_HIT
             const isStatus = rec.damage_class === 'Status';
             const impl = Moves.IMPL[key];
