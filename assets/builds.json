@@ -8138,5 +8138,109 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "940",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Focus Sash\nAbility: Prankster\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Protect\n- Tailwind\n- Moonblast\n- Encore",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "941",
+        "pokemon": "Charizard",
+        "build": "Charizard @ Charizardite Y\nAbility: Blaze\nEVs: 32 HP / 25 Def / 5 SpA / 4 Spe\nModest Nature\n- Protect\n- Heat Wave\n- Solar Beam\n- Weather Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "942",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Life Orb\nAbility: Rough Skin\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Protect\n- Rock Slide\n- Dragon Claw\n- Stomping Tantrum",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "943",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Moonblast\n- Dazzling Gleam\n- Light of Ruin",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "944",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Choice Band\nAbility: Adaptability\nEVs: 21 Atk / 13 Def / 32 Spe\nJolly Nature\n- Last Respects\n- Wave Crash\n- Aqua Jet\n- Flip Turn",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "945",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Assault Vest\nAbility: Intimidate\nEVs: 31 HP / 8 Atk / 6 Def / 6 SpD / 15 Spe\nImpish Nature\n- Fake Out\n- Flare Blitz\n- Darkest Lariat\n- Snarl",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "946",
+        "pokemon": "Tyranitar",
+        "build": "Tyranitar @ Tyranitarite\nAbility: Sand Stream\nEVs: 11 HP / 16 Atk / 7 Def / 32 Spe\nJolly Nature\n- Rock Slide\n- Knock Off\n- Dragon Dance\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "947",
+        "pokemon": "Metagross",
+        "build": "Metagross @ Metagrossite\nAbility: Clear Body\nEVs: 14 HP / 27 Atk / 25 Spe\nJolly Nature\n- Iron Head\n- Stomping Tantrum\n- Psychic Fangs\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "948",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Life Orb\nAbility: Dragon’s Maw\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Dragon Energy\n- Earth Power\n- Draco Meteor\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "949",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Psychic Seed\nAbility: Unburden\nEVs: 16 HP / 20 Atk / 30 Spe\nAdamant Nature\n- Close Combat\n- Rock Tomb\n- Dire Claw\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "950",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Rocky Helmet\nAbility: Psychic Surge\nEVs: 32 HP / 32 Def / 1 SpA / 1 Spe\nBold Nature\n- Psychic\n- Helping Hand\n- Follow Me\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "951",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Calm Mind\n- Moonblast\n- Dazzling Gleam\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "952",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Choice Scarf\nAbility: Adaptability\nEVs: 21 Atk / 13 Def / 32 Spe\nJolly Nature\n- Flip Turn\n- Wave Crash\n- Aqua Jet\n- Last Respects",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
