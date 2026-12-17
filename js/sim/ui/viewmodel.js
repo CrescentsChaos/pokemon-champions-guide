@@ -145,7 +145,7 @@
         });
         return { field: out, sides };
     }
-    /** Raw field state for the battlefield renderer (js/sim/props.js, app.js): keys, not text. */
+    /** Raw field state for the battlefield renderer (js/sim/ui/fieldfx.js, app.js): keys, not text. */
     function fieldState(bt) {
         const f = bt.field; const ew = bt.effectiveWeather ? bt.effectiveWeather() : f.weather;
         return {

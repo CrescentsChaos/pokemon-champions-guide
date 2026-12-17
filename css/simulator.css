@@ -329,8 +329,7 @@ button.sheet-cell { cursor: pointer; }
 .bx-scene.w-sun { box-shadow: none; }
 
 /* layers */
-.bx-fx, .bx-pl { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.bx-pl.pl-sky { z-index: -4; } .bx-pl.pl-back { z-index: -2; } .bx-pl.pl-floor { z-index: 0; } .bx-pl.pl-front { z-index: 3; }
+.bx-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .bx-fx.terrain { z-index: 0; } .bx-fx.weather { z-index: 1; } .bx-fx.room { z-index: 3; }
 .bx-fx > span { position: absolute; inset: 0; display: block; }
 
@@ -371,25 +370,6 @@ button.sheet-cell { cursor: pointer; }
 @keyframes bx-spin { to { transform: scale(1.6) rotate(360deg); } }
 @keyframes bx-twinkle { 50% { opacity: .45; } }
 
-/* props (images from assets/props/); a missing image shows a dashed labelled box instead */
-.bx-prop { position: absolute; display: block; transform-origin: 50% 50%; }
-.bx-prop.flip .bx-prop-img { transform: scaleX(-1); }
-.bx-prop-img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.bx-prop-img.bad { display: none; }
-.bx-prop-label, .bx-prop-count { display: none; }
-.bx-prop.missing { border: 2px dashed rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .08); border-radius: 4px; }
-.bx-prop.missing .bx-prop-label { display: flex; align-items: center; justify-content: center; height: 100%; padding: 2px; text-align: center; font: 700 9px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; color: #fff; text-shadow: 0 1px 0 #000; overflow: hidden; }
-.bx-prop-count { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; font: 800 9px ui-monospace, Menlo, monospace; background: rgba(0, 0, 0, .75); color: #fff; border-radius: 3px; }
-.bx-prop .bx-prop-count { display: block; }
-.an-float { animation: bx-float calc(2.4s * var(--bx-spd)) ease-in-out infinite; }
-.an-pulse { animation: bx-pulse calc(2.8s * var(--bx-spd)) ease-in-out infinite; }
-.an-spin { animation: bx-spin2 calc(12s * var(--bx-spd)) linear infinite; }
-.an-sway { animation: bx-sway calc(3s * var(--bx-spd)) ease-in-out infinite alternate; }
-.an-drift { animation: bx-drift calc(9s * var(--bx-spd)) ease-in-out infinite alternate; }
-.an-flash { animation: bx-flash calc(1.2s * var(--bx-spd)) steps(2, end) infinite; }
-@keyframes bx-float { 50% { translate: 0 -6%; } } @keyframes bx-spin2 { to { rotate: 360deg; } } @keyframes bx-sway { from { rotate: -3deg; } to { rotate: 3deg; } } @keyframes bx-drift { from { translate: -4% 0; } to { translate: 4% 0; } }
-.bx-scene.still *, .bx-scene.still *::before, .bx-scene.still *::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .bx-fx > span, .bx-prop { animation: none !important; } }
 
 /* ---- You = blue, Foe = red everywhere: name plates, target cards, and the targetable Pokemon on the field ---- */
 .bx-hud.own .bx-plate { border-color: #2f7bff; } .bx-hud.foe .bx-plate { border-color: #e8272f; }
@@ -425,3 +405,10 @@ button.sheet-cell { cursor: pointer; }
 .bx-mon.flash-tgt .bx-sprite { animation: bx-tflash calc(.5s * var(--bx-spd)) steps(2, end) infinite; }
 @keyframes bx-tflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 6px #fff); } }
 .bx-scene.still .bx-mon.flash-tgt .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 6px #fff); }
+
+/* code-drawn field effects and end-of-battle banner */
+.bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bx-canvas.ground { z-index: 0; } .bx-canvas.air { z-index: 3; }
+.bx-end { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 58%; padding: 14px 24px; text-align: center; background: rgba(9, 14, 26, .9); border: 3px solid #ffd54a; border-radius: 10px; color: #fff; }
+.bx-end h2 { margin: 0; font-size: 2rem; } .bx-end p { margin: 4px 0 0; }
+.bx-end.lost { border-color: #ff4d4d; } .bx-end.tie { border-color: #9fb3d1; }

@@ -3415,8 +3415,7 @@ button.sheet-cell { cursor: pointer; }
 .bx-scene.w-sun { box-shadow: none; }
 
 /* layers */
-.bx-fx, .bx-pl { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.bx-pl.pl-sky { z-index: -4; } .bx-pl.pl-back { z-index: -2; } .bx-pl.pl-floor { z-index: 0; } .bx-pl.pl-front { z-index: 3; }
+.bx-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .bx-fx.terrain { z-index: 0; } .bx-fx.weather { z-index: 1; } .bx-fx.room { z-index: 3; }
 .bx-fx > span { position: absolute; inset: 0; display: block; }
 
@@ -3457,25 +3456,6 @@ button.sheet-cell { cursor: pointer; }
 @keyframes bx-spin { to { transform: scale(1.6) rotate(360deg); } }
 @keyframes bx-twinkle { 50% { opacity: .45; } }
 
-/* props (images from assets/props/); a missing image shows a dashed labelled box instead */
-.bx-prop { position: absolute; display: block; transform-origin: 50% 50%; }
-.bx-prop.flip .bx-prop-img { transform: scaleX(-1); }
-.bx-prop-img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.bx-prop-img.bad { display: none; }
-.bx-prop-label, .bx-prop-count { display: none; }
-.bx-prop.missing { border: 2px dashed rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .08); border-radius: 4px; }
-.bx-prop.missing .bx-prop-label { display: flex; align-items: center; justify-content: center; height: 100%; padding: 2px; text-align: center; font: 700 9px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; color: #fff; text-shadow: 0 1px 0 #000; overflow: hidden; }
-.bx-prop-count { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; font: 800 9px ui-monospace, Menlo, monospace; background: rgba(0, 0, 0, .75); color: #fff; border-radius: 3px; }
-.bx-prop .bx-prop-count { display: block; }
-.an-float { animation: bx-float calc(2.4s * var(--bx-spd)) ease-in-out infinite; }
-.an-pulse { animation: bx-pulse calc(2.8s * var(--bx-spd)) ease-in-out infinite; }
-.an-spin { animation: bx-spin2 calc(12s * var(--bx-spd)) linear infinite; }
-.an-sway { animation: bx-sway calc(3s * var(--bx-spd)) ease-in-out infinite alternate; }
-.an-drift { animation: bx-drift calc(9s * var(--bx-spd)) ease-in-out infinite alternate; }
-.an-flash { animation: bx-flash calc(1.2s * var(--bx-spd)) steps(2, end) infinite; }
-@keyframes bx-float { 50% { translate: 0 -6%; } } @keyframes bx-spin2 { to { rotate: 360deg; } } @keyframes bx-sway { from { rotate: -3deg; } to { rotate: 3deg; } } @keyframes bx-drift { from { translate: -4% 0; } to { translate: 4% 0; } }
-.bx-scene.still *, .bx-scene.still *::before, .bx-scene.still *::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .bx-fx > span, .bx-prop { animation: none !important; } }
 
 /* ---- You = blue, Foe = red everywhere: name plates, target cards, and the targetable Pokemon on the field ---- */
 .bx-hud.own .bx-plate { border-color: #2f7bff; } .bx-hud.foe .bx-plate { border-color: #e8272f; }
@@ -3511,6 +3491,13 @@ button.sheet-cell { cursor: pointer; }
 .bx-mon.flash-tgt .bx-sprite { animation: bx-tflash calc(.5s * var(--bx-spd)) steps(2, end) infinite; }
 @keyframes bx-tflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 6px #fff); } }
 .bx-scene.still .bx-mon.flash-tgt .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 6px #fff); }
+
+/* code-drawn field effects and end-of-battle banner */
+.bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bx-canvas.ground { z-index: 0; } .bx-canvas.air { z-index: 3; }
+.bx-end { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 58%; padding: 14px 24px; text-align: center; background: rgba(9, 14, 26, .9); border: 3px solid #ffd54a; border-radius: 10px; color: #fff; }
+.bx-end h2 { margin: 0; font-size: 2rem; } .bx-end p { margin: 4px 0 0; }
+.bx-end.lost { border-color: #ff4d4d; } .bx-end.tie { border-color: #9fb3d1; }
 
 body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
 <body class="sim-page"><main id="main-content" class="sim-wrap"><h1 class="sim-title">Battle Simulator <span class="sim-badge">Doubles</span></h1>
@@ -11292,162 +11279,90 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
 </script>
 <script>
-/**
- * Battlefield props: the pictures and effects that sit on the battle scene (weather, terrain, rooms, side conditions).
- * No DOM here, so it is unit-tested in Node. UMD: Node (require) and browser (window.Sim.Props).
- *
- * HOW TO ADD YOUR OWN ART (see assets/props/README.md):
- *   1. Drop an image (png / webp / svg / gif) into assets/props/.
- *   2. Point a prop at it, either by naming the file in assets/props/props.json ("overrides") or by editing DEFAULTS below.
- *   3. Missing or broken images never break the battle: the scene shows a dashed, labelled placeholder box instead.
- *
- * A prop definition:
- *   key     unique id (also the default file name: assets/props/<key>.svg)
- *   file    file inside assets/props/ (optional; default tries <key>.png, .webp, .gif, .jpg, then the <key>.svg placeholder)
- *   layer   'sky' (behind hills) | 'back' (behind the platforms) | 'floor' (on the ground, behind Pokemon) | 'front' (in front of Pokemon, behind the HUD)
- *   x,y,w,h position and size as % of the battle scene (x/y = top-left corner). h defaults to w * hRatio.
- *   ar      the image's width / height (e.g. 1584 / 672). When set, h is computed from it so the art is never squashed or stretched (the scene is 8:5).
- *   anim    'none' | 'float' | 'pulse' | 'spin' | 'sway' | 'drift' | 'flash'
- *   when    when it shows (see matches()); omitted = always
- *   sides   true: one copy per side, placed with pos.own / pos.foe (foe copy is mirrored when flip is true)
- *   label   text on the placeholder box
- */
-(function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else { root.Sim = root.Sim || {}; root.Sim.Props = factory(); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-    'use strict';
+/** Code-drawn field effects. Stateless: every frame is a function of time, so re-renders never restart an animation. */
+(function (root) {
+'use strict';
+const W = 700, H = 440, HZ = 192, TAU = Math.PI * 2;
+const SIDE = { own: { x: 175, y: 385, d: 1 }, foe: { x: 470, y: 195, d: -1 } };
+const r = (i, k) => { const v = Math.sin(i * 127.1 + (k || 0) * 311.7) * 43758.5453; return v - Math.floor(v); };
+const loop = (v, m) => ((v % m) + m) % m;
+function line(c, pts, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
+function poly(c, x, y, rad, n, rot, fill, stroke, sy) { c.beginPath(); for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rad, y + Math.sin(a) * rad * (sy || 1)); } c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.stroke(); } }
+function oval(c, x, y, rx, ry, col, w) { c.strokeStyle = col; c.lineWidth = w || 1.5; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); }
+function glow(c, x, y, rad, rgb, a) { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+function tint(c, col, y) { c.fillStyle = col; c.fillRect(0, y || 0, W, H - (y || 0)); }
+const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
+const floorY = (i) => HZ + 8 + r(i, 2) * (H - HZ - 10);
 
-    const LAYERS = ['sky', 'back', 'floor', 'front'];
-    const ANIMS = ['none', 'float', 'pulse', 'spin', 'sway', 'drift', 'flash'];
-    const WEATHERS = ['sun', 'rain', 'sand', 'snow', 'hail', 'strongwinds'];
-    const TERRAINS = ['electric', 'grassy', 'misty', 'psychic'];
-    const ROOMS = ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'];
-    const SIDE_CONDS = ['tailwind', 'reflect', 'lightScreen', 'auroraVeil', 'safeguard', 'stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'];
-
-    const LAYERED = ['spikes', 'toxicSpikes']; // side conditions where the stored number is a layer count (the others store turns left)
-    const SCENE_AR = 8 / 5; // .bx-scene { aspect-ratio: 8 / 5 }: 1% of the width is 1.6% of the height
-    const ART_AR = 1584 / 672; // the supplied terrain / tailwind art
-    const P = (key, def) => Object.assign({ key, layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, def);
-    /** Side props: pos.own is the bottom-right (your) platform, pos.foe the upper-left (opponent) platform. */
-    const S = (key, cond, layer, own, foe, extra) => P(key, Object.assign({ layer, sides: true, flip: true, when: { cond }, pos: { own, foe }, label: key }, extra));
-
-    const DEFAULTS = [
-        // ---- weather (sky layer, sits behind the hills; one prop per weather)
-        P('weather-sun', { layer: 'sky', x: 6, y: 4, w: 14, anim: 'pulse', when: { weather: 'sun' }, label: 'SUN' }),
-        P('weather-rain', { layer: 'sky', x: 8, y: 0, w: 64, hRatio: 0.3, anim: 'drift', when: { weather: 'rain' }, label: 'RAIN CLOUD' }),
-        P('weather-sand', { layer: 'sky', x: 0, y: 6, w: 70, hRatio: 0.3, anim: 'drift', when: { weather: 'sand' }, label: 'SAND CLOUD' }),
-        P('weather-snow', { layer: 'sky', x: 10, y: 0, w: 60, hRatio: 0.3, anim: 'drift', when: { weather: 'snow' }, label: 'SNOW CLOUD' }),
-        P('weather-hail', { layer: 'sky', x: 10, y: 0, w: 60, hRatio: 0.3, anim: 'drift', when: { weather: 'hail' }, label: 'HAIL CLOUD' }),
-        P('weather-strongwinds', { layer: 'sky', x: 4, y: 8, w: 40, hRatio: 0.35, anim: 'sway', when: { weather: 'strongwinds' }, label: 'STRONG WIND' }),
-        // ---- terrain (on the floor; covers both platforms)
-        P('terrain-electric', { layer: 'floor', x: 40, y: 31, w: 50, ar: ART_AR, anim: 'none', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN' }),
-        P('terrain-grassy', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, when: { terrain: 'grassy' }, label: 'GRASSY TERRAIN', opacity: 0.9 }),
-        P('terrain-misty', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, anim: 'drift', when: { terrain: 'misty' }, label: 'MISTY TERRAIN', opacity: 0.9 }),
-        P('terrain-psychic', { layer: 'floor', x: 36, y: 38, w: 56, hRatio: 0.2, anim: 'pulse', when: { terrain: 'psychic' }, label: 'PSYCHIC TERRAIN', opacity: 0.9 }),
-        P('terrain-electric-own', { layer: 'floor', x: -1, y: 70, w: 56, ar: ART_AR, anim: 'flash', when: { terrain: 'electric' }, label: 'ELECTRIC TERRAIN' }),
-        P('terrain-grassy-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, when: { terrain: 'grassy' }, label: 'GRASSY TERRAIN', opacity: 0.9 }),
-        P('terrain-misty-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, anim: 'drift', when: { terrain: 'misty' }, label: 'MISTY TERRAIN', opacity: 0.9 }),
-        P('terrain-psychic-own', { layer: 'floor', x: -4, y: 80, w: 62, hRatio: 0.2, anim: 'pulse', when: { terrain: 'psychic' }, label: 'PSYCHIC TERRAIN', opacity: 0.9 }),
-        // ---- rooms (in front of the Pokemon, behind the HUD; several can be active at once)
-        P('room-trickRoom', { layer: 'front', x: 42, y: 2, w: 14, anim: 'spin', when: { room: 'trickRoom' }, label: 'TRICK ROOM' }),
-        P('room-gravity', { layer: 'front', x: 58, y: 2, w: 12, anim: 'float', when: { room: 'gravity' }, label: 'GRAVITY' }),
-        P('room-wonderRoom', { layer: 'front', x: 42, y: 20, w: 12, anim: 'spin', when: { room: 'wonderRoom' }, label: 'WONDER ROOM' }),
-        P('room-magicRoom', { layer: 'front', x: 58, y: 20, w: 12, anim: 'pulse', when: { room: 'magicRoom' }, label: 'MAGIC ROOM' }),
-        // ---- side conditions (one copy per side)
-        S('side-tailwind', 'tailwind', 'floor', { x: 2, y: 52, w: 46, ar: ART_AR }, { x: 50, y: 18, w: 40, ar: ART_AR }, { anim: 'drift', opacity: 0.92 }),
-        S('side-reflect', 'reflect', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'pulse', opacity: 0.8 }),
-        S('side-lightScreen', 'lightScreen', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'pulse', opacity: 0.8 }),
-        S('side-auroraVeil', 'auroraVeil', 'front', { x: 2, y: 54, w: 56, hRatio: 0.5 }, { x: 40, y: 18, w: 50, hRatio: 0.4 }, { anim: 'sway', opacity: 0.8 }),
-        S('side-safeguard', 'safeguard', 'back', { x: 0, y: 70, w: 60, hRatio: 0.35 }, { x: 38, y: 32, w: 54, hRatio: 0.3 }, { anim: 'pulse', opacity: 0.7 }),
-        S('side-stealthRock', 'stealthRock', 'floor', { x: 40, y: 86, w: 8 }, { x: 46, y: 47, w: 6 }),
-        S('side-spikes', 'spikes', 'floor', { x: 28, y: 90, w: 8 }, { x: 62, y: 49, w: 6 }),
-        S('side-toxicSpikes', 'toxicSpikes', 'floor', { x: 18, y: 90, w: 8 }, { x: 72, y: 49, w: 6 }),
-        S('side-stickyWeb', 'stickyWeb', 'floor', { x: 6, y: 86, w: 12 }, { x: 80, y: 46, w: 9 })
-    ];
-
-    const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true };
-
-    /** Merge a user config (assets/props/props.json or window.SIM_PROPS). Safe to call several times; later calls win. */
-    function configure(cfg) {
-        if (!cfg || typeof cfg !== 'object') return api;
-        if (typeof cfg.base === 'string' && cfg.base) state.base = /\/$/.test(cfg.base) ? cfg.base : cfg.base + '/';
-        if (typeof cfg.enabled === 'boolean') state.enabled = cfg.enabled;
-        (Array.isArray(cfg.disable) ? cfg.disable : []).forEach((k) => state.disabled.add(String(k)));
-        (Array.isArray(cfg.enable) ? cfg.enable : []).forEach((k) => state.disabled.delete(String(k)));
-        if (cfg.overrides && typeof cfg.overrides === 'object') Object.keys(cfg.overrides).forEach((k) => { state.overrides[k] = Object.assign({}, state.overrides[k], cfg.overrides[k]); });
-        (Array.isArray(cfg.props) ? cfg.props : []).forEach((d) => { if (d && typeof d.key === 'string') state.extra = state.extra.filter((x) => x.key !== d.key).concat([Object.assign({ layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, d)]); });
-        return api;
-    }
-    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; return api; }
-
-    /** All prop definitions after overrides, with the extra (user-added) ones last. */
-    function definitions() {
-        const apply = (d) => { const o = state.overrides[d.key]; return o ? Object.assign({}, d, o, { pos: o.pos ? Object.assign({}, d.pos, o.pos) : d.pos }) : d; };
-        return DEFAULTS.map((d) => { const x = state.extra.find((e) => e.key === d.key); return apply(x || d); }).concat(state.extra.filter((d) => !DEFAULTS.some((x) => x.key === d.key)).map(apply));
-    }
-
-    /**
-     * Condition matcher. `when` forms (combine with all / any / not):
-     *   { weather: 'rain' }  { terrain: 'grassy' }  { room: 'trickRoom' }  { cond: 'reflect' } (the prop's own side, see `sides`)
-     *   { turnAtLeast: 3 }   { all: [...] }  { any: [...] }  { not: {...} }  omitted / { always: true } = always
-     * ctx = { weather, terrain, rooms: [..], turn, conds: { name: value } }  (conds are for the side being tested)
-     */
-    function matches(when, ctx) {
-        if (!when || when.always) return true;
-        if (when.all) return when.all.every((w) => matches(w, ctx));
-        if (when.any) return when.any.some((w) => matches(w, ctx));
-        if (when.not) return !matches(when.not, ctx);
-        if (when.weather !== undefined && ctx.weather !== when.weather) return false;
-        if (when.terrain !== undefined && ctx.terrain !== when.terrain) return false;
-        if (when.room !== undefined && !(ctx.rooms || []).includes(when.room)) return false;
-        if (when.cond !== undefined && !(ctx.conds && ctx.conds[when.cond])) return false;
-        if (when.turnAtLeast !== undefined && !(ctx.turn >= when.turnAtLeast)) return false;
-        return true;
-    }
-
-    const EXTS = ['png', 'webp', 'gif', 'jpg', 'svg'];
-    const failed = new Set(); // urls that already failed to load this session, so they are not requested again on every render
-    /** Every file name to try, best first: the prop's own `file` (if set), then <key>.png / .webp / .gif / .jpg, and last the <key>.svg placeholder. */
-    function candidates(d) {
-        const out = []; const add = (f) => { const u = /^(https?:|data:|\/|\.\.?\/)/.test(f) ? f : state.base + f; if (!out.includes(u)) out.push(u); };
-        if (d.file) add(d.file);
-        EXTS.forEach((e) => add(d.key + '.' + e));
-        return out.filter((u) => !failed.has(u));
-    }
-    const urlFor = (d) => candidates(d)[0] || '';
-    function markFailed(url) { failed.add(url); return api; }
-
-    /**
-     * The props to draw for a battle view. view.field = { weather, terrain, rooms: [] }, view.sides[i].conds = { reflect: 1, spikes: 2, ... }.
-     * own = index of the side shown at the bottom right. Returns plain objects (key, layer, url, x, y, w, h, anim, label, side, flip, count, opacity).
-     */
-    function resolve(view, own) {
-        if (!state.enabled || !view || !view.field) return [];
-        const f = view.field; const ownIdx = own == null ? 0 : own; const out = [];
-        const base = { weather: f.weather || null, terrain: f.terrain || null, rooms: f.rooms || [], turn: view.turn || 0 };
-        definitions().forEach((d) => {
-            if (state.disabled.has(d.key)) return;
-            const mk = (pos, side, count, flip) => {
-                if (!pos) return;
-                const w = pos.w !== undefined ? pos.w : d.w; const ar = pos.ar || d.ar || 0; const h = pos.h !== undefined ? pos.h : (d.h !== undefined ? d.h : (ar > 0 ? w * SCENE_AR / ar : w * (pos.hRatio !== undefined ? pos.hRatio : d.hRatio)));
-                const urls = candidates(d); out.push({ key: d.key, layer: LAYERS.includes(d.layer) ? d.layer : 'floor', url: urls[0] || '', urls, x: pos.x !== undefined ? pos.x : d.x, y: pos.y !== undefined ? pos.y : d.y, w, h,
-                    anim: ANIMS.includes(d.anim) ? d.anim : 'none', label: d.label || d.key, side: side || null, flip: !!flip, count: count || 0, opacity: d.opacity == null ? 1 : d.opacity });
-            };
-            if (d.sides) {
-                [['own', ownIdx], ['foe', 1 - ownIdx]].forEach(([name, idx]) => {
-                    const sd = view.sides && view.sides[idx]; const conds = (sd && sd.conds) || {};
-                    if (!matches(d.when, Object.assign({}, base, { conds }))) return;
-                    const cnd = d.when && d.when.cond; mk(d.pos && d.pos[name], name, LAYERED.includes(cnd) ? conds[cnd] : 0, name === 'foe' && d.flip);
-                });
-            } else if (matches(d.when, Object.assign({}, base, { conds: {} })) && d.x !== undefined) mk({}, null, 0, false);
-        });
-        return out;
-    }
-
-    const api = { DEFAULTS, LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };
-    return api;
-});
+const TERRAIN = {
+  electric(c, t) { tint(c, 'rgba(250,220,40,.13)', HZ); each(16, (i) => { const s = Math.floor(t * 9 + i * 3); if (r(s, i) > .55) return; const x = r(i, 1) * W, y = floorY(i), p = [];
+    each(6, (k) => p.push([x + k * 13, y + (r(s + k, i) - .5) * 18])); line(c, p, 'rgba(255,230,60,.45)', 5); line(c, p, '#fffbe0', 1.5); });
+    each(30, (i) => { const q = loop(t * .7 + r(i), 1); c.fillStyle = `rgba(255,240,120,${1 - q})`; c.fillRect(r(i, 1) * W, floorY(i) - q * 30, 2, 5); }); },
+  grassy(c, t) { tint(c, 'rgba(60,200,80,.14)', HZ); each(150, (i) => { const x = r(i, 1) * W, y = floorY(i), h = 5 + (y - HZ) / 18, s = Math.sin(t * 2 + x / 60) * h * .35; line(c, [[x - 3, y], [x + s, y - h], [x + 3, y]], i % 3 ? '#6fd15a' : '#b6ee72', 1.6); });
+    each(22, (i) => { const q = loop(t * .18 + r(i), 1), x = r(i, 1) * W + Math.sin(t + i) * 18, y = floorY(i) - q * 90; c.globalAlpha = Math.sin(q * Math.PI); c.fillStyle = '#c9f58a'; c.beginPath(); c.ellipse(x, y, 4, 2, t * 2 + i, 0, TAU); c.fill(); }); c.globalAlpha = 1; },
+  misty(c, t) { tint(c, 'rgba(255,180,225,.12)', HZ); each(20, (i) => glow(c, loop(r(i) * W + t * (8 + r(i, 3) * 14), W + 200) - 100, floorY(i) + Math.sin(t * .6 + i) * 6, 55 + r(i, 4) * 45, '255,200,235', .3));
+    each(24, (i) => { c.fillStyle = `rgba(255,255,255,${Math.max(0, Math.sin(t * 2 + i * 7))})`; poly(c, r(i, 1) * W, floorY(i) - 12, 3, 4, 0, c.fillStyle); }); },
+  psychic(c, t) { tint(c, 'rgba(160,60,230,.16)', HZ); each(3, (s) => each(4, (i) => { const q = loop(t * .3 + i / 4 + s * .13, 1), x = [175, 470, 360][s], y = [385, 215, 300][s]; oval(c, x, y, q * 170, q * 48, `rgba(240,130,255,${(1 - q) * .8})`, 2); }));
+    each(26, (i) => { const q = loop(t * .25 + r(i), 1); poly(c, r(i, 1) * W, floorY(i) - q * 70, 3, 4, t + i, `rgba(255,170,250,${1 - q})`); }); }
+};
+const WEATHER = {
+  rain(c, t) { tint(c, 'rgba(30,60,130,.14)'); each(170, (i) => { const y = loop(r(i, 1) * H + t * (620 + r(i, 2) * 240), H), x = loop(r(i) * W - y * .22, W); line(c, [[x, y], [x - 4, y + 17]], 'rgba(160,205,255,.6)', 1.2); });
+    each(28, (i) => { const q = loop(t * 1.8 + r(i), 1); oval(c, r(i, 1) * W, floorY(i), q * 12, q * 3.5, `rgba(190,225,255,${1 - q})`, 1); }); },
+  sun(c, t) { tint(c, 'rgba(255,170,30,.10)'); glow(c, 560, 20, 260 + Math.sin(t * 1.5) * 15, '255,220,110', .75);
+    each(11, (i) => { const a = i / 11 * TAU + t * .08; c.fillStyle = 'rgba(255,230,140,.11)'; c.beginPath(); c.moveTo(560, 20); c.lineTo(560 + Math.cos(a) * 800, 20 + Math.sin(a) * 800); c.lineTo(560 + Math.cos(a + .14) * 800, 20 + Math.sin(a + .14) * 800); c.fill(); });
+    each(30, (i) => { const q = loop(t * .22 + r(i), 1); glow(c, r(i, 1) * W + Math.sin(t * 3 + i) * 5, H - q * 260, 5, '255,210,90', Math.sin(q * Math.PI)); }); },
+  sand(c, t) { tint(c, 'rgba(195,150,75,.20)'); each(10, (i) => glow(c, loop(r(i) * W + t * 210, W + 300) - 150, 150 + r(i, 1) * 280, 110, '215,175,105', .22));
+    each(260, (i) => { const x = loop(r(i) * W + t * (380 + r(i, 3) * 320), W), y = r(i, 1) * H + Math.sin(x / 45 + i) * 9; line(c, [[x, y], [x + 4 + r(i, 2) * 10, y + 1]], i % 4 ? 'rgba(235,200,130,.75)' : 'rgba(130,95,50,.8)', 1.4); }); },
+  snow(c, t) { tint(c, 'rgba(190,220,255,.10)'); each(130, (i) => { const s = 1 + r(i, 2) * 2.6, y = loop(r(i, 1) * H + t * (22 + s * 16), H), x = loop(r(i) * W + Math.sin(t + i) * 22, W);
+    if (i % 9) { c.fillStyle = 'rgba(255,255,255,.88)'; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill(); } else each(3, (k) => { const a = k * TAU / 6 + t * .7; line(c, [[x - Math.cos(a) * 6, y - Math.sin(a) * 6], [x + Math.cos(a) * 6, y + Math.sin(a) * 6]], '#fff', 1); }); }); },
+  hail(c, t) { tint(c, 'rgba(130,170,215,.14)'); each(55, (i) => { const q = loop(t * (1 + r(i, 3) * .6) + r(i), 1), gy = floorY(i), x = r(i, 1) * W, y = q < .75 ? q / .75 * gy : gy - Math.sin((q - .75) * 4 * Math.PI) * 18; poly(c, x - q * 25, y, 3 + r(i, 4) * 3, 6, t * 5 + i, '#dff2ff', '#7fb4e0'); }); },
+  strongwinds(c, t) { tint(c, 'rgba(60,200,180,.09)'); each(22, (i) => { const x = loop(r(i) * W + t * 430, W + 260) - 130, y = 20 + r(i, 1) * 390, p = []; each(14, (k) => p.push([x + k * 9, y + Math.sin(k / 3 + t * 4 + i) * 9])); line(c, p, 'rgba(170,255,235,.55)', 2); }); }
+};
+const ROOM = {
+  trickRoom(c, t) { const a = .3 + Math.sin(t * 2) * .08, col = `rgba(255,90,210,${a})`, X = 90, Y = 66;
+    [[0, 0], [W, 0], [W, H], [0, H]].forEach((p) => line(c, [p, [p[0] ? W - X : X, p[1] ? H - Y : Y]], col, 2));
+    each(5, (i) => { const q = 1 - loop(t * .16 + i / 5, 1); c.strokeStyle = `rgba(90,230,255,${.55 * (1 - q * .5)})`; c.lineWidth = 2; c.strokeRect(X * q, Y * q, W - 2 * X * q, H - 2 * Y * q); });
+    each(14, (i) => { const x = r(i) * W, y = loop(r(i, 1) * H - t * 30, H); poly(c, x, y, 9, 4, -t * 1.5 - i, null, col); }); },
+  gravity(c, t) { tint(c, 'rgba(45,10,75,.22)'); each(46, (i) => { const q = loop(t * .9 + r(i), 1), y = q * q * H; line(c, [[r(i, 1) * W, y - 12 - q * 45], [r(i, 1) * W, y]], `rgba(190,150,255,${q * .7})`, 2); });
+    each(4, (i) => { const q = 1 - loop(t * .5 + i / 4, 1); oval(c, W / 2, 330, q * 400, q * 105, `rgba(170,110,255,${(1 - q) * .8})`, 3); }); },
+  wonderRoom(c, t) { const k = Math.floor(t / 1.5) % 2; each(40, (i) => { const x = (i % 8) * 100 + (Math.floor(i / 8) % 2) * 50, y = Math.floor(i / 8) * 100 + 20, s = Math.sin(t * 2 - (x + y) / 140); poly(c, x, y, 16 + s * 10, 4, 0, null, (i + k) % 2 ? 'rgba(80,255,220,.4)' : 'rgba(255,130,190,.4)'); }); },
+  magicRoom(c, t) { [[175, 340, 130], [480, 170, 90]].forEach(([x, y, R], n) => { each(3, (i) => oval(c, x, y, R - i * 16, (R - i * 16) * .34, 'rgba(195,120,255,.6)', 2)); each(10, (i) => { const a = i / 10 * TAU + t * (n ? -.6 : .6); poly(c, x + Math.cos(a) * (R - 8), y + Math.sin(a) * (R - 8) * .34, 6, 3 + i % 3, a, null, '#e6c4ff'); }); });
+    each(20, (i) => { const q = loop(t * .2 + r(i), 1); poly(c, r(i, 1) * W, H - q * H, 4, 4, t, `rgba(200,140,255,${Math.sin(q * Math.PI)})`); }); }
+};
+function pane(c, t, s, rgb, off) { const x = s.x + s.d * (105 + off), y = s.y - 45; each(12, (i) => { const hx = x + (i % 3) * 24 - 24, hy = y + Math.floor(i / 3) * 28 - 42 + (i % 3 % 2) * 14, g = Math.max(0, Math.sin(t * 3 - (hx + hy) / 40)); poly(c, hx, hy, 15, 6, 0, `rgba(${rgb},${.08 + g * .28})`, `rgba(${rgb},.75)`); }); }
+const HAZARD = {
+  spikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 5) - .5) * 190, y = s.y + (r(i, 6) - .3) * 26; poly(c, x, y, 8, 3, -Math.PI / 2, '#c9ced8', '#4a5060'); }); },
+  toxicSpikes(c, t, s, n) { each(n * 5, (i) => { const x = s.x + (r(i, 8) - .5) * 180, y = s.y + (r(i, 9) - .3) * 26, q = loop(t * .8 + r(i), 1); poly(c, x, y, 8, 3, -Math.PI / 2, '#a14fd0', '#3d1260'); oval(c, x, y - 8 - q * 22, 2 + q * 2, 2 + q * 2, `rgba(210,130,255,${1 - q})`); }); },
+  stickyWeb(c, t, s) { const col = 'rgba(245,250,255,.7)'; each(10, (i) => { const a = i * TAU / 10; line(c, [[s.x, s.y], [s.x + Math.cos(a) * 105, s.y + Math.sin(a) * 30]], col); }); each(4, (i) => oval(c, s.x, s.y, 25 + i * 24, 7 + i * 7, col, 1));
+    const q = loop(t * .4, 1); c.fillStyle = `rgba(255,255,255,${1 - q})`; c.beginPath(); c.arc(s.x + Math.cos(t) * 60 * q, s.y + Math.sin(t) * 17 * q, 3, 0, TAU); c.fill(); }
+};
+const AIR = {
+  tailwind(c, t, s) { each(12, (i) => { const q = loop(t * .9 + r(i), 1), x = s.x + s.d * (q * 260 - 140), y = s.y - 120 + r(i, 1) * 125, p = []; each(10, (k) => p.push([x - s.d * k * 8, y + Math.sin(k / 2.5 + t * 6 + i) * 5])); c.globalAlpha = Math.sin(q * Math.PI); line(c, p, '#bdf3ff', 2.5); if (i % 3 === 0) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x + s.d * 8, y, 7, 2.5, Math.sin(t * 5 + i), 0, TAU); c.fill(); } }); c.globalAlpha = 1; },
+  reflect(c, t, s) { pane(c, t, s, '255,150,120', 0); },
+  lightScreen(c, t, s) { pane(c, t, s, '255,235,110', 16); },
+  auroraVeil(c, t, s) { each(34, (i) => { const x = s.x - 130 + i * 8, h = 105 + Math.sin(t * 1.6 + i / 4) * 24, y = s.y - 130 + Math.sin(t + i / 6) * 9, g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `hsla(${160 + Math.sin(t + i / 5) * 90},95%,70%,0)`); g.addColorStop(.45, `hsla(${160 + Math.sin(t + i / 5) * 90},95%,70%,.3)`); g.addColorStop(1, 'hsla(200,95%,70%,0)'); c.fillStyle = g; c.fillRect(x, y, 8, h); }); },
+  safeguard(c, t, s) { c.strokeStyle = 'rgba(140,255,170,.7)'; c.lineWidth = 2; c.beginPath(); c.ellipse(s.x, s.y, 120, 125, 0, Math.PI, TAU); c.stroke(); each(10, (i) => { const a = Math.PI + loop(t * .15 + i / 10, 1) * Math.PI; poly(c, s.x + Math.cos(a) * 120, s.y + Math.sin(a) * 125, 4, 4, t * 2, '#d8ffe0'); }); },
+  mist(c, t, s) { each(8, (i) => glow(c, s.x + Math.sin(t * .5 + i * 2) * 100, s.y - 30 - r(i) * 60, 55, '230,245,255', .35)); },
+  stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 115, y = s.y - 55 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
+};
+function paint(cv, t) {
+  const c = cv.getContext('2d'), s = cv.__fx; c.clearRect(0, 0, W, H);
+  const sides = (set) => ['own', 'foe'].forEach((k) => Object.keys(s[k]).forEach((n) => set[n] && set[n](c, t, SIDE[k], Number(s[k][n]) || 1)));
+  if (s.layer === 'ground') { if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  if (WEATHER[s.weather]) WEATHER[s.weather](c, t);
+  sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
+}
+function mount(cv, state, still) {
+  if (!cv.getContext || !cv.getContext('2d')) return;
+  cv.width = W; cv.height = H; cv.__fx = state;
+  if (still || !root.requestAnimationFrame) { paint(cv, 2); return; }
+  paint(cv, Date.now() / 1000 % 3600);
+  const tick = () => { if (cv.isConnected) { paint(cv, Date.now() / 1000 % 3600); root.requestAnimationFrame(tick); } };
+  root.requestAnimationFrame(tick);
+}
+const api = { mount, TERRAIN, WEATHER, ROOM, AIR, HAZARD };
+if (typeof module === 'object' && module.exports) module.exports = api; else { root.Sim = root.Sim || {}; root.Sim.FieldFX = api; }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
 
 </script>
 <script>
@@ -11598,7 +11513,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         });
         return { field: out, sides };
     }
-    /** Raw field state for the battlefield renderer (js/sim/props.js, app.js): keys, not text. */
+    /** Raw field state for the battlefield renderer (js/sim/ui/fieldfx.js, app.js): keys, not text. */
     function fieldState(bt) {
         const f = bt.field; const ew = bt.effectiveWeather ? bt.effectiveWeather() : f.weather;
         return {
@@ -11770,9 +11685,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
  * UMD: Node (require) and browser (window.Sim.App).
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('../props.js'));
-    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.Props); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, Props) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('./fieldfx.js'));
+    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.FieldFX); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, FieldFX) {
     'use strict';
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
@@ -11783,7 +11698,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     class App {
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
-            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {}); this.props = o.props === undefined ? (Props || null) : o.props;
+            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
@@ -12229,20 +12144,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
             return items.length ? h('div', { class: 'bx-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
         }
-        /** One battlefield prop (an image from assets/props/ with a labelled placeholder box that shows when the image is missing). */
-        propEl(p) {
-            const h = this.h.bind(this);
-            const el = h('span', { class: 'bx-prop an-' + p.anim + (p.side ? ' ' + p.side : '') + (p.flip ? ' flip' : ''), 'data-prop': p.key,
-                style: 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.w + '%;height:' + p.h + '%;opacity:' + p.opacity });
-            const img = h('img', { class: 'bx-prop-img', src: p.url, alt: '', draggable: 'false' });
-            let tried = 0; // png / webp / gif / jpg / svg: walk the list until one loads, then fall back to the labelled box
-            if (img.addEventListener) img.addEventListener('error', () => {
-                if (this.props && this.props.markFailed) this.props.markFailed(p.urls[tried]);
-                if (++tried < p.urls.length) img.setAttribute('src', p.urls[tried]); else { el.className += ' missing'; img.className += ' bad'; }
-            });
-            el.appendChild(img); el.appendChild(h('span', { class: 'bx-prop-label', text: p.label }));
-            if (p.count > 1) el.appendChild(h('span', { class: 'bx-prop-count', text: '\u00d7' + p.count }));
-            return el;
+        fxLayer(layer, v, own) {
+            const cv = this.h('canvas', { class: 'bx-canvas ' + layer, 'aria-hidden': 'true' });
+            FieldFX.mount(cv, { layer: layer, weather: v.field.weather, terrain: v.field.terrain, rooms: v.field.rooms || [], own: v.sides[own].conds, foe: v.sides[1 - own].conds }, this.reduced);
+            return cv;
         }
         /**
          * The pixel-style battlefield. Layers, back to front: sky, props(sky), hills, ground, props(back), platforms, props(floor), terrain effect,
@@ -12250,17 +12155,12 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
          */
         arena(v, own) {
             const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
-            const props = this.props ? this.props.resolve(v, own) : [];
-            const layer = (name) => h('div', { class: 'bx-pl pl-' + name, 'aria-hidden': 'true' }, props.filter((p) => p.layer === name).map((p) => this.propEl(p)));
             const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
             return h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
-                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), layer('sky'), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
-                layer('back'), h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), layer('floor'),
-                h('div', { class: 'bx-fx terrain', 'aria-hidden': 'true' }, f.terrain ? h('span', { class: 'tr tr-' + f.terrain }) : null),
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
-                h('div', { class: 'bx-fx weather', 'aria-hidden': 'true' }, f.weather ? h('span', { class: 'wx wx-' + f.weather }) : null),
-                layer('front'),
-                h('div', { class: 'bx-fx room', 'aria-hidden': 'true' }, (f.rooms || []).map((r) => h('span', { class: 'rm rm-' + r }))),
+                this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m) => this.plate(m, false)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m) => this.plate(m, true)), this.balls(v.sides[own])]),
                 h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)])]);
@@ -12472,11 +12372,16 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         // -------------------------------------------------------------- result / replay
         viewResult() {
             const h = this.h.bind(this); const s = this.session; const b = s.battle;
-            const text = b.winner === 'tie' ? 'The battle ended in a tie.' : b.sides[b.winner].name + ' won!';
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' }),
-                b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null,
-                h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
-                    this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))])]), h('div', { class: 'sim-bt bx' }, this.viewLog(b, 0))]);
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
+            const solo = hum.length === 1; const tie = b.winner === 'tie'; const lost = solo && !tie && b.winner !== own;
+            const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : b.sides[b.winner].name + ' won!';
+            this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
+            scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' })]));
+            const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
+                this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);
+            const missing = b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null;
+            return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])])]);
         }
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
         viewReplay() {
@@ -12501,16 +12406,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     var root = document.getElementById('sim-root'); var inline0 = !!window.__SIM_DATA__;
     function j(name) { return fetch('../assets/' + name + '.json').then(function (r) { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }); }
     function fail(e) { root.textContent = ''; var p = document.createElement('p'); p.className = 'sim-error'; p.textContent = 'The simulator could not start: ' + e.message; root.appendChild(p); if (window.console) console.error(e); }
-    // Battlefield props: optional assets/props/props.json (ignored if absent / on file://) and window.SIM_PROPS (inline override)
-    var propsReady = Promise.resolve();
-    if (window.Sim && Sim.Props) {
-        if (window.SIM_PROPS) Sim.Props.configure(window.SIM_PROPS);
-        else if (!inline0) propsReady = fetch('../assets/props/props.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c) Sim.Props.configure(c); }).catch(function () { /* optional */ });
-    }
     if (typeof setChampionsEvMode === 'function') setChampionsEvMode(true); else window.isChampionsMode = true;
     var inline = window.__SIM_DATA__; // set by simulator-standalone.html (all data inlined, works from file://)
     var names = ['pokemon', 'moves', 'abilities', 'items', 'builds', 'best_teams', 'top_pokemons'];
-    propsReady.then(function () { return inline ? names.map(function (n) { return inline[n]; }) : Promise.all(names.map(j)); }).then(function (a) {
+    Promise.resolve().then(function () { return inline ? names.map(function (n) { return inline[n]; }) : Promise.all(names.map(j)); }).then(function (a) {
         var data = Sim.Data.create({ pokemon: a[0], moves: a[1], abilities: a[2], items: a[3], builds: a[4], best_teams: a[5], top_pokemons: a[6] });
         var library = []; try { library = JSON.parse(localStorage.getItem('pkm_library') || '[]'); } catch (e) { library = []; }
         function download(name, text, type) { var b = new Blob([text], { type: type || 'text/plain' }); var u = URL.createObjectURL(b); var l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000); }

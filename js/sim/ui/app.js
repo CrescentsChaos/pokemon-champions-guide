@@ -4,9 +4,9 @@
  * UMD: Node (require) and browser (window.Sim.App).
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('../props.js'));
-    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.Props); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, Props) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./viewmodel.js'), require('../prng.js'), require('./fieldfx.js'));
+    else { root.Sim = root.Sim || {}; root.Sim.App = factory(root.Sim.ViewModel, root.Sim.PRNG, root.Sim.FieldFX); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (VM, PRNG, FieldFX) {
     'use strict';
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
@@ -17,7 +17,7 @@
     class App {
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
-            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {}); this.props = o.props === undefined ? (Props || null) : o.props;
+            this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
@@ -463,20 +463,10 @@
             v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
             return items.length ? h('div', { class: 'bx-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
         }
-        /** One battlefield prop (an image from assets/props/ with a labelled placeholder box that shows when the image is missing). */
-        propEl(p) {
-            const h = this.h.bind(this);
-            const el = h('span', { class: 'bx-prop an-' + p.anim + (p.side ? ' ' + p.side : '') + (p.flip ? ' flip' : ''), 'data-prop': p.key,
-                style: 'left:' + p.x + '%;top:' + p.y + '%;width:' + p.w + '%;height:' + p.h + '%;opacity:' + p.opacity });
-            const img = h('img', { class: 'bx-prop-img', src: p.url, alt: '', draggable: 'false' });
-            let tried = 0; // png / webp / gif / jpg / svg: walk the list until one loads, then fall back to the labelled box
-            if (img.addEventListener) img.addEventListener('error', () => {
-                if (this.props && this.props.markFailed) this.props.markFailed(p.urls[tried]);
-                if (++tried < p.urls.length) img.setAttribute('src', p.urls[tried]); else { el.className += ' missing'; img.className += ' bad'; }
-            });
-            el.appendChild(img); el.appendChild(h('span', { class: 'bx-prop-label', text: p.label }));
-            if (p.count > 1) el.appendChild(h('span', { class: 'bx-prop-count', text: '\u00d7' + p.count }));
-            return el;
+        fxLayer(layer, v, own) {
+            const cv = this.h('canvas', { class: 'bx-canvas ' + layer, 'aria-hidden': 'true' });
+            FieldFX.mount(cv, { layer: layer, weather: v.field.weather, terrain: v.field.terrain, rooms: v.field.rooms || [], own: v.sides[own].conds, foe: v.sides[1 - own].conds }, this.reduced);
+            return cv;
         }
         /**
          * The pixel-style battlefield. Layers, back to front: sky, props(sky), hills, ground, props(back), platforms, props(floor), terrain effect,
@@ -484,17 +474,12 @@
          */
         arena(v, own) {
             const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
-            const props = this.props ? this.props.resolve(v, own) : [];
-            const layer = (name) => h('div', { class: 'bx-pl pl-' + name, 'aria-hidden': 'true' }, props.filter((p) => p.layer === name).map((p) => this.propEl(p)));
             const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
             return h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
-                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), layer('sky'), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
-                layer('back'), h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), layer('floor'),
-                h('div', { class: 'bx-fx terrain', 'aria-hidden': 'true' }, f.terrain ? h('span', { class: 'tr tr-' + f.terrain }) : null),
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
-                h('div', { class: 'bx-fx weather', 'aria-hidden': 'true' }, f.weather ? h('span', { class: 'wx wx-' + f.weather }) : null),
-                layer('front'),
-                h('div', { class: 'bx-fx room', 'aria-hidden': 'true' }, (f.rooms || []).map((r) => h('span', { class: 'rm rm-' + r }))),
+                this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m) => this.plate(m, false)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m) => this.plate(m, true)), this.balls(v.sides[own])]),
                 h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)])]);
@@ -706,11 +691,16 @@
         // -------------------------------------------------------------- result / replay
         viewResult() {
             const h = this.h.bind(this); const s = this.session; const b = s.battle;
-            const text = b.winner === 'tie' ? 'The battle ended in a tie.' : b.sides[b.winner].name + ' won!';
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' }),
-                b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null,
-                h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
-                    this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))])]), h('div', { class: 'sim-bt bx' }, this.viewLog(b, 0))]);
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
+            const solo = hum.length === 1; const tie = b.winner === 'tie'; const lost = solo && !tie && b.winner !== own;
+            const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : b.sides[b.winner].name + ' won!';
+            this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
+            scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' })]));
+            const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
+                this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);
+            const missing = b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null;
+            return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])])]);
         }
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
         viewReplay() {
