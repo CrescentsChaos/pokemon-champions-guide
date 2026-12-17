@@ -413,3 +413,15 @@ button.sheet-cell { cursor: pointer; }
 /* the same Pokemon on the battlefield get a ring under their feet while a target is being chosen */
 .bx-mon.tgt-foe::after, .bx-mon.tgt-ally::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -7px; height: 16px; border-radius: 50%; border: 3px solid var(--tg); box-shadow: 0 0 10px var(--tg); z-index: 0; animation: bx-pulse calc(1.2s * var(--bx-spd)) ease-in-out infinite; }
 .bx-mon.tgt-foe { --tg: #e8272f; } .bx-mon.tgt-ally { --tg: #2f7bff; }
+
+/* type and move-category pictures (assets/type-icons/<type>_type.png, assets/move-<category>.png): round, smooth (not pixelated) */
+.type-img { display: inline-block; flex: none; border-radius: 50%; object-fit: cover; image-rendering: auto; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.type-img.ty-img { width: 22px; height: 22px; } .type-img.bx-ty-img { width: 17px; height: 17px; } .type-img.bx-ticon-img { width: 20px; height: 20px; } .type-img.sd-ty-img { width: 16px; height: 16px; }
+.bx-types { align-items: center; }
+.cat-img { display: inline-block; flex: none; height: 12px; width: auto; image-rendering: auto; vertical-align: middle; }
+.sd-move { display: flex; align-items: center; gap: 5px; } .sd-mname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* hover preview: the Pokemon a move / target card refers to flash on the field */
+.bx-mon.flash-tgt .bx-sprite { animation: bx-tflash calc(.5s * var(--bx-spd)) steps(2, end) infinite; }
+@keyframes bx-tflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 6px #fff); } }
+.bx-scene.still .bx-mon.flash-tgt .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 6px #fff); }

@@ -338,14 +338,22 @@
         submit(side, choice) { const r = this.session.submit(side, choice); if (!r.ok) { this.say(r.error); this.flash = r.error; this.render(); return r; } this.flash = null; this.afterChange(); return r; }
 
         // -------------------------------------------------------------- team preview (team sheet)
-        typeChip(t) { return this.h('span', { class: 'ty type-' + slug(t), title: t, text: String(t).slice(0, 3) }); }
+        /** Picture from assets/ (type-icons/<type>_type.png, move-<category>.png); if the file is missing the plain element passed as `fallback` is shown instead. */
+        assetIcon(file, cls, title, fallback) {
+            const img = this.h('img', { src: '../assets/' + file, alt: title || '', title: title || '', class: cls, draggable: 'false' });
+            if (img.addEventListener) img.addEventListener('error', () => { if (img.parentNode && fallback) img.parentNode.replaceChild(fallback, img); });
+            return img;
+        }
+        typeImg(t, cls, fallback) { return this.assetIcon('type-icons/' + slug(t) + '_type.png', 'type-img ' + cls, String(t), fallback); }
+        catImg(c, fallback) { return this.assetIcon('move-' + slug(c) + '.png', 'cat-img', String(c), fallback); }
+        typeChip(t) { return this.typeImg(t, 'ty-img', this.h('span', { class: 'ty type-' + slug(t), title: t, text: String(t).slice(0, 3) })); }
         sheetDetails(m) {
             const h = this.h.bind(this); const e = NATURE[String(m.nature || '').toLowerCase()];
             return h('div', { class: 'sd' }, [
                 h('div', { class: 'sd-item', text: m.item || 'No item' }),
                 h('div', { class: 'sd-abil', text: m.ability || '' }),
                 h('div', { class: 'sd-nat' }, [h('span', { text: m.nature || 'Hardy' }), e ? h('b', { class: 'up', text: ' +' + STAT[e[0]] }) : null, e ? h('b', { class: 'down', text: ' \u2212' + STAT[e[1]] }) : null]),
-                h('ul', { class: 'sd-moves' }, m.moves.map((mv) => h('li', { class: 'sd-move mvt-' + slug(mv.rec && mv.rec.type), text: mv.name })))]);
+                h('ul', { class: 'sd-moves' }, m.moves.map((mv) => h('li', { class: 'sd-move mvt-' + slug(mv.rec && mv.rec.type) }, [mv.rec && mv.rec.type ? this.typeImg(mv.rec.type, 'sd-ty-img', null) : null, h('span', { class: 'sd-mname', text: mv.name }), mv.rec && (mv.rec.damage_class || mv.rec.category) ? this.catImg(mv.rec.damage_class || mv.rec.category, null) : null])))]);
         }
         sheetMon(m, back, hidden) {
             const h = this.h.bind(this);
@@ -394,8 +402,8 @@
         }
 
         // -------------------------------------------------------------- battle screen (scene + command panel + turn log)
-        tyTag(t) { return this.h('span', { class: 'bx-ty mvt-' + slug(t), title: t, text: String(t).slice(0, 3).toUpperCase() }); }
-        typeIcon(t) { return this.h('span', { class: 'bx-ticon mvt-' + slug(t), title: t, 'aria-hidden': 'true' }); }
+        tyTag(t) { return this.typeImg(t, 'bx-ty-img', this.h('span', { class: 'bx-ty mvt-' + slug(t), title: t, text: String(t).slice(0, 3).toUpperCase() })); }
+        typeIcon(t) { return this.typeImg(t, 'bx-ticon-img', this.h('span', { class: 'bx-ticon mvt-' + slug(t), title: t, 'aria-hidden': 'true' })); }
         /** Backdrop for AUTO: follows the weather (terrain and rooms are drawn as separate layers on top, so everything can overlap). */
         sceneName(v) {
             if (this.scene && this.scene !== 'auto') return this.scene;
@@ -432,8 +440,23 @@
             const h = this.h.bind(this); if (!m) return null;
             const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
-            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid },
+            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
+        }
+        /** Flash the given {side, slot} Pokemon on the battlefield (hover preview of who a move will hit). No re-render, so the hover is not lost. */
+        flashTargets(list) {
+            const els = this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
+            for (let i = 0; i < els.length; i++) {
+                const e = els[i]; const on = (list || []).some((t) => String(t.side) === e.getAttribute('data-side') && String(t.slot) === e.getAttribute('data-slot'));
+                if (on) e.classList.add('flash-tgt'); else e.classList.remove('flash-tgt');
+            }
+        }
+        /** Who a move will hit, for the hover flash: every foe for spread moves, foes + ally for hit-everything moves, the only choice if there is just one. */
+        moveHits(bt, side, slot, m) {
+            const live = (sd) => bt.sides[sd].active.map((x, i) => (x && !x.fainted ? { side: sd, slot: i } : null)).filter(Boolean);
+            if (m.targetType === 'allAdjacentFoes') return live(1 - side);
+            if (m.targetType === 'allAdjacent') return live(1 - side).concat(live(side).filter((t) => t.slot !== slot));
+            return m.targets && m.targets.length === 1 ? m.targets : [];
         }
         notes(v) {
             const h = this.h.bind(this); const items = v.badges.field.map((b) => ({ side: '', text: b.text, kind: b.kind }));
@@ -548,8 +571,8 @@
                         const ko = !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
                         return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
                     }).filter(Boolean) : [];
-                    const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { click: () => this.pickMove(d, slot, a, m, advance) } }, [
-                        h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' })]),
+                    const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { mouseenter: () => this.flashTargets(this.moveHits(bt, side, slot, m)), focus: () => this.flashTargets(this.moveHits(bt, side, slot, m)), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => this.pickMove(d, slot, a, m, advance) } }, [
+                        h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), this.catImg(m.category, h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' }))]),
                         lines.length ? h('span', { class: 'bx-pvs' }, lines) : null,
                         m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null,
                         h('span', { class: 'bx-mv-bot' }, [h('span', { class: 'mv-pp', text: 'PP ' + m.pp + '/' + m.maxPp })])]);
@@ -568,7 +591,7 @@
                         const dmg = p ? (p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%') : null;
                         const ko = p && !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
                         return this.h('button', { type: 'button', class: 'sim-btn target-btn target-card ' + (foeT ? 'foe' : 'ally'), 'data-autofocus': i === 0 ? '1' : null, title: (foeT ? 'Foe: ' : 'Ally: ') + nm, 'aria-label': (foeT ? 'Foe ' : 'Ally ') + nm,
-                            on: { click: () => { d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
+                            on: { mouseenter: () => this.flashTargets([{ side: t.side, slot: t.slot }]), focus: () => this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
                             h('span', { class: 'tc-tag', text: foeT ? 'FOE' : 'ALLY' }),
                             m ? this.spriteImg(m.displaySpecies || m.speciesRec.Name, { class: 'tc-sprite', alt: '' }, null, false) : null,
                             h('span', { class: 'tc-name', text: nm }),
