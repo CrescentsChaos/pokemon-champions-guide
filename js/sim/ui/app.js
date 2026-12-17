@@ -334,21 +334,33 @@
             this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
             const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
             const fx = this.win.MoveFX; const live = fx && !this.reduced && scene && scene.animate && this.screen === 'battle';
-            if (live) { this.busy = true; this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; if (this.session !== s || !scene.isConnected) return;
+            if (live) { this.busy = true; this._hidden = new Set(entries); this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; this._hidden = null; if (this.session !== s || !scene.isConnected) return;
                     VM.battleView(bt, this.viewer()).sides.forEach((sd) => sd.active.forEach((m) => { if (m) this.prevHp[m.uid] = m.hpPct; }));
                     this.finishChange(); }); return; }
             this.finishChange();
             const born = !this.reduced && fx && this.screen === 'battle' && this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
-            Array.from(born).forEach((el) => { if (el.animate) fx.swap({ k: () => 1 / this.speed }, el, true); });
+            Array.from(born).forEach((el) => { if (el.animate) fx.swap({ k: () => 1 / this.speed, ball: (u) => this.ballOf(u) }, el, true); });
         }
         finishChange() {
-            const s = this.session; const bt = s.battle;
+            const s = this.session; const bt = s.battle; this._hidden = null;
             if (s.ended) { this.screen = 'result'; this.render(); return; }
             this.screen = bt.pending && bt.pending.type === 'preview' ? 'preview' : 'battle'; this.draft = null; this.render();
         }
+        /** Shows these log entries in the log panel right now (they were held back while the turn plays) and keeps the panel scrolled to the newest line. */
+        revealLog(bt, list) {
+            if (!this._hidden) return; let changed = false; list.forEach((e) => { if (this._hidden.delete(e)) changed = true; }); if (!changed) return;
+            const old = this.root && this.root.querySelector ? this.root.querySelector('.bx-log') : null; if (!old || !old.replaceWith) return;
+            const hum = this.session.humanSides(); old.replaceWith(this.viewLog(bt, hum.length ? hum[0] : 0));
+            const lg = this.root.querySelector('[data-log]'); if (lg) lg.scrollTop = lg.scrollHeight;
+        }
+        /** The pokeball a Pokemon uses in this battle: random, but the same every time for the same Pokemon and seed (so replays match). Art: assets/props/<ball>.png, see js/sim/props.js. */
+        ballOf(uid) {
+            const P = this.win && this.win.Sim && this.win.Sim.Props; if (!P || !P.ballName) return 'pokeball';
+            const b = (this.session && this.session.battle) || (this.replayer && this.replayer.battle); return P.ballName(uid, b ? b.seed : '');
+        }
         /** Plays the turn's log one event at a time on the field as it was before the turn. Click the field to fast-forward. */
         async playback(scene, bt, entries) {
-            const fx = this.win.MoveFX; let fast = false; const ctx = { scene, k: () => (fast ? .15 : 1) / this.speed };
+            const fx = this.win.MoveFX; let fast = false; const ctx = { scene, k: () => (fast ? .15 : 1) / this.speed, ball: (u) => this.ballOf(u) };
             scene.addEventListener('click', () => { fast = true; });
             const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
@@ -363,7 +375,7 @@
             };
             for (let i = 0; i < entries.length; i++) {
                 if (this.session.battle !== bt || !scene.isConnected) return;
-                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text;
+                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]); // the log line shows the moment the event starts, not after the animation
                 if (!m) v.sides.forEach((sd) => sd.active.forEach((a) => { if (!m && a && e.text.indexOf(a.name + ' ') === 0) m = el(a.uid); }));
                 const ail = m && !e.moveType && !['switch', 'fail', 'ability', 'heal'].includes(e.kind) && !/cured|woke|thaw|snapped|defrost|no longer/i.test(e.text) ? (e.status || (/badly poison/i.test(e.text) ? 'tox' : /poison/i.test(e.text) ? 'psn' : /burn/i.test(e.text) ? 'brn' : /paraly/i.test(e.text) ? 'par' : /asleep|sleeping/i.test(e.text) ? 'slp' : /frozen|frostb/i.test(e.text) ? 'frz' : /confus/i.test(e.text) ? 'cnf' : null)) : null;
                 if (e.kind === 'damage' && !shown.has(e)) setHp(e);
@@ -377,8 +389,9 @@
                     const hit = e.targets.map((uid) => el(uid)).filter(Boolean);
                     if (!hit.length) { const foe = /status/i.test(e.category) ? null : Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
                     // The first damage each target takes from this move lands together with the impact.
-                    const first = new Map(); for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); }
-                    ctx.onImpact = () => first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); });
+                    const first = new Map(); const lines = []; ctx.mult = 1;
+                    for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
+                    ctx.onImpact = () => { first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); }); this.revealLog(bt, lines); }; // damage lines appear with the HP drop
                     ctx.name = e.move; await fx.move(ctx, m, hit, e.moveType, e.category);
                 } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
@@ -515,7 +528,16 @@
         /** Little pokeball row: one ball per Pokemon brought, dimmed when fainted. */
         balls(sd) {
             const h = this.h.bind(this); const all = sd.active.concat(sd.bench).filter(Boolean);
-            return h('div', { class: 'bx-balls', 'aria-label': all.filter((m) => !m.fainted).length + ' of ' + all.length + ' Pokemon left' }, all.map((m) => h('span', { class: 'bx-ball' + (m.fainted ? ' ko' : ''), title: m.fainted ? m.name + ' (fainted)' : (m.hp !== undefined ? m.name : 'Pokemon'), 'aria-hidden': 'true' })));
+            return h('div', { class: 'bx-balls', 'aria-label': all.filter((m) => !m.fainted).length + ' of ' + all.length + ' Pokemon left' }, all.map((m, i) => this.ballDot(m, i)));
+        }
+        /** One little ball of the row: the Pokemon's own ball (same one its send-out uses). Art from assets/props/<ball>.png when it exists, else drawn in that ball's colours. */
+        ballDot(m, i) {
+            const P = this.win && this.win.Sim && this.win.Sim.Props; const name = this.ballOf(m.uid != null ? m.uid : 'x' + i);
+            const art = (url) => 'background:url("' + String(url).replace(/"/g, '%22') + '") center/contain no-repeat;border:0;border-radius:0';
+            const known = P && P.ballLoaded ? P.ballLoaded(name) : undefined;
+            const span = this.h('span', { class: 'bx-ball' + (m.fainted ? ' ko' : ''), title: m.fainted ? m.name + ' (fainted)' : (m.hp !== undefined ? m.name : 'Pokemon'), 'aria-hidden': 'true', style: P && P.ballCss ? (known ? art(known) : 'background:' + P.ballCss(name)) : null });
+            if (P && P.loadBall && known === undefined) P.loadBall(name).then((url) => { if (url && span.style) span.style.cssText = art(url); });
+            return span;
         }
         /** Name plate: name, type tags, status, HP bar (exact HP on your side, percent on the foe's) and stat/volatile tags. */
         plate(m, isOwn) {
@@ -747,9 +769,9 @@
         }
 
         // -------------------------------------------------------------- turn log
-        /** Turns that have log lines; [{turn, entries}] (rng lines are left out). */
+        /** Turns that have log lines; [{turn, entries}] (rng lines are left out, and so are this turn's lines that the playback has not reached yet: see revealLog). */
         logTurns(bt) {
-            const out = []; bt.log.forEach((e) => { if (e.kind === 'rng') return; const t = e.turn || 0; let g = out[out.length - 1]; if (!g || g.turn !== t) { g = { turn: t, entries: [] }; out.push(g); } g.entries.push(e); });
+            const out = []; bt.log.forEach((e) => { if (e.kind === 'rng' || (this._hidden && this._hidden.has(e))) return; const t = e.turn || 0; let g = out[out.length - 1]; if (!g || g.turn !== t) { g = { turn: t, entries: [] }; out.push(g); } g.entries.push(e); });
             return out;
         }
         /** Raw engine entries of one turn -> readable rows: "Name > [Move]" followed by "Target -NN% KO (2x, crit)", other lines as plain notes. */

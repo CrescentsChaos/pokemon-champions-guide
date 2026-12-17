@@ -50,3 +50,22 @@ Besides per-foe damage, the Heuristic AI now (flag `targeting`, on by default) c
 - Weather shown is the *effective* weather (Cloud Nine / Air Lock hide it), from `VM.fieldState()` / `view.field`.
 - **Props** (`js/sim/props.js`, images in `assets/props/`, config in `assets/props/props.json`): see `assets/props/README.md`. Missing images fall back to a labelled dashed box. `node scripts/gen-prop-placeholders.js` writes the placeholder SVGs without overwriting existing files. Tests: `tests/sim/props.test.js`.
 - `simulator-standalone.html` is rebuilt by `scripts/build-sim-standalone.js` (now includes `props.js`); props load from `../assets/props/`, and `window.SIM_PROPS = {...}` can replace props.json when opened from disk.
+
+## Live battle log
+- While a turn plays, each log line appears **the moment its event starts** (the move row as the attacker winds up, its damage lines together with the HP drop at impact), instead of the whole turn showing up after the last animation. Implemented by holding back the new turn's entries (`App._hidden`) and calling `revealLog()` from `playback()`; `finishChange()` clears the hold-back and redraws normally. Fast-forward (click the field) and the 1x/2x/4x speed button still apply. Tests: `tests/sim/fx-balls.test.js`.
+
+## Move animations (`js/sim/ui/movefx.js`)
+Every move still picks its basic motion from `FX` (type x Physical / Special / Status); detail is now layered on top:
+- **Charge-up:** the field takes the type's colour, a ring closes in on the user's feet and motes rise off the user.
+- **Physical contact moves:** the user lunges with three fading afterimages and speed streaks along the path; the hit adds radial impact lines (and claw marks for slash-style moves).
+- **Special moves:** the shot gets a glowing core, a big burst orb and rays when it lands. **Status moves:** rising aura rings.
+- **Per-type finishers** (`signature()`): fire embers + flame pillars, water splash crown + ripples, grass leaf whirl + vines, electric jagged lightning bolt from the sky with fork + crawling sparks + flash, ice growing crystals that shatter, fighting multi-hit stars, poison bubbles + sludge splats, ground cracks + rock columns, flying wind slashes + feathers, psychic expanding rings + pulsing aura, bug darts, rock boulders falling, ghost orbiting shadow orbs, dragon counter-rotating rings, dark vignette + shadow tendrils, steel sparks + clang, fairy hearts + sparkles.
+- **Effectiveness:** super effective = bigger burst, bigger camera punch and a screen shake; not very effective = smaller. (The log's `hit` entries already carry `mult`.)
+- The extra detail is wrapped so an error in it can never stop a turn.
+
+## Pokeballs
+- Each Pokemon gets **its own ball for the whole battle**, picked at random from a pool (seeded by the battle seed, so a replay shows the same balls and a rematch with a new seed shows different ones). The same ball is used for the send-out, the recall, and the little ball rows under the name plates.
+- **Replace the art:** drop `pokeball.png`, `greatball.png`, `ultraball.png`, `premierball.png`, `luxuryball.png`, `timerball.png`, `duskball.png`, `quickball.png`, `repeatball.png`, `nestball.png`, `netball.png`, `diveball.png` or `healball.png` (png, webp, gif, jpg or svg; png is tried first) into `assets/props/`. Ball art is shown upright, square-ish, transparent background works best.
+- **No image?** The ball is drawn with CSS in that ball's own colours, so nothing has to be supplied and a missing file never breaks a battle.
+- **props.json** (`assets/props/props.json`, or `window.SIM_PROPS` when opened from disk): `"balls": ["pokeball", "greatball", "mycustom.png"]` sets the pool (a name with an extension is used as that exact file; `masterball` has CSS colours too but is not in the default pool); `"ball": "pokeball"` always uses that one ball.
+- Code: `ballName / ballCandidates / ballCss / loadBall` in `js/sim/props.js`; `swap()` in `movefx.js`; `ballOf / ballDot` in `app.js`. `props.js` is now loaded by `simulator/index.html` and included by `scripts/build-sim-standalone.js`.
