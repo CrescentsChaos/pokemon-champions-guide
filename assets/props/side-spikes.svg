@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
-  <rect x="3" y="3" width="194" height="194" rx="8" fill="#ffb02e" fill-opacity="0.28" stroke="#ffb02e" stroke-width="3" stroke-dasharray="10 6"/>
-  <text x="50%" y="96" text-anchor="middle" font-family="monospace" font-weight="700" font-size="15" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">side-spikes</text>
-  <text x="50%" y="114" text-anchor="middle" font-family="monospace" font-size="10" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">PLACEHOLDER side-spikes.svg</text>
-</svg>
