@@ -991,7 +991,8 @@
         _useMove(user, rec, targetSpec, ctx) {
             const info = this.moveInfo(rec);
             const ttype = ctx.struggle ? 'randomNormal' : this.targetTypeFor(user, info);
-            if (!ctx.skipLog) this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
+            this._moveEntry = null;
+            if (!ctx.skipLog) this._moveEntry = this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
             const ah = Abilities.HOOKS[this.abilityKey(user)];
             if (ah && ah.onBeforeMove && !ctx.struggle) ah.onBeforeMove(this, user, info);
             if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) && user.moveActions !== 1) return this._fail(user);
@@ -1400,6 +1401,7 @@
             }
             const tr = this._resolveTargets(user, info, ttype, ctx.struggle ? null : spec);
             if (tr.fail) return this._fail(user, tr.fail);
+            if (this._moveEntry && this._moveEntry.mon === user.uid) this._moveEntry.targets = tr.list.map((t) => t.uid);
             ctx.resolved = true;
             const spreadType = ttype === 'allAdjacentFoes' || ttype === 'allAdjacent';
             if (ctx.mv) { // Pressure: each Pressure holder among the targets costs one more PP
@@ -1409,7 +1411,7 @@
             let hitList = [];
             tr.list.forEach((t) => {
                 if (t.fainted) return;
-                if (t !== user && t.volatiles.invulnerable && !this._hitsInvulnerable(user, t, info, t.volatiles.invulnerable)) { this.addLog('miss', t.name + ' avoided the attack!'); return; }
+                if (t !== user && t.volatiles.invulnerable && !this._hitsInvulnerable(user, t, info, t.volatiles.invulnerable)) { this.addLog('miss', t.name + ' avoided the attack!', { mon: t.uid }); return; }
                 if (info.key === 'synchronoise' && !this.typesOf(t).some((x) => this.typesOf(user).includes(x))) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return; }
                 if (this._checkProtect(user, t, info, ttype)) return;
                 if (info.isStatus && t.side !== user.side && t.volatiles.substitute && !info.sound && !info.hand.bypassSub && this.abilityKey(user) !== 'infiltrator') { this.addLog('fail', 'But it failed! (' + t.name + ' has a substitute)'); return; }
@@ -1420,7 +1422,7 @@
                 if (t !== user && this._priorityBlocked(user, t, info)) return;
                 if (t !== user && rec.damage_class !== 'Status' && info.key !== 'thousandarrows' && (this.itemKey(t) === 'airballoon' || t.volatiles.magnetRise) && !t.volatiles.smackedDown && !this.field.gravity && this.moveTypeOf(user, rec) === 'Ground') { this.addLog('fail', "It doesn't affect " + t.name + '... (it is floating)'); return; }
                 if (info.isStatus && this.abilityKey(user) === 'prankster' && t.side !== user.side && this.hasType(t, 'Dark')) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return; }
-                if (!this._accuracyCheck(user, t, info)) { this.addLog('miss', user.name + "'s attack missed" + (t === user ? '' : ' ' + t.name) + '!'); return; }
+                if (!this._accuracyCheck(user, t, info)) { this.addLog('miss', user.name + "'s attack missed" + (t === user ? '' : ' ' + t.name) + '!', { mon: t.uid }); return; }
                 hitList.push(t);
             });
             if (!hitList.length) { this._crash(user, info); return false; }
@@ -1460,7 +1462,7 @@
                 const perHit = !!(hitsFn || info.hand.perHitAccuracy);
                 for (let i = 0; i < n; i++) {
                     if (t.fainted || user.fainted) break;
-                    if (i > 0 && info.hand.perHitAccuracy && this.abilityKey(user) !== 'skilllink' && !this._accuracyCheck(user, t, info)) { this.addLog('miss', user.name + "'s attack missed on hit " + (i + 1) + '!'); break; }
+                    if (i > 0 && info.hand.perHitAccuracy && this.abilityKey(user) !== 'skilllink' && !this._accuracyCheck(user, t, info)) { this.addLog('miss', user.name + "'s attack missed on hit " + (i + 1) + '!', { mon: t.uid }); break; }
                     const r = this._hit(user, t, info, { spread, n, perHit, hitIndex: i, struggle: ctx.struggle, counterAmount: ctx.counterAmount });
                     if (r.immune) { if (i === 0 && !r.silent) this.addLog('fail', "It doesn't affect " + t.name + '...'); break; }
                     hits++; total += r.dealt; anyHit = true;

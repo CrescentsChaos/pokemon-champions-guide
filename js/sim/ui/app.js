@@ -354,14 +354,26 @@
             const gone = {};
             for (let i = 0; i < entries.length; i++) {
                 if (this.session.battle !== bt || !scene.isConnected) return;
-                const e = entries[i]; const m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text;
+                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text;
+                if (!m) v.sides.forEach((sd) => sd.active.forEach((a) => { if (!m && a && e.text.indexOf(a.name + ' ') === 0) m = el(a.uid); }));
+                const ail = m && !e.moveType && !['switch', 'fail', 'ability', 'heal'].includes(e.kind) && !/cured|woke|thaw|snapped|defrost|no longer/i.test(e.text) ? (e.status || (/badly poison/i.test(e.text) ? 'tox' : /poison/i.test(e.text) ? 'psn' : /burn/i.test(e.text) ? 'brn' : /paraly/i.test(e.text) ? 'par' : /asleep|sleeping/i.test(e.text) ? 'slp' : /frozen|frostb/i.test(e.text) ? 'frz' : /confus/i.test(e.text) ? 'cnf' : null)) : null;
+                if (ail) await fx.ailment(ctx, m, ail === 'frb' ? 'frz' : ail);
+                if (e.kind === 'miss' && m) { await fx.miss(ctx, m); continue; }
+                if (e.crit && m) { await fx.crit(ctx, m); continue; }
                 if (e.kind === 'move' && e.moveType && m) {
                     if (/^(protect|detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { await fx.protect(ctx, m); continue; }
-                    const hit = []; for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; const t = x.mon !== undefined && x.mon !== e.mon && el(x.mon); if (t && (x.kind === 'damage' || x.blocked || x.kind === 'status') && !hit.includes(t)) hit.push(t); }
-                    if (!hit.length) { const foe = Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
-                    await fx.move(ctx, m, hit, e.moveType, e.category);
-                } else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
-                else if (e.kind === 'damage') {
+                    // The engine records who each move was aimed at (after redirection). No targets means the move never got that far.
+                    if (!e.targets) continue;
+                    const hit = e.targets.map((uid) => el(uid)).filter(Boolean);
+                    if (!hit.length) { const foe = /status/i.test(e.category) ? null : Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
+                    ctx.name = e.move; await fx.move(ctx, m, hit, e.moveType, e.category);
+                } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
+                    let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
+                    await fx.mega(ctx, m, () => { const img = m.querySelector('.bx-sprite'); if (form && img) img.src = this.spriteUrl(form.spriteName, m.classList.contains('own')); });
+                } else if (e.kind === 'boost' && e.delta && m) await fx.stat(ctx, m, e.stat, e.delta);
+                else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
+                else if (e.kind === 'damage' || e.kind === 'heal') {
+                    if (m && e.kind === 'heal') await fx.ailment(ctx, m, 'heal'); else if (m) await fx.hit(ctx, m);
                     const hp = /\((\d+)\/(\d+) HP\)/.exec(e.text); const p = q('.bx-plate', e.mon); const bar = p && p.querySelector('.bx-hp > *');
                     if (hp && bar) bar.style.width = (100 * hp[1] / hp[2]) + '%'; await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                 } else if (e.kind === 'faint' && m) { await fx.faint(ctx, m); gone[e.mon] = 1; }
@@ -370,7 +382,7 @@
                     let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
                     const box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
                     if (box) { const old = box.querySelector('.bx-sprite'); const own = box.classList.contains('own'); old.getAnimations().forEach((a) => a.cancel()); old.src = this.spriteUrl(found.a.spriteName, own); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
-                } else if (e.kind !== 'turn') await new Promise((r) => setTimeout(r, 550 * ctx.k()));
+                } else if (e.kind !== 'turn' && !ail) await new Promise((r) => setTimeout(r, 550 * ctx.k()));
             }
             await new Promise((r) => setTimeout(r, 500 * ctx.k()));
         }
@@ -754,6 +766,7 @@
             const text = tie ? 'It’s a tie.' : solo ? (lost ? 'You lost' : 'You won!') : b.sides[b.winner].name + ' won!';
             this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
             scene.appendChild(h('div', { class: 'bx-end' + (lost ? ' lost' : tie ? ' tie' : '') }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' })]));
+            const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, tie ? 'tie' : lost ? 'loss' : 'win', own);
             const actions = h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
                 this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))]);
             const missing = b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null;
