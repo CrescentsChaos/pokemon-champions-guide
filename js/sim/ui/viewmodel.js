@@ -112,24 +112,71 @@
 
     // ------------------------------------------------------------------ view models
     const hpPct = (m) => (m.maxHp ? Math.max(0, Math.round((m.hp / m.maxHp) * 1000) / 10) : 0);
-    function revealed(bt, m) {
-        const text = bt.log.map((e) => e.text).join('\n');
-        return {
-            ability: !!m.ability && (text.includes(m.ability) || m.mega),
-            item: !!m.item && (m.itemConsumed || text.includes(m.item) || m.mega)
-        };
+    function revealed(bt, m, logEntries) {
+        const entries = logEntries || bt.log;
+        const monLines = entries.filter((e) => e.mon === m.uid || (e.pop && e.pop.side === m.side && e.pop.name === m.name) || (m.name && e.text && e.text.includes(m.name)));
+        const monText = monLines.map((e) => e.text).join('\n');
+        const uses = new Map();
+        entries.forEach((e) => {
+            if (e.kind === 'move' && e.mon === m.uid && e.move) uses.set(e.move, (uses.get(e.move) || 0) + 1);
+        });
+        if (!logEntries && m.usedMoves) {
+            m.usedMoves.forEach((mvName) => { if (!uses.has(mvName)) uses.set(mvName, 1); });
+        }
+        const moves = Array.from(uses.entries()).map(([name, usedCount]) => {
+            const mv = (m.moves || []).find((x) => x.name === name);
+            const rec = (mv && mv.rec) || (bt.data && bt.data.move && bt.data.move(name));
+            const maxPp = mv ? mv.maxPp : (rec && rec.pp != null ? rec.pp : null);
+            return {
+                name,
+                type: rec ? rec.type : null,
+                category: rec ? (rec.damage_class || rec.category) : null,
+                power: rec ? rec.power : null,
+                accuracy: rec ? rec.accuracy : null,
+                priority: rec ? (rec.priority || 0) : 0,
+                maxPp,
+                pp: maxPp != null ? Math.max(0, maxPp - usedCount) : null,
+                used: usedCount
+            };
+        });
+        const abRevealed = !!m.ability && (m.mega || monText.includes(m.ability) || entries.some((e) => e.pop && e.pop.side === m.side && e.pop.name === m.name && e.pop.ability === m.ability));
+        const itRevealed = !!m.item && (m.mega || m.itemConsumed || monText.includes(m.item));
+        const itemRemoved = !m.item && /(knocked off|stole|incinerated|destroyed)/i.test(monText);
+        return { ability: abRevealed, item: itRevealed, itemRemoved, moves };
     }
-    function monView(bt, m, viewerSide) {
+    function monView(bt, m, viewerSide, logEntries) {
         if (!m) return null;
-        const own = viewerSide == null || m.side === viewerSide; const rv = own ? { ability: true, item: true } : revealed(bt, m);
+        const own = viewerSide == null || m.side === viewerSide; const rv = own ? { ability: true, item: true, itemRemoved: false, moves: [] } : revealed(bt, m, logEntries);
+        const visSpecies = (!own && m.displaySpecies) || m.speciesRec.Name;
+        const visRec = (bt.data && bt.data.species && bt.data.species(visSpecies)) || m.speciesRec;
+        const abName = rv.ability ? m.ability : null;
+        const itName = rv.item ? m.item : null;
+        const abRec = abName && bt.data && bt.data.ability ? bt.data.ability(abName) : null;
+        const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
+        const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter(Boolean) : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, name: m.name, species: (!own && m.displaySpecies) || m.speciesRec.Name, spriteName: (!own && m.displaySpecies) || m.speciesRec.Name, mega: m.mega,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega,
+            level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
-            types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null,
-            ability: rv.ability ? m.ability : null, item: rv.item ? (m.itemConsumed ? '(' + m.item + ' used)' : m.item) : null,
+            types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), visTypes,
+            terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null, declaredTeraType: own ? m.teraType : null,
+            ability: abName, abilityDesc: abRec && abRec.description ? abRec.description : '',
+            item: itName ? (m.itemConsumed ? '(' + itName + ' used)' : itName) : null,
+            itemDesc: itRec && itRec.description ? itRec.description : '',
+            itemRemoved: !own && !!rv.itemRemoved,
+            nature: own ? m.nature : null,
+            evs: own ? Object.assign({}, m.evs) : null,
+            stats: own ? Object.assign({ hp: m.maxHp }, m.stats) : null,
+            baseStats: visRec ? { hp: visRec.HP, atk: visRec.Attack, def: visRec.Defense, spa: visRec['Sp.Atk'], spd: visRec['Sp.Def'], spe: visRec.Speed } : null,
             volatiles: Object.keys(m.volatiles).filter((k) => !['forced', 'choiceLock', 'abilityActive', 'stockpileBoosts', 'flingItem', '_fickle'].includes(k)),
-            moves: own ? m.moves.map((x) => ({ name: x.name, pp: x.pp, maxPp: x.maxPp })) : undefined
+            moveCount: m.moves ? m.moves.length : 4,
+            moves: own ? m.moves.map((x) => ({
+                name: x.name, pp: x.pp, maxPp: x.maxPp,
+                type: x.rec ? x.rec.type : null, category: x.rec ? (x.rec.damage_class || x.rec.category) : null,
+                power: x.rec ? x.rec.power : null, accuracy: x.rec ? x.rec.accuracy : null, priority: x.rec ? (x.rec.priority || 0) : 0
+            })) : undefined,
+            revealedMoves: own ? undefined : rv.moves
         };
     }
     function fieldBadges(bt) {
@@ -377,5 +424,5 @@
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, revealed, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });

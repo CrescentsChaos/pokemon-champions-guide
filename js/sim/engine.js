@@ -593,7 +593,7 @@
             const slot = mon.slot;
             const sh = Abilities.HOOKS[this.abilityKey(mon)]; if (sh && sh.onSwitchOut) sh.onSwitchOut(this, mon);
             this._leaveFieldCleanup(mon, 'switch');
-            this.addLog('switch', mon.name + ' was withdrawn.', { mon: mon.uid });
+            this.addLog('switch', mon.name + ' was withdrawn.', { mon: mon.uid, side: mon.side, slot });
             // anything tied to this Pokemon on the field ends
             this.allActive().forEach((o) => {
                 if (o.volatiles.partialTrap && o.volatiles.partialTrap.source === mon) delete o.volatiles.partialTrap;
@@ -626,7 +626,7 @@
             const ab = Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability;
             if (ab) { mon.ability = ab; mon.abilitySuppressed = false; }
             this._recalcStats(mon, false);
-            this.addLog('mega', mon.name + ' Mega Evolved into ' + forme.Name + '!', { mon: mon.uid });
+            this.addLog('mega', mon.name + ' Mega Evolved into ' + forme.Name + '!', { mon: mon.uid, species: forme.Name, ability: mon.ability, types: mon.types.slice() });
             const key = norm(ab);
             const ah = Abilities.HOOKS[key];
             if (ah && ah.onSwitchIn) ah.onSwitchIn(this, mon);
@@ -637,7 +637,7 @@
             const side = this.sides[mon.side];
             if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega) return;
             mon.terastallized = true; side.teraUsed = true;
-            this.addLog('tera', mon.name + ' Terastallized into the ' + mon.teraType + ' type!', { mon: mon.uid });
+            this.addLog('tera', mon.name + ' Terastallized into the ' + mon.teraType + ' type!', { mon: mon.uid, teraType: mon.teraType });
         }
 
         // ---------------------------------------------------------------- fainting / damage / healing / boosts / status
@@ -797,7 +797,7 @@
         cureStatus(mon, text) {
             if (!mon.status) return;
             mon.status = null; mon.statusTurns = 0; mon.toxicN = 0;
-            this.addLog('status', text || (mon.name + ' was cured of its status condition.'), { mon: mon.uid });
+            this.addLog('status', text || (mon.name + ' was cured of its status condition.'), { mon: mon.uid, cured: true });
         }
 
         // ---------------------------------------------------------------- turn resolution
@@ -1512,7 +1512,7 @@
             const bench = this._benchOf(t.side);
             if (!bench.length) { this.addLog('fail', 'But it failed!'); return; }
             const pick = bench[this.random(bench.length, 'forced switch replacement')];
-            this.addLog('switch', t.name + ' was dragged out!');
+            this.addLog('switch', t.name + ' was dragged out!', { mon: t.uid, side: t.side, slot: t.slot });
             this._switchOutIn(t, pick);
         }
 
@@ -1879,7 +1879,7 @@
         }
         _breakIllusion(mon) {
             if (!mon.illusion) return;
-            const real = mon.illusion.realName; this.addLog('ability', mon.name + "'s Illusion wore off! It was " + real + '!', { mon: mon.uid });
+            const real = mon.illusion.realName; this.addLog('ability', mon.name + "'s Illusion wore off! It was " + real + '!', { mon: mon.uid, name: real, species: mon.speciesRec.Name, types: mon.types.slice(), ability: mon.ability });
             mon.name = real; mon.illusion = null; mon.displaySpecies = null;
         }
         _receiver(mon) {

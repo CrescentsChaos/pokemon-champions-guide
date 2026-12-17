@@ -32,12 +32,13 @@
                 pairSort: { key: 'games', dir: -1 },
                 matchSort: { key: 'index', dir: 1 },
                 matchFilter: 'all',
-                chartMetric: 'dealt'
+                chartMetric: 'dealt',
+                oppQuery: '', oppPage: 0, matchPage: 0, oppSelectPage: 0
             }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
         }
-        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', random: null }; }
+        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', proPage: 0, random: null }; }
 
         // -------------------------------------------------------------- tiny DOM helper
         h(tag, attrs, kids) {
@@ -168,16 +169,34 @@
             return words.every((w) => hay.some((x) => x.includes(w)));
         }
         /** Searchable Pro Teams list: every row shows the whole team (sprites + names), so you can see it while you search. */
+        pagerBar(page, total, pageSize, onPage, label) {
+            const h = this.h.bind(this);
+            const pages = Math.max(1, Math.ceil(total / pageSize));
+            if (total <= pageSize) return null;
+            const cur = Math.max(0, Math.min(page || 0, pages - 1));
+            const start = cur * pageSize + 1;
+            const end = Math.min(total, (cur + 1) * pageSize);
+            return h('div', { class: 'sim-pager', role: 'navigation', 'aria-label': label || 'Pagination' }, [
+                this.btn('Prev', () => onPage(Math.max(0, cur - 1)), { class: 'sim-btn sim-pill', disabled: cur <= 0, 'aria-label': (label || 'Page') + ' previous' }),
+                h('span', { class: 'sim-muted', text: `Showing ${start}–${end} of ${total} (Page ${cur + 1} of ${pages})` }),
+                this.btn('Next', () => onPage(Math.min(pages - 1, cur + 1)), { class: 'sim-btn sim-pill', disabled: cur >= pages - 1, 'aria-label': (label || 'Page') + ' next' })
+            ]);
+        }
         viewProPicker(i, paint) {
-            const h = this.h.bind(this); const s = this.sel[i];
+            const h = this.h.bind(this); const s = this.sel[i]; const PAGE_SIZE = 20;
             const search = h('input', { type: 'search', class: 'sim-input', placeholder: 'Search team name or Pokemon, e.g. rain, Garchomp', 'aria-label': 'Search Pro Teams' }); search.value = s.proq || '';
             const count = h('p', { class: 'sim-muted', 'aria-live': 'polite' });
             const list = h('div', { class: 'sim-pro-list', role: 'radiogroup', 'aria-label': 'Pro Teams', 'data-pro-list': String(i) });
+            const pagerWrap = h('div', {});
             const rows = [];
             const fill = () => {
-                list.textContent = ''; rows.length = 0; const q = s.proq || ''; let shown = 0;
-                this.best.forEach((b, k) => {
-                    if (!this.proMatches(b, q)) return; shown++;
+                list.textContent = ''; pagerWrap.textContent = ''; rows.length = 0; const q = s.proq || '';
+                const matched = [];
+                this.best.forEach((b, k) => { if (this.proMatches(b, q)) matched.push({ b, k }); });
+                const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+                s.proPage = Math.max(0, Math.min(s.proPage || 0, pages - 1));
+                const slice = matched.slice(s.proPage * PAGE_SIZE, (s.proPage + 1) * PAGE_SIZE);
+                slice.forEach(({ b, k }) => {
                     const on = s.best === k; const rb = h('input', { type: 'radio', name: 'pro-team-' + i, value: String(k), checked: on, 'aria-label': b.name });
                     const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (b.validation.ok ? '' : ' illegal'), title: b.validation.ok ? '' : b.validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
                         h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), b.validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
@@ -186,12 +205,14 @@
                     rb.addEventListener('change', () => { if (!rb.checked) return; s.best = k; rows.forEach((r) => { r.el.className = r.el.className.replace(/ selected/g, '') + (r.k === k ? ' selected' : ''); }); paint(); this.say('Selected ' + b.name); });
                     rows.push({ el: row, k }); list.appendChild(row);
                 });
-                if (!shown) list.appendChild(h('p', { class: 'sim-muted sim-pro-empty', text: 'No Pro Teams match "' + q + '".' }));
-                count.textContent = (q ? shown + ' of ' + this.best.length : this.best.length) + ' Pro Teams' + (q ? ' match' : '');
+                if (!matched.length) list.appendChild(h('p', { class: 'sim-muted sim-pro-empty', text: 'No Pro Teams match "' + q + '".' }));
+                const pb = this.pagerBar(s.proPage, matched.length, PAGE_SIZE, (p) => { s.proPage = p; fill(); }, 'Pro Teams page');
+                if (pb) pagerWrap.appendChild(pb);
+                count.textContent = (q ? matched.length + ' of ' + this.best.length : this.best.length) + ' Pro Teams' + (q ? ' match' : '') + (pages > 1 ? ' · Page ' + (s.proPage + 1) + ' of ' + pages : '');
             };
-            search.addEventListener('input', () => { s.proq = search.value; fill(); });
+            search.addEventListener('input', () => { s.proq = search.value; s.proPage = 0; fill(); });
             fill();
-            return h('div', { class: 'sim-pro' }, [h('div', { class: 'sim-pro-bar' }, [search, this.btn('Randomize', () => this.randomPro(i), { 'aria-label': 'Pick a random Pro Team' })]), count, list]);
+            return h('div', { class: 'sim-pro' }, [h('div', { class: 'sim-pro-bar' }, [search, this.btn('Randomize', () => this.randomPro(i), { 'aria-label': 'Pick a random Pro Team' })]), count, list, pagerWrap]);
         }
         /** Pick a random (legal, when there are legal ones) Pro Team for side i; clears the search so the pick is visible. */
         randomPro(i) {
@@ -199,7 +220,7 @@
             const legal = this.best.map((b, k) => (b.validation.ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
             if (pool.length > 1) pool = pool.filter((k) => k !== s.best);
             const rng = new PRNG('pro:' + this.seed + ':' + i + ':' + Date.now() + ':' + Math.random());
-            s.best = pool[rng.int(pool.length)]; s.proq = ''; s.mode = 'best'; this._proFocus = i;
+            s.best = pool[rng.int(pool.length)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best'; this._proFocus = i;
             this.say('Randomized: ' + this.best[s.best].name); this.render();
         }
         start() {
@@ -237,12 +258,30 @@
             const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
             nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? v : 1; });
             const rnd = h('input', { type: 'checkbox', checked: b.randomSeeds, disabled: b.running }); rnd.addEventListener('change', () => { b.randomSeeds = rnd.checked; });
-            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent Pro Teams', disabled: b.running }, [h('option', { value: 'all', text: 'All Pro Teams (matches split evenly)' })].concat(this.best.map((t, k) => h('option', { value: String(k), text: t.name }))));
+            const oppPageSize = 50;
+            const oppOpts = [h('option', { value: 'all', text: 'All Pro Teams (matches split evenly)' })];
+            const oppSliceStart = Math.max(0, Math.min(b.oppSelectPage || 0, Math.max(0, Math.ceil(this.best.length / oppPageSize) - 1))) * oppPageSize;
+            const oppSlice = this.best.slice(oppSliceStart, oppSliceStart + oppPageSize);
+            if (b.opp !== 'all') {
+                const pickedIdx = Number(b.opp);
+                if (this.best[pickedIdx] && (pickedIdx < oppSliceStart || pickedIdx >= oppSliceStart + oppPageSize)) oppOpts.push(h('option', { value: String(pickedIdx), text: this.best[pickedIdx].name }));
+            }
+            oppSlice.forEach((t, offset) => oppOpts.push(h('option', { value: String(oppSliceStart + offset), text: t.name })));
+            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent Pro Teams', disabled: b.running }, oppOpts);
             oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
+            const oppTotalPages = Math.max(1, Math.ceil(this.best.length / oppPageSize));
+            const oppCurPage = Math.max(0, Math.min(b.oppSelectPage || 0, oppTotalPages - 1));
+            const oppField = h('label', { class: 'sim-field' }, [
+                'Opponents ',
+                oppSel,
+                oppTotalPages > 1 ? this.btn('<', () => { b.oppSelectPage = Math.max(0, oppCurPage - 1); this.renderBatch(); }, { class: 'sim-btn sim-pill', disabled: b.running || oppCurPage <= 0, 'aria-label': 'Previous opponent teams' }) : null,
+                oppTotalPages > 1 ? h('span', { class: 'sim-muted', text: `${oppCurPage + 1}/${oppTotalPages}` }) : null,
+                oppTotalPages > 1 ? this.btn('>', () => { b.oppSelectPage = Math.min(oppTotalPages - 1, oppCurPage + 1); this.renderBatch(); }, { class: 'sim-btn sim-pill', disabled: b.running || oppCurPage >= oppTotalPages - 1, 'aria-label': 'Next opponent teams' }) : null
+            ]);
             const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
                 h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the Pro Teams, with the AI you pick for each side. The Hybrid AI thinks for about 0.2 s per turn and its games do not repeat exactly from a seed. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
-                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel])].concat([0, 1].map((k) => {
+                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), oppField].concat([0, 1].map((k) => {
                     const label = k ? 'Opponent AI' : 'Your team AI';
                     const s = h('select', { class: 'sim-input', 'aria-label': label, disabled: b.running }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
                     s.value = this.choice(this.sideAI[k]).id; s.addEventListener('change', () => { this.sideAI[k] = s.value; });
@@ -306,11 +345,23 @@
             const signed = (v) => (v > 0 ? '+' : '') + Math.round(v) + '%';
             const okTotal = Math.max(0, ov.played - ov.errors);
 
+            const OPP_PAGE_SIZE = 20;
             const oppGetters = {
                 name: (r) => r.name, played: (r) => r.played, wins: (r) => r.wins, losses: (r) => r.losses, ties: (r) => r.ties,
                 winRate: (r) => r.winRate, avgTurns: (r) => r.avgTurns, maxTurns: (r) => r.maxTurns, avgKos: (r) => r.avgKos, dmgDiff: (r) => r.dmgDiff, avgRemain: (r) => r.avgRemain
             };
-            const sortedRows = this.sortRows(sm.rows, b.oppSort, oppGetters);
+            const oppQ = (b.oppQuery || '').trim().toLowerCase();
+            const filteredOppRows = oppQ ? sm.rows.filter((r) => r.name.toLowerCase().includes(oppQ)) : sm.rows;
+            const sortedRows = this.sortRows(filteredOppRows, b.oppSort, oppGetters);
+            const oppPages = Math.max(1, Math.ceil(sortedRows.length / OPP_PAGE_SIZE));
+            b.oppPage = Math.max(0, Math.min(b.oppPage || 0, oppPages - 1));
+            const pagedOppRows = sortedRows.slice(b.oppPage * OPP_PAGE_SIZE, (b.oppPage + 1) * OPP_PAGE_SIZE);
+            const oppSearch = sm.rows.length > 5 ? h('input', { type: 'search', class: 'sim-input sim-opp-search', placeholder: 'Filter opponents...', 'aria-label': 'Filter opponent results', value: b.oppQuery || '' }) : null;
+            if (oppSearch) {
+                oppSearch.value = b.oppQuery || '';
+                oppSearch.addEventListener('input', () => { b.oppQuery = oppSearch.value; b.oppPage = 0; this.renderBatch(); });
+            }
+            const oppPager = this.pagerBar(b.oppPage, sortedRows.length, OPP_PAGE_SIZE, (p) => { b.oppPage = p; this.renderBatch(); }, 'Opponent results page');
 
             const row = (r, cls) => h('tr', { class: cls || '' }, [
                 h('th', { scope: 'row', text: r.name }),
@@ -392,7 +443,7 @@
             ]);
 
             const oppGraph = h('figure', { class: 'sim-chart sim-graph-card' }, [
-                h('figcaption', { text: 'Win Rate & Breakdown by Opponent' }),
+                h('figcaption', { text: 'Win Rate & Breakdown by Opponent' + (sortedRows.length > 12 ? ' (Top 12 shown)' : '') }),
                 h('div', { class: 'sim-opp-bars' }, sortedRows.slice(0, 12).map((r) => h('div', { class: 'sim-chart-row' }, [
                     h('span', { class: 'sim-chart-name', title: r.name, text: r.name }),
                     this.stackedBar(r.wins, r.losses, r.ties, Math.max(1, r.played - r.errors), `${r.name}: ${r.wins}W-${r.losses}L`),
@@ -402,7 +453,8 @@
 
             const topGraphs = h('div', { class: 'sim-charts sim-graphs-top' }, [oppGraph, turnGraph]);
 
-            // Match history filter + sortable table
+            // Match history filter + sortable paginated table
+            const MATCH_PAGE_SIZE = 25;
             const matchGetters = {
                 index: (m) => m.index,
                 opponent: (m) => m.opponent,
@@ -414,13 +466,16 @@
             };
             const filteredMatches = b.run.matches.filter((m) => b.matchFilter === 'all' || m.outcome === b.matchFilter);
             const sortedMatches = this.sortRows(filteredMatches, b.matchSort, matchGetters);
+            const matchPages = Math.max(1, Math.ceil(sortedMatches.length / MATCH_PAGE_SIZE));
+            b.matchPage = Math.max(0, Math.min(b.matchPage || 0, matchPages - 1));
+            const pagedMatches = sortedMatches.slice(b.matchPage * MATCH_PAGE_SIZE, (b.matchPage + 1) * MATCH_PAGE_SIZE);
             const filterBar = h('div', { class: 'sim-match-controls' }, [
                 h('div', { class: 'sim-filter-pills' }, [['all', 'All (' + b.run.matches.length + ')'], ['win', 'Wins'], ['loss', 'Losses'], ['tie', 'Ties']].map(([k, lbl]) =>
-                    h('button', { type: 'button', class: 'sim-btn sim-pill' + (b.matchFilter === k ? ' sel' : ''), text: lbl, on: { click: () => { b.matchFilter = k; this.renderBatch(); } } })
+                    h('button', { type: 'button', class: 'sim-btn sim-pill' + (b.matchFilter === k ? ' sel' : ''), text: lbl, on: { click: () => { b.matchFilter = k; b.matchPage = 0; this.renderBatch(); } } })
                 )),
-                h('span', { class: 'sim-muted', text: `Showing ${sortedMatches.length} of ${b.run.matches.length} logged matches (first 300)` })
+                h('span', { class: 'sim-muted', text: `Showing ${pagedMatches.length} of ${sortedMatches.length} matching (${b.run.matches.length} logged)` })
             ]);
-            const matchRows = sortedMatches.map((m) => h('tr', {}, [
+            const matchRows = pagedMatches.map((m) => h('tr', {}, [
                 h('td', { text: '#' + (m.index + 1) }),
                 h('th', { scope: 'row', text: m.opponent }),
                 h('td', { text: 'Side ' + (m.ourSide + 1) }),
@@ -431,6 +486,7 @@
                 h('td', { text: m.remain ? (m.remain[0] + ' – ' + m.remain[1]) : '—' }),
                 h('td', { class: 'sim-seed-cell', text: m.seed })
             ]));
+            const matchPager = this.pagerBar(b.matchPage, sortedMatches.length, MATCH_PAGE_SIZE, (p) => { b.matchPage = p; this.renderBatch(); }, 'Match history page');
             const matchTable = h('table', { class: 'sim-table sim-match-table' }, [
                 h('thead', {}, h('tr', {}, [
                     this.sortHead('#', b.matchSort, 'index'),
@@ -453,11 +509,13 @@
                 kpis,
                 splitBar,
                 topGraphs,
+                oppSearch ? h('div', { class: 'sim-match-controls' }, [oppSearch, h('span', { class: 'sim-muted', text: `${sortedRows.length} opponent(s)` })]) : null,
                 h('div', { class: 'sim-table-wrap' }, h('table', { class: 'sim-table' }, [
-                    h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all Pro Teams (click any column header to sort)' : b.run.opps[0].name) }),
+                    h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'Pro Teams results (click any column header to sort)' : b.run.opps[0].name) }),
                     h('thead', {}, head),
-                    h('tbody', {}, sortedRows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(ov, 'sim-total')] : []))
+                    h('tbody', {}, pagedOppRows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(ov, 'sim-total')] : []))
                 ])),
+                oppPager,
                 b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' Pro Team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
                 this.viewBatchStats(b),
@@ -465,7 +523,8 @@
                     const d = h('details', { open: b.listOpen }, [
                         h('summary', { text: 'Every match (sortable & filterable, first 300)' }),
                         filterBar,
-                        h('div', { class: 'sim-table-wrap' }, matchTable)
+                        h('div', { class: 'sim-table-wrap' }, matchTable),
+                        matchPager
                     ]);
                     d.addEventListener('toggle', () => { b.listOpen = !!d.open; });
                     return d;
@@ -485,8 +544,15 @@
         viewBatchStats(b) {
             const h = this.h.bind(this); const all = b.run.teamStats; const ts = all[b.statsTeam] || all[0];
             if (!ts.games) return null;
-            const sel = h('select', { class: 'sim-input', 'aria-label': 'Statistics for team' }, all.map((t, k) => h('option', { value: String(k), text: t.name })));
-            sel.value = String(all.indexOf(ts)); sel.addEventListener('change', () => { b.statsTeam = +sel.value; this.renderBatch(); });
+            const selItems = all.length <= 30
+                ? all.map((t, k) => ({ t, k }))
+                : all.map((t, k) => ({ t, k }))
+                    .sort((a, c) => (a.k === 0 ? -1 : c.k === 0 ? 1 : (c.t.games - a.t.games)))
+                    .slice(0, 30);
+            const curIdx = all.indexOf(ts);
+            if (curIdx >= 0 && !selItems.some((x) => x.k === curIdx)) selItems.push({ t: ts, k: curIdx });
+            const sel = h('select', { class: 'sim-input', 'aria-label': 'Statistics for team' }, selItems.map(({ t, k }) => h('option', { value: String(k), text: t.name })));
+            sel.value = String(curIdx); sel.addEventListener('change', () => { b.statsTeam = +sel.value; this.renderBatch(); });
             const pct = (v) => Math.round(v * 100) + '%';
             const monRows = ts.mons.map((m) => {
                 const br = m.brought || 0, survived = Math.max(0, br - (m.fainted || 0));
@@ -679,32 +745,206 @@
             const P = this.win && this.win.Sim && this.win.Sim.Props; if (!P || !P.ballName) return 'pokeball';
             const b = (this.session && this.session.battle) || (this.replayer && this.replayer.battle); return P.ballName(uid, b ? b.seed : '');
         }
+        findBtMon(bt, uid) {
+            if (!bt || !bt.sides) return null;
+            for (let s = 0; s < bt.sides.length; s++) {
+                const found = (bt.sides[s].team || []).find((m) => String(m.uid) === String(uid));
+                if (found) return found;
+            }
+            return null;
+        }
+        /** Build an accurate mid-playback monView when a replacement Pokemon enters the field. */
+        entryMonView(bt, entries, idx, e, viewer) {
+            const btMon = this.findBtMon(bt, e.mon); if (!btMon) return null;
+            const logPos = bt.log.indexOf(e);
+            const logSlice = logPos >= 0 ? bt.log.slice(0, logPos + 1) : entries.slice(0, idx + 1);
+            const mv = VM.monView(bt, btMon, viewer, logSlice);
+            const hpM = /\((\d+)\/(\d+) HP\)/.exec(e.text || '');
+            if (hpM) {
+                const cur = Number(hpM[1]), mx = Number(hpM[2]);
+                if (mv.own) { mv.hp = cur; mv.maxHp = mx; }
+                mv.hpPct = mx ? Math.max(0, Math.round((cur / mx) * 1000) / 10) : 0;
+            }
+            mv.slot = e.slot != null ? e.slot : mv.slot;
+            mv.fainted = false; mv.boosts = {}; mv.volatiles = []; mv.terastallized = false; mv.teraType = null;
+            const alreadyMega = logSlice.some((x) => x.kind === 'mega' && String(x.mon) === String(e.mon) && /Mega Evolved/.test(x.text));
+            const visName = (!mv.own && e.shown) || (alreadyMega ? btMon.speciesRec.Name : btMon.baseRec.Name);
+            const visRec = (bt.data && bt.data.species && bt.data.species(visName)) || btMon.baseRec;
+            mv.mega = alreadyMega;
+            mv.species = visName; mv.spriteName = visName;
+            if (!alreadyMega && visRec) {
+                mv.ability = mv.own ? btMon.baseAbility : (VM.revealed(bt, btMon, logSlice).ability ? btMon.baseAbility : null);
+                mv.abilityDesc = (mv.ability && bt.data && bt.data.ability && bt.data.ability(mv.ability) && bt.data.ability(mv.ability).description) || '';
+                mv.visTypes = [visRec.Type_1, visRec.Type_2].filter(Boolean);
+                mv.types = (!mv.own && e.shown) ? [] : mv.visTypes.slice();
+                mv.baseStats = { hp: visRec.HP, atk: visRec.Attack, def: visRec.Defense, spa: visRec['Sp.Atk'], spd: visRec['Sp.Def'], spe: visRec.Speed };
+            }
+            return mv;
+        }
+        upsertPlate(scene, mView, isOwn, slot, sideIdx) {
+            if (!scene || !scene.querySelector || !mView) return null;
+            const hud = scene.querySelector('.bx-hud.' + (isOwn ? 'own' : 'foe'));
+            if (!hud) return null;
+            const prev = this.prevHp[mView.uid];
+            this.prevHp[mView.uid] = mView.hpPct;
+            const nextEl = this.plate(mView, isOwn, slot, sideIdx, scene);
+            if (!nextEl) return null;
+            if (prev !== undefined) this.prevHp[mView.uid] = mView.hpPct;
+            const plates = Array.from(hud.querySelectorAll ? hud.querySelectorAll('.bx-plate') : []);
+            const existing = plates.find((p) => p.getAttribute('data-uid') === String(mView.uid) || (slot != null && p.getAttribute('data-slot') === String(slot)));
+            if (existing && existing.replaceWith) { existing.replaceWith(nextEl); return nextEl; }
+            const after = plates.find((p) => Number(p.getAttribute('data-slot')) > Number(slot)) || (hud.querySelector ? hud.querySelector('.bx-balls') : null);
+            if (hud.insertBefore) hud.insertBefore(nextEl, after || null);
+            else hud.appendChild(nextEl);
+            return nextEl;
+        }
+        rmPlate(scene, uid, sideIdx, slot, liveMons) {
+            if (liveMons && uid != null) liveMons.delete(String(uid));
+            if (this._sceneMons && uid != null) this._sceneMons.delete(String(uid));
+            if (!scene || !scene.querySelectorAll) return;
+            const plates = Array.from(scene.querySelectorAll('.bx-plate'));
+            plates.forEach((p) => {
+                const matchUid = uid != null && p.getAttribute('data-uid') === String(uid);
+                const matchSlot = sideIdx != null && slot != null && p.getAttribute('data-side') === String(sideIdx) && p.getAttribute('data-slot') === String(slot);
+                if (matchUid || matchSlot) { if (p.remove) p.remove(); }
+            });
+            const tip = this._tipEl || scene.querySelector('[data-tooltip]');
+            if (tip && uid != null && tip.getAttribute && tip.getAttribute('data-uid') === String(uid)) this.hideMonTooltip(scene);
+        }
         /** Plays the turn's log one event at a time on the field as it was before the turn. Click the field to fast-forward. */
         async playback(scene, bt, entries) {
             const fx = this.win.MoveFX; let fast = false; const ctx = { scene, k: () => (fast ? .15 : 1) / this.speed, ball: (u) => this.ballOf(u) };
             scene.addEventListener('dblclick', () => { fast = true; });
             const panel = this.root.querySelector('.bx-choices'); if (panel) { panel.style.pointerEvents = 'none'; panel.style.opacity = '.4'; }
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
-            const el = (uid) => q('.bx-mon', uid); const v = VM.battleView(bt, this.viewer()); const msg = this.root.querySelector('.bx-msg');
+            const el = (uid) => q('.bx-mon', uid); const viewer = this.viewer(); const v = VM.battleView(bt, viewer); const msg = this.root.querySelector('.bx-msg');
+            const hum0 = (this.session.humanSides()[0] || 0);
+            const liveMons = new Map(this._sceneMons || []);
+            this._sceneMons = liveMons;
             const gone = {}; const shown = new Set();
+            const refreshPlate = (uid) => {
+                const mv = liveMons.get(String(uid)); if (!mv) return;
+                const p = q('.bx-plate', uid);
+                const slot = p ? Number(p.getAttribute('data-slot')) : mv.slot;
+                const sideIdx = p ? Number(p.getAttribute('data-side')) : mv.side;
+                const isOwn = sideIdx === hum0;
+                this.upsertPlate(scene, mv, isOwn, slot, sideIdx);
+                const tip = this._tipEl || (scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+                if (tip && !tip.hidden && tip.getAttribute && tip.getAttribute('data-uid') === String(uid)) this.showMonTooltip(scene, mv);
+            };
             const setHp = (x) => {
-                const hp = /\((\d+)\/(\d+) HP\)/.exec(x.text); const p = hp && q('.bx-plate', x.mon); if (!p) return;
-                const pct = 100 * hp[1] / hp[2]; const bar = p.querySelector('.bx-hp > *'); const num = p.querySelector('.bx-hpnum');
-                if (bar) bar.style.width = pct + '%';
-                if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? hp[1] + '/' + hp[2] : Math.round(pct) + '%';
-                this.prevHp[x.mon] = pct; // so the end-of-turn redraw does not replay the drop
+                const hp = /\((\d+)\/(\d+) HP\)/.exec(x.text); const p = hp && q('.bx-plate', x.mon);
+                const mv = liveMons.get(String(x.mon));
+                if (hp) {
+                    const cur = Number(hp[1]), mx = Number(hp[2]);
+                    const rawPct = mx ? Math.max(0, Math.round((cur / mx) * 1000) / 10) : 0;
+                    const barPct = mx ? 100 * cur / mx : 0;
+                    if (mv) { if (mv.own) { mv.hp = cur; mv.maxHp = mx; } mv.hpPct = rawPct; }
+                    if (p) {
+                        const hpCls = rawPct > 50 ? 'hp-ok' : rawPct > 20 ? 'hp-mid' : 'hp-low';
+                        const bar = p.querySelector('.bx-hp > *'); const num = p.querySelector('.bx-hpnum');
+                        const barWrap = p.querySelector('.bx-hp');
+                        if (bar) {
+                            bar.style.width = barPct + '%';
+                            if (bar.classList) { bar.classList.remove('hp-ok', 'hp-mid', 'hp-low'); bar.classList.add(hpCls); }
+                        }
+                        if (barWrap && barWrap.setAttribute) { barWrap.setAttribute('aria-valuenow', Math.round(rawPct)); barWrap.setAttribute('title', Math.round(rawPct) + '%'); }
+                        if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? cur + '/' + mx : Math.round(rawPct) + '%';
+                        if (mv && p.setAttribute) p.setAttribute('aria-label', mv.name + ', ' + mv.hpPct + ' percent HP');
+                    }
+                    this.prevHp[x.mon] = rawPct; // so the end-of-turn redraw does not replay the drop
+                    const tip = this._tipEl || (scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+                    if (mv && tip && !tip.hidden && tip.getAttribute && tip.getAttribute('data-uid') === String(x.mon)) this.showMonTooltip(scene, mv);
+                }
+            };
+            const revealAb = (monUid, abilityName) => {
+                const mv = liveMons.get(String(monUid)); if (!mv) return;
+                if (abilityName && mv.ability !== abilityName) {
+                    mv.ability = abilityName;
+                    const rec = bt.data && bt.data.ability ? bt.data.ability(abilityName) : null;
+                    mv.abilityDesc = rec && rec.description ? rec.description : '';
+                    refreshPlate(monUid);
+                }
+            };
+            const revealIt = (monUid, consumed) => {
+                const btMon = this.findBtMon(bt, monUid); const mv = liveMons.get(String(monUid));
+                if (!btMon || !mv || !btMon.item) return;
+                const label = consumed ? '(' + btMon.item + ' used)' : btMon.item;
+                if (mv.item !== label) {
+                    mv.item = label;
+                    const rec = bt.data && bt.data.item ? bt.data.item(btMon.item) : null;
+                    mv.itemDesc = rec && rec.description ? rec.description : '';
+                    refreshPlate(monUid);
+                }
             };
             for (let i = 0; i < entries.length; i++) {
                 if (this.session.battle !== bt || !scene.isConnected) return;
                 try {
-                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]); if (e.pop) await this.abilityPop(scene, e.pop, ctx.k()); // the log line shows the moment the event starts, not after the animation
+                const e = entries[i]; let m = e.mon !== undefined ? el(e.mon) : null; if (msg) msg.textContent = e.text; this.revealLog(bt, [e]);
+                if (e.pop) {
+                    const popMv = Array.from(liveMons.values()).find((x) => x.side === e.pop.side && x.name === e.pop.name);
+                    if (popMv && !popMv.own) revealAb(popMv.uid, e.pop.ability);
+                    await this.abilityPop(scene, e.pop, ctx.k());
+                } // the log line shows the moment the event starts, not after the animation
                 if (!m) v.sides.forEach((sd) => sd.active.forEach((a) => { if (!m && a && e.text.indexOf(a.name + ' ') === 0) m = el(a.uid); }));
+                if (!m && e.mon === undefined) {
+                    liveMons.forEach((a) => { if (!m && a && e.text && (e.text.indexOf(a.name + ' ') === 0 || e.text.indexOf(a.name + "'s ") === 0)) m = el(a.uid); });
+                }
+                const targetUid = e.mon !== undefined ? e.mon : (m ? m.getAttribute('data-uid') : null);
                 const ail = m && !e.moveType && !['switch', 'fail', 'ability', 'heal'].includes(e.kind) && !/cured|woke|thaw|snapped|defrost|no longer/i.test(e.text) ? (e.status || (/badly poison/i.test(e.text) ? 'tox' : /poison/i.test(e.text) ? 'psn' : /burn/i.test(e.text) ? 'brn' : /paraly/i.test(e.text) ? 'par' : /asleep|sleeping/i.test(e.text) ? 'slp' : /frozen|frostb/i.test(e.text) ? 'frz' : /confus/i.test(e.text) ? 'cnf' : null)) : null;
+                if (e.kind === 'status' && targetUid && liveMons.has(String(targetUid))) {
+                    const mv = liveMons.get(String(targetUid));
+                    const nextSt = (e.cured || /cured|woke|thaw|snapped|defrost|no longer/i.test(e.text)) ? null : (e.status || (ail && ail !== 'cnf' ? ail : mv.status));
+                    if (mv.status !== nextSt) { mv.status = nextSt; refreshPlate(targetUid); }
+                } else if (ail && ail !== 'cnf' && targetUid && liveMons.has(String(targetUid))) {
+                    const mv = liveMons.get(String(targetUid));
+                    if (mv.status !== ail) { mv.status = ail; refreshPlate(targetUid); }
+                }
+                if (e.kind === 'item' && targetUid) {
+                    revealIt(targetUid, /used up|ate|consumed|hung on|restored|vanished/i.test(e.text));
+                } else if (e.kind === 'ability' && targetUid && /Illusion wore off/i.test(e.text)) {
+                    const mv = liveMons.get(String(targetUid)); const btMon = this.findBtMon(bt, targetUid);
+                    if (mv && btMon) {
+                        mv.name = e.name || btMon.name; mv.species = e.species || btMon.speciesRec.Name; mv.spriteName = mv.species;
+                        mv.types = e.types || mv.types; mv.visTypes = mv.types.slice();
+                        const spRec = bt.data && bt.data.species ? bt.data.species(mv.species) : btMon.speciesRec;
+                        if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
+                        if (m) {
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
+                        }
+                        if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
+                        refreshPlate(targetUid);
+                    }
+                } else if (e.kind === 'ability' && targetUid) {
+                    const btMon = this.findBtMon(bt, targetUid);
+                    if (btMon && btMon.ability && e.text && e.text.includes(btMon.ability)) revealAb(targetUid, btMon.ability);
+                }
                 if (e.kind === 'damage' && !shown.has(e)) setHp(e);
                 if (ail) await fx.ailment(ctx, m, ail === 'frb' ? 'frz' : ail);
                 if (e.kind === 'miss' && m) { await fx.miss(ctx, m); continue; }
                 if (e.crit && m) { await fx.crit(ctx, m); continue; }
                 if (e.kind === 'move' && e.moveType && m) {
+                    if (e.mon !== undefined && e.move && liveMons.has(String(e.mon))) {
+                        const mv = liveMons.get(String(e.mon));
+                        if (!mv.own) {
+                            mv.revealedMoves = mv.revealedMoves || [];
+                            const foundMv = mv.revealedMoves.find((x) => x.name === e.move);
+                            if (foundMv) { foundMv.used = (foundMv.used || 0) + 1; if (foundMv.maxPp != null) foundMv.pp = Math.max(0, foundMv.maxPp - foundMv.used); }
+                            else {
+                                const rec = bt.data && bt.data.move ? bt.data.move(e.move) : null;
+                                const btMon = this.findBtMon(bt, e.mon);
+                                const slotMv = btMon && btMon.moves ? btMon.moves.find((x) => x.name === e.move) : null;
+                                const maxPp = slotMv ? slotMv.maxPp : (rec && rec.pp != null ? rec.pp : null);
+                                mv.revealedMoves.push({ name: e.move, type: rec ? rec.type : e.moveType, category: rec ? (rec.damage_class || rec.category) : e.category, power: rec ? rec.power : null, accuracy: rec ? rec.accuracy : null, priority: rec ? (rec.priority || 0) : 0, maxPp, pp: maxPp != null ? Math.max(0, maxPp - 1) : null, used: 1 });
+                            }
+                        } else if (mv.moves) {
+                            const ownMv = mv.moves.find((x) => x.name === e.move);
+                            if (ownMv && ownMv.pp > 0) ownMv.pp--;
+                        }
+                        const tip = this._tipEl || (scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+                        if (tip && !tip.hidden && tip.getAttribute && tip.getAttribute('data-uid') === String(e.mon)) this.showMonTooltip(scene, mv);
+                    }
                     if (/^(detect|spiky shield|king's shield|baneful bunker|silk trap|burning bulwark|wide guard|quick guard)$/i.test(e.move)) { ctx.name = e.move; await fx.protect(ctx, m); continue; }
                     if (/^protect$/i.test(e.move)) { ctx.name = e.move; await fx.move(ctx, m, [m], e.moveType, e.category); continue; }
                     // The engine records who each move was aimed at (after redirection). No targets means the move never got that far.
@@ -716,31 +956,71 @@
                     for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
                     ctx.onImpact = () => { first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); }); this.revealLog(bt, lines); }; // damage lines appear with the HP drop
                     ctx.name = e.move; await fx.move(ctx, m, hit, e.moveType, e.category);
+                } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
+                    const mv = liveMons.get(String(targetUid));
+                    mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;
+                    refreshPlate(targetUid);
+                    await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                 } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
                     // A new image (not a new src on the old one): its load fallbacks use the Mega name and the right side. Built early so it preloads.
-                    const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = (form && form.spriteName) || (into && into[1]);
+                    const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
                     const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
                     if (next) await this.ready(next);
                     await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
+                    const mv = liveMons.get(String(e.mon)); const btMon = this.findBtMon(bt, e.mon);
+                    if (mv) {
+                        mv.mega = true; mv.species = species || mv.species; mv.spriteName = mv.species;
+                        if (e.types) { mv.types = e.types.slice(); mv.visTypes = e.types.slice(); }
+                        if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
+                        if (btMon) {
+                            if (btMon.baseRec && mv.name === btMon.baseRec.Name) mv.name = mv.species;
+                            if (btMon.item && !mv.item) { mv.item = btMon.item; const irec = bt.data && bt.data.item ? bt.data.item(btMon.item) : null; mv.itemDesc = irec && irec.description ? irec.description : ''; }
+                            if (mv.own) mv.stats = Object.assign({ hp: btMon.maxHp }, btMon.stats);
+                        }
+                        const spRec = bt.data && bt.data.species ? bt.data.species(mv.species) : null;
+                        if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
+                        refreshPlate(e.mon);
+                    }
                 } else if (e.kind === 'field' && e.weather !== undefined && (e.weather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'))) {
                     this.applyField(scene, v, e); await new Promise((r) => setTimeout(r, 800 * ctx.k()));
-                } else if (e.kind === 'boost' && e.delta && m) await fx.stat(ctx, m, e.stat, e.delta);
-                else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
+                } else if (e.kind === 'boost' && e.delta && m) {
+                    const mv = targetUid != null ? liveMons.get(String(targetUid)) : null;
+                    if (mv && e.stat) {
+                        const nxt = Math.max(-6, Math.min(6, (mv.boosts[e.stat] || 0) + e.delta));
+                        if (nxt === 0) delete mv.boosts[e.stat]; else mv.boosts[e.stat] = nxt;
+                        refreshPlate(targetUid);
+                    }
+                    await fx.stat(ctx, m, e.stat, e.delta);
+                } else if (e.kind === 'protect' && e.blocked && m) await fx.protect(ctx, m);
                 else if (e.kind === 'damage' || e.kind === 'heal') {
                     if (shown.has(e)) continue;
                     setHp(e); if (m) await (e.kind === 'heal' ? fx.ailment(ctx, m, 'heal') : fx.hit(ctx, m));
                     await new Promise((r) => setTimeout(r, 200 * ctx.k()));
-                } else if (e.kind === 'faint' && m) { await fx.faint(ctx, m); gone[e.mon] = 1; }
-                else if (e.kind === 'switch' && m && /withdrawn|dragged/.test(e.text) && /withdrawn/.test(e.text)) { await fx.swap(ctx, m, false); gone[e.mon] = 1; }
-                else if (e.kind === 'switch') {
+                } else if (e.kind === 'faint' && m) {
+                    const mv = liveMons.get(String(e.mon));
+                    if (mv) { mv.fainted = true; mv.hpPct = 0; if (mv.own) mv.hp = 0; refreshPlate(e.mon); }
+                    await fx.faint(ctx, m); gone[e.mon] = 1;
+                } else if (e.kind === 'switch' && (/withdrawn/.test(e.text) || /dragged out/.test(e.text))) {
+                    const swM = m || (e.side != null && e.slot != null ? scene.querySelector('.bx-mon[data-side="' + e.side + '"][data-slot="' + e.slot + '"]') : null);
+                    if (swM && /withdrawn/.test(e.text)) await fx.swap(ctx, swM, false);
+                    this.rmPlate(scene, e.mon, e.side, e.slot, liveMons);
+                    if (swM && swM.removeAttribute) swM.removeAttribute('data-uid');
+                    if (e.mon !== undefined) gone[e.mon] = 1;
+                } else if (e.kind === 'switch') {
                     let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
-                    if (e.slot !== undefined && e.slot !== null) { const own = e.side === (this.session.humanSides()[0] || 0); found = { si: e.side, k: e.slot, a: { name: e.name, spriteName: (!own && e.shown) || (found && found.a.spriteName) || e.species } }; }
+                    if (e.slot !== undefined && e.slot !== null) { const own = e.side === hum0; found = { si: e.side, k: e.slot, a: { name: e.name, spriteName: (!own && e.shown) || (found && found.a.spriteName) || e.species } }; }
                     let box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
                     if (found && !box) { // the fainted Pokemon left no element behind: make one for the replacement
-                        const mine = found.si === (this.session.humanSides()[0] || 0);
-                        box = this.h('div', { class: 'bx-mon ' + (mine ? 'own' : 'foe') + ' s' + found.k, 'data-side': found.si, 'data-slot': found.k }, [this.h('img', { class: 'bx-sprite' }), this.h('span', { class: 'bx-shadow' })]);
+                        const mine = found.si === hum0;
+                        box = this.h('div', { class: 'bx-mon ' + (mine ? 'own' : 'foe') + ' s' + found.k, 'data-side': found.si, 'data-slot': found.k, tabindex: '0' }, [this.h('img', { class: 'bx-sprite' }), this.h('span', { class: 'bx-shadow' })]);
+                        this.bindMonHover(box, scene);
                         scene.insertBefore(box, scene.querySelector('.bx-canvas.air'));
+                    }
+                    const mv = this.entryMonView(bt, entries, i, e, viewer);
+                    if (mv && found) {
+                        liveMons.set(String(mv.uid), mv);
+                        this.upsertPlate(scene, mv, found.si === hum0, found.k, found.si);
                     }
                     if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'));
                         await this.ready(next); // the ball is aimed using the sprite's size, so it has to be loaded
@@ -864,9 +1144,134 @@
             if (P && P.loadBall && known === undefined) P.loadBall(name).then((url) => { if (url && span.style) span.style.cssText = art(url); });
             return span;
         }
+        /** Hover / focus detail tooltip showing full info for own mons and revealed info for foes. */
+        renderMonTooltip(m) {
+            const h = this.h.bind(this);
+            const types = (m.visTypes && m.visTypes.length ? m.visTypes : m.types) || [];
+            const hpStr = m.hp !== undefined ? `${m.hp} / ${m.maxHp} HP (${m.hpPct}%)` : `${m.hpPct}% HP`;
+            const nat = m.nature ? NATURE[String(m.nature).toLowerCase()] : null;
+            const boosts = Object.keys(m.boosts || {});
+            const statRow = (obj, label) => obj ? h('div', { class: 'bx-tt-row' }, [
+                h('span', { class: 'bx-tt-lbl', text: label }),
+                h('div', { class: 'bx-tt-val bx-tt-stats' }, [
+                    ['HP', 'hp', obj.hp], ['Atk', 'atk', obj.atk], ['Def', 'def', obj.def],
+                    ['SpA', 'spa', obj.spa], ['SpD', 'spd', obj.spd], ['Spe', 'spe', obj.spe]
+                ].map(([lbl, k, val]) => {
+                    const stCls = nat ? (STAT[nat[0]] === lbl ? ' up' : STAT[nat[1]] === lbl ? ' down' : '') : '';
+                    return h('div', { class: 'bx-tt-stat' + stCls }, [h('small', { text: lbl }), String(val != null ? val : '?')]);
+                }))
+            ]) : null;
+            const mvRow = (mv) => h('li', { class: 'bx-tt-mv mvt-' + slug(mv.type || 'Normal') }, [
+                mv.type ? this.typeImg(mv.type, 'sd-ty-img', null) : null,
+                h('span', { class: 'bx-tt-mv-n', title: mv.name, text: mv.name }),
+                h('span', { class: 'bx-tt-mv-m', text: [mv.power ? mv.power : null, mv.maxPp != null ? ((mv.pp != null ? mv.pp : mv.maxPp) + '/' + mv.maxPp) : (mv.used ? mv.used + 'x' : null)].filter(Boolean).join(' \u00b7 ') })
+            ]);
+            let moveEls = [];
+            if (m.own && m.moves) {
+                moveEls = m.moves.map(mvRow);
+            } else {
+                const rev = m.revealedMoves || [];
+                moveEls = rev.map(mvRow);
+                const rem = Math.max(0, (m.moveCount || 4) - rev.length);
+                for (let u = 0; u < rem; u++) moveEls.push(h('li', { class: 'bx-tt-mv unknown' }, h('span', { class: 'bx-tt-mv-n', text: '? Unrevealed' })));
+            }
+            const abText = m.own ? (m.ability || 'None') : (m.ability || 'Unrevealed');
+            const itText = m.own ? (m.item || 'None') : (m.item || (m.itemRemoved ? 'None (removed)' : 'Unrevealed'));
+            return [
+                h('div', { class: 'bx-tt-head' }, [
+                    this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false),
+                    h('div', { class: 'bx-tt-title' }, [
+                        h('div', { class: 'bx-tt-name-row' }, [
+                            h('strong', { text: m.name }),
+                            m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
+                            m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
+                            m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).toUpperCase() }) : null,
+                            m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null,
+                            m.fainted ? h('span', { class: 'bx-flag', text: 'KO' }) : null
+                        ]),
+                        h('div', { class: 'bx-tt-sub' }, [
+                            h('span', { text: 'Lv.' + (m.level || 50) + (m.gender ? ' ' + m.gender : '') }),
+                            h('span', { text: hpStr }),
+                            h('span', { class: 'bx-types' }, types.map((t) => this.tyTag(t)))
+                        ])
+                    ])
+                ]),
+                h('div', { class: 'bx-tt-sec' }, [
+                    boosts.length || (m.volatiles && m.volatiles.length) ? h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Status' }),
+                        h('div', { class: 'bx-tt-val bx-tags' }, boosts.map((k) => h('span', { class: 'bx-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
+                            .concat((m.volatiles || []).map((x) => h('span', { class: 'bx-tag', text: x }))))
+                    ]) : null,
+                    h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Ability' }),
+                        h('div', { class: 'bx-tt-val' }, [
+                            h('strong', { class: m.ability ? '' : 'bx-tt-unk', text: abText }),
+                            m.abilityDesc ? h('div', { class: 'bx-tt-desc', text: m.abilityDesc }) : null
+                        ])
+                    ]),
+                    h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Item' }),
+                        h('div', { class: 'bx-tt-val' }, [
+                            m.item ? this.itemIcon(m.item) : null,
+                            h('strong', { class: m.item ? '' : 'bx-tt-unk', text: itText }),
+                            m.itemDesc ? h('div', { class: 'bx-tt-desc', text: m.itemDesc }) : null
+                        ])
+                    ]),
+                    m.own ? h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Nature' }),
+                        h('div', { class: 'bx-tt-val' }, [
+                            h('span', { text: m.nature || 'Hardy' }),
+                            nat ? h('span', { class: 'sim-muted', text: ` (+${STAT[nat[0]]}, -${STAT[nat[1]]})` }) : null,
+                            m.declaredTeraType ? h('span', { class: 'sim-muted', text: ' \u00b7 Tera: ' + m.declaredTeraType }) : null
+                        ])
+                    ]) : (m.terastallized ? h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Tera' }),
+                        h('div', { class: 'bx-tt-val', text: m.teraType })
+                    ]) : null),
+                    m.own ? statRow(m.stats, 'Stats') : statRow(m.baseStats, 'Base'),
+                    h('div', { class: 'bx-tt-row' }, [
+                        h('span', { class: 'bx-tt-lbl', text: 'Moves' }),
+                        h('ul', { class: 'bx-tt-val bx-tt-moves' }, moveEls)
+                    ])
+                ])
+            ];
+        }
+        showMonTooltip(scene, mView) {
+            if (!mView) return;
+            const tip = this._tipEl || (scene && scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+            if (!tip) return;
+            tip.hidden = false;
+            if (tip.removeAttribute) tip.removeAttribute('hidden');
+            tip.className = 'bx-tooltip ' + (mView.own ? 'own' : 'foe');
+            if (tip.setAttribute) tip.setAttribute('data-uid', String(mView.uid));
+            tip.textContent = '';
+            this.renderMonTooltip(mView).forEach((ch) => { if (ch) tip.appendChild(ch); });
+        }
+        hideMonTooltip(scene) {
+            const tip = this._tipEl || (scene && scene.querySelector ? scene.querySelector('[data-tooltip]') : null);
+            if (!tip) return;
+            tip.hidden = true;
+            if (tip.setAttribute) tip.setAttribute('hidden', '');
+            if (tip.removeAttribute) tip.removeAttribute('data-uid');
+            tip.textContent = '';
+        }
+        bindMonHover(el, scene) {
+            if (!el || !el.addEventListener) return;
+            const show = () => {
+                const uid = el.getAttribute('data-uid');
+                const mv = uid != null && this._sceneMons ? this._sceneMons.get(String(uid)) : null;
+                if (mv) this.showMonTooltip(scene, mv);
+            };
+            const hide = () => this.hideMonTooltip(scene);
+            el.addEventListener('mouseenter', show);
+            el.addEventListener('focus', (ev) => { if (ev && ev.target && ev.target.matches && !ev.target.matches(':focus-visible')) return; show(); });
+            el.addEventListener('mouseleave', hide);
+            el.addEventListener('blur', hide);
+        }
         /** Name plate: name, type tags, status, HP bar (exact HP on your side, percent on the foe's) and stat/volatile tags. */
-        plate(m, isOwn) {
+        plate(m, isOwn, slot, sideIdx, sceneRef) {
             const h = this.h.bind(this); if (!m) return null;
+            if (this._sceneMons) this._sceneMons.set(String(m.uid), m);
             const cls = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
             const prev = this.prevHp[m.uid]; this._nextHp[m.uid] = m.hpPct;
             const raf = this.win && this.win.requestAnimationFrame; const animate = !!raf && !this.reduced && prev !== undefined && prev !== m.hpPct;
@@ -876,22 +1281,30 @@
             const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bx-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
                 .concat(m.volatiles.map((x) => h('span', { class: 'bx-tag', text: x })));
             const sub = [m.item, m.ability].filter(Boolean).join(' \u00b7 ');
-            return h('div', { class: 'bx-plate ' + (isOwn ? 'own' : 'foe') + (m.fainted ? ' ko' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
+            const attrs = { class: 'bx-plate ' + (isOwn ? 'own' : 'foe') + (m.fainted ? ' ko' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP', tabindex: '0' };
+            if (sideIdx !== undefined && sideIdx !== null) attrs['data-side'] = sideIdx;
+            if (slot !== undefined && slot !== null) attrs['data-slot'] = slot;
+            const el = h('div', attrs, [
                 h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),
                 tags.length ? h('div', { class: 'bx-tags' }, tags) : null,
                 sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub' }, [this.itemIcon(m.item), h('span', { text: sub })]) : null]);
+            this.bindMonHover(el, sceneRef);
+            return el;
         }
         /** One Pokemon standing on its platform (back sprite for your side, front sprite for the foe). */
-        fieldMon(m, isOwn, k, sideIdx) {
+        fieldMon(m, isOwn, k, sideIdx, sceneRef) {
             const h = this.h.bind(this); if (!m) return null;
+            if (this._sceneMons) this._sceneMons.set(String(m.uid), m);
             const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
             const picked = '';
-            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k },
+            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
+            this.bindMonHover(el, sceneRef);
+            return el;
         }
         /** Flash the given {side, slot} Pokemon on the battlefield (hover preview of who a move will hit). No re-render, so the hover is not lost. */
         flashTargets(list) {
@@ -927,15 +1340,20 @@
          */
         arena(v, own) {
             const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
+            this._sceneMons = new Map();
             const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
-            return h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
+            const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
+            this._tipEl = tip;
+            const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(',') }, [
                 h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }), this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),
-                h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m) => this.plate(m, false)), this.balls(v.sides[foe])]),
-                h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m) => this.plate(m, true)), this.balls(v.sides[own])]),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)])]);
+                h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
+                h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m, k) => this.plate(m, true, k, own)), this.balls(v.sides[own])]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)]),
+                tip]);
+            return scene;
         }
         lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }
         /** Message box + sound / scene / speed controls under the field. */

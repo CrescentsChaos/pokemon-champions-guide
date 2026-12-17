@@ -40,17 +40,26 @@ test('setup: the source is called "Pro Teams" and the opponent defaults to the H
     app.start(); assert.equal(app.screen, 'preview', app.errors.join('; '));
 });
 
-test('Pro Teams list: every row shows the whole team (sprites and names) and search filters by team name and by Pokemon', () => {
+test('Pro Teams list: paginated by 20 per page, shows sprites and names, and search filters by team name and by Pokemon', () => {
     const { app, root } = mkApp(); const total = app.best.length; assert.ok(total > 5);
-    let r = find(root, (e) => cls(e, 'sim-pro-row')); assert.equal(r.length, total * 2, 'both pickers list all Pro Teams');
+    const pageRows = Math.min(20, total);
+    let r = find(root, (e) => cls(e, 'sim-pro-row')); assert.equal(r.length, pageRows * 2, 'both pickers list one page of Pro Teams (up to 20)');
     const first = r[0]; assert.ok(find(first, (e) => e.tag === 'img').length >= 4, 'sprites are shown in the row');
     assert.ok(app.best[0].slots.every((x) => first.textContent.includes(x.species)), 'species names are shown in the row');
+    if (total > 20) {
+        const nextBtn = find(root, (e) => e.tag === 'button' && e.attrs['aria-label'] === 'Pro Teams page next')[0];
+        assert.ok(nextBtn, 'next page button is rendered when teams exceed page size');
+        nextBtn.click();
+        assert.equal(find(root, (e) => cls(e, 'sim-pro-row')).length, Math.min(20, total - 20) + pageRows, 'side 0 shows page 2 teams');
+        const prevBtn = find(root, (e) => e.tag === 'button' && e.attrs['aria-label'] === 'Pro Teams page previous')[0];
+        prevBtn.click();
+    }
     // by Pokemon
     const sp = app.best.map((b) => b.slots.map((x) => x.species)).flat().find((x) => app.best.filter((b) => b.slots.some((y) => y.species === x)).length < total);
     search(root, sp.toLowerCase(), 0);
     r = find(root, (e) => cls(e, 'sim-pro-row'));
-    const expect = app.best.filter((b) => b.slots.some((x) => x.species === sp) || b.name.toLowerCase().includes(sp.toLowerCase())).length;
-    assert.equal(r.length, expect + total, 'side 0 filtered to the teams with ' + sp + ', side 1 untouched');
+    const expect = Math.min(20, app.best.filter((b) => b.slots.some((x) => x.species === sp) || b.name.toLowerCase().includes(sp.toLowerCase())).length);
+    assert.equal(r.length, expect + pageRows, 'side 0 filtered to the teams with ' + sp + ', side 1 untouched');
     // by team name (case / punctuation ignored)
     search(root, 'BIG six', 0); r = find(root, (e) => cls(e, 'sim-pro-row'));
     assert.ok(r.some((x) => x.textContent.includes('Big Six')));
@@ -58,7 +67,7 @@ test('Pro Teams list: every row shows the whole team (sprites and names) and sea
     search(root, 'zzzzqqqq', 0); assert.ok(root.textContent.includes('No Pro Teams match'));
     // several words must all match
     search(root, 'big six zzzz', 0); assert.ok(root.textContent.includes('No Pro Teams match'));
-    search(root, '', 0); assert.equal(find(root, (e) => cls(e, 'sim-pro-row')).length, total * 2);
+    search(root, '', 0); assert.equal(find(root, (e) => cls(e, 'sim-pro-row')).length, pageRows * 2);
 });
 
 test('Pro Teams list: choosing a row selects that team, updates the preview below and the battle uses it', () => {
