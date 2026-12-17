@@ -18,10 +18,10 @@ No browser was available in the build environment, so the **visual layout, color
 
 ## Showdown-style UI (team sheet + battle)
 - **Team sheet** (team preview): Open/Closed team sheet tabs, YOU vs opponent, 2x3 cards with item, ability, nature (+/-) and colour-coded moves; click your cards to pick 4 (first 2 lead). Closed sheet hides the opponent's sets; "Hide" also hides their sprites.
-- **Battle:** foes on top (front sprites), your Pokemon at the bottom (back sprites from `sprites/ani-back/`, falling back to the normal front sprite), name plates with HP bar, stat-stage tags, weather overlay, reserves and team HP in the corners.
-- **Choices:** per Pokemon "What does X do?" with type-coloured move buttons, switch buttons with sprites, big MEGA / TERA toggles.
-- **Log:** always on screen. Desktop: sticky right column. Narrow screens: pinned to the bottom. It shows the latest 3 turns (newest at the bottom, auto-scrolled); "Show all turns" expands it.
-- `MegaSprites.spriteChain(name, { back: true })` returns the back-sprite URLs first, then the unchanged front chain.
+- **Battle (pixel scene layout):** left, a night-meadow battlefield with foe name plates top-left, your plates bottom-right (exact HP for you, bar only for the foe), pokeball rows, a TURN badge and field/side-condition chips. Under it a message box ("What will X do?") and SOUND / backdrop / speed buttons. The backdrop follows the weather when set to AUTO (rain = storm, sand = desert, snow); the button cycles meadow, dusk, cave, desert, snow, storm. Sound is off by default (tiny synth blips); backdrop, sound and speed are remembered in localStorage.
+- **Command panel (right):** one tab per active Pokemon, 2x2 move cards (type icon, category dot, PP, damage range and KO chance per foe), SWITCH (bench list), the info button (damage preview on/off), EXPERT (Mega / Tera toggles) and GO. Keys: 1-4 moves, S switch, Esc clear, Enter GO. Choosing a move jumps to the next Pokemon's tab.
+- **Turn log:** one turn at a time with previous/next arrows and a LIVE badge. Moves show as "You Name > [Move]" with per-target damage %, KO and (2x, crit); other events are plain lines. The engine's `hit` log entries now carry `mult` / `crit` fields for this (text is unchanged).
+- On narrow screens the layout stacks: scene, message box, command panel, log.
 
 ## Batch simulation (AI vs AI)
 

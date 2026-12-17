@@ -3202,109 +3202,164 @@ button.sheet-cell { cursor: pointer; }
 .mvt-fighting { --tc: #b2362a; } .mvt-poison { --tc: #8e3d99; } .mvt-ground { --tc: #b99a47; } .mvt-flying { --tc: #7d8fe0; } .mvt-psychic { --tc: #e0457b; } .mvt-bug { --tc: #8a9a1b; }
 .mvt-rock { --tc: #a08a38; } .mvt-ghost { --tc: #5d4a8f; } .mvt-dragon { --tc: #5a3be0; } .mvt-dark { --tc: #5a463a; } .mvt-steel { --tc: #7e8aa0; } .mvt-fairy { --tc: #e07fa6; }
 
-/* battle layout: field + choices on the left, log sticky on the right */
-.sim-bt { margin-top: 1rem; }
+/* ═══ Battle screen: pixel scene on the left, command panel + turn log on the right ═══ */
+[hidden] { display: none !important; }
+.bx { --bx-bg: #0a0f16; --bx-panel: #0e151e; --bx-card: #121c28; --bx-line: #27384a; --bx-line2: #36506a; --bx-text: #e8eef6; --bx-muted: #8796a8; --bx-coral: #ff6b63; --bx-pink: #ff7ec4; --bx-go: #35d98a; --bx-amber: #ffb02e; --bx-spd: 1; font-family: var(--font-sans, system-ui, sans-serif); }
+.bx .sim-btn { background: var(--bx-card); border-color: var(--bx-line); color: var(--bx-text); border-radius: 6px; }
+.bx .sim-btn:hover:not(:disabled) { border-color: var(--bx-line2); }
+.bx kbd { font: 700 .6rem ui-monospace, Menlo, Consolas, monospace; padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); color: var(--bx-muted); }
 .bt-bar { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; padding: .5rem .2rem; }
-.bt-forfeit { color: var(--bt-red) !important; font-weight: 700; }
+.bt-forfeit { color: var(--bt-red, #ff4d57) !important; font-weight: 700; }
 .bt-turn { font-size: 1.05rem; }
-.bt-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
-.bt-main { min-width: 0; display: grid; gap: .8rem; }
-.bt-side { position: sticky; top: calc(var(--header-h, 68px) + .5rem); display: flex; flex-direction: column; gap: .6rem; max-height: calc(100vh - var(--header-h, 68px) - 1rem); padding: .8rem; border-radius: 14px; border: 1px solid var(--bt-line); background: var(--bt-panel); }
-.bt-notes { display: flex; flex-wrap: wrap; gap: .2rem; }
-.bt-notes .sim-chip { background: var(--bt-panel-2); color: var(--bt-text); }
-.bt-log { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.bt-log-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.bt-log-head h3 { margin: 0; font-size: .95rem; }
-.sim-btn.small { min-height: 30px; padding: .15rem .6rem; font-size: .78rem; }
-.bt-log .sim-log-body { flex: 1; min-height: 120px; max-height: none; overflow: auto; font-size: .82rem; scroll-behavior: auto; }
-.bt-log .sim-turn { opacity: .62; } .bt-log .sim-turn.latest { opacity: 1; border-left: 2px solid var(--bt-accent); padding-left: .6rem; }
-.bt-log .sim-turn h4 { margin: .5rem 0 .2rem; font-size: .8rem; color: var(--bt-accent); text-transform: uppercase; letter-spacing: .05em; }
-.bt-log ul { list-style: none; padding: 0; } .bt-log li { padding: 1px 0; }
+.bx-app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; background: var(--bx-bg); border: 2px solid var(--bx-line); border-radius: 8px; overflow: hidden; color: var(--bx-text); }
+.bx-left { display: flex; flex-direction: column; min-width: 0; padding: 0 0 .6rem; gap: .5rem; }
+.bx-cmd { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bx-panel); border-left: 2px solid var(--bx-line); }
+.bx .bx-choices { margin: 0; padding: .6rem; border-bottom: 1px solid var(--bx-line); }
 
-.bt-field { position: relative; min-height: 470px; border-radius: 14px; border: 1px solid var(--bt-line); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #17203a 0%, var(--bt-field) 60%, #080b14 100%); display: grid; grid-template-rows: auto 1fr; padding: .8rem; }
-.bt-field.w-rain::after, .bt-field.w-snow::after, .bt-field.w-sand::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; }
-.bt-field.w-rain::after { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(140, 180, 255, .28) 14px 15px); animation: bt-rain .6s linear infinite; }
-.bt-field.w-snow::after { background: radial-gradient(circle, rgba(255, 255, 255, .7) 1px, transparent 1.5px) 0 0 / 22px 22px; animation: bt-rain 3s linear infinite; }
-.bt-field.w-sand::after { background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(200, 160, 80, .22) 18px 20px); animation: bt-rain 1.2s linear infinite; }
-.bt-field.w-sun { box-shadow: inset 0 0 120px rgba(255, 170, 60, .25); }
-@keyframes bt-rain { from { background-position: 0 0; } to { background-position: -30px 60px; } }
-.bt-weather { position: absolute; top: .6rem; right: .8rem; z-index: 3; padding: .15rem .6rem; border-radius: 999px; background: rgba(255, 255, 255, .1); font-size: .75rem; text-transform: capitalize; }
-.bt-foebench { position: absolute; top: .7rem; left: .8rem; display: flex; gap: .3rem; z-index: 3; }
-.bt-mini { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 1px dashed var(--bt-line); border-radius: 8px; background: rgba(0, 0, 0, .35); color: var(--bt-muted); font-size: .65rem; }
-.bt-mini.ko { opacity: .45; filter: grayscale(1); }
-.bt-mini-img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
-.bt-mini span { position: absolute; bottom: 1px; font-size: .55rem; color: var(--bt-hp); text-shadow: 0 1px 2px #000; }
-.bt-team { position: absolute; right: .8rem; bottom: .7rem; display: flex; gap: .3rem; z-index: 3; }
-.bt-team .bt-mini { border-style: solid; }
-.bt-row { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end; }
-.bt-row.foe { align-self: start; padding: 2.8rem .5rem 0; }
-.bt-row.own { align-self: end; padding: 0 .5rem 3.4rem; }
-.bt-unit { display: flex; flex-direction: column; gap: .3rem; min-width: 0; align-items: center; }
-.bt-unit.empty { min-height: 80px; }
-.bt-unit.fainted .bt-stage { opacity: .25; filter: grayscale(1); }
-.bt-plate { width: 100%; max-width: 230px; border-radius: 8px; border: 1px solid var(--bt-line); background: rgba(14, 17, 27, .9); overflow: hidden; backdrop-filter: blur(3px); }
-.bt-unit.own .bt-plate { border-color: rgba(255, 255, 255, .55); }
-.bt-plate-head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .3rem .5rem; background: linear-gradient(90deg, #2e57b8, #7f98ee 90%); }
-.bt-unit.foe .bt-plate-head { background: linear-gradient(90deg, #26469b, #6f8be0 90%); }
-.bt-name { text-transform: uppercase; font-size: .78rem; letter-spacing: .03em; color: #fff; margin-right: auto; }
-.bt-plate-head .ty { height: 16px; min-width: 22px; font-size: .55rem; }
-.bt-hp { position: relative; height: 22px; margin: .3rem .4rem; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
-.bt-hp-fill { height: 100%; transition: width .5s ease; } .bt-hp-fill.hp-ok { background: var(--bt-hp); } .bt-hp-fill.hp-mid { background: #fbbf24; } .bt-hp-fill.hp-low { background: #f87171; }
-.bt-hp-text { position: absolute; inset: 0; display: flex; align-items: center; padding-left: .5rem; font-size: .75rem; font-weight: 700; color: #0b1a10; }
-.bt-sub { padding: 0 .5rem .35rem; font-size: .68rem; color: var(--bt-muted); text-align: right; }
-.bt-tags { display: flex; flex-wrap: wrap; gap: 3px; width: 100%; max-width: 230px; }
-.bt-tag { padding: 0 .4rem; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .2); font-size: .66rem; color: var(--bt-text); background: rgba(0, 0, 0, .35); }
-.bt-tag.down { color: #ff7b85; border-color: rgba(255, 77, 87, .55); } .bt-tag.up { color: #6ee7a0; border-color: rgba(74, 222, 128, .55); }
-.bt-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 150px; }
-.bt-unit.own .bt-stage { height: 180px; }
-.bt-sprite { position: relative; z-index: 1; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; image-rendering: pixelated; transform: scale(1.45); transform-origin: bottom center; margin-bottom: 14px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
-.bt-unit.own .bt-sprite { transform: scale(1.8); }
-.bt-shadow { position: absolute; bottom: 0; left: 50%; width: 78%; height: 22px; transform: translateX(-50%); border-radius: 50%; border: 1px solid rgba(255, 90, 100, .4); background: radial-gradient(closest-side, rgba(255, 255, 255, .08), transparent); }
-.bt-unit.own .bt-shadow { border-color: rgba(255, 255, 255, .45); }
+/* scene */
+.bx-scene { --sc: 1; --sk1: #0b1030; --sk2: #1b2556; --sk3: #2a3a78; --hl1: #1b2250; --hl2: #242d63; --gr1: #25522e; --gr2: #163a22; --pl1: #3c7a43; --pl2: #1e4a2a;
+    position: relative; flex: 1 1 auto; aspect-ratio: 8 / 5; min-height: 330px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
+.sc-dusk { --sk1: #2a1245; --sk2: #7a2f6a; --sk3: #e0805a; --hl1: #3b1d56; --hl2: #54275f; --gr1: #4a3a52; --gr2: #2c2036; --pl1: #6b5470; --pl2: #3a2a44; }
+.sc-cave { --sk1: #0a0a10; --sk2: #14141e; --sk3: #1d1d2b; --hl1: #181822; --hl2: #212130; --gr1: #3a3646; --gr2: #221f2c; --pl1: #5a5468; --pl2: #302c3b; }
+.sc-desert { --sk1: #2a3a78; --sk2: #e0a05a; --sk3: #f2cf8a; --hl1: #b9824a; --hl2: #d09a58; --gr1: #d8b36a; --gr2: #a8823e; --pl1: #e6c37e; --pl2: #b08a46; }
+.sc-snow { --sk1: #1b2a4a; --sk2: #4a6a9a; --sk3: #9ab8d8; --hl1: #7f9bbd; --hl2: #aac2dc; --gr1: #e4eef8; --gr2: #b8cde4; --pl1: #f2f8ff; --pl2: #c4d6ea; }
+.sc-storm { --sk1: #0b0e18; --sk2: #1a2234; --sk3: #2c384f; --hl1: #151b2b; --hl2: #1d2538; --gr1: #1e3a30; --gr2: #112219; --pl1: #2f5a48; --pl2: #17352a; }
+.bx-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 62%); z-index: -5; }
+.sc-meadow .bx-sky, .sc-storm .bx-sky { background: radial-gradient(1.5px 1.5px at 8% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 22% 28%, #cfe, transparent), radial-gradient(1px 1px at 35% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 61% 15%, #fff, transparent), radial-gradient(1px 1px at 74% 6%, #fff, transparent), radial-gradient(1.5px 1.5px at 88% 24%, #cfe, transparent), radial-gradient(1px 1px at 93% 10%, #fff, transparent), radial-gradient(1px 1px at 14% 36%, #fff, transparent), linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 62%); }
+.bx-moon { position: absolute; left: 47%; top: 8%; width: 7%; aspect-ratio: 1; border-radius: 50%; background: transparent; box-shadow: inset -.9cqw .3cqw 0 0 #fff2c4; transform: rotate(-20deg); z-index: -4; filter: drop-shadow(0 0 6px rgba(255, 244, 190, .5)); }
+.sc-dusk .bx-moon, .sc-cave .bx-moon, .sc-storm .bx-moon, .sc-snow .bx-moon { display: none; }
+.sc-desert .bx-moon { display: block; background: #fff1b0; box-shadow: 0 0 24px 8px rgba(255, 220, 120, .55); transform: none; }
+.bx-hills { position: absolute; left: 0; right: 0; z-index: -3; }
+.bx-hills.far { top: 22%; height: 26%; background: var(--hl1); clip-path: polygon(0 70%, 8% 40%, 14% 55%, 24% 20%, 33% 50%, 41% 35%, 52% 60%, 60% 30%, 70% 55%, 79% 15%, 88% 45%, 100% 30%, 100% 100%, 0 100%); }
+.bx-hills.near { top: 33%; height: 16%; background: var(--hl2); clip-path: polygon(0 60%, 12% 30%, 26% 55%, 38% 25%, 50% 55%, 66% 30%, 80% 60%, 92% 35%, 100% 55%, 100% 100%, 0 100%); }
+.sc-cave .bx-hills.far { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); top: 0; height: 40%; background: linear-gradient(#05050a, var(--hl1)); }
+.sc-cave .bx-hills.near { clip-path: polygon(0 0, 6% 70%, 12% 10%, 22% 80%, 34% 0, 50% 60%, 64% 0, 78% 75%, 90% 5%, 100% 50%, 100% 0); top: 0; height: 30%; background: #0b0b12; }
+.bx-ground { position: absolute; left: 0; right: 0; top: 43%; bottom: 0; z-index: -2; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .07) 0 3px, transparent 3px 6px), linear-gradient(180deg, var(--gr1), var(--gr2)); border-top: 3px solid rgba(0, 0, 0, .35); }
+.bx-plat { position: absolute; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, var(--pl1), var(--pl2)); border: 3px solid rgba(0, 0, 0, .55); box-shadow: 0 5px 0 rgba(0, 0, 0, .3); }
+.bx-plat.foe { left: 40%; top: 40%; width: 50%; height: 14%; }
+.bx-plat.own { left: -6%; top: 82%; width: 66%; height: 18%; }
+.bx-scene.w-rain::after, .bx-scene.w-snow::after, .bx-scene.w-sand::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; z-index: 1; }
+.bx-scene.w-rain::after { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(140, 180, 255, .3) 14px 15px); animation: bx-wx calc(.6s * var(--bx-spd)) linear infinite; }
+.bx-scene.w-snow::after { background: radial-gradient(circle, rgba(255, 255, 255, .8) 1px, transparent 1.5px) 0 0 / 22px 22px; animation: bx-wx calc(3s * var(--bx-spd)) linear infinite; }
+.bx-scene.w-sand::after { background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(200, 160, 80, .25) 18px 20px); animation: bx-wx calc(1.2s * var(--bx-spd)) linear infinite; }
+.bx-scene.w-sun { box-shadow: inset 0 0 120px rgba(255, 170, 60, .3); }
+@keyframes bx-wx { from { background-position: 0 0; } to { background-position: -30px 60px; } }
 
-/* choices */
-.bt-panel { padding: .8rem; border-radius: 14px; border: 1px solid var(--bt-line); background: var(--bt-bg); }
-.bt-panel h3 { margin: 0 0 .5rem; }
-.ch-slots { display: grid; gap: .8rem; } .ch-slots.n2 { grid-template-columns: 1fr 1fr; }
-.sim-bt .sim-slot { margin: 0; padding: .6rem; border: 1px solid var(--bt-line); border-radius: 12px; background: var(--bt-panel); min-width: 0; }
-.ch-q { padding: 0 .4rem; font-size: .9rem; color: var(--bt-muted); } .ch-q strong { color: var(--bt-text); }
-.ch-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-.ch-slots.n1 .ch-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-.sim-bt .sim-moves { grid-template-columns: 1fr 1fr; gap: .4rem; }
-.sim-bt .move-btn { position: relative; min-height: 58px; padding: .5rem .6rem; border: 1px solid color-mix(in srgb, var(--tc, #777) 70%, #fff 0%); background: linear-gradient(135deg, color-mix(in srgb, var(--tc, #555) 75%, #000), color-mix(in srgb, var(--tc, #555) 42%, #0b0d14)); color: #fff; }
-.sim-bt .move-btn:hover:not(:disabled) { filter: brightness(1.15); }
-.sim-bt .move-btn.sel { box-shadow: 0 0 0 2px #fff inset; }
-.sim-bt .move-btn:disabled { filter: grayscale(.8); }
-.mv-name { font-size: .95rem; } .mv-meta { display: flex; justify-content: space-between; gap: .4rem; width: 100%; font-size: .7rem; opacity: .85; text-transform: capitalize; }
-.ch-side { display: grid; gap: .4rem; align-content: start; grid-template-columns: 1fr 1fr; }
-.ch-slots.n1 .ch-side { grid-template-columns: 1fr; }
-.sim-bt .bench-btn { display: flex; align-items: center; gap: .5rem; text-align: left; padding: .3rem .5rem; min-height: 54px; }
-.bt-bench-img { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; flex: none; }
-.bench-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; } .bench-txt small { color: var(--bt-muted); }
-.sim-bt .bench-btn.sel { border-color: var(--bt-accent); box-shadow: 0 0 0 2px var(--bt-accent) inset; }
-.ch-toggles { grid-column: 1 / -1; display: flex; gap: .4rem; }
-.big-toggle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .5rem; border-color: #7c5cff !important; }
-.big-toggle b { letter-spacing: .15em; color: #b59cff; } .big-toggle span { font-size: .72rem; color: var(--bt-muted); }
+/* sprites */
+.bx-mon { position: absolute; display: flex; justify-content: center; width: 20%; z-index: 2; transform: translateX(-50%); }
+.bx-mon.foe { bottom: 52%; } .bx-mon.foe.s0 { left: 57%; } .bx-mon.foe.s1 { left: 78%; }
+.bx-mon.own { bottom: 4%; } .bx-mon.own.s0 { left: 17%; } .bx-mon.own.s1 { left: 43%; }
+.bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); }
+.bx-mon.foe .bx-sprite { transform: scale(calc(1.05 * var(--sc))); margin-bottom: 4px; }
+.bx-mon.own .bx-sprite { transform: scale(calc(1.55 * var(--sc))); margin-bottom: 10px; }
+.bx-shadow { position: absolute; bottom: -2px; left: 50%; width: 70%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent); }
+.bx-mon.ko { opacity: 0; transform: translateX(-50%) translateY(14px); transition: opacity calc(.6s * var(--bx-spd)), transform calc(.6s * var(--bx-spd)); pointer-events: none; }
+.bx-mon.hit .bx-sprite { animation: bx-hit calc(.45s * var(--bx-spd)) steps(2, end) 2; }
+@keyframes bx-hit { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(0) drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } }
+
+/* plates */
+.bx-hud { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 6px; width: 37%; }
+.bx-hud.foe { left: 3%; top: 4%; } .bx-hud.own { right: 2.5%; bottom: 3%; }
+.bx-plate { padding: 5px 8px 6px; background: rgba(10, 17, 26, .94); border: 2px solid #2b3d52; border-radius: 4px; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); font-size: 11px; }
+.bx-plate.ko { opacity: .45; filter: grayscale(1); }
+.bx-plate-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.bx-name { font-size: 12px; font-weight: 800; margin-right: auto; overflow-wrap: anywhere; }
+.bx-types { display: inline-flex; gap: 3px; }
+.bx-ty { font: 800 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; padding: 2px 4px; border-radius: 3px; border: 1px solid var(--tc, #777); color: color-mix(in srgb, var(--tc, #777) 55%, #fff); background: color-mix(in srgb, var(--tc, #777) 20%, #0a111a); }
+.bx-flag { font: 800 9px/1 ui-monospace, Menlo, monospace; padding: 2px 4px; border-radius: 3px; background: #7c5cff; color: #fff; }
+.bx-flag.st-brn { background: #e8601c; } .bx-flag.st-par { background: #d9a400; color: #222; } .bx-flag.st-psn, .bx-flag.st-tox { background: #8e3d99; } .bx-flag.st-slp { background: #607d8b; } .bx-flag.st-frz { background: #4fb7b7; color: #012; }
+.bx-hprow { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+.bx-hplbl { font: 800 9px/1 ui-monospace, Menlo, monospace; padding: 2px 4px; border-radius: 3px; background: #e8601c; color: #fff; }
+.bx-hp { flex: 1; height: 9px; background: #060b11; border: 1px solid #33485f; border-radius: 5px; overflow: hidden; }
+.bx-hp-fill { height: 100%; border-radius: 4px; transition: width calc(.7s * var(--bx-spd)) steps(24, end); }
+.bx-hp-fill.hp-ok { background: linear-gradient(#5ff0a8, #22b873); } .bx-hp-fill.hp-mid { background: linear-gradient(#ffd25a, #e0a010); } .bx-hp-fill.hp-low { background: linear-gradient(#ff8a8a, #e03a3a); }
+.bx-hpnum { text-align: right; font: 700 11px ui-monospace, Menlo, monospace; margin-top: 2px; }
+.bx-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.bx-tag { font-size: 9px; padding: 0 4px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .4); }
+.bx-tag.up { color: #6ee7a0; border-color: rgba(74, 222, 128, .55); } .bx-tag.down { color: #ff7b85; border-color: rgba(255, 77, 87, .55); }
+.bx-sub { margin-top: 2px; font-size: 9px; color: var(--bx-muted); text-align: right; }
+.bx-balls { display: flex; gap: 3px; padding-left: 2px; }
+.bx-ball { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #000; background: linear-gradient(180deg, #e8453c 0 45%, #111 45% 55%, #f3f3f3 55%); }
+.bx-ball.ko { filter: grayscale(1) brightness(.45); }
+.bx-corner { position: absolute; top: 3%; right: 2.5%; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 34%; }
+.bx-turn { font: 800 11px ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 4px 8px; background: rgba(255, 255, 255, .92); color: #101820; border-radius: 3px; }
+.bx-notes { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.bx-chip { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: rgba(8, 12, 20, .8); border: 1px solid rgba(255, 255, 255, .2); text-transform: capitalize; }
+
+/* message box + controls */
+.bx-msg { margin: 0 .6rem; min-height: 3.6rem; padding: .9rem 1rem; display: flex; align-items: center; background: #0b121a; border: 2px solid var(--bx-line); border-radius: 4px; font-size: 1.15rem; font-weight: 600; letter-spacing: .01em; }
+.bx-ctrl { display: flex; justify-content: flex-end; gap: .4rem; padding: 0 .6rem; }
+.bx-cbtn { display: inline-flex; align-items: center; gap: .35rem; min-height: 32px !important; padding: .2rem .7rem !important; font: 700 .72rem ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #0f1823 !important; }
+.bx-cbtn small { font-size: .62rem; color: var(--bx-muted); letter-spacing: .08em; } .bx-ic { opacity: .85; }
+
+/* command panel */
+.bx-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-bottom: 6px; }
+.bx .bx-tab { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; text-align: left; font: inherit; color: var(--bx-text); background: var(--bx-card); border: 1px solid var(--bx-line); border-radius: 5px; cursor: pointer; }
+.bx .bx-tab.on { background: var(--bx-coral); border-color: var(--bx-coral); color: #fff; }
+.bx-tab-img { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.bx-tab-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; } .bx-tab-t strong { font-size: .85rem; } .bx-tab-t small { font-size: .66rem; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bx .bx-tab.done:not(.on) { border-color: var(--bx-go); }
+.bx .sim-slot { margin: 0; padding: 0; border: 0; min-width: 0; }
+.bx-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bx .bx-move { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 76px; padding: 7px 8px; text-align: left; background: #0f1824; border: 2px solid #2b3c52; border-radius: 5px; color: var(--bx-text); }
+.bx .bx-move:hover:not(:disabled) { border-color: color-mix(in srgb, var(--tc, #6a8cb0) 80%, #fff); }
+.bx .bx-move.sel { border-color: var(--bx-pink); background: color-mix(in srgb, var(--bx-pink) 14%, #0f1824); box-shadow: 0 0 0 1px var(--bx-pink) inset; }
+.bx .bx-move:disabled { opacity: .5; }
+.bx-mv-top { display: flex; align-items: center; gap: 6px; } .mv-name { font-size: .92rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bx-ticon { position: relative; width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--tc, #888); box-shadow: 0 0 0 2px rgba(255, 255, 255, .8) inset, 0 0 0 1px rgba(0, 0, 0, .5); }
+.bx-ticon::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: rgba(255, 255, 255, .9); }
+.bx-cat { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid #aab4c2; }
+.bx-cat.cat-special { background: radial-gradient(circle at 35% 35%, #9cc4ff, #3f7be0); border-color: #cfe0ff; } .bx-cat.cat-physical { background: radial-gradient(circle at 35% 35%, #ffc08a, #e8601c); border-color: #ffd9bd; } .bx-cat.cat-status { background: #6b7685; border-color: #aab4c2; }
+.bx-pvs { display: flex; flex-direction: column; gap: 2px; }
+.bx-pv { display: flex; align-items: center; gap: 5px; font-size: .74rem; } .bx-pv-img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; } .sim-pv { color: #ffc2c7; font-weight: 700; }
+.bx-ko { font: 800 .6rem ui-monospace, Menlo, monospace; padding: 1px 5px; border-radius: 3px; background: #7a1f2a; color: #ffd0d4; letter-spacing: .05em; } .bx-ko.sure { background: #e03a4a; color: #fff; }
+.bx-mv-bot { margin-top: auto; text-align: right; font-size: .7rem; color: var(--bx-muted); }
+.bx .sim-why { font-size: .68rem; }
+.bx-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; } .bx-tlbl { font: 700 .7rem ui-monospace, Menlo, monospace; color: var(--bx-muted); text-transform: uppercase; letter-spacing: .08em; }
+.bx-bench { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.bx .bench-btn { display: flex; align-items: center; gap: 6px; text-align: left; padding: 4px 6px; min-height: 46px; }
+.bx .bench-btn.sel { border-color: var(--bx-amber); box-shadow: 0 0 0 1px var(--bx-amber) inset; }
+.bt-bench-img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.bench-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; font-size: .8rem; } .bench-txt small { color: var(--bx-muted); }
+.ch-toggles { display: flex; gap: 6px; margin-top: 6px; }
+.big-toggle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .4rem; border-color: #7c5cff !important; }
+.big-toggle b { letter-spacing: .15em; color: #b59cff; } .big-toggle span { font-size: .7rem; color: var(--bx-muted); }
 .big-toggle.on { background: linear-gradient(135deg, #3b2a8f, #7c5cff) !important; } .big-toggle.on b, .big-toggle.on span { color: #fff; }
-.ch-targets { align-items: center; } .ch-status { margin: .4rem 0 0; }
+.bx-actrow { display: grid; grid-template-columns: 1.25fr auto 1.25fr 1.1fr; gap: 6px; margin-top: 8px; }
+.bx .bx-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; font: 800 .74rem ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #111b28; }
+.bx .bx-act.on { border-color: var(--bx-amber); color: var(--bx-amber); } .bx .bx-expert-btn.has .bx-ic { color: var(--bx-pink); }
+.bx .bx-go { background: var(--bx-go); border-color: var(--bx-go); color: #05140c; display: inline-flex; gap: 6px; justify-content: center; align-items: center; font-weight: 800; }
+.bx .bx-go kbd { color: #0b3a22; background: rgba(0, 0, 0, .12); border-color: rgba(0, 0, 0, .2); }
+.bx .bx-go:disabled { background: #0f2a1d; border-color: #1f5a3d; color: #3f8f67; opacity: 1; } .bx .bx-go:disabled kbd { color: #3f8f67; background: transparent; border-color: #1f5a3d; }
+.bx-replay { grid-template-columns: 1fr 1fr; } .bx-replay .bx-go { grid-column: span 1; }
+.bx-hints { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: 8px; font-size: .72rem; color: var(--bx-muted); }
+.bx-hintbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
+.bx-pass h3, .bx-switchreq h3 { margin: 0 0 .5rem; font-size: 1rem; } .bx-switchreq .sim-slot { margin-bottom: 8px; } .bx-switchreq legend { color: var(--bx-muted); font-size: .8rem; }
 
-/* narrow screens: stack, and keep the log pinned to the bottom of the screen */
-@media (max-width: 1000px) {
-    .bt-grid { grid-template-columns: minmax(0, 1fr); }
-    .bt-side { position: sticky; top: auto; bottom: 0; z-index: 20; max-height: 34vh; padding: .5rem .7rem; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .45); }
-    .bt-side .bt-notes { display: none; }
-    .bt-log .sim-log-body { min-height: 70px; }
-    .sheet-cols { grid-template-columns: 1fr; } .sheet-vs { justify-self: center; }
-}
-@media (max-width: 640px) {
-    .ch-slots.n2, .ch-slots.n1 .ch-grid { grid-template-columns: 1fr; }
-    .bt-field { min-height: 400px; padding: .5rem; } .bt-row { gap: .4rem; padding-left: 0; padding-right: 0; }
-    .bt-unit.own .bt-stage { height: 130px; } .bt-stage { height: 110px; } .bt-sprite { transform: scale(1.1); } .bt-unit.own .bt-sprite { transform: scale(1.3); }
-    .bt-row.foe { padding-top: 3.4rem; } .bt-row.own { padding-bottom: 3.2rem; }
-    .bt-mini { width: 36px; height: 36px; } .bt-mini-img { width: 28px; height: 28px; }
-    .sheet-cell { min-height: 170px; } .sd { font-size: .66rem; } .sheet-grid { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: reduce) { .bt-field::after { animation: none !important; } .bt-hp-fill { transition: none; } }
+/* turn log */
+.bx .bx-log { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 0; margin: 0; }
+.bx-log-head { display: flex; align-items: center; gap: 6px; padding: .55rem .6rem; border-bottom: 1px solid var(--bx-line); }
+.bx-log-head h3 { margin: 0; font: 800 .8rem ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.bx .bx-nav { min-height: 28px; width: 32px; padding: 0 !important; font-size: .7rem; }
+.bx .bx-live { min-height: 28px; padding: 0 .6rem !important; font: 800 .68rem ui-monospace, Menlo, monospace; letter-spacing: .08em; color: var(--bx-muted); }
+.bx .bx-live.on { background: #e8272f; border-color: #e8272f; color: #fff; }
+.bx-log-body { flex: 1; min-height: 160px; max-height: 300px; overflow: auto; padding: .4rem .6rem .8rem; display: flex; flex-direction: column; gap: 4px; font-size: .8rem; }
+.bx-ev { padding: 5px 7px; border-radius: 3px; background: #0b1119; border-left: 3px solid transparent; }
+.bx-ev.you { border-left-color: #d6552d; background: #17110f; } .bx-ev.foe { border-left-color: #2f6fe0; background: #0d1522; }
+.bx-ev-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .bx-ev-name { text-decoration: underline; text-underline-offset: 2px; } .bx-arrow { color: var(--bx-muted); }
+.bx-who { font: 800 .62rem ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 3px; color: #fff; margin-right: 4px; } .bx-who.you { background: #e8272f; } .bx-who.foe { background: #2f6fe0; }
+.bx-pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--tc, #888); background: color-mix(in srgb, var(--tc, #888) 35%, #0a1018); font-weight: 700; }
+.bx-ev-kid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 0 16px; } .bx-ev-kid u { color: #ffd37a; font-weight: 700; text-underline-offset: 2px; } .bx-dmg { color: #ff9aa2; font-weight: 700; } .bx-mult { color: var(--bx-muted); font-size: .72rem; }
+.bx-ev.note { color: var(--bx-muted); font-size: .76rem; background: transparent; padding: 1px 4px; } .bx-ev.log-faint, .bx-ev.log-win { color: var(--bx-text); font-weight: 700; } .bx-ev.log-unimplemented { color: #d89a3a; font-style: italic; }
+.bx-resultlog .bx-log { background: var(--bx-panel); border: 1px solid var(--bx-line); border-radius: 8px; }
+
+/* team sheet responsive rules */
+@media (max-width: 1000px) { .sheet-cols { grid-template-columns: 1fr; } .sheet-vs { justify-self: center; } }
+@media (max-width: 900px) { .bx-app { grid-template-columns: minmax(0, 1fr); } .bx-cmd { border-left: 0; border-top: 2px solid var(--bx-line); } }
+@container (max-width: 560px) { .bx-scene { --sc: .78; } .bx-plate { font-size: 10px; padding: 3px 5px; } .bx-name { font-size: 10px; } .bx-hud { width: 42%; } .bx-hpnum { font-size: 9px; } .bx-sub { display: none; } }
+@container (max-width: 420px) { .bx-scene { --sc: .6; } .bx-hud.foe { top: 2%; } .bx-notes { display: none; } .bx-ty { font-size: 7px; padding: 1px 2px; } }
+@media (max-width: 640px) { .bx-moves, .bx-bench { grid-template-columns: 1fr 1fr; } .bx-msg { font-size: 1rem; min-height: 3rem; } .sheet-cell { min-height: 170px; } .sd { font-size: .66rem; } .sheet-grid { grid-template-columns: 1fr; } .bx-actrow { grid-template-columns: 1fr 44px 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .bx-scene::after, .bx-mon, .bx-sprite { animation: none !important; } .bx-hp-fill { transition: none; } }
 
 /* batch simulation */
 .sim-table { width: 100%; border-collapse: collapse; margin: .75rem 0; font-size: .95rem; }
@@ -9037,8 +9092,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (info.key === 'freezedry' && this.hasType(t, 'Water')) mod *= 4;
             if (mtype === 'Stellar') mod = t.terastallized ? 2 : 1;
             if (info.key === 'flyingpress' && !ctx.struggle) mod *= BC.getTypeModifier('Flying', this.typesOf(t));
-            if (crit) this.addLog('hit', 'A critical hit!');
-            if (mod > 1) this.addLog('hit', "It's super effective on " + t.name + '!'); else if (mod < 1) this.addLog('hit', "It's not very effective on " + t.name + '...');
+            if (crit) this.addLog('hit', 'A critical hit!', { crit: true, mon: t.uid });
+            if (mod > 1) this.addLog('hit', "It's super effective on " + t.name + '!', { mult: mod, mon: t.uid }); else if (mod < 1) this.addLog('hit', "It's not very effective on " + t.name + '...', { mult: mod, mon: t.uid });
             const bond = t.volatiles.destinyBond;
             const out = this._dealMoveDamage(user, t, amount, info, ctx);
             out.crit = crit; out.typeMod = mod; out.moveType = mtype;
@@ -10732,12 +10787,22 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
      * Plays `n` headless battles between one team and a list of opponent teams, the AI on both sides.
      * Match i faces opponent (i mod k); our side alternates every full round so seat order cancels out.
      * Everything derives from `seed`, so a batch is reproducible. Drive it with step(budgetMs) so a UI can stay responsive.
-     * o: { team: {name, slots}, opponents: [{name, slots}], n, seed, tera, ai }
+     * o: { team: {name, slots}, opponents: [{name, slots}], n, seed, tera, ai, ais? }
+     * ais = [our team's AI, the opponents' AI]. An AI may return a Promise; playOne() and step() then return Promises too.
      */
+    /** Runs a generator that yields Promises: synchronous (returns the value) unless it yields at least once. */
+    function drive(gen) {
+        const next = (method, value) => { const s = gen[method](value); return s.done ? s.value : s.value.then((v) => next('next', v), (e) => next('throw', e)); };
+        return next('next');
+    }
+    const randomAI = { name: 'Random bot', choose: (bt, side, rand) => RandomBot.chooseRandom(bt, side, rand) };
+
     class BatchRun {
         constructor(env, data, o) {
-            if (!o.ai || typeof o.ai.choose !== 'function') throw new Error('The Heuristic AI is not loaded');
-            this.env = env; this.data = data; this.ai = (globalThis.Sim && globalThis.Sim.HeuristicAI) || o.ai; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
+            const one = (globalThis.Sim && globalThis.Sim.HeuristicAI) || o.ai;
+            this.ais = o.ais || [one, one];
+            if (!this.ais.every((a) => a && typeof a.choose === 'function')) throw new Error('The AI is not loaded');
+            this.env = env; this.data = data; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
             this.team = { name: (o.team && o.team.name) || 'Your team', slots: o.team.slots };
             this.opps = (o.opponents || []).filter((x) => x && x.slots && x.slots.length);
             if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
@@ -10749,7 +10814,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             this.rows = this.opps.map((x) => ({ name: x.name, played: 0, wins: 0, losses: 0, ties: 0, errors: 0, turns: 0 }));
         }
         get finished() { return this.done >= this.total; }
-        playOne(i) {
+        playOne(i) { return drive(this.playGen(i)); }
+        *playGen(i) {
             const k = this.opps.length; const oi = i % k; const opp = this.opps[oi]; const ourSide = Math.floor(i / k) % 2;
             const teams = []; teams[ourSide] = { name: 'You', slots: this.team.slots }; teams[1 - ourSide] = { name: opp.name, slots: opp.slots };
             const seed = this.randomSeeds ? randomSeed() : this.seed + ':' + i; const rngs = [0, 1].map((side) => new PRNG('batch:' + seed + ':' + side));
@@ -10759,12 +10825,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 while (!bt.ended) {
                     if (++guard > 3000) throw new Error('battle did not finish');
                     const p = bt.pending; if (!p) throw new Error('no pending request');
-                    p.sides.forEach((side) => {
-                        if (p.got[side] !== undefined) return;
-                        let c = this.ai.choose(bt, side, (n) => rngs[side].int(n));
+                    for (const side of p.sides.slice()) {
+                        if (p.got[side] !== undefined) continue;
+                        let c = this.ais[side === ourSide ? 0 : 1].choose(bt, side, (n) => rngs[side].int(n));
+                        if (c && typeof c.then === 'function') c = yield c;
+                        if (this.cancelled) return null;
                         if (c == null) c = RandomBot.chooseRandom(bt, side, (n) => rngs[side].int(n));
                         const r = bt.choose(side, c); if (!r.ok) throw new Error('choice rejected: ' + r.error);
-                    });
+                    }
                 }
                 rec.turns = bt.turn; rec.outcome = bt.winner === 'tie' ? 'tie' : bt.winner === ourSide ? 'win' : 'loss';
                 this.collect(this.teamStats[0], bt, ourSide); this.collect(this.teamStats[1 + oi], bt, 1 - ourSide);
@@ -10792,7 +10860,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         /** Play matches until the time budget (ms) is used up or the batch is finished; returns how many were played. */
         step(budgetMs) {
             const t0 = Date.now(); let n = 0;
-            while (!this.finished) { this.playOne(this.done); n++; if (Date.now() - t0 >= (budgetMs == null ? 40 : budgetMs)) break; }
+            while (!this.finished) { const r = this.playOne(this.done); n++; if (r && typeof r.then === 'function') return r.then(() => n); if (Date.now() - t0 >= (budgetMs == null ? 40 : budgetMs)) break; }
             return n;
         }
         summary() {
@@ -10829,7 +10897,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });
 
 </script>
@@ -10856,7 +10924,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'random'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
-            this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
+            this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
+            this.aiKind = this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic'; this.sideAI = [this.aiKind, 'heuristic'];
+            this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
+            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; } } catch (e) { /* storage is optional */ }
+            if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
             this.batch = { n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '' }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
@@ -10926,8 +10998,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Opponent type' }, [
-                        h('option', { value: 'random', text: 'Random legal-move bot' }), h('option', { value: 'ai', text: this.ai ? 'Heuristic AI' : 'Heuristic AI (coming in the next update)', disabled: !this.ai }), h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]);
-                    sel.value = this.mode; sel.addEventListener('change', () => { this.mode = sel.value; this.render(); }); return sel;
+                        h('option', { value: 'random', text: 'Random legal-move bot' })].concat(this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })), [h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]));
+                    sel.value = this.mode === 'ai' ? 'ai:' + this.aiKind : this.mode; sel.addEventListener('change', () => { const [mode, kind] = sel.value.split(':'); this.mode = mode; if (kind) this.aiKind = kind; this.render(); }); return sel;
                 })()]),
                 h('label', { class: 'sim-field sim-check' }, [(() => { const c = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); c.addEventListener('change', () => { this.tera = c.checked; }); return c; })(), ' Terastallization allowed']),
             ]);
@@ -10980,13 +11052,26 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
             const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
-            this.session = new VM.Session(this.env, this.data, setup, { ai: this.ai }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
+            this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             this.afterChange();
         }
 
 
         // -------------------------------------------------------------- batch simulation (AI vs AI)
         teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Best team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
+        aiChoices() {
+            const hybrid = this.ai && this.ai.isHybrid ? this.ai : null;
+            const heur = (globalThis.Sim && globalThis.Sim.HeuristicAI) || (hybrid ? null : this.ai);
+            const as = (mode) => ({ choose: (bt, side, rand) => hybrid.choose(bt, side, rand, { mode }) });
+            const list = [];
+            if (hybrid) list.push({ id: 'hybrid', name: 'Hybrid AI', ai: as('search') });
+            if (hybrid && hybrid.hasPolicy()) list.push({ id: 'fast', name: 'Hybrid AI (fast, policy only)', ai: as('policy') });
+            if (heur) list.push({ id: 'heuristic', name: 'Heuristic AI', ai: heur });
+            list.push({ id: 'random', name: 'Random bot', ai: VM.randomAI });
+            return list;
+        }
+        choice(id) { const l = this.aiChoices(); return l.find((c) => c.id === id) || l[0]; }
+        agent(id) { return this.choice(id).ai; }
         viewBatch() { const el = this.h('section', { class: 'sim-card', 'aria-label': 'Batch simulation' }); this.batchEl = el; this.fillBatch(el); return el; }
         renderBatch() { if (this.batchEl) this.fillBatch(this.batchEl); }
         fillBatch(el) {
@@ -10998,9 +11083,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
             const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
-                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the Heuristic AI on both sides. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
-                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel]), go])];
-            if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'The Heuristic AI is not loaded on this page.' }));
+                h('p', { class: 'sim-muted', text: 'Your team (chosen above) plays the best teams, with the AI you pick for each side. The Hybrid AI thinks for about 0.2 s per turn and its games do not repeat exactly from a seed. Sides alternate between matches so neither team gets a seat advantage. Results use the seed above and the Terastallization setting.' }),
+                h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Matches ', nIn]), h('label', { class: 'sim-check' }, [rnd, ' New random seed every battle']), h('label', { class: 'sim-field' }, ['Opponents ', oppSel])].concat([0, 1].map((k) => {
+                    const label = k ? 'Opponent AI' : 'Your team AI';
+                    const s = h('select', { class: 'sim-input', 'aria-label': label, disabled: b.running }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
+                    s.value = this.choice(this.sideAI[k]).id; s.addEventListener('change', () => { this.sideAI[k] = s.value; });
+                    return h('label', { class: 'sim-field' }, [label + ' ', s]);
+                }), [go]))];
+            if (!this.ai) kids.push(h('p', { class: 'sim-error', role: 'alert', text: 'No AI is loaded on this page.' }));
             else if (!this.best.length) kids.push(h('p', { class: 'sim-muted', text: 'No best teams are available to play against.' }));
             if (b.error) kids.push(h('p', { class: 'sim-error', role: 'alert', text: b.error }));
             if (b.run) kids.push(this.viewBatchResults(b));
@@ -11014,7 +11104,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const status = h('p', { role: 'status', 'aria-live': 'polite', class: sm.finished ? 'sim-ok' : 'sim-muted', text: (sm.finished ? 'Finished: ' : 'Running: ') + sm.done + ' / ' + sm.total + ' matches. ' + b.label + (sm.finished ? ' won ' + pct(sm.overall.winRate) + ' of its matches.' : '') });
             const prog = h('progress', { max: sm.total, value: sm.done, 'aria-label': 'Batch progress' });
             const list = b.run.matches.map((m) => h('li', { text: '#' + (m.index + 1) + ' vs ' + m.opponent + ' (you on side ' + (m.ourSide + 1) + '): ' + (m.error ? 'error - ' + m.error : m.outcome + ' in ' + m.turns + ' turns') + ' | seed ' + m.seed }));
-            return h('div', { class: 'sim-batch-results' }, [status, sm.finished ? null : prog,
+            const now = b.usesHybrid && b.base ? this.ai.stats : null;
+            const used = now ? 'Hybrid move turns: ' + (now.searched - b.base.searched) + ' decided by the Hybrid AI, ' + (now.fallback - b.base.fallback) + ' handed to the Heuristic AI.' : '';
+            return h('div', { class: 'sim-batch-results' }, [status, h('p', { class: 'sim-muted', text: b.matchup + '. ' + used }), sm.finished ? null : prog,
                 h('table', { class: 'sim-table' }, [h('caption', { class: 'sim-muted', text: b.label + ' - ' + (b.run.opps.length > 1 ? 'all best teams' : b.run.opps[0].name) }), h('thead', {}, head), h('tbody', {}, sm.rows.map((r) => row(r)).concat(sm.rows.length > 1 ? [row(sm.overall, 'sim-total')] : []))]),
                 b.skipped ? h('p', { class: 'sim-muted', text: b.skipped + ' best team(s) skipped because they are not legal.' }) : null,
                 sm.overall.errors ? h('p', { class: 'sim-error', role: 'alert', text: sm.overall.errors + ' match(es) failed and are not counted. First error: ' + sm.firstError }) : null,
@@ -11057,8 +11149,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
             const legal = all.filter((x) => x.validation && x.validation.ok);
             if (!legal.length) { b.error = 'None of the selected best teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
-            b.skipped = all.length - legal.length; b.label = this.teamLabel(0);
-            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai }); }
+            b.skipped = all.length - legal.length; const picked = this.sideAI.map((id) => this.choice(id)); b.label = this.teamLabel(0);
+            b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
+            b.usesHybrid = picked.some((c) => c.id === 'hybrid' || c.id === 'fast');
+            if (b.run) b.run.cancelled = true;
+            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, tera: this.tera, ai: this.ai, ais: picked.map((c) => c.ai) }); }
             catch (e) { b.error = e.message; this.renderBatch(); return; }
             b.running = true; this.say('Batch simulation started: ' + b.run.total + ' matches.'); this.renderBatch(); this.scheduleBatch();
         }
@@ -11066,11 +11161,21 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         /** Plays a slice of the batch; returns true when it is finished or cancelled. */
         stepBatch(budgetMs) {
             const b = this.batch; if (!b.running || !b.run) return true;
-            b.run.step(budgetMs); if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
+            const run = b.run; if (b.waiting === run) return false;
+            const r = run.step(budgetMs);
+            if (r && typeof r.then === 'function') {
+                b.waiting = run;
+                r.then(() => { b.waiting = null; if (b.run === run && b.running) { this.endStep(); if (b.running) this.scheduleBatch(); } }, (e) => { b.waiting = null; b.running = false; b.error = e.message; this.renderBatch(); });
+                return false;
+            }
+            return this.endStep();
+        }
+        endStep() {
+            const b = this.batch; if (b.run.finished) { b.running = false; const sm = b.run.summary(); this.say('Batch finished: ' + sm.overall.wins + ' wins, ' + sm.overall.losses + ' losses, ' + sm.overall.ties + ' ties.'); }
             this.renderBatch(); return !b.running;
         }
-        tickBatch() { if (!this.stepBatch(250)) this.scheduleBatch(); }
-        cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; } this.say('Batch cancelled.'); this.renderBatch(); }
+        tickBatch() { if (!this.stepBatch(250) && !this.batch.waiting) this.scheduleBatch(); }
+        cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; b.run.cancelled = true; } this.say('Batch cancelled.'); this.renderBatch(); }
 
         // -------------------------------------------------------------- flow
         viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
@@ -11078,6 +11183,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const s = this.session; const bt = s.battle;
             const fresh = bt.log.slice(this.lastLogLen).filter((e) => e.kind !== 'rng').map((e) => e.text); this.lastLogLen = bt.log.length;
             if (fresh.length) this.say(fresh.slice(-6).join(' '));
+            this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
             if (s.ended) { this.screen = 'result'; this.render(); return; }
             this.screen = bt.pending && bt.pending.type === 'preview' ? 'preview' : 'battle'; this.draft = null; this.render();
         }
@@ -11139,110 +11245,177 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                     m.volatiles.length ? h('div', { class: 'sim-muted', text: m.volatiles.join(', ') }) : null])]);
         }
 
-        /** One Pokemon on the field: name plate (HP bar, tags) above its sprite. Own side shows the back sprite, the foe the front sprite. */
-        fieldUnit(m, isOwn) {
-            const h = this.h.bind(this); if (!m) return h('div', { class: 'bt-unit empty' });
-            const hpClass = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
-            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp : Math.round(m.hpPct) + '%';
-            const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bt-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
-                .concat(m.volatiles.map((v) => h('span', { class: 'bt-tag', text: v })));
-            const sub = (m.item || m.ability) ? h('div', { class: 'bt-sub', text: [m.item, m.ability && !isOwn ? m.ability : null].filter(Boolean).join(' \u00b7 ') || m.ability }) : null;
-            return h('div', { class: 'bt-unit ' + (isOwn ? 'own' : 'foe') + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
-                h('div', { class: 'bt-plate' }, [
-                    h('div', { class: 'bt-plate-head' }, [h('strong', { class: 'bt-name', text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))]),
-                    h('div', { class: 'bt-hp', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, [h('div', { class: 'bt-hp-fill ' + hpClass, style: 'width:' + m.hpPct + '%' }), h('span', { class: 'bt-hp-text', text: hpText })]),
-                    sub]),
-                tags.length ? h('div', { class: 'bt-tags' }, tags) : null,
-                h('div', { class: 'bt-stage' }, [this.spriteImg(m.spriteName, { alt: m.name, class: 'bt-sprite' }, null, isOwn), h('span', { class: 'bt-shadow' })])]);
+        // -------------------------------------------------------------- battle screen (scene + command panel + turn log)
+        tyTag(t) { return this.h('span', { class: 'bx-ty mvt-' + slug(t), title: t, text: String(t).slice(0, 3).toUpperCase() }); }
+        typeIcon(t) { return this.h('span', { class: 'bx-ticon mvt-' + slug(t), title: t, 'aria-hidden': 'true' }); }
+        sceneName(v) {
+            if (this.scene && this.scene !== 'auto') return this.scene;
+            const w = v && v.badges.field.find((b) => b.kind === 'weather'); const k = w ? weatherKind(w.text) : null;
+            return k === 'rain' ? 'storm' : k === 'sand' ? 'desert' : k === 'snow' ? 'snow' : 'meadow';
         }
-        /** The battle field for a view model: foes on top, own Pokemon (back sprites) at the bottom, weather overlay, team status. */
-        arena(v, own) {
-            const h = this.h.bind(this); const foe = 1 - own;
-            const w = v.badges.field.find((b) => b.kind === 'weather');
-            const ownAll = v.sides[own].active.concat(v.sides[own].bench).filter(Boolean);
-            const foeBench = v.sides[foe].bench.filter(Boolean);
-            return h('div', { class: 'bt-field' + (w ? ' w-' + weatherKind(w.text) : '') }, [
-                w ? h('div', { class: 'bt-weather', title: w.text, text: w.text }) : null,
-                h('div', { class: 'bt-foebench', 'aria-label': 'Opponent reserves' }, foeBench.map((m) => h('div', { class: 'bt-mini' + (m.fainted ? ' ko' : ' q'), title: m.fainted ? m.name + ' (fainted)' : 'Not revealed' }, m.fainted ? this.spriteImg(m.spriteName, { class: 'bt-mini-img', alt: m.name }, null, false) : '?'))),
-                h('div', { class: 'bt-row foe' }, v.sides[foe].active.map((m) => this.fieldUnit(m, false))),
-                h('div', { class: 'bt-row own' }, v.sides[own].active.map((m) => this.fieldUnit(m, true))),
-                h('div', { class: 'bt-team', 'aria-label': 'Your team' }, ownAll.map((m) => h('div', { class: 'bt-mini' + (m.fainted ? ' ko' : ''), title: m.name }, [this.spriteImg(m.spriteName, { class: 'bt-mini-img', alt: m.name }, null, false), h('span', { text: Math.round(m.hpPct) + '%' })])))]);
+        /** Little pokeball row: one ball per Pokemon brought, dimmed when fainted. */
+        balls(sd) {
+            const h = this.h.bind(this); const all = sd.active.concat(sd.bench).filter(Boolean);
+            return h('div', { class: 'bx-balls', 'aria-label': all.filter((m) => !m.fainted).length + ' of ' + all.length + ' Pokemon left' }, all.map((m) => h('span', { class: 'bx-ball' + (m.fainted ? ' ko' : ''), title: m.fainted ? m.name + ' (fainted)' : (m.hp !== undefined ? m.name : 'Pokemon'), 'aria-hidden': 'true' })));
+        }
+        /** Name plate: name, type tags, status, HP bar (exact HP on your side, percent on the foe's) and stat/volatile tags. */
+        plate(m, isOwn) {
+            const h = this.h.bind(this); if (!m) return null;
+            const cls = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
+            const prev = this.prevHp[m.uid]; this._nextHp[m.uid] = m.hpPct;
+            const raf = this.win && this.win.requestAnimationFrame; const animate = !!raf && !this.reduced && prev !== undefined && prev !== m.hpPct;
+            const fill = h('div', { class: 'bx-hp-fill ' + cls, style: 'width:' + (animate ? prev : m.hpPct) + '%' });
+            if (animate) raf.call(this.win, () => raf.call(this.win, () => { if (fill.style) fill.style.width = m.hpPct + '%'; }));
+            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp : Math.round(m.hpPct) + '%';
+            const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bx-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
+                .concat(m.volatiles.map((x) => h('span', { class: 'bx-tag', text: x })));
+            const sub = [m.item, m.ability].filter(Boolean).join(' \u00b7 ');
+            return h('div', { class: 'bx-plate ' + (isOwn ? 'own' : 'foe') + (m.fainted ? ' ko' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
+                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
+                    m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
+                h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
+                isOwn || m.hp !== undefined ? h('div', { class: 'bx-hpnum', text: hpText }) : null,
+                tags.length ? h('div', { class: 'bx-tags' }, tags) : null,
+                sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub', text: sub }) : null]);
+        }
+        /** One Pokemon standing on its platform (back sprite for your side, front sprite for the foe). */
+        fieldMon(m, isOwn, k) {
+            const h = this.h.bind(this); if (!m) return null;
+            const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
+            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid },
+                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
         }
         notes(v) {
             const h = this.h.bind(this); const items = v.badges.field.map((b) => ({ side: '', text: b.text, kind: b.kind }));
             v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
-            return items.length ? h('div', { class: 'bt-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'sim-chip field-' + x.kind, text: x.side + x.text }))) : null;
+            return items.length ? h('div', { class: 'bx-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
+        }
+        /** The pixel-style battlefield: sky, hills, two platforms, sprites, plates on the left (foe) and bottom right (you). */
+        arena(v, own) {
+            const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v);
+            const w = v.badges.field.find((b) => b.kind === 'weather');
+            return h('div', { class: 'bx-scene sc-' + sc + (w ? ' w-' + weatherKind(w.text) : ''), 'data-scene': sc }, [
+                h('span', { class: 'bx-sky', 'aria-hidden': 'true' }), h('span', { class: 'bx-moon', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills far', 'aria-hidden': 'true' }), h('span', { class: 'bx-hills near', 'aria-hidden': 'true' }), h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
+                h('span', { class: 'bx-plat foe', 'aria-hidden': 'true' }), h('span', { class: 'bx-plat own', 'aria-hidden': 'true' }),
+                v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k)),
+                h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m) => this.plate(m, false)), this.balls(v.sides[foe])]),
+                h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m) => this.plate(m, true)), this.balls(v.sides[own])]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn', text: 'TURN ' + v.turn }), this.notes(v)])]);
+        }
+        lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }
+        /** Message box + sound / scene / speed controls under the field. */
+        dock(text, eff) {
+            const h = this.h.bind(this); const names = { auto: 'AUTO', meadow: 'MEADOW', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
+            const cyc = ['auto', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
+            return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
+                this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
+                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? ((eff || 'meadow').toUpperCase() + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
+                this.btn(this.speed + '\u00d7', () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
+        }
+        blip(kind) {
+            if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
+            try {
+                this.audio = this.audio || new AC(); const a = this.audio; const o = a.createOscillator(); const g = a.createGain(); const f = kind === 'faint' ? 150 : kind === 'super' ? 720 : kind === 'hit' ? 330 : 440;
+                o.type = 'square'; o.frequency.value = f; if (kind === 'faint') o.frequency.linearRampToValueAtTime(70, a.currentTime + .25); g.gain.value = .04; g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .18 + (kind === 'faint' ? .12 : 0));
+                o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .32);
+            } catch (e) { /* audio is optional */ }
         }
         viewBattle() {
             const h = this.h.bind(this); const s = this.session; const bt = s.battle; const viewer = this.viewer(); const v = VM.battleView(bt, viewer);
             const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
-            const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('strong', { class: 'bt-turn', text: 'Turn ' + v.turn }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
-                h('span', { class: 'sim-spacer' }), (() => { const c = h('input', { type: 'checkbox', checked: this.showPreview, 'aria-label': 'Damage preview' }); c.addEventListener('change', () => { this.showPreview = c.checked; this.render(); }); return h('label', { class: 'sim-check' }, [c, ' Damage preview']); })(),
-                this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
+            this._nextHp = {}; this._prompt = null; this._kb = null;
+            const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
+                h('span', { class: 'sim-spacer' }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
             let panel;
-            if (!hum.length) panel = h('p', { text: 'Waiting\u2026' });
-            else if (s.mode === 'hotseat' && this.pass !== hum[0] && hum[0] === 1 && bt.pending.type !== 'preview') panel = h('div', {}, [h('h3', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name, () => { this.pass = 1; this.render(); }, { 'data-autofocus': '1' })]);
+            if (!hum.length) { panel = h('p', { text: 'Waiting\u2026' }); this._prompt = this.lastLine(bt); }
+            else if (s.mode === 'hotseat' && this.pass !== hum[0] && hum[0] === 1 && bt.pending.type !== 'preview') { panel = h('div', { class: 'bx-pass' }, [h('h3', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name, () => { this.pass = 1; this.render(); }, { 'data-autofocus': '1', class: 'sim-btn primary' })]); this._prompt = 'Pass the device to ' + bt.sides[1].name + '.'; }
             else panel = this.viewChoice(hum[0]);
             if (this.pass !== null && hum[0] === 0) this.pass = null;
-            return h('div', { class: 'sim-screen sim-bt' }, [top, h('div', { class: 'bt-grid' }, [
-                h('div', { class: 'bt-main' }, [this.arena(v, own), h('section', { class: 'sim-panel bt-panel', 'aria-label': 'Your choices' }, panel)]),
-                h('aside', { class: 'bt-side', 'aria-label': 'Battle log and field' }, [this.notes(v), this.viewLog(bt)])])]);
+            const scene = this.arena(v, own); this.prevHp = this._nextHp;
+            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [top, h('div', { class: 'bx-app' }, [
+                h('div', { class: 'bx-left' }, [scene, this.dock(this._prompt, scene.getAttribute('data-scene'))]),
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Choices and battle log' }, [h('section', { class: 'bx-choices', 'aria-label': 'Your choices' }, panel), this.viewLog(bt, own)])])]);
         }
 
         viewChoice(side) {
             const h = this.h.bind(this); const bt = this.session.battle; const req = bt.getRequest(side);
-            if (!req) return h('p', { text: 'Waiting\u2026' });
-            const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null });
+            if (!req) { this._prompt = this.lastLine(bt); return h('p', { text: 'Waiting\u2026' }); }
+            const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null, tab: null, sw: false, expert: false });
             const flash = this.flash ? h('p', { class: 'sim-error', role: 'alert', text: this.flash }) : null;
             const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
             if (req.type === 'switch') {
-                const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'sim-row-btns' }, req.bench.map((b) => {
-                    const used = d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
-                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { text: b.name + ' (' + b.hp + '/' + b.maxHp + ')' })]);
+                this._prompt = 'Choose a Pokemon to send in.';
+                const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'bx-bench' }, req.bench.map((b) => {
+                    const short = req.count < req.slots.length; // fewer Pokemon left than empty slots: picking one moves it, nothing is locked
+                    const used = !short && d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
+                    return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { if (short) d.slots = [null, null]; d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: b.hp + '/' + b.maxHp + ' HP' })])]);
                 }))]));
-                const ready = req.slots.every((_, k) => d.slots[k] || k >= req.count);
-                return h('div', {}, [h('h3', { text: bt.sides[side].name + ': choose replacements' }), flash, rows, this.btn('Confirm', () => this.submit(side, req.slots.map((_, k) => (d.slots[k] ? d.slots[k].teamIdx : null))), { class: 'sim-btn primary confirm-btn', disabled: !ready, 'data-autofocus': '1' })]);
+                const ready = req.slots.filter((_, k) => d.slots[k]).length === req.count;
+                return h('div', { class: 'bx-switchreq' }, [h('h3', { text: bt.sides[side].name + ': choose replacements' }), flash, req.count < req.slots.length ? h('p', { class: 'sim-muted', text: 'Only one Pokemon left: choose which slot it goes into.' }) : null, rows, this.btn('Confirm', () => this.submit(side, req.slots.map((_, k) => (d.slots[k] ? d.slots[k].teamIdx : null))), { class: 'sim-btn primary confirm-btn bx-go', disabled: !ready, 'data-autofocus': '1' })]);
             }
             const previews = this.showPreview ? req.active.map((a, slot) => (a ? VM.movePreviews(bt, bt.sides[side].active[slot]) : null)) : [];
-            const n = req.active.filter(Boolean).length;
+            const first = req.active.findIndex(Boolean); if (d.tab == null || !req.active[d.tab]) d.tab = first;
+            const advance = () => { const j = req.active.findIndex((a, k) => a && !d.slots[k]); if (j >= 0) d.tab = j; };
+            const kb = this._kb = { moves: [], sw: null, go: null, clear: null };
+            const mkBig = (label, sub, on, set) => this.h('button', { type: 'button', class: 'sim-btn big-toggle' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => set(!on) } }, [h('b', { text: label }), h('span', { text: sub })]);
             const slotsUi = req.active.map((a, slot) => {
-                if (!a) return null; const dec = d.slots[slot];
-                const head = h('legend', { class: 'ch-q' }, [h('span', { text: 'What does ' }), h('strong', { text: a.name }), h('span', { text: ' do?' }), a.trapped ? h('span', { class: 'sim-tag', text: 'trapped' }) : null]);
-                if (a.forced) return h('fieldset', { class: 'sim-slot' }, [head, this.btn('Continue with ' + (a.forced.move || 'locked move'), () => { d.slots[slot] = { kind: 'forced' }; this.render(); }, { class: 'sim-btn move-btn' + (dec ? ' sel' : '') })]);
+                if (!a) return null; const dec = d.slots[slot]; const act = slot === d.tab;
+                const head = h('legend', { class: 'ch-q sr-only' }, [h('span', { text: 'What does ' }), h('strong', { text: a.name }), h('span', { text: ' do?' }), a.trapped ? h('span', { class: 'sim-tag', text: 'trapped' }) : null]);
+                if (a.forced) {
+                    const card = this.btn('Continue with ' + (a.forced.move || 'locked move'), () => { d.slots[slot] = { kind: 'forced' }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' + (dec ? ' sel' : '') });
+                    if (act) kb.moves.push(card); return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, card)]);
+                }
                 const moves = a.moves.map((m) => {
                     const sel = dec && dec.kind === 'move' && dec.moveIndex === m.index;
                     const pv = previews[slot] ? previews[slot][m.index] : null;
-                    const pvText = pv && pv.targets.length ? pv.targets.map((t) => (t.preview ? (t.preview.immune ? 'no effect' : t.preview.fixed ? 'fixed damage' : t.preview.minPct + '-' + t.preview.maxPct + '%' + (t.preview.koChance > 0 ? ' (KO ' + Math.round(t.preview.koChance * 100) + '%)' : '')) : '')).filter(Boolean).join(' | ') : '';
-                    return this.h('button', { type: 'button', class: 'sim-btn move-btn mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || '', on: { click: () => this.pickMove(d, slot, a, m) } }, [
-                        h('strong', { class: 'mv-name', text: m.name }), h('span', { class: 'mv-meta' }, [h('span', { text: m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power : '') }), h('span', { class: 'mv-pp', text: m.pp + '/' + m.maxPp + ' PP' })]),
-                        m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null, pvText ? h('span', { class: 'sim-pv', text: pvText }) : null]);
+                    const lines = pv ? pv.targets.map((t) => {
+                        const p = t.preview; if (!p) return null; const tm = bt.sides[t.side].active[t.slot];
+                        const txt = p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%';
+                        const ko = !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
+                        return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
+                    }).filter(Boolean) : [];
+                    const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { click: () => this.pickMove(d, slot, a, m, advance) } }, [
+                        h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' })]),
+                        lines.length ? h('span', { class: 'bx-pvs' }, lines) : null,
+                        m.disabledReason ? h('span', { class: 'sim-why', text: m.disabledReason }) : null,
+                        h('span', { class: 'bx-mv-bot' }, [h('span', { class: 'mv-pp', text: 'PP ' + m.pp + '/' + m.maxPp })])]);
+                    if (act && !m.disabledReason) kb.moves[m.index] = card; return card;
                 });
-                if (a.struggle) moves.push(this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; this.render(); }, { class: 'sim-btn move-btn' }));
-                const targets = d.pendingTarget && d.pendingTarget.slot === slot ? h('div', { class: 'sim-row-btns ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'sim-muted', text: 'Target:' })].concat(d.pendingTarget.move.targets.map((t) => {
+                if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
+                const targets = d.pendingTarget && d.pendingTarget.slot === slot ? h('div', { class: 'bx-targets ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'bx-tlbl', text: 'Target' })].concat(d.pendingTarget.move.targets.map((t) => {
                     const m = bt.sides[t.side].active[t.slot]; const lbl = (t.side === side ? 'Ally ' : 'Foe ') + (m ? m.name : 'slot ' + (t.slot + 1));
-                    return this.btn(lbl, () => { d.slots[slot] = { kind: 'move', moveIndex: d.pendingTarget.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; this.render(); }, { class: 'sim-btn target-btn', 'data-autofocus': '1' });
+                    return this.btn(lbl, () => { d.slots[slot] = { kind: 'move', moveIndex: d.pendingTarget.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); }, { class: 'sim-btn target-btn', 'data-autofocus': '1' });
                 }))) : null;
-                const mkBig = (label, sub, on, set) => this.h('button', { type: 'button', class: 'sim-btn big-toggle' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => set(!on) } }, [h('b', { text: label }), h('span', { text: sub })]);
-                const toggles = (a.canMega || a.canTera) ? h('div', { class: 'ch-toggles' }, [
-                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
-                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null]) : null;
                 const sw = req.bench.map((b) => {
                     const chosen = dec && dec.kind === 'switch' && dec.teamIdx === b.teamIdx; const used = d.slots.some((x, j) => j !== slot && x && x.kind === 'switch' && x.teamIdx === b.teamIdx);
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',
-                        on: { click: () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: 'Switch \u00b7 ' + b.hp + '/' + b.maxHp })])]);
+                        on: { click: () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; d.sw = false; advance(); this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: b.hp + '/' + b.maxHp + ' HP' })])]);
                 });
-                const status = h('p', { class: 'sim-muted ch-status', text: dec ? 'Selected: ' + this.describe(a, dec, bt, side) : 'Choose a move or a switch.' });
-                return h('fieldset', { class: 'sim-slot' }, [head, h('div', { class: 'ch-grid' }, [h('div', { class: 'sim-moves' }, moves), h('div', { class: 'ch-side' }, [sw, toggles])]), targets, status]);
+                const toggles = (a.canMega || a.canTera) ? [
+                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
+                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null] : h('p', { class: 'sim-muted', text: 'No Mega Evolution or Terastallization available for this Pokemon.' });
+                return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
+                    h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
+                    h('div', { class: 'ch-toggles bx-expert', hidden: !(act && d.expert) }, toggles)]);
             });
             const ready = req.active.every((a, slot) => !a || d.slots[slot]);
-            return h('div', {}, [flash, h('div', { class: 'ch-slots n' + n }, slotsUi), h('div', { class: 'sim-actions' }, [
-                this.btn('Confirm turn', () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn', disabled: !ready }),
-                this.btn('Clear choices', () => { this.draft = null; this.render(); })])]);
+            const cur = req.active[d.tab]; const anyExtra = req.active.some((a, k) => a && (a.canMega || a.canTera));
+            const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
+                this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
+                h('span', { class: 'bx-tab-t' }, [h('strong', { text: a.name }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') : 'Choose an action' })])]))));
+            const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
+            const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);
+            const exBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-expert-btn' + (d.expert ? ' on' : '') + (anyExtra ? ' has' : ''), 'aria-expanded': d.expert ? 'true' : 'false', title: anyExtra ? 'Mega Evolution / Terastallization available' : 'Mega / Tera options', on: { click: () => { d.expert = !d.expert; d.sw = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u2726' }), 'EXPERT']);
+            const go = this.btn([h('span', { text: 'GO' }), h('kbd', { text: 'ENTER' })], () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn bx-go', disabled: !ready, 'aria-label': 'Confirm turn' });
+            const clear = this.btn('Clear', () => { this.draft = null; this.render(); }, { class: 'bx-hintbtn' });
+            kb.sw = swBtn; kb.go = go; kb.clear = clear;
+            this._prompt = d.pendingTarget ? 'Choose a target for ' + d.pendingTarget.move.name + '.' : ready ? 'Ready! Press GO to start the turn.' : 'What will ' + (cur ? cur.name : 'your Pokemon') + ' do?';
+            return h('div', { class: 'bx-choose' }, [flash, tabs, slotsUi, h('div', { class: 'bx-actrow' }, [swBtn, infoBtn, exBtn, go]),
+                h('div', { class: 'bx-hints' }, [h('span', {}, [h('kbd', { text: '1\u20134' }), ' Moves']), h('span', {}, [h('kbd', { text: 'S' }), ' Switch']), h('span', {}, [h('kbd', { text: 'Esc' }), ' ', clear])])]);
         }
-        mkToggle(label, on, set) { const c = this.h('input', { type: 'checkbox', checked: on }); c.addEventListener('change', () => set(c.checked)); return this.h('label', { class: 'sim-check' }, [c, ' ' + label]); }
-        pickMove(d, slot, a, m) {
+        pickMove(d, slot, a, m, advance) {
             if (m.needsTarget && m.targets.length > 1) { d.pendingTarget = { slot, move: m }; d.slots[slot] = null; this.render(); return; }
-            d.slots[slot] = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? m.targets[0] : null, mega: d.mega === slot, tera: d.tera === slot }; d.pendingTarget = null; this.render();
+            d.slots[slot] = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? m.targets[0] : null, mega: d.mega === slot, tera: d.tera === slot }; d.pendingTarget = null; d.sw = false; if (advance) advance(); this.render();
         }
         describe(a, dec, bt, side) {
             if (dec.kind === 'forced') return 'locked move';
@@ -11250,11 +11423,69 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const mv = dec.moveIndex === -1 ? 'Struggle' : a.moves[dec.moveIndex].name; const t = dec.target ? bt.sides[dec.target.side].active[dec.target.slot] : null;
             return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '');
         }
-        /** Battle log: the newest turn is always at the bottom of a scroll box that stays on screen (sticky sidebar). */
-        viewLog(bt) {
-            const h = this.h.bind(this); const turns = VM.logByTurn(bt, false); const shown = this.logLimit ? turns.slice(-this.logLimit) : turns;
-            return h('section', { class: 'sim-log bt-log', 'aria-label': 'Battle log' }, [h('div', { class: 'bt-log-head' }, [h('h3', { text: 'Battle log' }), turns.length > shown.length ? this.btn('Show all turns', () => { this.logLimit = 0; this.render(); }, { class: 'sim-btn small' }) : (this.logLimit === 0 && turns.length > 3 ? this.btn('Latest turns only', () => { this.logLimit = 3; this.render(); }, { class: 'sim-btn small' }) : null)]),
-                h('div', { class: 'sim-log-body', role: 'log', 'data-log': '1', tabindex: '0' }, shown.map((g, i) => h('div', { class: 'sim-turn' + (i === shown.length - 1 ? ' latest' : '') }, [h('h4', { text: g.turn ? 'Turn ' + g.turn : 'Start' }), h('ul', {}, g.lines.map((l) => h('li', { class: 'log-' + l.kind, text: l.text })))])))]);
+        /** Keyboard: 1-4 pick a move, S opens the switch list, Esc clears, Enter confirms (when nothing else has focus). */
+        onKey(e) {
+            if (this.screen !== 'battle' || !this._kb || !e || e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target; const tag = t && t.tagName ? String(t.tagName).toLowerCase() : ''; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            const kb = this._kb; const k = e.key;
+            if (/^[1-4]$/.test(k)) { const c = kb.moves[Number(k) - 1]; if (c && !c.disabled) { e.preventDefault(); c.click(); } }
+            else if (k === 's' || k === 'S') { if (kb.sw && !kb.sw.disabled) { e.preventDefault(); kb.sw.click(); } }
+            else if (k === 'Escape') { if (kb.clear) { e.preventDefault(); kb.clear.click(); } }
+            else if (k === 'Enter' && tag !== 'button') { if (kb.go && !kb.go.disabled) { e.preventDefault(); kb.go.click(); } }
+        }
+
+        // -------------------------------------------------------------- turn log
+        /** Turns that have log lines; [{turn, entries}] (rng lines are left out). */
+        logTurns(bt) {
+            const out = []; bt.log.forEach((e) => { if (e.kind === 'rng') return; const t = e.turn || 0; let g = out[out.length - 1]; if (!g || g.turn !== t) { g = { turn: t, entries: [] }; out.push(g); } g.entries.push(e); });
+            return out;
+        }
+        /** Raw engine entries of one turn -> readable rows: "Name > [Move]" followed by "Target -NN% KO (2x, crit)", other lines as plain notes. */
+        logRows(bt, entries, own) {
+            const h = this.h.bind(this); const rows = []; let cur = null; let fl = {};
+            const sideOf = (uid) => (uid ? Number(String(uid).split(':')[0]) : null);
+            const monOf = (uid) => { if (!uid) return null; const sd = bt.sides[sideOf(uid)]; return sd ? ((sd.team || sd.bring || []).find((m) => m.uid === uid) || null) : null; };
+            const badge = (sd) => (sd === null || sd === undefined || Number.isNaN(sd) ? null : h('span', { class: 'bx-who ' + (sd === own ? 'you' : 'foe'), text: sd === own ? 'You' : 'Foe' }));
+            const mtype = (name) => { try { const r = bt.data.move(name); return r ? (r.type || r.Type || '') : ''; } catch (e) { return ''; } };
+            entries.forEach((e) => {
+                if (e.kind === 'turn') return;
+                if (e.kind === 'move' && e.move) {
+                    const nm = e.text.indexOf(' used ') > 0 ? e.text.slice(0, e.text.indexOf(' used ')) : e.text; const sd = sideOf(e.mon);
+                    cur = { sd, nm, move: e.move, type: mtype(e.move), kids: [] }; fl = {}; rows.push({ t: 'move', r: cur }); return;
+                }
+                if (e.kind === 'hit' && cur && (e.mult || e.crit)) { if (e.crit) fl.crit = true; if (e.mult) fl.mult = e.mult; return; }
+                if (e.kind === 'damage' && cur && e.mon && /lost \d+ HP!/.test(e.text)) {
+                    const m = monOf(e.mon); const pct = m && m.maxHp ? Math.max(1, Math.round((e.amount || 0) / m.maxHp * 100)) : null;
+                    cur.kids.push({ name: m ? m.name : e.text.split(' lost ')[0], pct, mult: fl.mult, crit: fl.crit, ko: false, sd: sideOf(e.mon) }); fl = {}; return;
+                }
+                if (e.kind === 'faint') {
+                    const nm = e.text.replace(/ fainted!$/, ''); const k = cur && cur.kids.length ? cur.kids[cur.kids.length - 1] : null;
+                    if (k && k.name === nm && !k.ko) { k.ko = true; return; } rows.push({ t: 'note', kind: 'faint', text: e.text, sd: sideOf(e.mon) }); return;
+                }
+                if (e.kind === 'hit' && /^(A critical hit|It's (super|not very))/.test(e.text)) return;
+                if (e.kind !== 'move') cur = e.kind === 'switch' ? null : cur;
+                rows.push({ t: 'note', kind: e.kind, text: e.text, sd: sideOf(e.mon) });
+            });
+            return rows.map((x) => {
+                if (x.t === 'note') return h('div', { class: 'bx-ev note log-' + x.kind }, [badge(x.sd), h('span', { text: x.text })]);
+                const r = x.r; const tc = slug(r.type);
+                return h('div', { class: 'bx-ev move ' + (r.sd === own ? 'you' : 'foe') }, [
+                    h('div', { class: 'bx-ev-head' }, [badge(r.sd), h('strong', { class: 'bx-ev-name', text: r.nm }), h('span', { class: 'bx-arrow', text: '\u25b8' }), h('span', { class: 'bx-pill' + (tc ? ' mvt-' + tc : ''), text: r.move })]),
+                    r.kids.map((k) => h('div', { class: 'bx-ev-kid' }, [h('u', { text: k.name }), h('span', { class: 'bx-dmg', text: k.pct === null ? 'hit' : '\u2212' + k.pct + '%' }), k.ko ? h('span', { class: 'bx-ko sure', text: 'KO' }) : null,
+                        (k.mult && k.mult !== 1) || k.crit ? h('span', { class: 'bx-mult', text: '(' + [k.mult && k.mult !== 1 ? (k.mult > 1 ? k.mult + '\u00d7' : k.mult === 0.5 ? '\u00bd\u00d7' : '\u00bc\u00d7') : null, k.crit ? 'crit' : null].filter(Boolean).join(', ') + ')' }) : null]))]);
+            });
+        }
+        /** Log panel: one turn at a time with prev/next arrows and a LIVE badge; the latest turn is shown unless you browse back. */
+        viewLog(bt, own) {
+            const h = this.h.bind(this); const turns = this.logTurns(bt); if (!turns.length) return h('section', { class: 'bx-log', 'aria-label': 'Battle log' }, h('p', { class: 'sim-muted', text: 'Nothing has happened yet.' }));
+            let idx = this.logTurn == null ? turns.length - 1 : turns.findIndex((g) => g.turn === this.logTurn); if (idx < 0) idx = turns.length - 1;
+            const live = idx === turns.length - 1; const g = turns[idx]; const go = (i) => { this.logTurn = i >= turns.length - 1 ? null : turns[Math.max(0, i)].turn; this.render(); };
+            return h('section', { class: 'bx-log', 'aria-label': 'Battle log' }, [
+                h('div', { class: 'bx-log-head' }, [h('h3', { text: g.turn ? 'Turn ' + g.turn : 'Start' }), h('span', { class: 'sim-spacer' }),
+                    this.btn('\u25c0', () => go(idx - 1), { class: 'sim-btn bx-nav', disabled: idx === 0, 'aria-label': 'Earlier turn in the log' }),
+                    this.btn('LIVE', () => go(turns.length - 1), { class: 'sim-btn bx-live' + (live ? ' on' : ''), 'aria-label': live ? 'Showing the latest turn' : 'Jump to the latest turn', 'aria-pressed': live ? 'true' : 'false' }),
+                    this.btn('\u25b6', () => go(idx + 1), { class: 'sim-btn bx-nav', disabled: live, 'aria-label': 'Later turn in the log' })]),
+                h('div', { class: 'bx-log-body', role: 'log', 'data-log': '1', tabindex: '0' }, (() => { const rows = this.logRows(bt, g.entries, own == null ? 0 : own); return rows.length ? rows : h('p', { class: 'sim-muted', text: live ? 'Pick your moves, then press GO.' : 'Nothing happened this turn.' }); })())]);
         }
 
         // -------------------------------------------------------------- result / replay
@@ -11264,15 +11495,16 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: text, 'data-autofocus': '1', tabindex: '-1' }), h('p', { text: 'Turns: ' + b.turn + '. Seed: ' + b.seed + '.' }),
                 b.unimplemented.length ? h('details', {}, [h('summary', { text: b.unimplemented.length + ' effects used in this battle are not implemented yet' }), h('ul', {}, b.unimplemented.map((u) => h('li', { text: u.kind + ': ' + u.name })))]) : null,
                 h('div', { class: 'sim-actions' }, [this.btn('Rematch (same teams, same seed)', () => this.start(), { class: 'sim-btn primary' }), this.btn('New seed rematch', () => { this.seed = VM.randomSeed(); this.start(); }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))),
-                    this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))])]), this.viewLog(b)]);
+                    this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json')), this.btn('Watch replay', () => this.loadReplay(JSON.stringify(s.exportReplay()))), this.btn('Back to setup', () => this.go('setup'))])]), h('div', { class: 'sim-bt bx' }, this.viewLog(b, 0))]);
         }
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this.go('replay'); }
         viewReplay() {
             const h = this.h.bind(this); const r = this.replayer; const bt = r.battle; const v = VM.battleView(bt, null);
-            return h('div', { class: 'sim-screen sim-bt' }, [h('div', { class: 'bt-bar' }, [h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed })]),
-                h('div', { class: 'bt-grid' }, [h('div', { class: 'bt-main' }, [this.arena(v, 0), h('div', { class: 'sim-actions' }, [this.btn('To start', () => { r.toTurn(0); this.render(); }), this.btn('Previous turn', () => { r.toTurn(Math.max(0, bt.turn - 1)); this.render(); }, { disabled: bt.turn <= 0 }),
-                    this.btn('Next turn', () => { r.stepTurn(); this.render(); }, { disabled: r.atEnd, class: 'sim-btn primary', 'data-autofocus': '1' }), this.btn('To end', () => { r.finish(); this.render(); }, { disabled: r.atEnd }), this.btn('Back to setup', () => this.go('setup'))])]),
-                    h('aside', { class: 'bt-side', 'aria-label': 'Battle log' }, [this.notes(v), this.viewLog(r.battle)])])]);
+            this._nextHp = {}; this._kb = null; const scene = this.arena(v, 0); this.prevHp = this._nextHp;
+            const nav = h('div', { class: 'bx-actrow bx-replay' }, [this.btn('To start', () => { r.toTurn(0); this.logTurn = null; this.render(); }, { class: 'sim-btn bx-act' }), this.btn('Previous turn', () => { r.toTurn(Math.max(0, bt.turn - 1)); this.logTurn = null; this.render(); }, { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
+                this.btn('Next turn', () => { r.stepTurn(); this.logTurn = null; this.render(); }, { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'data-autofocus': '1' }), this.btn('To end', () => { r.finish(); this.logTurn = null; this.render(); }, { disabled: r.atEnd, class: 'sim-btn bx-act' })]);
+            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => this.go('setup'), { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed })]),
+                h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(bt), scene.getAttribute('data-scene'))]), h('aside', { class: 'bx-cmd', 'aria-label': 'Replay controls and battle log' }, [h('section', { class: 'bx-choices' }, nav), this.viewLog(bt, 0)])])]);
         }
     }
     function require_validate(app, slots) { return require_team().validateTeam(app.data, slots); }

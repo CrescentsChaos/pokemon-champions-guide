@@ -1469,8 +1469,8 @@
             if (info.key === 'freezedry' && this.hasType(t, 'Water')) mod *= 4;
             if (mtype === 'Stellar') mod = t.terastallized ? 2 : 1;
             if (info.key === 'flyingpress' && !ctx.struggle) mod *= BC.getTypeModifier('Flying', this.typesOf(t));
-            if (crit) this.addLog('hit', 'A critical hit!');
-            if (mod > 1) this.addLog('hit', "It's super effective on " + t.name + '!'); else if (mod < 1) this.addLog('hit', "It's not very effective on " + t.name + '...');
+            if (crit) this.addLog('hit', 'A critical hit!', { crit: true, mon: t.uid });
+            if (mod > 1) this.addLog('hit', "It's super effective on " + t.name + '!', { mult: mod, mon: t.uid }); else if (mod < 1) this.addLog('hit', "It's not very effective on " + t.name + '...', { mult: mod, mon: t.uid });
             const bond = t.volatiles.destinyBond;
             const out = this._dealMoveDamage(user, t, amount, info, ctx);
             out.crit = crit; out.typeMod = mod; out.moveType = mtype;
