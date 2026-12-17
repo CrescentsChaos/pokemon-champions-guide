@@ -3499,6 +3499,13 @@ button.sheet-cell { cursor: pointer; }
 .bx-end h2 { margin: 0; font-size: 2rem; } .bx-end p { margin: 4px 0 0; }
 .bx-end.lost { border-color: #ff4d4d; } .bx-end.tie { border-color: #9fb3d1; }
 
+.bx .bx-move.sel { animation: bx-selflash calc(.8s * var(--bx-spd)) ease-in-out infinite; }
+@keyframes bx-selflash { 50% { box-shadow: 0 0 0 3px var(--bx-pink), 0 0 14px var(--bx-pink); } }
+@media (prefers-reduced-motion: reduce) { .bx .bx-move.sel { animation: none; } }
+
+.item-img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 4px; image-rendering: pixelated; }
+.item-img.used { filter: grayscale(1); opacity: .5; }
+
 body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
 <body class="sim-page"><main id="main-content" class="sim-wrap"><h1 class="sim-title">Battle Simulator <span class="sim-badge">Doubles</span></h1>
 <p class="sim-lead">Standalone preview: everything is inside this one file. Sprites load from the internet.</p>
@@ -11700,7 +11707,7 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
-            this.draft = null; this.showPreview = true; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
+            this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
             try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; } } catch (e) { /* storage is optional */ }
@@ -12028,10 +12035,19 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
         typeImg(t, cls, fallback) { return this.assetIcon('type-icons/' + slug(t) + '_type.png', 'type-img ' + cls, String(t), fallback); }
         catImg(c, fallback) { return this.assetIcon('move-' + slug(c) + '.png', 'cat-img', String(c), fallback); }
         typeChip(t) { return this.typeImg(t, 'ty-img', this.h('span', { class: 'ty type-' + slug(t), title: t, text: String(t).slice(0, 3) })); }
+        /** Item picture (same source and fallback as DexShared); removes itself if neither file loads. */
+        itemIcon(item) {
+            if (!item || /^none$/i.test(item)) return null;
+            const used = /^\((.*) used\)$/.exec(item); const name = used ? used[1] : item; const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const img = this.h('img', { class: 'item-img' + (used ? ' used' : ''), src: 'https://www.serebii.net/itemdex/sprites/sv/' + clean + '.png', alt: '', title: item, draggable: 'false' });
+            let retried = false;
+            if (img.addEventListener) img.addEventListener('error', () => { if (retried) { img.style.display = 'none'; return; } retried = true; img.src = 'https://www.serebii.net/itemdex/sprites/' + clean + '.png'; });
+            return img;
+        }
         sheetDetails(m) {
             const h = this.h.bind(this); const e = NATURE[String(m.nature || '').toLowerCase()];
             return h('div', { class: 'sd' }, [
-                h('div', { class: 'sd-item', text: m.item || 'No item' }),
+                h('div', { class: 'sd-item' }, [this.itemIcon(m.item), h('span', { text: m.item || 'No item' })]),
                 h('div', { class: 'sd-abil', text: m.ability || '' }),
                 h('div', { class: 'sd-nat' }, [h('span', { text: m.nature || 'Hardy' }), e ? h('b', { class: 'up', text: ' +' + STAT[e[0]] }) : null, e ? h('b', { class: 'down', text: ' \u2212' + STAT[e[1]] }) : null]),
                 h('ul', { class: 'sd-moves' }, m.moves.map((mv) => h('li', { class: 'sd-move mvt-' + slug(mv.rec && mv.rec.type) }, [mv.rec && mv.rec.type ? this.typeImg(mv.rec.type, 'sd-ty-img', null) : null, h('span', { class: 'sd-mname', text: mv.name }), mv.rec && (mv.rec.damage_class || mv.rec.category) ? this.catImg(mv.rec.damage_class || mv.rec.category, null) : null])))]);
@@ -12112,23 +12128,24 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
                 h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
-                isOwn || m.hp !== undefined ? h('div', { class: 'bx-hpnum', text: hpText }) : null,
+                h('div', { class: 'bx-hpnum', text: hpText }),
                 tags.length ? h('div', { class: 'bx-tags' }, tags) : null,
-                sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub', text: sub }) : null]);
+                sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub' }, [this.itemIcon(m.item), h('span', { text: sub })]) : null]);
         }
         /** One Pokemon standing on its platform (back sprite for your side, front sprite for the foe). */
         fieldMon(m, isOwn, k, sideIdx) {
             const h = this.h.bind(this); if (!m) return null;
             const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
-            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k },
+            const picked = (this._selHits || []).some((t) => t.side === sideIdx && t.slot === k) ? ' flash-tgt' : '';
+            return h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
         }
         /** Flash the given {side, slot} Pokemon on the battlefield (hover preview of who a move will hit). No re-render, so the hover is not lost. */
         flashTargets(list) {
             const els = this.root && this.root.querySelectorAll ? this.root.querySelectorAll('.bx-mon') : [];
             for (let i = 0; i < els.length; i++) {
-                const e = els[i]; const on = (list || []).some((t) => String(t.side) === e.getAttribute('data-side') && String(t.slot) === e.getAttribute('data-slot'));
+                const e = els[i]; const on = (list && list.length ? list : this._selHits || []).some((t) => String(t.side) === e.getAttribute('data-side') && String(t.slot) === e.getAttribute('data-slot'));
                 if (on) e.classList.add('flash-tgt'); else e.classList.remove('flash-tgt');
             }
         }
@@ -12137,6 +12154,9 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
             const live = (sd) => bt.sides[sd].active.map((x, i) => (x && !x.fainted ? { side: sd, slot: i } : null)).filter(Boolean);
             if (m.targetType === 'allAdjacentFoes') return live(1 - side);
             if (m.targetType === 'allAdjacent') return live(1 - side).concat(live(side).filter((t) => t.slot !== slot));
+            if (m.targetType === 'self' || m.targetType === 'allySide' || m.targetType === 'allyTeam') return m.targetType === 'self' ? [{ side, slot }] : live(side);
+            if (m.targetType === 'foeSide' || m.targetType === 'randomNormal') return live(1 - side);
+            if (m.targetType === 'all') return live(side).concat(live(1 - side));
             return m.targets && m.targets.length === 1 ? m.targets : [];
         }
         notes(v) {
@@ -12186,7 +12206,7 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
         viewBattle() {
             const h = this.h.bind(this); const s = this.session; const bt = s.battle; const viewer = this.viewer(); const v = VM.battleView(bt, viewer);
             const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
-            this._nextHp = {}; this._prompt = null; this._kb = null;
+            this._nextHp = {}; this._prompt = null; this._kb = null; this._selHits = [];
             const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
                 h('span', { class: 'sim-spacer' }), this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
             let panel;
@@ -12274,24 +12294,29 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
                 });
                 const toggles = (a.canMega || a.canTera) ? [
                     a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
-                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null] : h('p', { class: 'sim-muted', text: 'No Mega Evolution or Terastallization available for this Pokemon.' });
+                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
-                    h('div', { class: 'ch-toggles bx-expert', hidden: !(act && d.expert) }, toggles)]);
+                    toggles ? h('div', { class: 'ch-toggles', hidden: !act }, toggles) : null]);
+            });
+            this._selHits = [];
+            req.active.forEach((a, k) => {
+                const dec = d.slots[k]; if (!a || !dec || dec.kind !== 'move') return;
+                const m = a.moves.find((x) => x.index === dec.moveIndex); if (!m) return;
+                this._selHits.push(...(dec.target ? [dec.target] : this.moveHits(bt, side, k, m)));
             });
             const ready = req.active.every((a, slot) => !a || d.slots[slot]);
-            const cur = req.active[d.tab]; const anyExtra = req.active.some((a, k) => a && (a.canMega || a.canTera));
+            const cur = req.active[d.tab];
             const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
                 this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
                 h('span', { class: 'bx-tab-t' }, [h('strong', { text: a.name }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') : 'Choose an action' })])]))));
             const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
             const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);
-            const exBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-expert-btn' + (d.expert ? ' on' : '') + (anyExtra ? ' has' : ''), 'aria-expanded': d.expert ? 'true' : 'false', title: anyExtra ? 'Mega Evolution / Terastallization available' : 'Mega / Tera options', on: { click: () => { d.expert = !d.expert; d.sw = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u2726' }), 'EXPERT']);
             const go = this.btn([h('span', { text: 'GO' }), h('kbd', { text: 'ENTER' })], () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn bx-go', disabled: !ready, 'aria-label': 'Confirm turn' });
             const clear = this.btn('Clear', () => { this.draft = null; this.render(); }, { class: 'bx-hintbtn' });
             kb.sw = swBtn; kb.go = go; kb.clear = clear;
             this._prompt = d.pendingTarget ? 'Choose a target for ' + d.pendingTarget.move.name + '.' : ready ? 'Ready! Press GO to start the turn.' : 'What will ' + (cur ? cur.name : 'your Pokemon') + ' do?';
-            return h('div', { class: 'bx-choose' }, [flash, tabs, slotsUi, h('div', { class: 'bx-actrow' }, [swBtn, infoBtn, exBtn, go]),
+            return h('div', { class: 'bx-choose' }, [flash, tabs, slotsUi, h('div', { class: 'bx-actrow' }, [swBtn, infoBtn, go]),
                 h('div', { class: 'bx-hints' }, [h('span', {}, [h('kbd', { text: '1\u20134' }), ' Moves']), h('span', {}, [h('kbd', { text: 'S' }), ' Switch']), h('span', {}, [h('kbd', { text: 'Esc' }), ' ', clear])])]);
         }
         pickMove(d, slot, a, m, advance) {

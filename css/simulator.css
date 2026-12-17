@@ -412,3 +412,10 @@ button.sheet-cell { cursor: pointer; }
 .bx-end { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 58%; padding: 14px 24px; text-align: center; background: rgba(9, 14, 26, .9); border: 3px solid #ffd54a; border-radius: 10px; color: #fff; }
 .bx-end h2 { margin: 0; font-size: 2rem; } .bx-end p { margin: 4px 0 0; }
 .bx-end.lost { border-color: #ff4d4d; } .bx-end.tie { border-color: #9fb3d1; }
+
+.bx .bx-move.sel { animation: bx-selflash calc(.8s * var(--bx-spd)) ease-in-out infinite; }
+@keyframes bx-selflash { 50% { box-shadow: 0 0 0 3px var(--bx-pink), 0 0 14px var(--bx-pink); } }
+@media (prefers-reduced-motion: reduce) { .bx .bx-move.sel { animation: none; } }
+
+.item-img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 4px; image-rendering: pixelated; }
+.item-img.used { filter: grayscale(1); opacity: .5; }
