@@ -35,7 +35,7 @@
         padding: 3rem 1rem !important;
     }
 
-    section {
+    main > section:not(.sim-card):not(.sheet):not(.bx-choices):not(.bx-log):not(.sim-coach-report) {
         padding: 4rem 0 !important;
     }
 

@@ -155,15 +155,15 @@
             ]);
             const pickers = h('div', { class: 'sim-grid2' }, [0, 1].map((i) => this.viewPicker(i)));
             const errs = this.errors.length ? h('div', { class: 'sim-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map((e) => h('li', { text: e })))]) : null;
-            const replay = h('details', { class: 'sim-card' }, [h('summary', { text: 'Load a replay' }), h('p', { text: 'Paste a replay JSON (exported from a finished battle) or choose a file.' }), (() => {
-                const ta = h('textarea', { class: 'sim-input sim-paste', rows: 4, 'aria-label': 'Replay JSON' }); const msg = h('p', { class: 'sim-error', role: 'alert' });
+            const replay = h('details', { class: 'sim-card sim-replay-card' }, [h('summary', { text: 'Load a replay' }), h('p', { class: 'sim-muted', text: 'Paste a replay JSON (exported from a finished battle) or choose a file.' }), (() => {
+                const ta = h('textarea', { class: 'sim-input sim-paste', rows: 4, 'aria-label': 'Replay JSON', placeholder: 'Paste exported replay JSON here…' }); const msg = h('p', { class: 'sim-error', role: 'alert' });
                 const run = (text) => { try { this.loadReplay(text); } catch (e) { msg.textContent = e.message; } };
-                const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Replay file' });
+                const file = h('input', { type: 'file', class: 'sim-file', accept: '.json,application/json', 'aria-label': 'Replay file' });
                 file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const r = new this.win.FileReader(); r.onload = () => run(String(r.result)); r.readAsText(f); });
-                return h('div', {}, [ta, this.btn('Open replay', () => run(ta.value)), file, msg]);
+                return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card' }, [h('h2', { text: 'Battle setup' }), rules, pickers, errs,
-                h('div', { class: 'sim-actions' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
+            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), rules, pickers, errs,
+                h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
@@ -190,7 +190,7 @@
                 fill(); body = h('div', {}, [f, h('p', { class: 'sim-muted', text: s.ids.length + ' / 6 chosen' }), list]);
             }
             paint();
-            return h('section', { class: 'sim-card' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel]), body, summaryHost]);
+            return h('section', { class: 'sim-card sim-picker-card ' + (i === 0 ? 'sim-side-own' : 'sim-side-foe') }, [h('div', { class: 'sim-picker-head' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel])]), body, summaryHost]);
         }
         /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
         teamSummary(i) {
@@ -198,8 +198,8 @@
             const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
             const sets = t.slots.length ? h('details', { class: 'sim-sets' }, [h('summary', { text: 'Show sets' }), h('ul', { class: 'sim-sets-list' }, t.slots.map((x) => h('li', {}, [
                 h('strong', { text: x.species }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''), (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
-            return h('div', { class: 'sim-summary' }, [strip, h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none',
-                v.ok ? h('p', { class: 'sim-ok', text: 'Legal' }) : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
+            return h('div', { class: 'sim-summary' }, [strip, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none'])]),
+                v.ok ? null : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
         }
         /** Does Pro Team b match the search text? Every word must hit the team name or one of its Pokemon (spaces, dashes and case are ignored). */
         proMatches(b, q) {
@@ -305,7 +305,7 @@
         }
         choice(id) { const l = this.aiChoices(); return l.find((c) => c.id === id) || l[0]; }
         agent(id) { return this.choice(id).ai; }
-        viewBatch() { const el = this.h('section', { class: 'sim-card', 'aria-label': 'Batch simulation' }); this.batchEl = el; this.fillBatch(el); return el; }
+        viewBatch() { const el = this.h('section', { class: 'sim-card sim-batch-card', 'aria-label': 'Batch simulation' }); this.batchEl = el; this.fillBatch(el); return el; }
         renderBatch() { if (this.batchEl) this.fillBatch(this.batchEl); }
         fillBatch(el) {
             const h = this.h.bind(this); const b = this.batch; el.textContent = '';
