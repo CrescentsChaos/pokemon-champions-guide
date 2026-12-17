@@ -8417,5 +8417,117 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "991",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite\nAbility: Cursed Body\nEVs: 32 HP / 2 SpA / 32 Spe\nTimid Nature\n- Shadow Ball\n- Sludge Bomb\n- Disable\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "992",
+        "pokemon": "Gallade",
+        "build": "Gallade @ Iron Ball\nAbility: Sharpness\nEVs: 32 HP / 32 Atk / 2 Def\nBrave Nature\n- Trick Room\n- Wide Guard\n- Psycho Cut\n- Sacred Sword",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "993",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Psychic Seed\nAbility: Psychic Surge\nEVs: 32 HP / 32 Def / 2 SpD / 0 Spe\nRelaxed Nature\n- Follow Me\n- Helping Hand\n- Trick Room\n- Psychic",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "994",
+        "pokemon": "Hatterene",
+        "build": "Hatterene @ Life Orb\nAbility: Magic Bounce\nEVs: 31 HP / 7 Def / 28 SpA / 0 Spe\nQuiet Nature\n- Expanding Force\n- Dazzling Gleam\n- Trick Room\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "995",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Wide Lens\nAbility: Technician\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Protect\n- Follow Me\n- Taunt\n- Population Bomb",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "996",
+        "pokemon": "Torkoal",
+        "build": "Torkoal @ Choice Specs\nAbility: Drought\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Weather Ball\n- Eruption\n- Solar Beam\n- Earth Power",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "997",
+        "pokemon": "Tyranitar",
+        "build": "Tyranitar @ Tyranitarite\nAbility: Sand Stream\nEVs: 11 HP / 16 Atk / 7 Def / 32 Spe\nBrave Nature\n- Protect\n- Curse\n- Rock Slide\n- Knock Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "998",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 16 HP / 20 Atk / 30 Spe\nAdamant Nature\n- Close Combat\n- Dire Claw\n- Rock Tomb\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "999",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Chople Berry\nAbility: Defiant\nEVs: 32 HP / 32 Atk / 2 SpD\nAdamant Nature\n- Sucker Punch\n- Iron Head\n- Kowtow Cleave\n- Low Kick",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1000",
+        "pokemon": "Froslass",
+        "build": "Froslass @ Froslassite\nAbility: Cursed Body\nEVs: 26 HP / 1 Def / 9 SpA / 15 SpD / 15 Spe\nTimid Nature\n- Blizzard\n- Aurora Veil\n- Shadow Ball\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1001",
+        "pokemon": "Regidrago",
+        "build": "Regidrago @ Choice Specs\nAbility: Dragon’s Maw\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Dragon Energy\n- Dragon Pulse\n- Earth Power\n- Draco Meteor",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1002",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nSassy Nature\n- Fake Out\n- Flare Blitz\n- Throat Chop\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1003",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Grassy Seed\nAbility: Unburden\nEVs: 16 HP / 20 Atk / 30 Spe\nAdamant Nature\n- Protect\n- Acrobatics\n- Close Combat\n- Gunk Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1004",
+        "pokemon": "Regieleki",
+        "build": "Regieleki @ Focus Sash\nAbility: Transistor\nEVs: 2 HP / 32 SpA / 32 Spe\nNaive Nature\n- Protect\n- Extreme Speed\n- Electroweb\n- Thunderbolt",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
