@@ -289,5 +289,131 @@
 
     // handled by the bridge adjusters (BattleCalc has no table for them): see calc-bridge.js adjust()
     ['venoshock'].forEach((k) => CALC.add(k));
+    // ===================== full-roster pass: remaining moves from moves.json =====================
+    const k9 = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const say = (b, t, kind) => { b.addLog(kind || 'volatile', t); return true; };
+    const call = (b, u, rec, opts) => { if (!rec) return b._fail(u); b.addLog('move', u.name + ' used ' + rec.name + '!'); b._useMove(u, rec, null, Object.assign({ nested: true }, opts || {})); return true; };
+    const UNCALLABLE = new Set('metronome,assist,copycat,mirrormove,mefirst,sketch,mimic,sleeptalk,naturepower,struggle,protect,detect,endure,followme,ragepowder,spotlight,snatch,helpinghand,counter,mirrorcoat,metalburst,comeuppance,focuspunch,shelltrap,beakblast,transform,instruct,chatter,snore,destinybond,trick,switcheroo,thief,covet,bestow,roar,whirlwind,dragontail,circlethrow'.split(','));
+    S('metronome', 'self', (b, u) => { const pool = b.data.uniqueMoves.filter((m) => !UNCALLABLE.has(k9(m.name)) && !/^Max |  (Physical|Special)$/.test(m.name) && !(m.pp === 1) && !u.moves.some((x) => x.name === m.name)); return call(b, u, pool[b.random(pool.length, 'Metronome')]); });
+    S('assist', 'self', (b, u) => { const pool = []; b.sides[u.side].bring.forEach((m) => { if (m !== u) m.moves.forEach((x) => { if (!UNCALLABLE.has(k9(x.name))) pool.push(x.rec); }); }); return pool.length ? call(b, u, pool[b.random(pool.length, 'Assist')]) : b._fail(u); });
+    S('mirrormove', 'normal', (b, u, t) => { const n = t.lastMove; return n && !UNCALLABLE.has(k9(n)) ? call(b, u, b.data.move(n)) : b._fail(u); });
+    S('naturepower', 'normal', (b, u, t) => { const n = { electric: 'Thunderbolt', grassy: 'Energy Ball', misty: 'Moonblast', psychic: 'Psychic' }[b.field.terrain] || 'Tri Attack'; const rec = b.data.move(n); if (!rec) return b._fail(u); b._useMove(u, rec, { side: t.side, slot: t.slot }, { nested: true }); return true; });
+    S('mefirst', 'normal', (b, u, t) => { const a = b.queue.find((x) => x.type === 'move' && x.mon === t && !b.moveInfo(x.rec).isStatus); if (!a) return b._fail(u); const rec = Object.assign({}, a.rec, { power: a.rec.power ? Math.floor(a.rec.power * 1.5) : a.rec.power }); delete rec._info; b._useMove(u, rec, { side: t.side, slot: t.slot }, { nested: true }); return true; });
+    const copyMove = (b, u, t, label, keepPp) => { const n = t.lastMove; const rec = n && b.data.move(n); const i = u.moves.findIndex((m) => m.name === label); if (!rec || i < 0 || UNCALLABLE.has(k9(n)) && n !== 'Protect' || u.moves.some((m) => m.name === n)) return b._fail(u); if (!keepPp) { u.mimicBackup = u.mimicBackup || u.moves; u.moves = u.moves.slice(); } else u.moves = u.moves.slice(); const pp = keepPp ? rec.pp : 5; u.moves[i] = { name: rec.name, rec, pp, maxPp: pp }; return say(b, u.name + ' learned ' + rec.name + '!'); };
+    S('mimic', 'normal', (b, u, t) => copyMove(b, u, t, 'Mimic', false));
+    S('sketch', 'normal', (b, u, t) => copyMove(b, u, t, 'Sketch', true));
+    S('teleport', 'self', (b, u) => { if (!b._benchOf(u.side).length) return b._fail(u); b.selfSwitches.push({ mon: u }); return say(b, u.name + ' teleported away!'); });
+    S('mist', 'allySide', (b, u) => { const c = b.sides[u.side].cond; if (c.mist) return b._fail(u); c.mist = 5; return say(b, "The user's team became shrouded in mist!", 'field'); });
+    S('luckychant', 'allySide', (b, u) => { const c = b.sides[u.side].cond; if (c.luckyChant) return b._fail(u); c.luckyChant = 5; return say(b, 'The Lucky Chant shields the team from critical hits!', 'field'); });
+    const webTrap = (b, u, t) => { if (t.volatiles.trapped) return b._fail(u); t.volatiles.trapped = { source: u }; return say(b, t.name + ' can no longer escape!'); };
+    S('spiderweb', 'normal', webTrap);
+    const takeAim = (b, u, t) => { u.volatiles.lockOn = { uid: t.uid }; return say(b, u.name + ' took aim at ' + t.name + '!'); };
+    S('mindreader', 'normal', takeAim);
+    S('nightmare', 'normal', (b, u, t) => { if ((t.status !== 'slp' && b.abilityKey(t) !== 'comatose') || t.volatiles.nightmare) return b._fail(u); t.volatiles.nightmare = true; return say(b, t.name + ' began having a nightmare!'); });
+    const identify = (type) => (b, u, t) => { t.volatiles.identified = type; return say(b, t.name + ' was identified!'); };
+    S('foresight', 'normal', identify('ghost')); S('odorsleuth', 'normal', identify('ghost')); S('miracleeye', 'normal', identify('dark'));
+    S('magiccoat', 'self', (b, u) => { u.volatiles.magicCoat = true; return say(b, u.name + ' shrouded itself with Magic Coat!'); });
+    S('snatch', 'self', (b, u) => { u.volatiles.snatch = true; return say(b, u.name + ' waits for a target to make a move!'); });
+    S('grudge', 'self', (b, u) => { u.volatiles.grudge = true; return say(b, u.name + ' wants its foe to bear a grudge!'); });
+    const cure = (b, m, why) => { if (!m.status || !why.includes(m.status)) return false; b.cureStatus(m, m.name + ' was cured!'); return true; };
+    S('refresh', 'self', (b, u) => cure(b, u, ['brn', 'par', 'psn', 'tox']) || b._fail(u));
+    S('aromatherapy', 'allySide', (b, u) => { b.sides[u.side].bring.forEach((m) => { if (!m.fainted && m.status) { m.status = null; m.statusTurns = 0; m.toxicN = 0; } }); return say(b, 'A soothing aroma wafted through the area!', 'status'); });
+    S('camouflage', 'self', (b, u) => { const t = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' }[b.field.terrain] || 'Normal'; if (u.terastallized) return b._fail(u); u.types = [t]; return say(b, u.name + ' became the ' + t + ' type!'); });
+    S('mudsport', 'field', (b) => { b.field.mudSport = 5; return say(b, "Electricity's power was weakened!", 'field'); });
+    S('watersport', 'field', (b) => { b.field.waterSport = 5; return say(b, "Fire's power was weakened!", 'field'); });
+    S('iondeluge', 'field', (b) => { b.field.ionDeluge = true; return say(b, 'A deluge of ions showers the battlefield!', 'field'); });
+    S('happyhour', 'self', (b) => say(b, 'Everyone is caught up in the happy atmosphere! (prize money only)', 'move'));
+    S('spotlight', 'normal', (b, u, t) => { t.volatiles.followMe = { order: 0 }; return say(b, t.name + ' became the center of attention!'); });
+    S('embargo', 'normal', (b, u, t) => { if (t.volatiles.embargo) return b._fail(u); t.volatiles.embargo = { turns: 5 }; return say(b, t.name + " can't use items anymore!"); });
+    S('telekinesis', 'normal', (b, u, t) => { if (t.volatiles.telekinesis || t.volatiles.ingrain || t.volatiles.smackedDown) return b._fail(u); t.volatiles.telekinesis = { turns: 3 }; t.volatiles.magnetRise = { turns: 3 }; return say(b, t.name + ' was hurled into the air!'); });
+    S('powder', 'normal', (b, u, t) => { if (b.hasType(t, 'Grass') || b.defAbilityKey(t, u) === 'overcoat' || b.itemKey(t) === 'safetygoggles') return b._fail(u); t.volatiles.powder = true; return say(b, t.name + ' is covered in powder!'); });
+    S('psychoshift', 'normal', (b, u, t) => { if (!u.status || t.status || !b.setStatus(t, u.status, u, 'Psycho Shift', { quiet: true })) return b._fail(u); b.cureStatus(u, u.name + ' moved its status to the target!'); return true; });
+    S('heartswap', 'normal', (b, u, t) => { const x = Object.assign({}, u.boosts); Object.assign(u.boosts, t.boosts); Object.assign(t.boosts, x); return say(b, u.name + ' switched stat changes with ' + t.name + '!', 'boost'); });
+    S('bestow', 'normal', (b, u, t) => { if (!u.item || u.itemConsumed || (t.item && !t.itemConsumed)) return b._fail(u); t.item = u.item; t.itemConsumed = false; u.item = ''; return say(b, t.name + ' received ' + t.item + ' from ' + u.name + '!', 'item'); });
+    S('powershift', 'self', (b, u) => { const x = u.stats.atk; u.stats.atk = u.stats.def; u.stats.def = x; const y = u.stats.spa; u.stats.spa = u.stats.spd; u.stats.spd = y; return say(b, u.name + ' swapped its offensive and defensive stats!'); });
+    S('laserfocus', 'self', (b, u) => { u.volatiles.laserFocus = 2; return say(b, u.name + ' concentrated intensely!'); });
+    const groupBoost = (pick, ch, label) => (b, u) => { const who = b.allActive().filter((m) => pick(b, u, m)); if (!who.length) return b._fail(u); who.forEach((m) => b.boost(m, ch, u, label)); return true; };
+    S('gearup', 'self', groupBoost((b, u, m) => m.side === u.side && ['plus', 'minus'].includes(b.abilityKey(m)), { atk: 1, spa: 1 }, 'Gear Up'));
+    S('rototiller', 'field', groupBoost((b, u, m) => b.hasType(m, 'Grass') && b.isGrounded(m), { atk: 1, spa: 1 }, 'Rototiller'));
+    S('flowershield', 'field', groupBoost((b, u, m) => b.hasType(m, 'Grass'), { def: 1 }, 'Flower Shield'));
+
+    // ---------------- variable power
+    const pos = (m) => Object.values(m.boosts).reduce((a, v) => a + Math.max(0, v), 0);
+    POWER.return = () => 102; POWER.frustration = () => 1;
+    POWER.magnitude = (b, u, t, info, ctx) => { if (ctx.magnitude) return ctx.magnitude; const r = b.random(100, 'Magnitude'); const i = [5, 15, 35, 65, 85, 95, 100].findIndex((x) => r < x); b.addLog('move', 'Magnitude ' + (4 + i) + '!'); ctx.magnitude = [10, 30, 50, 70, 90, 110, 150][i]; return ctx.magnitude; };
+    POWER.trumpcard = (b, u) => { const m = u.moves.find((x) => x.name === 'Trump Card'); return [200, 80, 60, 50, 40][Math.min(4, m ? m.pp : 4)]; };
+    POWER.punishment = (b, u, t) => Math.min(200, 60 + 20 * pos(t));
+    POWER.smellingsalts = (b, u, t) => (t.status === 'par' ? 140 : 70);
+    POWER.wakeupslap = (b, u, t) => (t.status === 'slp' || b.abilityKey(t) === 'comatose' ? 140 : 70);
+    AFTER_HIT.smellingsalts = (b, u, t) => { if (!t.fainted && t.status === 'par') b.cureStatus(t, t.name + ' was cured of paralysis!'); };
+    AFTER_HIT.wakeupslap = (b, u, t) => { if (!t.fainted && t.status === 'slp') b.cureStatus(t, t.name + ' woke up!'); };
+    const airborne = (t) => t.volatiles.invulnerable && /fly|bounce|sky/i.test(String(t.volatiles.invulnerable.move || t.volatiles.invulnerable));
+    POWER.gust = (b, u, t) => (airborne(t) ? 80 : 40); POWER.twister = POWER.gust;
+    POWER.echoedvoice = (b) => { const e = b.field.echo || { turn: -9, n: 0 }; if (e.turn !== b.turn) b.field.echo = { turn: b.turn, n: e.turn === b.turn - 1 ? Math.min(5, e.n + 1) : 1 }; return 40 * b.field.echo.n; };
+    const chain = (key, max) => (b, u, base) => { const c = u.volatiles.chain; const n = c && c.key === key && c.turn === b.turn - 1 ? c.n : 0; u.volatiles.chain = { key, turn: b.turn, n: Math.min(max, n + 1) }; return Math.min(160, base * 2 ** n); };
+    const fury = chain('furycutter', 2), roll = chain('rollout', 4), iceb = chain('iceball', 4);
+    POWER.furycutter = (b, u) => fury(b, u, 40);
+    POWER.rollout = (b, u) => roll(b, u, u.usedMoves && u.usedMoves.has('Defense Curl') ? 60 : 30);
+    POWER.iceball = (b, u) => iceb(b, u, u.usedMoves && u.usedMoves.has('Defense Curl') ? 60 : 30);
+    const escalate = (step) => (b, u, t, info, ctx) => { ctx.escalate = (ctx.escalate || 0) + 1; return step * ctx.escalate; };
+    POWER.triplekick = escalate(10); POWER.tripleaxel = escalate(20);
+    POWER.retaliate = (b, u) => (b.sides[u.side].lastFaintTurn === b.turn - 1 ? 140 : 70);
+    const fuse = (own, other) => (b, u, t, info) => (b.fusion && b.fusion.key === other && b.fusion.turn === b.turn ? info.rec.power * 2 : info.rec.power);
+    POWER.fusionflare = fuse('fusionflare', 'fusionbolt'); POWER.fusionbolt = fuse('fusionbolt', 'fusionflare');
+    AFTER_HIT.fusionflare = (b) => { b.fusion = { key: 'fusionflare', turn: b.turn }; }; AFTER_HIT.fusionbolt = (b) => { b.fusion = { key: 'fusionbolt', turn: b.turn }; };
+    BEFORE.present = (b, u) => { u.volatiles.presentRoll = b.random(10, 'Present'); return null; };
+    POWER.present = (b, u, t) => { const r = u.volatiles.presentRoll; return r >= 8 ? 0 : r >= 7 ? 120 : r >= 4 ? 80 : 40; };
+    AFTER_HIT.present = () => {};
+    const BERRY_GIFT = { cheri: ['Fire', 80], chesto: ['Water', 80], pecha: ['Electric', 80], rawst: ['Grass', 80], aspear: ['Ice', 80], leppa: ['Fighting', 80], oran: ['Poison', 80], persim: ['Ground', 80], lum: ['Flying', 80], sitrus: ['Psychic', 80], figy: ['Bug', 80], wiki: ['Rock', 80], mago: ['Ghost', 80], aguav: ['Dragon', 80], iapapa: ['Dark', 80], occa: ['Fire', 80], passho: ['Water', 80], wacan: ['Electric', 80], rindo: ['Grass', 80], yache: ['Ice', 80], chople: ['Fighting', 80], kebia: ['Poison', 80], shuca: ['Ground', 80], coba: ['Flying', 80], payapa: ['Psychic', 80], tanga: ['Bug', 80], charti: ['Rock', 80], kasib: ['Ghost', 80], haban: ['Dragon', 80], colbur: ['Dark', 80], babiri: ['Steel', 80], chilan: ['Normal', 80], roseli: ['Fairy', 80], liechi: ['Grass', 100], ganlon: ['Ice', 100], salac: ['Fighting', 100], petaya: ['Poison', 100], apicot: ['Ground', 100], lansat: ['Flying', 100], starf: ['Psychic', 100], enigma: ['Bug', 100], micle: ['Rock', 100], custap: ['Ghost', 100], jaboca: ['Dragon', 100], rowap: ['Dark', 100], kee: ['Fairy', 100], maranga: ['Dark', 100] };
+    const gift = (b, u) => (b.itemActive(u) ? BERRY_GIFT[k9(u.item || '').replace(/berry$/, '')] : null);
+    BEFORE.naturalgift = (b, u) => { if (!gift(b, u) || !/berry$/i.test(u.item)) return 'But it failed!'; u.volatiles.giftData = gift(b, u); return null; };
+    POWER.naturalgift = (b, u) => u.volatiles.giftData[1];
+    POST.naturalgift = (b, u) => { if (u.item) b.consumeItem(u, 'used'); };
+
+    // ---------------- other damaging rules
+    BEFORE.thunderclap = BEFORE.suckerpunch;
+    BEFORE.shelltrap = (b, u) => ((u.hitLog || []).some((h) => h.turn === b.turn && h.category === 'Physical') ? null : u.name + "'s shell trap didn't work!");
+    AFTER_HIT.thousandwaves = (b, u, t, info, out) => { if (!out.hitSub && !t.fainted && !b.hasType(t, 'Ghost') && !t.volatiles.trapped) { t.volatiles.trapped = { source: u }; b.addLog('volatile', t.name + ' can no longer escape!'); } };
+    AFTER_HIT.anchorshot = AFTER_HIT.thousandwaves;
+    AFTER_HIT.thousandarrows = (b, u, t, info, out) => { if (!out.hitSub && !t.fainted) { t.volatiles.smackedDown = true; delete t.volatiles.magnetRise; delete t.volatiles.telekinesis; } };
+    AFTER_HIT.spectralthief = () => {};
+    BEFORE.spectralthief = (b, u) => { u.volatiles.stealBoosts = true; return null; };
+    POWER.spectralthief = (b, u, t, info) => { const ch = {}; Object.keys(t.boosts).forEach((s) => { if (t.boosts[s] > 0) { ch[s] = t.boosts[s]; t.boosts[s] = 0; } }); if (Object.keys(ch).length) { b.addLog('boost', u.name + " stole the target's boosts!"); b.boost(u, ch, u, 'Spectral Thief'); } return info.rec.power; };
+    AFTER_HIT.coreenforcer = (b, u, t, info, out) => { if (!out.hitSub && !t.fainted && t.movedThisTurn && !['multitype', 'stancechange'].includes(b.abilityKey(t)) && b.itemKey(t) !== 'abilityshield') { t.abilitySuppressed = true; b.addLog('ability', t.name + "'s ability was suppressed!"); } };
+    AFTER_HIT.flameburst = (b, u, t) => { const a = b.allyOf(t); if (a && !a.fainted) b.damage(a, Math.max(1, Math.floor(a.maxHp / 16)), a.name + ' was hit by the bursting flames', { indirect: true }); };
+    AFTER_HIT.incinerate = (b, u, t, info, out) => { if (!out.hitSub && !t.fainted && t.item && !t.itemConsumed && /(berry| gem)$/i.test(t.item) && b.abilityKey(t) !== 'stickyhold') { b.addLog('item', t.name + "'s " + t.item + ' was burnt up!'); b.consumeItem(t, 'burnt'); } };
+    AFTER_HIT.secretpower = (b, u, t, info, out) => { if (out.hitSub || t.fainted || !b.randomChance(b.abilityKey(u) === 'serenegrace' ? 60 : 30, 100, 'Secret Power')) return; const tr = b.field.terrain; if (tr === 'grassy') b.setStatus(t, 'slp', u, 'Secret Power', { quiet: true }); else if (tr === 'misty') b.boost(t, { spa: -1 }, u, 'Secret Power'); else if (tr === 'psychic') b.boost(t, { spe: -1 }, u, 'Secret Power'); else b.setStatus(t, 'par', u, 'Secret Power', { quiet: true }); };
+    AFTER_HIT.hyperspacefury = (b, u, t) => { delete t.volatiles.protect; };
+    POST.hyperspacefury = (b, u, ok) => { if (ok) b.boost(u, { def: -1 }, u, 'Hyperspace Fury'); };
+    BEFORE.hyperspacefury = (b, u) => (/^Hoopa/.test(u.baseRec.Name) && /Unbound/i.test(u.baseRec.Name) ? null : 'But it failed! (only Hoopa Unbound can use it)');
+    BEFORE.rage = (b, u) => { u.volatiles.rage = true; return null; };
+    BEFORE.pursuit = () => null;
+    POWER.pursuit = (b, u) => (u.volatiles.pursuing ? 80 : 40);
+    const PLEDGE = { firepledge: 1, grasspledge: 1, waterpledge: 1 };
+    Object.keys(PLEDGE).forEach((key) => {
+        POWER[key] = (b, u) => { const p = b.pledge; return p && p.turn === b.turn && p.side === u.side && p.key !== key ? 150 : 80; };
+        AFTER_HIT[key] = (b, u, t) => {
+            const p = b.pledge;
+            if (!p || p.turn !== b.turn || p.side !== u.side || p.key === key) { b.pledge = { key, side: u.side, turn: b.turn }; return; }
+            const pair = [p.key, key].sort().join('+'); b.pledge = null;
+            if (pair === 'firepledge+waterpledge') { b.sides[u.side].cond.rainbow = 4; b.addLog('field', 'A rainbow appeared!'); }
+            else if (pair === 'firepledge+grasspledge') { b.sides[t.side].cond.seaOfFire = 4; b.addLog('field', 'A sea of fire enveloped the foes!'); }
+            else { b.sides[t.side].cond.swamp = 4; b.addLog('field', 'A swamp enveloped the foes!'); }
+        };
+    });
+
+    // ---------------- gaps found by the full-roster sweep
+    const healCure = (name) => (b, u) => { let any = false; [u, b.allyOf(u)].forEach((m) => { if (!m || m.fainted) return; if (m.hp < m.maxHp && !m.volatiles.healBlock) { m.hp = Math.min(m.maxHp, m.hp + Math.floor(m.maxHp / 4)); b.addLog('heal', m.name + ' restored HP!', { mon: m.uid }); any = true; } if (m.status) { b.cureStatus(m, m.name + ' was cured!'); any = true; } }); return any || b._fail(u); };
+    S('junglehealing', 'self', healCure('Jungle Healing'));
+    S('corrosivegas', 'field', (b, u) => { let any = false; b.allActive().forEach((m) => { if (m === u || !m.item || m.itemConsumed || m.volatiles.substitute) return; if (b.takeItem(m, u, 'corroded')) { any = true; b.addLog('item', m.name + "'s item was corroded!"); } }); return any || b._fail(u); });
+    S('coaching', 'self', (b, u) => { const a = b.allyOf(u); if (!a || a.fainted) return b._fail(u); b.boost(a, { atk: 1, def: 1 }, u, 'Coaching'); return true; });
+    S('shedtail', 'self', (b, u) => { const cost = Math.ceil(u.maxHp / 2); if (u.hp <= cost || u.volatiles.substitute || !b._benchOf(u.side).length) return b._fail(u); u.hp -= cost; b.addLog('volatile', u.name + ' shed its tail to create a decoy!'); b.selfSwitches.push({ mon: u, shedSub: Math.floor(u.maxHp / 4) }); return true; });
+    S('chillyreception', 'self', (b, u) => { b.setWeather('snow', 5, u, 'It started to snow!'); if (b._benchOf(u.side).length) b.selfSwitches.push({ mon: u }); return true; });
+    POWER.brine = (b, u, t, info) => (t.hp <= t.maxHp / 2 ? info.rec.power * 2 : info.rec.power);
+    // Plain-behaving moves: multi-hit, never-miss, crit, priority, stat source and type rules all come from moves.json / BattleCalc.
+    ('doubleslap,cometpunch,payday,doublekick,furyattack,swift,spikecannon,barrage,furyswipes,bonemerang,feintattack,vitalthrow,hiddenpower,secretpower,armthrust,skyuppercut,magicalleaf,shockwave,wringout,magnetbomb,' +
+        'judgment,roaroftime,synchronoise,chipaway,dualchop,psystrike,geargrind,technoblast,secretsword,disarmingvoice,revelationdance,prismaticlaser,moongeistbeam,multiattack,doubleironbash,dynamaxcannon,falsesurrender,' +
+        'eternabeam,electrodrift,terastarstorm,bloodmoon,overdrive').split(',').forEach((k) => CALC.add(k));
+
     return { IMPL, AFTER_HIT, BEFORE, POST, CALC, UNIMPL, POWER, HITS, DELAYED };
 });

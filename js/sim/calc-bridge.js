@@ -12,7 +12,7 @@
     const norm = DataMod.norm;
 
     const STATUS_TO_CALC = { brn: 'Burned', par: 'Paralyzed', psn: 'Poisoned', tox: 'Badly Poisoned', slp: 'Asleep', frz: 'Frozen', frb: 'Frostbitten' };
-    const WEATHER_TO_CALC = { sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow', hail: 'Hail', harshsun: 'Harsh Sun', heavyrain: 'Heavy Rain' };
+    const WEATHER_TO_CALC = { strongwinds: 'None', sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow', hail: 'Hail', harshsun: 'Harsh Sun', heavyrain: 'Heavy Rain' };
     const TERRAIN_TO_CALC = { electric: 'Electric', grassy: 'Grassy', misty: 'Misty', psychic: 'Psychic' };
 
     function create(env, data) {
@@ -25,7 +25,7 @@
         // Slow Start's x0.5 only applies while its 5-turn counter runs, so the calc sees no ability afterwards.
         const ALIAS = { eelevate: 'Levitate' };
         const abilityOf = (m) => {
-            if (!m || !m.ability || m.abilitySuppressed) return '';
+            if (!m || !m.ability || m.abilitySuppressed || m.gasSuppressed) return '';
             const k = norm(m.ability);
             if (k === 'slowstart' && !m.volatiles.slowStart) return '';
             return ALIAS[k] || m.ability;
@@ -39,7 +39,7 @@
                 id: mon.side + 1,
                 name: mon.name,
                 level: mon.level,
-                baseStats: { hp: sp.HP, atk: sp.Attack, def: sp.Defense, spa: sp['Sp.Atk'], spd: sp['Sp.Def'], spe: sp.Speed, weight: parseFloat(sp['Weight{kg}']) || 10.0 },
+                baseStats: { hp: sp.HP, atk: sp.Attack, def: sp.Defense, spa: sp['Sp.Atk'], spd: sp['Sp.Def'], spe: sp.Speed, weight: (parseFloat(sp['Weight{kg}']) || 10.0) * (mon.item && !mon.itemConsumed && norm(mon.item) === 'floatstone' ? 0.5 : 1) },
                 stats: { hp: mon.maxHp, atk: mon.stats.atk, def: mon.stats.def, spa: mon.stats.spa, spd: mon.stats.spd, spe: mon.volatiles.slowStart ? Math.floor(mon.stats.spe / 2) : mon.stats.spe },
                 evs: Object.assign({}, mon.evs), ivs: Object.assign({}, mon.ivs),
                 nature: mon.nature,
@@ -114,7 +114,7 @@
             return BC.getEffectiveSpeed(calcState(mon, battle), calcField(battle, { attacker: mon }));
         }
 
-        const rawKey = (m) => (m && !m.abilitySuppressed ? norm(m.ability) : '');
+        const rawKey = (m) => (m && !m.abilitySuppressed && !m.gasSuppressed ? norm(m.ability) : '');
         function moveType(battle, user, rec) {
             const r = BC.resolveMoveType(calcState(user, battle), BC.MoveIndex.createMoveState(rec.name), BC.MoveIndex.get(rec.name), (user.item || '').toLowerCase(), calcField(battle, { attacker: user }));
             const t = (r && r.moveType) || rec.type;
@@ -152,6 +152,35 @@
             if (aI === 'metronome' && attacker.metronome && attacker.metronome.move === rec.name) bp *= 1 + 0.2 * Math.min(5, attacker.metronome.count);
             const inv = defender.volatiles.invulnerable, k2 = norm(rec.name);
             if ((inv === 'underground' && ['earthquake', 'bulldoze', 'magnitude'].includes(k2)) || (inv === 'underwater' && ['surf', 'whirlpool'].includes(k2))) bp *= 2;
+            const cat = rec.damage_class, phys = cat === 'Physical', spec = cat === 'Special';
+            if (aK === 'gorillatactics') mult(A, ['atk'], 1.5);
+            if (aK === 'hadronengine' && battle.field.terrain === 'electric') mult(A, ['spa'], 4 / 3);
+            if (aK === 'orichalcumpulse' && weather === 'sun') mult(A, ['atk'], 4 / 3);
+            if (aK === 'defeatist' && attacker.hp <= attacker.maxHp / 2) mult(A, ['atk', 'spa'], 0.5);
+            const flower = (m) => weather === 'sun' && [m, battle.allyOf(m)].some((x) => x && rawKey(x) === 'flowergift' && /^Cherrim/.test(x.baseRec.Name));
+            if (flower(attacker)) mult(A, ['atk'], 1.5);
+            if (flower(defender)) mult(Dn, ['spd'], 1.5);
+            if (aK === 'mindseye' && (type === 'Normal' || type === 'Fighting')) { if (Dn.type1 === 'Ghost') Dn.type1 = 'None'; if (Dn.type2 === 'Ghost') Dn.type2 = 'None'; }
+            if (defender.volatiles.identified) { const lift = { ghost: ['Normal', 'Fighting'], dark: ['Psychic'] }[defender.volatiles.identified]; if (lift && lift.includes(type)) ['type1', 'type2'].forEach((k) => { if (Dn[k].toLowerCase() === defender.volatiles.identified) Dn[k] = 'None'; }); }
+            if (aK === 'steelworker' && type === 'Steel') bp *= 1.5;
+            if (aK === 'flareboost' && attacker.status === 'brn' && spec) bp *= 1.5;
+            const aura = battle.allActive().some((m) => rawKey(m) === 'aurabreak');
+            if (type === 'Dark' && battle.allActive().some((m) => rawKey(m) === 'darkaura')) bp *= aura ? 3 / 4 : 4 / 3;
+            if (aura && type === 'Fairy' && battle.allActive().some((m) => rawKey(m) === 'fairyaura')) bp *= 9 / 16;
+            const gem = /^(.+)gem$/.exec(aI);
+            if (gem && gem[1] !== 'normal' && cat !== 'Status' && type.toLowerCase() === gem[1]) bp *= 1.3;
+            const SPECIES_ITEM = { adamantorb: [/^Dialga/, ['Steel', 'Dragon']], adamantcrystal: [/^Dialga/, ['Steel', 'Dragon']], lustrousorb: [/^Palkia/, ['Water', 'Dragon']], lustrousglobe: [/^Palkia/, ['Water', 'Dragon']], griseousorb: [/^Giratina/, ['Ghost', 'Dragon']], griseouscore: [/^Giratina/, ['Ghost', 'Dragon']], souldew: [/^Lati[ao]s/, ['Psychic', 'Dragon']] };
+            const si = SPECIES_ITEM[aI]; if (si && si[0].test(attacker.baseRec.Name) && si[1].includes(type)) bp *= 1.2;
+            if ((aI === 'pinkbow' || aI === 'polkadotbow') && type === 'Normal') bp *= 1.1;
+            if (aI === 'punchingglove' && rec.tags && rec.tags.includes('Punching')) bp *= 1.1;
+            if (aI === 'thickclub' && /^(Cubone|Marowak)/.test(attacker.baseRec.Name)) mult(A, ['atk'], 2);
+            if (aI === 'deepseatooth' && /^Clamperl/.test(attacker.baseRec.Name)) mult(A, ['spa'], 2);
+            if (dI === 'deepseascale' && /^Clamperl/.test(defender.baseRec.Name)) mult(Dn, ['spd'], 2);
+            if (dI === 'metalpowder' && /^Ditto/.test(defender.baseRec.Name) && !defender.transformed) mult(Dn, ['def'], 2);
+            if (attacker.volatiles.charge && type === 'Electric') bp *= 2;
+            if (dI === 'ringtarget') ['type1', 'type2'].forEach((k) => { if (Dn[k] && Dn[k] !== 'None' && battle.env.BC.getTypeModifier(type, [Dn[k]]) === 0) Dn[k] = 'None'; });
+            if (norm(rec.name) === 'thousandarrows' && battle.env.BC.getTypeModifier(type, [Dn.type1, Dn.type2].filter((x) => x && x !== 'None')) === 0) { ['type1', 'type2'].forEach((k) => { if (Dn[k] === 'Flying') Dn[k] = 'None'; }); }
+            if ((type === 'Electric' && battle.field.mudSport) || (type === 'Fire' && battle.field.waterSport)) bp *= 1 / 3;
             if (bp !== 1 && mv.basePower) mv.basePower = Math.floor(mv.basePower * bp);
             let post = 1;
             if (dK === 'auraguard' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
@@ -160,6 +189,10 @@
             // Freeze-Dry is super effective on Water, but BattleCalc has no rule for it (moves.json has no battle metadata): x0.5 -> x2 means x4
             if (norm(rec.name) === 'freezedry' && (Dn.type1 === 'Water' || Dn.type2 === 'Water')) post *= 4;
             if (norm(rec.name) === 'facade' && attacker.status === 'brn' && aK !== 'guts') post *= 2;
+            const eff = BC.getTypeModifier(type, [Dn.type1, Dn.type2].filter((x) => x && x !== 'None'));
+            if (aK === 'tintedlens' && eff < 1 && eff > 0) post *= 2;
+            if (battle.field.primal === 'deltastream' && battle.effectiveWeather() === 'strongwinds' && [Dn.type1, Dn.type2].includes('Flying') && BC.getTypeModifier(type, ['Flying']) > 1) post *= 0.5;
+            if (dK === 'terashell' && defender.hp === defender.maxHp && eff >= 1) post *= 0.5 / eff;
             return post;
         }
 
@@ -176,6 +209,7 @@
             if (opts.roundBoosted) mv.roundBoosted = true;
             const A = calcState(attacker, battle), Dn = calcState(defender, battle);
             const field = calcField(battle, { attacker, defender });
+            if ((battle.itemKey(defender) === 'utilityumbrella' || battle.itemKey(attacker) === 'utilityumbrella') && (field.weather === 'Sun' || field.weather === 'Rain')) field.weather = 'None';
             const mtype = opts.typeOverride || opts.moveType || moveType(battle, attacker, rec);
             const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype) * (opts.postMult || 1);
             const run = () => {

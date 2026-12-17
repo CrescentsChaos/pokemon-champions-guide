@@ -6,353 +6,199 @@ States: **implemented** = the engine applies the effect; **calc** = the rule liv
 
 ## Moves
 
-Champions move pools: **521** distinct moves; **496** have a row in `moves.json`; **25** have no row (see `docs/missing-moves.md`).
+Champions move pools: **0** distinct moves; **0** have a row in `moves.json`; **0** have no row (see `docs/missing-moves.md`).
 
 | state | count |
 |---|---|
-| implemented | 419 |
-| calc (BattleCalc / bridge) | 45 |
-| partial | 25 |
-| unimplemented | 7 |
-
-### Unimplemented moves (7)
-
-| move | class | note |
-|---|---|---|
-| Conversion 2 | Status | resistance-based type picking is not implemented |
-| Electrify | Status | move-type override is not implemented |
-| Forests Curse | Status | a third type cannot be represented in BattleCalc state |
-| Simple Beam | Status | the Simple ability has no behavior in this simulator |
-| Swallow | Status | Stockpile-based healing |
-| Transform | Status | copying a Pokemon is not implemented |
-| Trick Or Treat | Status | a third type cannot be represented in BattleCalc state |
-
-### Partially implemented moves (25)
-
-| move | class | note |
-|---|---|---|
-| Acupressure | Status | not interpreted: stat change target user_or_ally; random stat |
-| Assurance | Physical | doubled if the target was already damaged |
-| Avalanche | Physical | doubled if the user was damaged first |
-| Axe Kick | Physical | not interpreted: crash damage on miss (intended_damage) |
-| Beak Blast | Physical | charging contact burn |
-| Beat Up | Physical | one hit per conscious party member |
-| Bitter Malice | Special | not interpreted: status frostbite |
-| Bug Bite | Physical | steals and eats the target Berry |
-| Fickle Beam | Special | 30% chance of doubled power |
-| Fling | Physical | power and effect depend on the held item |
-| Flying Press | Physical | dual-type (Fighting + Flying) effectiveness |
-| Future Sight | Special | delayed damage two turns later |
-| Gigaton Hammer | Physical | cannot be used twice in a row (the data also marks it multi-hit) |
-| Healing Wish | Status | not interpreted: heal target replacement |
-| High Jump Kick | Physical | not interpreted: crash damage on miss (intended_damage); recoil of intended_damage |
-| Order Up | Physical | Tatsugiri commander boosts |
-| Payback | Physical | doubled if the target already moved |
-| Pluck | Physical | steals and eats the target Berry |
-| Round | Special | damage only; extra effect not applied: Has double power if it's used more than once per turn. |
-| Snipe Shot | Special | data text says it sets Reflect, which differs from the main series; not implemented until confirmed |
-| Spit Up | Special | Stockpile-based power |
-| Stomping Tantrum | Physical | doubles after a failed move; failure tracking not implemented |
-| Syrup Bomb | Special | Syrupy status |
-| Temper Flare | Physical | doubles after a failed move; failure tracking not implemented |
-| Uproar | Special | multi-turn lock and sleep prevention |
+| implemented | 0 |
+| calc (BattleCalc / bridge) | 0 |
+| partial | 0 |
+| unimplemented | 0 |
 
 ### Moves handled by BattleCalc or the bridge adjusters
 
-Acrobatics, Aerial Ace, Aura Sphere, Body Press, Bone Rush, Boomburst, Bullet Seed, Crush Grip, Darkest Lariat, Double Hit, Dragon Darts, Earthquake, Electro Ball, Eruption, Facade, Flail, Foul Play, Freeze Dry, Grass Knot, Gyro Ball, Heat Crash, Heavy Slam, Hex, Icicle Spear, Kowtow Cleave, Last Respects, Low Kick, Petal Blizzard, Pin Missile, Power Trip, Psyshock, Rage Fist, Reversal, Rock Blast, Sacred Sword, Shadow Punch, Smart Strike, Stored Power, Surf, Tail Slap, Twin Beam, Venoshock, Water Shuriken, Water Spout, Weather Ball
+
 
 ### Moves in moves.json but outside every Champions pool
 
-374 moves (Z/Max moves, Singles-only or non-Champions moves). The engine would run them with the same rules but they are not classified here.
+895 moves (Z/Max moves, Singles-only or non-Champions moves). The engine would run them with the same rules but they are not classified here.
 
 ## Abilities
 
-Abilities used by Champions species: **226**. | engine 158 | calc 49 | partial 4 | passive 3 | unimplemented 12 | unclassified 0 |
+Abilities used by Champions species: **53**. | engine 42 | calc 10 | partial 0 | passive 1 | unimplemented 0 | unclassified 0 |
 
 | ability | state | in abilities.json | note |
 |---|---|---|---|
 | Adaptability | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Aerilate | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Aftermath | engine | yes |  |
-| Analytic | engine | yes | x1.3 when moving last (bridge adjuster) |
-| Anger Point | engine | yes |  |
 | Anticipation | engine | yes |  |
-| Armor Tail | engine | yes | blocks priority moves aimed at the holder or its ally (engine) |
-| Aroma Veil | engine | yes | protects the side from Taunt/Torment/Encore/Disable/Cursed Body (engine) |
-| Aura Guard | engine | **no row** | halves contact damage taken (bridge adjuster; description supplied by the user) |
-| Battle Armor | engine | yes | no critical hits against the holder (engine) |
-| Battle Bond | partial | yes | stat boosts only; no forme change |
-| Berserk | engine | yes |  |
-| Big Pecks | engine | yes | engine boost() |
 | Blaze | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Bulletproof | engine | yes |  |
-| Cheek Pouch | engine | yes | heals 1/3 max HP when a Berry is eaten (engine) |
 | Chlorophyll | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Clear Body | engine | yes | engine boost() |
-| Cloud Nine | engine | yes | weather suppressed (engine effectiveWeather) |
-| Color Change | engine | yes |  |
-| Commander | unimplemented | yes | needs Dondozo/Tatsugiri positional mechanics |
-| Competitive | engine | yes | engine boost() |
-| Compound Eyes | engine | yes | accuracy x1.3 (engine) |
-| Contrary | engine | yes | engine boost() + BattleCalc |
-| Corrosion | engine | yes | can poison Poison/Steel types (engine statusBlocker) |
-| Costar | engine | yes |  |
-| Cud Chew | unimplemented | yes | Berry re-eating is not implemented |
-| Curious Medicine | engine | yes |  |
+| Commander | engine | yes | Tatsugiri hides in an ally Dondozo (cannot act or be hit); Dondozo gets +2 in every stat; Order Up reads the Tatsugiri forme |
 | Cursed Body | engine | yes |  |
-| Cute Charm | engine | yes |  |
-| Damp | engine | yes | blocks Self-Destruct/Explosion (engine) |
 | Defiant | engine | yes | engine boost() |
 | Disguise | engine | yes | absorbs the first damaging hit and takes 1/8 max HP (engine _dealMoveDamage) |
 | Download | engine | yes |  |
-| Dragonize | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Dragon’s Maw | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Drizzle | engine | yes |  |
-| Drought | engine | yes |  |
-| Dry Skin | engine | yes |  |
-| Early Bird | engine | yes | sleep counter drops twice as fast (engine _beforeMove) |
-| Earth Eater | engine | yes |  |
-| Eelevate | partial | yes | floats and gets the KO boost; Ground immunity uses the Levitate path via the bridge alias |
-| Effect Spore | engine | yes |  |
-| Electric Surge | engine | yes |  |
-| Electromorphosis | engine | yes |  |
-| Emergency Exit | engine | yes |  |
-| Fairy Aura | engine | yes | Fairy moves x4/3 for everyone (bridge adjuster) |
-| Filter | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Fire Mane | engine | yes | Fire moves x1.5 (bridge adjuster; missing in BattleCalc) |
-| Flame Body | engine | yes |  |
-| Flash Fire | engine | yes |  |
-| Flower Veil | engine | yes | protects Grass allies from status and stat drops (engine) |
-| Fluffy | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Forecast | unimplemented | yes | weather forms are not implemented |
-| Friend Guard | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Frisk | engine | yes |  |
-| Fur Coat | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Gale Wings | engine | yes |  |
+| Forecast | engine | yes | Castform follows the weather (engine _updateFormAbilities) |
 | Gluttony | passive | yes | pinch Berries in this ruleset already trigger at 1/2 HP |
-| Good as Gold | engine | yes |  |
-| Gooey | engine | yes |  |
-| Grass Pelt | engine | yes | Defense x1.5 on Grassy Terrain (bridge adjuster) |
-| Grassy Surge | engine | yes |  |
-| Guard Dog | engine | yes | boosts instead of Intimidate drop; blocks forced switches |
-| Guts | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Harvest | engine | yes |  |
 | Healer | engine | yes |  |
-| Heatproof | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Heavy Metal | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Hospitality | engine | yes | heals the ally by 1/4 max HP (the data says "a small amount"; Showdown value) |
-| Huge Power | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Hunger Switch | unimplemented | yes | form alternation is not implemented |
-| Hustle | engine | yes | physical accuracy x0.8 (engine); Attack x1.5 from BattleCalc |
-| Hydration | engine | yes |  |
-| Hyper Cutter | engine | yes | engine boost() |
-| Ice Body | engine | yes |  |
-| Illuminate | engine | yes | engine boost() |
-| Illusion | unimplemented | yes | disguise as the last party member is not implemented (the UI would also need hidden identity) |
+| Hunger Switch | engine | yes | Morpeko alternates Full Belly / Hangry after every turn (engine residual); Aura Wheel changes type |
+| Illusion | engine | yes | disguised as the last party member until hit by a damaging move or it leaves the field (engine _setupIllusion / _breakIllusion; the UI shows the disguise) |
 | Immunity | engine | yes | engine statusBlocker |
-| Imposter | unimplemented | yes | Transform is not implemented |
-| Infiltrator | engine | yes | ignores screens (BattleCalc), Substitute and Safeguard (engine) |
-| Innards Out | engine | yes |  |
+| Imposter | engine | yes | transforms into the opposite Pokemon on entry |
 | Inner Focus | engine | yes | immune to flinching and Intimidate (engine) |
-| Insomnia | engine | yes | engine statusBlocker |
-| Intimidate | engine | yes |  |
-| Iron Fist | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Justified | engine | yes |  |
 | Keen Eye | engine | yes | engine boost() |
-| Klutz | engine | yes | held items are inactive (engine itemActive) |
-| Leaf Guard | engine | yes | no status in sun (engine statusBlocker) |
-| Levitate | engine | yes | Ground immunity from BattleCalc; ungrounded status handled by engine isGrounded |
 | Libero | engine | yes | once per switch-in |
 | Light Metal | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Lightning Rod | engine | yes |  |
 | Limber | engine | yes | engine statusBlocker |
-| Liquid Ooze | engine | yes | drain damages the drainer (engine) |
-| Liquid Voice | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Long Reach | engine | yes | moves do not make contact |
 | Magic Bounce | engine | yes |  |
 | Magic Guard | engine | yes | immune to indirect damage (engine damage opts.indirect + BattleCalc) |
-| Magician | engine | yes |  |
-| Magma Armor | engine | yes | engine statusBlocker |
-| Marvel Scale | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Mega Launcher | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Mega Sol | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Merciless | engine | yes | always crits poisoned targets (engine) |
-| Mimicry | unimplemented | yes | terrain typing is not implemented |
-| Minus | engine | yes | Sp. Atk x1.5 with a Plus/Minus ally (bridge adjuster) |
-| Mirror Armor | engine | yes | engine boost() |
-| Mold Breaker | engine | yes | ignores BREAKABLE target abilities (engine defAbilityKey) and BattleCalc ignores them for damage |
-| Moody | engine | yes |  |
-| Motor Drive | engine | yes |  |
-| Moxie | engine | yes |  |
-| Multiscale | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Mummy | engine | yes |  |
 | Natural Cure | engine | yes |  |
-| No Guard | engine | yes | all moves involving the holder never miss |
 | Oblivious | engine | yes | immune to infatuation, Taunt and Intimidate (engine) |
-| Opportunist | engine | yes | engine boost() |
-| Overcoat | engine | yes | powder moves blocked (move list is hand-written: moves.json has no powder flag); sandstorm immunity in residual |
 | Overgrow | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Own Tempo | engine | yes | immune to confusion and Intimidate (engine) |
-| Parental Bond | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Pickpocket | engine | yes |  |
-| Pickup | passive | yes | wild-battle only / needs item-history tracking not used in battles of this format |
-| Piercing Drill | engine | yes | contact moves bypass Protect for 1/4 damage (engine + BattleCalc) |
-| Pixilate | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Plus | engine | yes | Sp. Atk x1.5 with a Plus/Minus ally (bridge adjuster) |
-| Poison Heal | engine | yes | heals 1/8 instead of poison damage (engine residual) |
-| Poison Point | engine | yes |  |
-| Poison Touch | engine | yes |  |
 | Prankster | engine | yes | status moves fail against Dark-type foes (engine) |
 | Pressure | engine | yes | extra PP use is applied by the engine |
 | Protean | engine | yes | once per switch-in (as the data says) |
-| Psychic Surge | engine | yes |  |
-| Punk Rock | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Pure Power | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Purifying Salt | engine | yes | status immunity (engine) + Ghost damage halved (bridge adjuster) |
-| Queenly Majesty | engine | yes | blocks priority moves aimed at the holder or its ally (engine) |
-| Quick Feet | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Rain Dish | engine | yes |  |
-| Rattled | engine | yes | also triggers on Intimidate |
-| Receiver | unimplemented | yes | copying a fainted ally's ability is not implemented |
-| Reckless | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Refrigerate | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Regenerator | engine | yes |  |
-| Ripen | partial | yes | doubles Sitrus/Oran healing only |
-| Rivalry | engine | yes | x1.25/x0.75 by gender (bridge adjuster; needs genders in the paste) |
-| Rock Head | engine | yes | no recoil damage except Struggle (engine) |
 | Rough Skin | engine | yes |  |
-| Run Away | passive | yes | wild-battle only / needs item-history tracking not used in battles of this format |
-| Sand Force | engine | yes | x1.3 Rock/Ground/Steel in sand (bridge adjuster) |
-| Sand Rush | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Sand Spit | engine | yes |  |
 | Sand Stream | engine | yes |  |
 | Sand Veil | engine | yes | evasion x0.8 in sand (engine) |
-| Sap Sipper | engine | yes |  |
-| Scrappy | engine | yes | immune to Intimidate (engine); Normal/Fighting hit Ghosts handled in the bridge type override |
-| Screen Cleaner | engine | yes |  |
-| Seed Sower | engine | yes |  |
-| Shadow Tag | engine | yes | traps foes (engine _isTrapped) |
-| Sharpness | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Shed Skin | engine | yes |  |
-| Sheer Force | engine | yes | removes secondary effects (engine); the x1.3 damage comes from BattleCalc (which uses a fixed list of moves) |
-| Shell Armor | engine | yes | no critical hits against the holder (engine) |
-| Shield Dust | engine | yes | blocks the additional effects of moves (engine) |
-| Skill Link | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Slow Start | engine | yes |  |
-| Slush Rush | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Sniper | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
+| Serene Grace | engine | yes | doubles secondary effect chances (engine _applyEffectBlock) |
 | Snow Cloak | engine | yes | evasion x0.8 in snow (engine) |
 | Snow Warning | engine | yes |  |
 | Solar Power | engine | yes | Sp. Atk boost in sun comes from the bridge adjuster |
-| Solid Rock | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Soundproof | engine | yes |  |
-| Special Order | unimplemented | yes | the data does not say how big the Sp. Atk boost is |
-| Speed Boost | engine | yes |  |
-| Spicy Spray | partial | yes | burns the attacker 100% of the time (the data gives no chance; assumption) |
-| Stakeout | engine | yes | x2 vs a target that just switched in (bridge adjuster) |
 | Stall | engine | yes |  |
-| Stalwart | engine | yes | ignores redirection |
-| Stamina | engine | yes |  |
-| Stance Change | unimplemented | yes | Aegislash forms are not implemented |
+| Stance Change | engine | yes | Blade Forme when it attacks, Shield Forme with King's Shield; reverts when it leaves the field |
 | Static | engine | yes |  |
 | Steadfast | engine | yes | flinching boosts Speed (engine _beforeMove) |
-| Steely Spirit | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Stench | engine | yes |  |
-| Sticky Hold | engine | yes | items cannot be taken |
 | Storm Drain | engine | yes |  |
-| Strong Jaw | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Sturdy | engine | yes | survives a hit from full HP with 1 HP; OHKO moves fail (engine _dealMoveDamage) |
-| Suction Cups | engine | yes | blocks forced switches |
-| Super Luck | engine | yes | +1 critical-hit stage (engine) |
-| Supersweet Syrup | engine | yes |  |
 | Supreme Overlord | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Surge Surfer | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Swarm | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Sweet Veil | engine | yes | protects the side from sleep (engine statusBlocker) |
-| Swift Swim | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Symbiosis | unimplemented | yes | item passing between allies is not implemented |
 | Synchronize | engine | yes | engine setStatus() |
-| Tangled Feet | engine | yes | evasion x0.5 while confused (engine) |
-| Technician | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Telepathy | engine | yes |  |
-| Thermal Exchange | engine | yes |  |
 | Thick Fat | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Torrent | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Tough Claws | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Toxic Boost | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
-| Toxic Debris | engine | yes |  |
-| Trace | engine | yes |  |
-| Transistor | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Unaware | calc | yes | stat-stage ignoring handled by BattleCalc if its tables contain it; otherwise see docs/sim-coverage.md |
 | Unburden | calc | yes | handled entirely by BattleCalc (damage/stat modifier); Parental Bond uses the calc's combined roll as one hit |
 | Unnerve | engine | yes | foes cannot eat Berries (checked by the engine) |
-| Unseen Fist | engine | yes | contact moves bypass Protect (engine; damage via BattleCalc) |
-| Vital Spirit | engine | yes | engine statusBlocker |
-| Volt Absorb | engine | yes |  |
-| Wandering Spirit | engine | yes |  |
-| Water Absorb | engine | yes |  |
-| Water Bubble | engine | yes | burn immunity (engine); Water x2 / Fire x0.5 from BattleCalc |
-| Water Compaction | engine | yes |  |
-| Water Veil | engine | yes | engine statusBlocker |
-| Weak Armor | engine | yes |  |
-| White Smoke | engine | yes | engine boost() |
-| Zero to Hero | unimplemented | **no row** | the ability has no row in abilities.json |
+| Zero to Hero | engine | yes | Palafin becomes Hero Form when it switches out (engine _leaveFieldCleanup) |
 
 ## Items
 
-Items flagged `inChampions`: **177** (82 Mega Stones resolved to a Mega forme, handled by the engine; 0 stones without a usable forme: Medichamite -> Medicham-Mega, Tyranitarite -> Tyranitar-Mega). Other items: | engine 72 | calc 21 | partial 0 | passive 2 | unimplemented 0 | unclassified 0 |
+Items flagged `inChampions`: **178** (0 Mega Stones resolved to a Mega forme, handled by the engine; 0 stones without a usable forme: Gengarite -> Gengar-Mega, Gardevoirite -> Gardevoir-Mega, Ampharosite -> Ampharos-Mega, Venusaurite -> Venusaur-Mega, Charizardite X -> Charizard-Mega-X, Charizardite Y -> Charizard-Mega-Y, Blastoisinite -> Blastoise-Mega, Blazikenite -> Blaziken-Mega, Medichamite -> Medicham-Mega, Houndoominite -> Houndoom-Mega, Heracronite -> Heracross-Mega, Aggronite -> Aggron-Mega, Banettite -> Banette-Mega, Sablenite -> Sableye-Mega, Tyranitarite -> Tyranitar-Mega, Abomasite -> Abomasnow-Mega, Scizorite -> Scizor-Mega, Pinsirite -> Pinsir-Mega, Aerodactylite -> Aerodactyl-Mega, Lucarionite -> Lucario-Mega, Kangaskhanite -> Kangaskhan-Mega, Gyaradosite -> Gyarados-Mega, Absolite -> Absol-Mega, Manectite -> Manectric-Mega, Mawilite -> Mawile-Mega, Beedrillite -> Beedrill-Mega, Garchompite -> Garchomp-Mega, Latiasite -> Latias-Mega, Latiosite -> Latios-Mega, Swampertite -> Swampert-Mega, Sceptilite -> Sceptile-Mega, Altarianite -> Altaria-Mega, Galladite -> Gallade-Mega, Audinite -> Audino-Mega, Metagrossite -> Metagross-Mega, Sharpedonite -> Sharpedo-Mega, Slowbronite -> Slowbro-Mega, Steelixite -> Steelix-Mega, Glalitite -> Glalie-Mega, Pidgeotite -> Pidgeot-Mega, Cameruptite -> Camerupt-Mega, Lopunnite -> Lopunny-Mega, Clefablite -> Clefable-Mega, Victreebelite -> Victreebel-Mega, Starminite -> Starmie-Mega, Dragoninite -> Dragonite-Mega, Meganiumite -> Meganium-Mega, Feraligite -> Feraligatr-Mega, Skarmorite -> Skarmory-Mega, Froslassite -> Froslass-Mega, Heatranite -> Heatran-Mega, Emboarite -> Emboar-Mega, Excadrite -> Excadrill-Mega, Scolipite -> Scolipede-Mega, Scraftinite -> Scrafty-Mega, Eelektrossite -> Eelektross-Mega, Chandelurite -> Chandelure-Mega, Chesnaughtite -> Chesnaught-Mega, Delphoxite -> Delphox-Mega, Greninjite -> Greninja-Mega, Pyroarite -> Pyroar-Mega, Floettite -> Floette-Eternal-Mega, Malamarite -> Malamar-Mega, Barbaracite -> Barbaracle-Mega, Dragalgite -> Dragalge-Mega, Hawluchanite -> Hawlucha-Mega, Drampanite -> Drampa-Mega, Falinksite -> Falinks-Mega, Raichunite X -> Raichu-Mega-X, Raichunite Y -> Raichu-Mega-Y, Chimechite -> Chimecho-Mega, Absolite Z -> Absol-Mega-Z, Staraptite -> Staraptor-Mega, Garchompite Z -> Garchomp-Mega-Z, Lucarionite Z -> Lucario-Mega-Z, Salamencite -> Salamence-Mega, Golurkite -> Golurk-Mega, Meowsticite -> Meowstic-Mega, Crabominite -> Crabominable-Mega, Golisopite -> Golisopod-Mega, Scovillainite -> Scovillain-Mega, Baxcalibrite -> Baxcalibur-Mega, Tatsugirinite -> Tatsugiri-Mega, Glimmoranite -> Glimmora-Mega, Alakazite -> Alakazam-Mega). Other items: | engine 72 | calc 21 | partial 0 | passive 85 | unimplemented 0 | unclassified 0 |
 
 | item | state | note |
 |---|---|---|
+| Abomasite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Absolite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Absolite Z | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Adrenaline Orb | engine | see engine boost()/volatile handling |
+| Aerodactylite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Aggronite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Air Balloon | engine | Ground immunity from isGrounded/BattleCalc; pops when hit |
+| Alakazite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Altarianite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Ampharosite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Aspear Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Assault Vest | engine | Sp. Def x1.5 via the bridge adjuster (missing in BattleCalc); blocks status moves (engine) |
+| Audinite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Babiri Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Banettite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Barbaracite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Baxcalibrite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Beedrillite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Big Root | engine | drain x1.3 in the engine |
 | Binding Band | engine | binding damage 1/6 (engine) |
 | Black Belt | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Black Glasses | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Blastoisinite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Blazikenite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Bright Powder | engine | accuracy modifiers (engine) |
+| Cameruptite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Chandelurite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Charcoal | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Charizardite X | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Charizardite Y | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Charti Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Cheri Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
+| Chesnaughtite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Chesto Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Chilan Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Chimechite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Choice Band | engine | stat boost from BattleCalc; move lock in the engine |
 | Choice Scarf | engine | stat boost from BattleCalc; move lock in the engine |
 | Choice Specs | engine | stat boost from BattleCalc; move lock in the engine |
 | Chople Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Clefablite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Coba Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Colbur Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Crabominite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Damp Rock | engine | weather lasts 8 turns (engine setWeather) |
+| Delphoxite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Dragalgite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Dragon Fang | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Dragoninite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Drampanite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Eelektrossite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Eject Button | engine |  |
 | Electric Seed | engine | terrain seeds |
+| Emboarite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Excadrite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Expert Belt | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Fairy Feather | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Falinksite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Feraligite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Flame Orb | engine |  |
+| Floettite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Focus Band | engine | survive a KO hit (engine _dealMoveDamage) |
 | Focus Sash | engine | survive a KO hit (engine _dealMoveDamage) |
+| Froslassite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Galladite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Garchompite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Garchompite Z | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Gardevoirite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Gengarite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Glalitite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Glimmoranite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Golisopite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Golurkite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Grassy Seed | engine | terrain seeds |
+| Greninjite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Gyaradosite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Haban Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Hard Stone | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Hawluchanite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Heat Rock | engine | weather lasts 8 turns (engine setWeather) |
+| Heatranite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Heracronite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Houndoominite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Icy Rock | engine | weather lasts 8 turns (engine setWeather) |
 | Iron Ball | engine | Speed x0.5 from BattleCalc; grounds the holder (engine isGrounded) |
+| Kangaskhanite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Kasib Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Kebia Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | King's Rock | engine |  |
+| Latiasite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Latiosite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Leek | engine | critical-hit stage bonus (engine) |
 | Leftovers | engine |  |
 | Leppa Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Life Orb | engine | x1.3 damage from BattleCalc, 1/10 HP recoil in the engine |
 | Light Ball | engine | Pikachu Attack/Sp. Atk x2 via the bridge adjuster (missing in BattleCalc) |
 | Light Clay | engine | screens last 8 turns (engine) |
+| Lopunnite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Lucarionite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Lucarionite Z | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Lum Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Magnet | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
-| Medichamite | passive | Mega Stone whose Mega forme is not a Champions record (data issue) |
-| Mental Herb | engine | see engine boost()/volatile handling |
+| Malamarite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Manectite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Mawilite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Medichamite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Meganiumite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Mental Herb | engine | frees from move-binding effects |
+| Meowsticite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Metagrossite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Metal Coat | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Metronome | engine | consecutive-use power boost via the bridge adjuster (missing in BattleCalc) |
 | Miracle Seed | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
@@ -361,37 +207,59 @@ Items flagged `inChampions`: **177** (82 Mega Stones resolved to a Mega forme, h
 | Muscle Band | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Mystic Water | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Never-Melt Ice | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
-| Normal Gem | engine | Normal move x1.3 once (bridge adjuster + consumption) |
+| Normal Gem | engine | x1.3 once for a normal move |
 | Occa Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Oran Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Passho Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Payapa Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Pecha Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Persim Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
+| Pidgeotite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Pinsirite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Poison Barb | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Psychic Seed | engine | terrain seeds |
+| Pyroarite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Quick Claw | engine | 20% chance to move first in its bracket (engine) |
+| Raichunite X | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Raichunite Y | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Rawst Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
 | Red Card | engine |  |
 | Rindo Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Rocky Helmet | engine |  |
 | Roseli Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Sablenite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Salamencite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Sceptilite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Scizorite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Scolipite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Scope Lens | engine | critical-hit stage bonus (engine) |
+| Scovillainite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Scraftinite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Sharp Beak | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Sharpedonite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Shed Shell | engine | ignores trapping (engine) |
 | Shell Bell | engine |  |
 | Shuca Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Silk Scarf | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Silver Powder | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Sitrus Berry | engine | eaten by Items.update (Unnerve and Klutz respected) |
+| Skarmorite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Slowbronite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Smooth Rock | engine | weather lasts 8 turns (engine setWeather) |
 | Soft Sand | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
 | Spell Tag | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
+| Staraptite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Starminite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Steelixite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Swampertite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Tanga Berry | engine | x0.5 damage from BattleCalc; consumed here |
+| Tatsugirinite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Terrain Extender | engine | terrain lasts 8 turns (engine setTerrain) |
 | Toxic Orb | engine |  |
 | Twisted Spoon | calc | power modifier applied by BattleCalc (Life Orb recoil is engine, see its hook) |
-| Tyranitarite | passive | Mega Stone whose Mega forme is not a Champions record (data issue) |
+| Tyranitarite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Venusaurite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
+| Victreebelite | passive | held Mega Stone: only matters if the engine resolves a Mega forme from it |
 | Wacan Berry | engine | x0.5 damage from BattleCalc; consumed here |
 | Weakness Policy | engine |  |
 | White Herb | engine | see engine boost()/volatile handling |

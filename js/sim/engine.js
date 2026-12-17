@@ -53,7 +53,13 @@
         'Aegislash-Blade': { HP: 60, Attack: 140, Defense: 50, 'Sp.Atk': 140, 'Sp.Def': 50, Speed: 60 },
         'Palafin-Hero': { HP: 100, Attack: 160, Defense: 97, 'Sp.Atk': 106, 'Sp.Def': 87, Speed: 100 },
         'Castform-Sunny': { Type_1: 'Fire', Type_2: 'None' }, 'Castform-Rainy': { Type_1: 'Water', Type_2: 'None' }, 'Castform-Snowy': { Type_1: 'Ice', Type_2: 'None' },
-        'Morpeko-Hangry': {}
+        'Morpeko-Hangry': {},
+        'Darmanitan-Zen': { HP: 105, Attack: 30, Defense: 105, 'Sp.Atk': 140, 'Sp.Def': 105, Speed: 55, Type_1: 'Fire', Type_2: 'Psychic' },
+        'Darmanitan-Galar-Zen': { HP: 105, Attack: 160, Defense: 55, 'Sp.Atk': 30, 'Sp.Def': 55, Speed: 135, Type_1: 'Ice', Type_2: 'Fire' },
+        'Wishiwashi-School': { HP: 45, Attack: 140, Defense: 130, 'Sp.Atk': 140, 'Sp.Def': 135, Speed: 30 },
+        'Minior-Core': { HP: 60, Attack: 100, Defense: 60, 'Sp.Atk': 100, 'Sp.Def': 60, Speed: 120 },
+        'Zygarde-Complete': { HP: 216, Attack: 100, Defense: 121, 'Sp.Atk': 91, 'Sp.Def': 95, Speed: 85 },
+        'Terapagos-Terastal': { HP: 95, Attack: 95, Defense: 110, 'Sp.Atk': 105, 'Sp.Def': 110, Speed: 85 }
     };
     function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
@@ -157,7 +163,7 @@
         foesOf(mon) { return this.sides[1 - mon.side].active.filter((m) => m && !m.fainted); }
         allyOf(mon) { const o = this.sides[mon.side].active[1 - mon.slot]; return o && !o.fainted ? o : null; }
         faintedCount(sideIdx) { return this.sides[sideIdx].bring.filter((m) => m.fainted).length; }
-        itemActive(mon) { return !!mon.item && !mon.itemConsumed && !mon.itemSuppressed && !this.field.magicRoom && this.abilityKey(mon) !== 'klutz'; }
+        itemActive(mon) { return !!mon.item && !mon.itemConsumed && !mon.itemSuppressed && !mon.volatiles.embargo && !this.field.magicRoom && this.abilityKey(mon) !== 'klutz'; }
         /** Weather that is actually in effect (Cloud Nine / Air Lock suppress it). */
         effectiveWeather() {
             if (!this.field.weather) return null;
@@ -166,13 +172,14 @@
         /** Ability of `target` as seen by an attacker that may ignore it (Mold Breaker family). */
         defAbilityKey(target, user) {
             const k = this.abilityKey(target);
-            if (user && user !== target && ['moldbreaker', 'teravolt', 'turboblaze'].includes(this.abilityKey(user)) && Abilities.BREAKABLE.has(k)) return '';
+            const ignores = user && user !== target && (['moldbreaker', 'teravolt', 'turboblaze'].includes(this.abilityKey(user)) || this.ignoringMove);
+            if (ignores && Abilities.BREAKABLE.has(k) && this.itemKey(target) !== 'abilityshield') return '';
             return k;
         }
-        canEatBerry(mon) { return !this.foesOf(mon).some((f) => this.abilityKey(f) === 'unnerve'); }
-        makesContact(user, info) { return info.contact && this.abilityKey(user) !== 'longreach' && this.itemKey(user) !== 'protectivepads'; }
+        canEatBerry(mon) { return !this.foesOf(mon).some((f) => ['unnerve', 'asoneglastrier', 'asonespectrier'].includes(this.abilityKey(f))); }
+        makesContact(user, info) { return info.contact && this.abilityKey(user) !== 'longreach' && this.itemKey(user) !== 'protectivepads' && !(this.itemKey(user) === 'punchingglove' && info.tags.includes('Punching')); }
         itemKey(mon) { return this.itemActive(mon) ? norm(mon.item) : ''; }
-        abilityKey(mon) { return mon.abilitySuppressed ? '' : norm(mon.ability); }
+        abilityKey(mon) { return mon.abilitySuppressed || mon.gasSuppressed ? '' : norm(mon.ability); }
         typesOf(mon) {
             if (mon.terastallized && mon.teraType && mon.teraType !== 'Stellar') return [mon.teraType];
             return mon.addedType && !mon.types.includes(mon.addedType) ? mon.types.concat(mon.addedType) : mon.types;
@@ -184,11 +191,23 @@
             if (this.hasType(mon, 'Flying') || ['levitate', 'eelevate'].includes(this.abilityKey(mon)) || this.itemKey(mon) === 'airballoon' || mon.volatiles.magnetRise) return false;
             return true;
         }
-        effectiveSpeed(mon) { return this.bridge.effectiveSpeed(mon, this); }
+        effectiveSpeed(mon) {
+            let v = this.bridge.effectiveSpeed(mon, this); const it = this.itemKey(mon);
+            if (it === 'quickpowder' && /^Ditto/.test(mon.baseRec.Name) && !mon.transformed) v *= 2;
+            if (['machobrace', 'powerweight', 'powerbracer', 'powerbelt', 'powerlens', 'powerband', 'poweranklet'].includes(it)) v = Math.floor(v / 2);
+            if (this.sides[mon.side] && this.sides[mon.side].cond.swamp) v = Math.floor(v / 4);
+            return v;
+        }
         label(mon) { return (mon.side === 0 ? '' : 'The opposing ') + mon.name; }
         sideName(i) { return this.sides[i].name; }
 
-        moveTypeOf(user, rec) { return user ? this.bridge.moveType(this, user, rec) : rec.type; }
+        moveTypeOf(user, rec) {
+            if (!user) return rec.type;
+            const t = this.bridge.moveType(this, user, rec);
+            if (this.field.ionDeluge && t === 'Normal') return 'Electric';
+            if (norm(rec.name) === 'revelationdance') return this.typesOf(user)[0];
+            return t;
+        }
         _itemUpdate(mon) { Items.update(this, mon); }
         /** Magic Bounce: the reflected status move is used by the bouncer on the original user. */
         bounceMove(bouncer, original, info) { this._statusMoveOn(bouncer, original, Object.assign({}, info, { bouncing: true })); }
@@ -210,9 +229,12 @@
         moveInfo(rec) {
             if (rec._info) return rec._info;
             const key = norm(rec.name);
-            const eff = rec.effects || {};
+            let eff = rec.effects || {};
             const hand = Effects.HAND[key] || {};
+            const extraEff = { roaroftime: { recharge: true }, prismaticlaser: { recharge: true }, eternabeam: { recharge: true } }[key];
             const tags = rec.tags || [];
+            if (extraEff) eff = Object.assign({}, eff, extraEff);
+            if (key === 'secretpower') eff = Object.assign({}, eff, { status: undefined }); // terrain-dependent effect is in Moves.AFTER_HIT
             const isStatus = rec.damage_class === 'Status';
             const impl = Moves.IMPL[key];
             let target = hand.target || (impl && impl.target);
@@ -236,7 +258,7 @@
                 bypassProtect: !!(hand.bypassProtect || Effects.BYPASS_PROTECT.has(key)),
                 ignoreImmunity: hand.ignoreImmunity !== undefined ? hand.ignoreImmunity : isStatus,
                 critStage: eff.critStage || 0, alwaysCrit: !!eff.alwaysCrit,
-                described: !Moves.UNIMPL[key] && !!(rec.effects || Effects.HAND[key] || plain || impl || Moves.AFTER_HIT[key] || Moves.BEFORE[key] || Moves.POST[key] || Moves.POWER[key] || Moves.HITS[key] || Moves.DELAYED[key] || Moves.CALC.has(key) || (!isStatus && !(rec.short_descripton || '').trim())),
+                described: !Moves.UNIMPL[key] && !!(Moves.CALC.has(key) || rec.effects || Effects.HAND[key] || plain || impl || Moves.AFTER_HIT[key] || Moves.BEFORE[key] || Moves.POST[key] || Moves.POWER[key] || Moves.HITS[key] || Moves.DELAYED[key] || Moves.CALC.has(key) || (!isStatus && !(rec.short_descripton || '').trim())),
                 impl,
                 plainDamage: plain
             };
@@ -285,6 +307,8 @@
             if (this.hasType(mon, 'Ghost') || this.itemKey(mon) === 'shedshell') return false;
             if (mon.volatiles.partialTrap || mon.volatiles.trapped || mon.volatiles.ingrain || this.field.fairyLock) return true;
             if (this.abilityKey(mon) !== 'shadowtag' && this.foesOf(mon).some((f) => this.abilityKey(f) === 'shadowtag')) return true;
+            if (this.isGrounded(mon) && this.foesOf(mon).some((f) => this.abilityKey(f) === 'arenatrap')) return true;
+            if (this.hasType(mon, 'Steel') && this.foesOf(mon).some((f) => this.abilityKey(f) === 'magnetpull')) return true;
             return false;
         }
 
@@ -300,6 +324,7 @@
             const v = mon.volatiles;
             if (mv.pp <= 0) return 'No PP left';
             if (v.choiceLock && v.choiceLock.move !== mv.name && this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) return 'Locked into ' + v.choiceLock.move + ' by ' + mon.item;
+            if (v.choiceLock && v.choiceLock.move !== mv.name && this.abilityKey(mon) === 'gorillatactics') return 'Locked into ' + v.choiceLock.move + ' by Gorilla Tactics';
             if (v.encore && v.encore.move !== mv.name) return 'Encored into ' + v.encore.move;
             if (v.disable && v.disable.move === mv.name) return 'Disabled';
             const info = this.moveInfo(mv.rec);
@@ -517,13 +542,14 @@
             mon.enteredTurn = this.turn;
             this._setupIllusion(mon);
             const hw = this.sides[mon.side].cond;
+            this._refreshGas();
             if (hw.healingWish && !mon.fainted) { if (hw.healingWish === 'lunar') mon.moves.forEach((m) => { m.pp = m.maxPp; }); delete hw.healingWish; mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; mon.hp = mon.maxHp; this.addLog('heal', mon.name + ' was fully restored by the healing wish!'); }
             if (!o.skipHazards) this._applyHazards(mon);
             if (mon.fainted) return;
             const ab = this.abilityKey(mon);
             const ah = Abilities.HOOKS[ab]; const st = Abilities.STATUS[ab];
             if (ah && ah.onSwitchIn) ah.onSwitchIn(this, mon);
-            if (mon.ability && (!st || st.state === 'unimplemented' || st.state === 'partial')) this.noteUnimplemented('ability', mon.ability, (st && st.note) || 'not classified');
+            if (mon.ability && ab && (!st || st.state === 'unimplemented' || st.state === 'partial')) this.noteUnimplemented('ability', mon.ability, (st && st.note) || 'not classified');
             const ik = this.itemKey(mon);
             const ih = Items.HOOKS[ik]; const ist = Items.STATUS[ik];
             if (ih && ih.onSwitchIn) ih.onSwitchIn(this, mon);
@@ -534,6 +560,7 @@
 
         _applyHazards(mon) {
             const c = this.sides[mon.side].cond;
+            if (this.itemKey(mon) === 'heavydutyboots') return;
             if (c.stealthRock) {
                 const mod = this.env.BC.getTypeModifier('Rock', this.typesOf(mon));
                 this.damage(mon, Math.max(1, Math.floor(mon.maxHp * mod / 8)), 'Pointed stones dug into ' + mon.name + '!', { indirect: true });
@@ -567,7 +594,7 @@
             });
             const passed = opts && opts.pass ? { boosts: Object.assign({}, mon.boosts), critStage: mon.critStage, volatiles: {} } : null;
             if (passed) ['substitute', 'leechSeed', 'confusion', 'perish', 'focusEnergy'].forEach((k) => { if (mon.volatiles[k]) passed.volatiles[k] = mon.volatiles[k]; });
-            mon.slot = null; side.active[slot] = null;
+            mon.slot = null; side.active[slot] = null; if (mon.mimicBackup) { mon.moves = mon.mimicBackup; mon.mimicBackup = null; } mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
             mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.critStage = 0; mon.toxicN = mon.status === 'tox' ? 1 : 0;
             mon.moveActions = 0; mon.lastMove = null; mon.lastMoveFailed = false; mon.protectCount = 0; mon.timesHit = 0; mon.abilitySuppressed = false; mon.usedMoves = new Set(); mon.metronome = null;
             if (mon.mega) { /* stays Mega until it faints */ }
@@ -621,7 +648,10 @@
                 mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.ability = mon.baseAbility;
                 this._recalcStats(mon, false); mon.hp = 0;
             }
-            mon.terastallized = false;
+            mon.terastallized = false; mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
+            if (mon.volatiles.grudge && mon.lastHitBy) { const a = this.allActive().find((o) => o.uid === mon.lastHitBy.uid); const mv = a && a.moves.find((x) => x.name === mon.lastHitBy.move); if (mv) { mv.pp = 0; this.addLog('volatile', a.name + "'s " + mv.name + ' lost all its PP due to the grudge!'); } }
+            this.allActive().forEach((o) => { if (this.abilityKey(o) === 'soulheart') this.boost(o, { spa: 1 }, o, 'Soul-Heart'); });
+            const fc = this.sides[mon.side]; fc.lastFaintTurn = this.turn;
             this._receiver(mon);
             this._updateFormAbilities();
         }
@@ -654,7 +684,9 @@
             const external = !!(source && source !== mon && source.side !== mon.side);
             const bk = (external && source) ? this.defAbilityKey(mon, source) : ak;
             let any = false; const applied = {};
+            const packBefore = Object.values(mon.boosts).join();
             const ch = Object.assign({}, changes);
+            if (external && this.sides[mon.side].cond.mist && this.abilityKey(source) !== 'infiltrator') { let blocked = false; Object.keys(ch).forEach((k) => { if (ch[k] < 0) { delete ch[k]; blocked = true; } }); if (blocked) this.addLog('fail', mon.name + ' is protected by the mist!'); }
             // Contrary reverses every change
             if (this.abilityKey(mon) === 'simple') Object.keys(ch).forEach((k) => { ch[k] = ch[k] * 2; });
             if (this.abilityKey(mon) === 'contrary') Object.keys(ch).forEach((k) => { ch[k] = -ch[k]; });
@@ -682,6 +714,7 @@
                 this.addLog('boost', mon.name + "'s " + STAT_NAMES[k] + ' ' + (delta > 0 ? (mag >= 3 ? 'rose drastically' : mag === 2 ? 'rose sharply' : 'rose') : (mag >= 3 ? 'fell severely' : mag === 2 ? 'harshly fell' : 'fell')) + '!', { mon: mon.uid, stat: k, delta });
             });
             if (any && !opts.noTriggers) this._afterBoost(mon, applied, source, external);
+            if (any && this.itemKey(mon) === 'ejectpack' && mon.slot !== null && packBefore !== Object.values(mon.boosts).join() && Object.values(ch).some((v) => v < 0) && this._benchOf(mon.side).length) { this.consumeItem(mon, 'used'); this.selfSwitches.push({ mon, pass: false }); }
             return any;
         }
 
@@ -732,6 +765,7 @@
                 if (this.allActive().some((m) => m.volatiles.uproar)) return 'an Uproar is going on';
             }
             if (this.hasType(mon, 'Grass') && this.allActive().some((m) => m.side === mon.side && this.defAbilityKey(m, source) === 'flowerveil')) return 'Flower Veil';
+            if ((status === 'psn' || status === 'tox') && this.allActive().some((m) => m.side === mon.side && this.defAbilityKey(m, source) === 'pastelveil')) return 'Pastel Veil';
             if (source && source !== mon && this.abilityKey(source) !== 'infiltrator' && this.sides[mon.side].cond.safeguard) return 'Safeguard';
             if (mon.volatiles.substitute && source && source !== mon) return 'it has a substitute';
             return null;
@@ -747,6 +781,7 @@
                 this.addLog('ability', mon.name + "'s Synchronize passed the status back!");
                 this.setStatus(source, status, mon, 'Synchronize', { quiet: true, noSync: true });
             }
+            if (source && source !== mon && (status === 'psn' || status === 'tox') && this.abilityKey(source) === 'poisonpuppeteer') this._applyConfusion(mon, source, true);
             this._itemUpdate(mon);
             return true;
         }
@@ -770,7 +805,8 @@
                 this.queue.push(this._moveAction(mon, d));
             }));
             this.queue.forEach((a) => { if (a.type === 'move' && a.rec && this.moveInfo(a.rec).key === 'beakblast' && !a.struggle) { a.mon.volatiles.beakBlast = true; this.addLog('volatile', a.mon.name + ' started heating up its beak!'); } });
-            this.queue.forEach((a) => { a.tie = this.rng.next(); if (a.type === 'move' && !a.struggle && this.itemKey(a.mon) === 'quickclaw') a.qc = this.randomChance(20, 100, a.mon.name + "'s Quick Claw"); });
+            this.queue.forEach((a) => { a.tie = this.rng.next(); if (a.type === 'move' && !a.struggle && this.itemKey(a.mon) === 'quickclaw') a.qc = this.randomChance(20, 100, a.mon.name + "'s Quick Claw"); if (a.type === 'move' && !a.struggle && this.abilityKey(a.mon) === 'quickdraw' && !this.moveInfo(a.rec).isStatus) a.qc = this.randomChance(30, 100, a.mon.name + "'s Quick Draw") || a.qc;
+                if (a.type === 'move' && a.rec && this.itemKey(a.mon) === 'custapberry' && a.mon.hp <= a.mon.maxHp / 4 && this.canEatBerry(a.mon)) { this.consumeItem(a.mon, 'eaten'); a.qc = true; } });
             this._sortQueue(true);
             while (this.queue.length) {
                 this._sortQueue(false);
@@ -800,6 +836,8 @@
             const ih = Items.HOOKS[this.itemKey(a.mon)];
             if (ih && ih.onModifyPriority) pri = ih.onModifyPriority(this, a.mon, info, pri);
             if (a.qc) pri += 0.1;
+            if (['laggingtail', 'fullincense'].includes(this.itemKey(a.mon))) pri -= 0.1;
+            if (info.isStatus && this.abilityKey(a.mon) === 'myceliummight') pri -= 0.1;
             return pri;
         }
 
@@ -831,7 +869,13 @@
             if (mon.fainted || mon.slot === null) return;
             if (a.type === 'switch') {
                 if (a.to.fainted || a.to.slot !== null) return;
-                this._switchOutIn(mon, a.to); return;
+                this.queue.filter((x) => x.type === 'move' && x.rec && x.rec.name === 'Pursuit' && x.mon.side !== mon.side && !x.mon.fainted && x.mon.slot !== null).forEach((x) => {
+                    if (mon.fainted) return;
+                    this.queue.splice(this.queue.indexOf(x), 1); x.mon.volatiles.pursuing = true;
+                    x.target = { side: mon.side, slot: mon.slot }; this._runMove(x); delete x.mon.volatiles.pursuing;
+                });
+                if (!mon.fainted) this._switchOutIn(mon, a.to);
+                return;
             }
             if (a.type === 'mega') { this._doMega(mon); return; }
             if (a.type === 'tera') { this._doTera(mon); return; }
@@ -846,6 +890,7 @@
                 const got = yield { type: 'switch', sides: [mon.side], slots: { [mon.side]: [mon.slot] } };
                 const to = this.sides[mon.side].team[got[mon.side][0]];
                 this._switchOutIn(mon, to, s.pass ? { pass: true } : null);
+                if (s.shedSub && !to.fainted && to.slot !== null) to.volatiles.substitute = { hp: s.shedSub };
             }
         }
 
@@ -870,11 +915,12 @@
             if (mv && !locked && !a.instructed) mv.pp = Math.max(0, mv.pp - 1);
             mon.moveActions++; mon.lastMove = rec.name; this.lastMoveUsed = rec.name;
             (mon.usedMoves = mon.usedMoves || new Set()).add(rec.name);
-            if (!struggle && this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) mon.volatiles.choiceLock = { move: rec.name };
+            if (!struggle && ((this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) || this.abilityKey(mon) === 'gorillatactics')) mon.volatiles.choiceLock = { move: rec.name };
             const chargedNow = !!(a.forced && a.forced.kind === 'charge');
             if (chargedNow) { delete mon.volatiles.forced; delete mon.volatiles.invulnerable; }
             this._itemUpdate(mon);
-            const prevFailed = mon.lastMoveFailed; mon.prevMoveFailed = !!prevFailed;
+            const prevFailed = mon.lastMoveFailed;
+            if (mon.volatiles.powder && this.moveTypeOf(mon, rec) === 'Fire') { this.addLog('move', 'The powder exploded on ' + mon.name + '!'); this.damage(mon, Math.max(1, Math.floor(mon.maxHp / 4)), mon.name + ' was hurt by the explosion', { indirect: true }); return; } mon.prevMoveFailed = !!prevFailed;
             const okMove = this._useMove(mon, rec, target, { struggle, mv, charged: chargedNow });
             mon.lastMoveFailed = !okMove; delete mon.volatiles.beakBlast;
             if (!mon.metronome || mon.metronome.move !== rec.name) mon.metronome = { move: rec.name, count: 1 }; else mon.metronome.count++;
@@ -893,6 +939,7 @@
                 if (this.randomChance(1, 5, mon.name + ' thaws out')) this.cureStatus(mon, mon.name + ' thawed out!');
                 else { this.addLog('cant', mon.name + ' is frozen solid!'); return false; }
             }
+            if (this.abilityKey(mon) === 'truant') { v.truant = !v.truant; if (!v.truant) { this.addLog('cant', mon.name + ' is loafing around!'); return false; } }
             if (v.flinch) { delete v.flinch; this.addLog('cant', mon.name + ' flinched and couldn\'t move!'); if (this.abilityKey(mon) === 'steadfast') this.boost(mon, { spe: 1 }, mon, 'Steadfast'); return false; }
             if (v.throatChop && info.sound) { this.addLog('cant', mon.name + " can't use " + rec.name + ' because of Throat Chop!'); return false; }
             if (v.disable && v.disable.move === rec.name) { this.addLog('cant', mon.name + "'s " + rec.name + ' is disabled!'); return false; }
@@ -951,12 +998,20 @@
             }
             if (info.hand.selfDestruct && this.allActive().some((m) => this.abilityKey(m) === 'damp')) return this._fail(user, 'But it failed! (Damp prevents it)');
             if (Moves.DELAYED[info.key]) return this._useDelayed(user, rec, info, targetSpec, ttype);
-            if (info.eff.charge && !ctx.charged) return this._useCharge(user, rec, info, ttype, targetSpec, ctx);
+            if (info.eff.charge && !ctx.charged) {
+                if (this.itemKey(user) !== 'powerherb') return this._useCharge(user, rec, info, ttype, targetSpec, ctx);
+                this.consumeItem(user, 'used'); (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge' && g.target === 'user').forEach((g) => this.boost(user, { [g.stat]: g.stages }, user, rec.name));
+            }
+            const primal = this.field.primal, mt = info.isStatus ? '' : this.moveTypeOf(user, rec);
+            if ((primal === 'desolateland' && mt === 'Water' && this.effectiveWeather() === 'sun') || (primal === 'primordialsea' && mt === 'Fire' && this.effectiveWeather() === 'rain')) { this.addLog('fail', 'The ' + mt + '-type attack fizzled out in the extreme weather!'); return false; }
+            this.ignoringMove = !!(info.hand.ignoreAbility || (info.isStatus && this.abilityKey(user) === 'myceliummight'));
             let ok;
             if (info.eff.protection) ok = this._doProtect(user, info);
             else if (['self', 'allySide', 'foeSide', 'field'].includes(ttype)) ok = this._useUntargeted(user, info, ttype);
             else ok = this._useTargeted(user, rec, info, ttype, targetSpec, ctx);
             if (info.hand.selfDestruct && !user.fainted && (ctx.resolved || ttype === 'self')) this.faint(user);
+            this.ignoringMove = false;
+            if (ok && info.tags.includes('Dance') && !ctx.dance) this.allActive().filter((m) => m !== user && this.abilityKey(m) === 'dancer').forEach((m) => { this.addLog('ability', m.name + " joined the dance with Dancer!"); this._useMove(m, rec, null, { nested: true, dance: true }); });
             return ok;
         }
 
@@ -1047,7 +1102,7 @@
         }
 
         _redirect(user, info, original) {
-            if (['stalwart', 'propellertail'].includes(this.abilityKey(user))) return original;
+            if (['stalwart', 'propellertail'].includes(this.abilityKey(user)) || info.hand.noRedirect) return original;
             if (original.side !== user.side) {
                 const cands = this.sides[original.side].active.filter((m) => m && !m.fainted && m !== user && (m.volatiles.followMe || (m.volatiles.ragePowder && !this.hasType(user, 'Grass'))));
                 if (cands.length) {
@@ -1087,13 +1142,15 @@
             if (target === user) return true;
             const uk = this.abilityKey(user), tk = this.defAbilityKey(target, user);
             if (uk === 'noguard' || tk === 'noguard') return true;
+            if (target.volatiles.telekinesis && !(info.eff.fixedDamage && info.eff.fixedDamage.kind === 'ohko')) return true;
             if (target.volatiles.glaiveRush) return true; // Wide Open: moves cannot miss
             if (user.volatiles.lockOn && user.volatiles.lockOn.uid === target.uid) { delete user.volatiles.lockOn; return true; }
             let acc = rec.accuracy;
             const w = this.effectiveWeather(); const hw = info.hand.accWeather;
             if (hw && w && hw[w] !== undefined) { if (hw[w] === 'always') return true; acc = hw[w]; }
             if (acc == null) return true;
-            const accStage = tk === 'unaware' ? 0 : user.boosts.acc, evaStage = uk === 'unaware' ? 0 : target.boosts.eva;
+            const ignoreEva = uk === 'unaware' || uk === 'mindseye' || target.volatiles.identified;
+            const accStage = tk === 'unaware' ? 0 : user.boosts.acc, evaStage = ignoreEva ? Math.min(0, target.boosts.eva) : target.boosts.eva;
             const stage = Math.max(-6, Math.min(6, accStage - evaStage));
             const table = [1, 4 / 3, 5 / 3, 2, 7 / 3, 8 / 3, 3];
             acc = stage >= 0 ? Math.floor(acc * table[stage]) : Math.floor(acc / table[-stage]);
@@ -1105,28 +1162,73 @@
             if (tk === 'sandveil' && w === 'sand') m *= 0.8; if (tk === 'snowcloak' && (w === 'snow' || w === 'hail')) m *= 0.8;
             if (tk === 'tangledfeet' && target.volatiles.confusion) m *= 0.5;
             if (this.itemKey(target) === 'brightpowder') m *= 0.9;
+            if (this.allActive().some((x) => x.side === user.side && this.abilityKey(x) === 'victorystar')) m *= 1.1;
+            if (this.itemKey(target) === 'laxincense') m *= 0.9;
+            if (user.volatiles.micle) { m *= 1.2; delete user.volatiles.micle; }
             acc = Math.min(100, Math.floor(acc * m));
-            return this.randomChance(acc, 100, 'accuracy of ' + rec.name + ' vs ' + target.name);
+            const hit = this.randomChance(acc, 100, 'accuracy of ' + rec.name + ' vs ' + target.name);
+            if (!hit && this.itemKey(user) === 'blunderpolicy') { this.consumeItem(user, 'used'); this.boost(user, { spe: 2 }, user, 'Blunder Policy'); }
+            return hit;
         }
 
         // ---------------------------------------------------------------- non-targeted moves (self / side / field)
         _setWeather(w, turns, user, text) { return this.setWeather(w, turns, user, text); }
         setWeather(w, turns, source, text) {
             if (this.field.weather === w) return false;
+            if (this.field.primal) { this.addLog('fail', 'The extreme weather was not affected!'); return false; }
             const rock = { sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock', hail: 'icyrock' }[w];
             if (source && rock && this.itemKey(source) === rock) turns = 8;
             this.field.weather = w; this.field.weatherTurns = turns;
-            this._updateFormAbilities();
+            this._updateFormAbilities(); this.allActive().forEach((m) => this._updateParadox(m));
             this.addLog('field', text || { sun: 'The sunlight turned harsh!', rain: 'It started to rain!', sand: 'A sandstorm kicked up!', snow: 'It started to snow!', hail: 'It started to hail!' }[w]);
             return true;
         }
         setTerrain(t, turns, source, text) {
             if (this.field.terrain === t) return false;
             if (source && this.itemKey(source) === 'terrainextender') turns = 8;
-            this.field.terrain = t; this.field.terrainTurns = turns; this._updateFormAbilities();
+            this.field.terrain = t; this.field.terrainTurns = turns; this._updateFormAbilities(); this.allActive().forEach((m) => this._updateParadox(m));
             this.addLog('field', text || { electric: 'An electric current ran across the battlefield!', grassy: 'Grass grew to cover the battlefield!', misty: 'Mist swirled around the battlefield!', psychic: 'The battlefield got weird!' }[t]);
             this.allActive().forEach((m) => this._terrainSeed(m));
             return true;
+        }
+        setPrimalWeather(w, ability, text) {
+            const f = this.field; f.primal = ability; f.weather = w; f.weatherTurns = 9999;
+            this.addLog('field', text); this._updateFormAbilities();
+        }
+        _checkPrimal() {
+            const f = this.field;
+            if (f.primal && !this.allActive().some((m) => this.abilityKey(m) === f.primal)) { f.primal = null; f.weather = null; f.weatherTurns = 0; this.addLog('field', 'The extreme weather subsided.'); this._updateFormAbilities(); }
+        }
+        _refreshGas() {
+            const gas = this.allActive().filter((m) => norm(m.ability) === 'neutralizinggas' && !m.abilitySuppressed);
+            this.allActive().forEach((m) => { m.gasSuppressed = gas.length > 0 && norm(m.ability) !== 'neutralizinggas' && !(m.item && norm(m.item) === 'abilityshield'); });
+        }
+        _updateParadox(m) {
+            const k = this.abilityKey(m);
+            if (k !== 'protosynthesis' && k !== 'quarkdrive') return;
+            const vk = k === 'protosynthesis' ? 'protosynthesis' : 'quarkDrive';
+            const natural = k === 'protosynthesis' ? this.effectiveWeather() === 'sun' : this.field.terrain === 'electric';
+            if (!natural && !m.volatiles[vk] && this.itemKey(m) === 'boosterenergy') { m.volatiles[vk] = true; this.consumeItem(m, 'used'); this.addLog('ability', m.name + "'s " + m.ability + ' was activated!'); }
+        }
+        _typeFromItem(m) {
+            const k = norm(m.item || ''); const PLATES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
+            const want = this.abilityKey(m) === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
+            if (want) m.types = [want];
+        }
+        _updateHpForme(m) {
+            const k = this.abilityKey(m); const n = m.baseRec.Name; let want = null;
+            if (k === 'zenmode' && /^Darmanitan/.test(n)) want = m.hp <= m.maxHp / 2 ? (/Galar/.test(n) ? 'Darmanitan-Galar-Zen' : 'Darmanitan-Zen') : null;
+            else if (k === 'schooling' && /^Wishiwashi/.test(n)) want = m.level >= 20 && m.hp > m.maxHp / 4 ? 'Wishiwashi-School' : null;
+            else if (k === 'shieldsdown' && /^Minior/.test(n)) want = m.hp <= m.maxHp / 2 ? 'Minior-Core' : null;
+            else return;
+            if ((m.formeKey || null) === want) return;
+            if (m.formeKey) this._revertForme(m);
+            m.formeKey = null;
+            if (want && this.changeForme(m, want)) { m.formeKey = want; this.addLog('ability', m.name + ' changed its forme!', { mon: m.uid }); }
+        }
+        _applyHealAmount(m, amt) {
+            if (m.hp >= m.maxHp || m.volatiles.healBlock) return false;
+            m.hp = Math.min(m.maxHp, m.hp + amt); this.addLog('heal', m.name + ' restored HP!', { mon: m.uid }); return true;
         }
         _terrainSeed(m) {
             const seed = { electric: ['electricseed', { def: 1 }], grassy: ['grassyseed', { def: 1 }], misty: ['mistyseed', { spd: 1 }], psychic: ['psychicseed', { spd: 1 }] }[this.field.terrain];
@@ -1154,6 +1256,9 @@
 
         _useUntargeted(user, info, ttype) {
             const h = info.hand, eff = info.eff, rec = info.rec;
+            const SNATCHABLE = /^(swordsdance|nastyplot|dragondance|calmmind|bulkup|agility|autotomize|rockpolish|irondefense|acidarmor|barrier|amnesia|cottonguard|quiverdance|shellsmash|shiftgear|coil|honeclaws|workup|growth|curse|meditate|sharpen|howl|harden|withdraw|defensecurl|doubleteam|minimize|cosmicpower|stockpile|bellydrum|filletaway|clangoroussoul|noretreat|tidyup|victorydance|takeheart|recover|roost|softboiled|milkdrink|slackoff|synthesis|moonlight|morningsun|shoreup|healorder|rest|wish|substitute|aquaring|ingrain|charge|focusenergy|laserfocus|magnetrise|refresh|healbell|aromatherapy|safeguard|mist|luckychant|reflect|lightscreen|auroraveil|tailwind|swallow|psychup|recycle)$/;
+            const thief = info.isStatus && SNATCHABLE.test(info.key) && this.allActive().find((m) => m !== user && m.volatiles.snatch);
+            if (thief) { delete thief.volatiles.snatch; this.addLog('move', thief.name + ' snatched ' + user.name + "'s move!"); this._useMove(thief, info.rec, null, { nested: true }); return true; }
             if (info.impl) return !!info.impl.run(this, user, user, info);
             const WEATHER_TEXT = { sun: 'The sunlight turned harsh!', rain: 'It started to rain!', sand: 'A sandstorm kicked up!', snow: 'It started to snow!', hail: 'It started to hail!' };
             const TERRAIN_TEXT = { electric: 'An electric current ran across the battlefield!', grassy: 'Grass grew to cover the battlefield!', misty: 'Mist swirled around the battlefield!', psychic: 'The battlefield got weird!' };
@@ -1207,6 +1312,7 @@
             }
             if (eff.recoil && eff.recoil.of === 'max_hp' && info.key !== 'substitute') this.damage(user, Math.max(1, Math.round(user.maxHp * eff.recoil.fraction[0] / eff.recoil.fraction[1])), user.name + ' lost HP');
             if (eff.forceSwitch && eff.forceSwitch.target === 'user' && !user.fainted && this._benchOf(user.side).length) { this.selfSwitches.push({ mon: user, pass: !!eff.forceSwitch.passEffects }); applied = true; }
+            if (!applied && eff.forceSwitch) return this._fail(user);
             if (!applied) { this.noteUnimplemented('move', rec.name, 'effect not covered by moves.json effects or the hand table'); return this._fail(user, 'But nothing happened! (not implemented yet)'); }
             return true;
         }
@@ -1264,7 +1370,7 @@
         // ---------------------------------------------------------------- targeted moves
         _priorityBlocked(user, t, info) {
             if (t.side === user.side || this._movePriority({ mon: user, rec: info.rec }) <= 0) return false;
-            const g = this.sides[t.side].active.find((m) => m && !m.fainted && ['armortail', 'queenlymajesty'].includes(this.defAbilityKey(m, user)));
+            const g = this.sides[t.side].active.find((m) => m && !m.fainted && ['armortail', 'queenlymajesty', 'dazzling'].includes(this.defAbilityKey(m, user)));
             if (!g) return false;
             this.addLog('ability', g.name + "'s " + g.ability + ' blocks ' + info.rec.name + '!');
             return true;
@@ -1299,8 +1405,11 @@
             tr.list.forEach((t) => {
                 if (t.fainted) return;
                 if (t !== user && t.volatiles.invulnerable && !this._hitsInvulnerable(user, t, info, t.volatiles.invulnerable)) { this.addLog('miss', t.name + ' avoided the attack!'); return; }
+                if (info.key === 'synchronoise' && !this.typesOf(t).some((x) => this.typesOf(user).includes(x))) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return; }
                 if (this._checkProtect(user, t, info, ttype)) return;
                 if (info.isStatus && t.side !== user.side && t.volatiles.substitute && !info.sound && !info.hand.bypassSub && this.abilityKey(user) !== 'infiltrator') { this.addLog('fail', 'But it failed! (' + t.name + ' has a substitute)'); return; }
+                if (info.isStatus && t !== user && t.volatiles.magicCoat && !ctx.bounced && Abilities.REFLECTABLE.has(info.key)) { this.addLog('move', t.name + ' bounced the ' + info.rec.name + ' back!'); this._useMove(t, info.rec, { side: user.side, slot: user.slot }, { nested: true, bounced: true }); return; }
+                if (t !== user && this.itemKey(t) === 'safetygoggles' && info.tags.includes('Powder')) { this.addLog('fail', t.name + "'s Safety Goggles block " + info.rec.name + '!'); return; }
                 const ah = Abilities.HOOKS[this.defAbilityKey(t, user)];
                 if (t !== user && ah && ah.onTryHit && ah.onTryHit(this, user, t, info, ttype)) return;
                 if (t !== user && this._priorityBlocked(user, t, info)) return;
@@ -1319,7 +1428,7 @@
             // damaging: drop immune targets first so the spread reduction counts only real targets
             if (spreadType && hitList.length > 1 && !info.eff.fixedDamage) {
                 hitList = hitList.filter((t) => {
-                    const pre = this.bridge.damage(this, user, t, rec, { crit: false, soloTarget: true, typeOverride: ctx.struggle ? '???' : undefined });
+                    const pre = this.bridge.damage(this, user, t, rec, { crit: false, soloTarget: true, typeOverride: ctx.struggle ? '???' : undefined, basePower: rec.power || 1 });
                     if (pre.maxDmg === undefined) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return false; }
                     return true;
                 });
@@ -1334,6 +1443,7 @@
             else if (mh && !spreadType) {
                 if (mh.min === mh.max) n = mh.min;
                 else if (this.abilityKey(user) === 'skilllink') n = mh.max;
+                else if (this.itemKey(user) === 'loadeddice' && mh.max >= 4) n = 4 + this.random(mh.max - 3, 'number of hits (Loaded Dice)');
                 else if (mh.min === 2 && mh.max === 5) n = [2, 2, 3, 3, 4, 5][this.random(6, 'number of hits')];
                 else n = mh.min + this.random(mh.max - mh.min + 1, 'number of hits');
             }
@@ -1392,12 +1502,13 @@
             const rec = info.rec, h = info.hand;
             if (info.impl) return !!info.impl.run(this, user, t, info);
             if (info.hand.noop) { this.addLog('move', info.hand.noop); return true; }
-            if (!info.ignoreImmunity && t !== user && this.env.BC.getTypeModifier(rec.type, this.typesOf(t)) === 0) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return false; }
+            if (!info.ignoreImmunity && t !== user && this.env.BC.getTypeModifier(rec.type, this.typesOf(t)) === 0 && this.itemKey(t) !== 'ringtarget') { this.addLog('fail', "It doesn't affect " + t.name + '...'); return false; }
             let any = false;
             if (h.volatile) { if (!this._applyVolatile(user, t, h.volatile, info)) return false; any = true; }
             if (info.eff.heal) { if (this._applyHeal(user, t, info)) any = true; }
             if (info.eff.statChanges || info.eff.status) { this._applyEffectBlock(user, t, info, {}); any = true; }
             if (info.eff.forceSwitch && info.eff.forceSwitch.target === 'target' && !t.fainted) { this._forceOut(t); any = true; }
+            if (!any && info.eff.heal) return this._fail(user);
             if (!any && !h.volatile && !info.eff.forceSwitch) { this.noteUnimplemented('move', rec.name, 'effect not covered by moves.json effects or the hand table'); this._fail(user, 'But nothing happened! (not implemented yet)'); }
             return any;
         }
@@ -1442,25 +1553,31 @@
         /** One damaging hit (crit roll, damage roll, apply, secondaries). */
         _hit(user, t, info, ctx) {
             const BC = this.env.BC; const rec = info.rec;
+            if (info.key === 'psywave') { const d = Math.max(1, Math.floor(user.level * (50 + this.random(101, 'Psywave')) / 100)); return this._dealMoveDamage(user, t, d, info, ctx); }
+            if (info.key === 'present' && user.volatiles.presentRoll >= 8) { if (!this._applyHealAmount(t, Math.floor(t.maxHp / 4))) this.addLog('fail', 'But it failed!'); return { dealt: 0, hitSub: false, disguise: true }; }
             if (info.eff.fixedDamage) return this._fixedHit(user, t, info, ctx);
             const mtype = ctx.struggle ? '???' : this.moveTypeOf(user, rec);
             const tk = this.defAbilityKey(t, user);
             let crit = false;
             const forced = BC.MoveIndex.createMoveState(rec.name).crit || (this.abilityKey(user) === 'merciless' && (t.status === 'psn' || t.status === 'tox'));
-            if (tk === 'battlearmor' || tk === 'shellarmor') crit = false;
-            else if (forced) crit = true;
+            if (tk === 'battlearmor' || tk === 'shellarmor' || this.sides[t.side].cond.luckyChant) crit = false;
+            else if (forced || user.volatiles.laserFocus) crit = true;
             else {
                 let stage = info.critStage + user.critStage;
                 if (this.abilityKey(user) === 'superluck') stage += 1;
                 const ui = this.itemKey(user);
-                if (ui === 'scopelens') stage += 1;
+                if (ui === 'scopelens' || ui === 'razorclaw') stage += 1;
+                if (ui === 'luckypunch' && /^Chansey/.test(user.baseRec.Name)) stage += 2;
                 if (ui === 'leek' && /^(Farfetch|Sirfetch)/.test(user.baseRec.Name)) stage += 2;
                 stage = Math.min(3, stage);
                 crit = this.randomChance(CRIT_CHANCE[stage][0], CRIT_CHANCE[stage][1], 'critical hit chance (' + rec.name + ')');
             }
             const pw = Moves.POWER[info.key]; const bpOver = pw ? pw(this, user, t, info, ctx) : null;
+            const saved = info.key === 'chipaway' ? { def: t.boosts.def, spd: t.boosts.spd, eva: t.boosts.eva } : null;
+            if (saved) { t.boosts.def = 0; t.boosts.spd = 0; }
             const res = this.bridge.damage(this, user, t, rec, { crit, hits: (ctx.n > 1 && !ctx.perHit) ? ctx.n : undefined, soloTarget: !ctx.spread, typeOverride: ctx.struggle ? '???' : undefined, moveType: mtype,
                 basePower: bpOver, roundBoosted: !!user.volatiles.roundBoost, postMult: t.volatiles.glaiveRush ? 2 : 1 });
+            if (saved) Object.assign(t.boosts, saved);
             if (res.maxDmg === undefined || !res.rolls) return { immune: true, dealt: 0 };
             const idx = this.random(16, 'damage roll (' + rec.name + ')');
             const div = (ctx.n > 1 && !ctx.perHit) ? ctx.n : 1;
@@ -1483,7 +1600,7 @@
                 else this.heal(user, amt, user.name + ' drained health!');
             }
             if (info.hand.trap && !t.fainted && !out.hitSub && !t.volatiles.partialTrap) {
-                t.volatiles.partialTrap = { turns: 5 + this.random(2, 'binding duration (4-5 turns of damage)'), source: user, band: this.itemKey(user) === 'bindingband' };
+                t.volatiles.partialTrap = { turns: this.itemKey(user) === 'gripclaw' ? 7 : 5 + this.random(2, 'binding duration (4-5 turns of damage)'), source: user, band: this.itemKey(user) === 'bindingband' };
                 this.addLog('volatile', t.name + ' was trapped by ' + rec.name + '!');
             }
             if (t.fainted) {
@@ -1523,7 +1640,13 @@
                 const dealt = this.damage(t, chip, t.name + ' took damage from the busted disguise', { indirect: false });
                 return { dealt, hitSub: false, disguise: true };
             }
+            if (tk === 'iceface' && amount > 0 && info.rec.damage_class === 'Physical' && /^Eiscue/.test(t.baseRec.Name) && !(t.once && t.once.iceBroken)) {
+                t.once = t.once || {}; t.once.iceBroken = true; this.addLog('ability', t.name + "'s Ice Face broke!");
+                return { dealt: 0, hitSub: false, disguise: true };
+            }
             const before = t.hp;
+            if (user !== t) { t.lastHitBy = { uid: user.uid, move: info.rec.name }; if (t.volatiles.rage && amount > 0 && amount < t.hp) this.boost(t, { atk: 1 }, t, 'Rage'); }
+            if (info.hand.leaveOne && amount >= t.hp) amount = t.hp - 1;
             if (amount >= t.hp) {
                 const full = t.hp === t.maxHp;
                 if (t.volatiles.endure) { amount = t.hp - 1; this.addLog('protect', t.name + ' endured the hit!'); }
@@ -1544,7 +1667,7 @@
 
         _fixedHit(user, t, info, ctx) {
             const fd = info.eff.fixedDamage; const rec = info.rec;
-            if (this.env.BC.getTypeModifier(rec.type, this.typesOf(t)) === 0) return { immune: true, dealt: 0 };
+            if (this.env.BC.getTypeModifier(rec.type, this.typesOf(t)) === 0 && this.itemKey(t) !== 'ringtarget') return { immune: true, dealt: 0 };
             let amount = null;
             if (fd.kind === 'constant') amount = fd.value;
             else if (fd.kind === 'user_level') amount = user.level;
@@ -1580,7 +1703,10 @@
         _applyEffectBlock(user, target, info, o) {
             const eff = info.eff, rec = info.rec; const secondary = !info.isStatus;
             const bad = (what) => this.noteUnimplemented('move', rec.name, what);
-            const roll = (chance, label) => (chance == null || chance >= 100) ? true : this.randomChance(chance, 100, rec.name + ' ' + label);
+            const grace = secondary ? (this.abilityKey(user) === 'serenegrace' ? 2 : 1) * (this.sides[user.side].cond.rainbow ? 2 : 1) : 1;
+            const covert = secondary && target !== user && this.itemKey(target) === 'covertcloak';
+            if (covert) o = Object.assign({}, o, { noTargetEffects: true });
+            const roll = (chance, label) => (chance == null || chance * grace >= 100) ? true : this.randomChance(chance * grace, 100, rec.name + ' ' + label);
             if (eff.statChanges) {
                 const groups = new Map();
                 eff.statChanges.forEach((s) => { const k = [s.target, s.chance, s.condition || '', s.timing || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
@@ -1589,8 +1715,14 @@
                     if (g.timing === 'on_charge') return; // applied by _useCharge when the charge starts (or is skipped)
                     // 'after_charge' (Geomancy): the effect block only runs on the attack turn, so it applies normally
                     if ((g.timing === 'after_multihit') !== !!o.afterMulti) return;
+                    if (g.target === 'all_grass' || g.target === 'allies_plus_minus') {
+                        const whom = this.allActive().filter((m) => (g.target === 'all_grass' ? this.hasType(m, 'Grass') : m.side === user.side && ['plus', 'minus'].includes(this.abilityKey(m))));
+                        const ch = {}; list.forEach((x) => { ch[x.stat] = (ch[x.stat] || 0) + x.stages; });
+                        whom.forEach((m) => this.boost(m, ch, user, rec.name)); return;
+                    }
                     const who = g.target === 'user' ? user : (g.target === 'target' || g.target === 'ally') ? target : null;
                     if (!who) return bad('stat change target ' + g.target);
+                    if (g.duration === 'next_move') { user.volatiles.laserFocus = 2; this.addLog('volatile', user.name + ' concentrated intensely!'); return; }
                     if (g.duration) return bad('stat change duration ' + g.duration);
                     if (list.some((s) => s.stat === 'random')) return bad('random stat');
                     if (who === target && who !== user && (o.hitSub || (secondary && who.fainted))) return;
@@ -1602,6 +1734,9 @@
                         case 'user_kos_target': if (!o.targetKo) return; break;
                         case 'user_stellar_tera': if (!(user.terastallized && user.teraType === 'Stellar')) return; break;
                         case 'target_is_dragon': case 'target_not_dragon': break;
+                        case 'opposite_gender': if (!(user.gender && target.gender && user.gender !== target.gender)) return; break;
+                        case 'user_not_ghost': if (this.hasType(user, 'Ghost')) return; break;
+                        case 'hit_after_use': return;
                         case 'target_stats_raised': if (target.statsRaisedTurn !== this.turn) return; break;
                         default: return bad('condition ' + g.condition);
                     }
@@ -1730,7 +1865,7 @@
         }
         _receiver(mon) {
             const a = this.sides[mon.side].active.find((x) => x && !x.fainted && x !== mon);
-            if (!a || !['receiver', 'powerofalchemy'].includes(this.abilityKey(a)) || !mon.ability || Abilities.NO_COPY.has(norm(mon.ability))) return;
+            if (!a || !['receiver', 'powerofalchemy'].includes(this.abilityKey(a)) || this.itemKey(a) === 'abilityshield' || !mon.ability || Abilities.NO_COPY.has(norm(mon.ability))) return;
             a.ability = mon.ability; a.abilitySuppressed = false;
             this.addLog('ability', a.name + ' received ' + mon.name + "'s " + mon.ability + '!');
             const h = Abilities.HOOKS[this.abilityKey(a)]; if (h && h.onSwitchIn) h.onSwitchIn(this, a);
@@ -1779,19 +1914,24 @@
             const END_TEXT = { sun: 'The sunlight faded.', rain: 'The rain stopped.', sand: 'The sandstorm subsided.', snow: 'The snow stopped.', hail: 'The hail stopped.' };
             // 1. weather (counts down first, deals damage only if it is still active)
             if (f.weather) {
-                f.weatherTurns--;
+                if (!f.primal) f.weatherTurns--;
                 if (f.weatherTurns <= 0) { this.addLog('field', END_TEXT[f.weather]); f.weather = null; }
                 else {
-                    this.addLog('field', { sun: 'The sunlight is strong.', rain: 'Rain continues to fall.', sand: 'The sandstorm rages.', snow: 'Snow continues to fall.', hail: 'Hail continues to fall.' }[f.weather]);
+                    this.addLog('field', { strongwinds: 'The strong winds blow.', sun: 'The sunlight is strong.', rain: 'Rain continues to fall.', sand: 'The sandstorm rages.', snow: 'Snow continues to fall.', hail: 'Hail continues to fall.' }[f.weather]);
                     const ew = this.effectiveWeather();
                     this._residualOrder().forEach((m) => {
                         if (m.fainted || !ew) return;
                         const ak = this.abilityKey(m);
-                        if (ew === 'sand' && !this.typesOf(m).some((t) => ['Rock', 'Ground', 'Steel'].includes(t)) && !['sandforce', 'sandrush', 'sandveil', 'overcoat'].includes(ak)) this.damage(m, Math.max(1, Math.floor(m.maxHp / 16)), m.name + ' is buffeted by the sandstorm', { indirect: true });
-                        if (ew === 'hail' && !this.hasType(m, 'Ice') && !['icebody', 'snowcloak', 'slushrush', 'overcoat'].includes(ak)) this.damage(m, Math.max(1, Math.floor(m.maxHp / 16)), m.name + ' is pelted by hail', { indirect: true });
+                        if (ew === 'sand' && !this.typesOf(m).some((t) => ['Rock', 'Ground', 'Steel'].includes(t)) && !['sandforce', 'sandrush', 'sandveil', 'overcoat'].includes(ak) && this.itemKey(m) !== 'safetygoggles') this.damage(m, Math.max(1, Math.floor(m.maxHp / 16)), m.name + ' is buffeted by the sandstorm', { indirect: true });
+                        if (ew === 'hail' && !this.hasType(m, 'Ice') && !['icebody', 'snowcloak', 'slushrush', 'overcoat'].includes(ak) && this.itemKey(m) !== 'safetygoggles') this.damage(m, Math.max(1, Math.floor(m.maxHp / 16)), m.name + ' is pelted by hail', { indirect: true });
                     });
                 }
             }
+            this._residualOrder().forEach((m) => {
+                if (m.fainted) return;
+                if (m.volatiles.nightmare) { if (m.status === 'slp' || this.abilityKey(m) === 'comatose') this.damage(m, Math.max(1, Math.floor(m.maxHp / 4)), m.name + ' is locked in a nightmare', { indirect: true }); else delete m.volatiles.nightmare; }
+                if (!m.fainted && this.sides[m.side].cond.seaOfFire && !this.hasType(m, 'Fire')) this.damage(m, Math.max(1, Math.floor(m.maxHp / 8)), m.name + ' was hurt by the sea of fire', { indirect: true });
+            });
             // Wish
             [0, 1].forEach((i) => { const w = this.sides[i].cond.wish; if (!w) return; w.turns--; if (w.turns <= 0) { const m = this.sides[i].active[w.slot]; delete this.sides[i].cond.wish; if (m && !m.fainted) this.heal(m, w.amount, w.from + "'s wish came true for " + m.name); } });
             [0, 1].forEach((i) => { const fu = this.sides[i].future; if (!fu) return; Object.keys(fu).forEach((slot) => { const f = fu[slot]; f.turns--; if (f.turns > 0) return; delete fu[slot]; const t = this.sides[i].active[slot]; if (t && !t.fainted) this._futureHit(f, t); }); });
@@ -1884,11 +2024,16 @@
         _endTurn() {
             this.allActive().forEach((m) => {
                 const v = m.volatiles;
-                delete v.flinch; delete v.protect; delete v.endure; delete v.followMe; delete v.ragePowder; delete v.helpingHand; delete v.electrify; delete v.roundBoost; delete v.beakBlast;
+                delete v.flinch; delete v.protect; delete v.endure; delete v.followMe; delete v.ragePowder; delete v.helpingHand; delete v.electrify; delete v.roundBoost; delete v.beakBlast; delete v.magicCoat; delete v.snatch; delete v.powder; delete v.rage;
+                if (v.laserFocus && --v.laserFocus <= 0) delete v.laserFocus;
+                if (v.embargo && --v.embargo.turns <= 0) delete v.embargo;
+                if (v.telekinesis && --v.telekinesis.turns <= 0) delete v.telekinesis;
                 if (m.stallUsedTurn !== this.turn) m.protectCount = 0;
                 m.activeTurns++;
             });
-            [0, 1].forEach((i) => { this.sides[i].cond.guards = []; });
+            [0, 1].forEach((i) => { const c = this.sides[i].cond; c.guards = []; ['mist', 'luckyChant', 'rainbow', 'seaOfFire', 'swamp'].forEach((k) => { if (c[k] && --c[k] <= 0) delete c[k]; }); });
+            ['mudSport', 'waterSport'].forEach((k) => { if (this.field[k]) this.field[k]--; });
+            this.field.ionDeluge = false;
         }
     }
 

@@ -238,9 +238,11 @@ test('stat stages cap at +6 with a message', () => {
 });
 
 test('unimplemented effects are never silent: a move with no handler is logged and fails', () => {
-    const bt = duel(['Mist', 'Tackle'], null, {});
+    const bt = duel(['Tackle', 'Tackle'], null, {});
+    const mv0 = bt.sides[0].active[0].moves[0]; // a made-up status move with no handler anywhere
+    mv0.rec = { name: 'Fake Move', type: 'Normal', damage_class: 'Status', pp: 10 }; mv0.name = 'Fake Move';
     turn(bt, A(0), B0());
-    assert.ok(has(bt, /\[Unimplemented move\] Mist/)); assert.ok(bt.unimplemented.some((u) => u.kind === 'move' && u.name === 'Mist'));
+    assert.ok(has(bt, /\[Unimplemented move\] Fake Move/)); assert.ok(bt.unimplemented.some((u) => u.kind === 'move' && u.name === 'Fake Move'));
 });
 
 test('Terastallization is off by default and togglable in rules', () => {

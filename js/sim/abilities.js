@@ -259,7 +259,7 @@
     // ===================== formes, copying and positional abilities (previously unimplemented) =====================
     // Abilities that cannot be copied / swapped / replaced by Receiver, Doodle, Role Play-style effects.
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
-        'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
+        'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
         const a = b.allyOf(m);
         if (!a || !/^Dondozo/.test(a.baseRec.Name) || a.volatiles.commanded || m.volatiles.commanding) return;
@@ -291,6 +291,76 @@
 
     def('corrosion', 'engine', null, 'can poison Poison/Steel types (engine statusBlocker)');
     def('waterbubble', 'engine', null, 'burn immunity (engine); Water x2 / Fire x0.5 from BattleCalc');
+
+    // ===================== full-roster pass: every remaining ability in abilities.json =====================
+    const on = (key, hooks, note) => def(key, 'engine', hooks, note);
+    const flag = (keys, note) => keys.split(',').forEach((k) => def(k.trim(), 'engine', null, note));
+    calc('battery,powerspot,galvanize,normalize,icescales,neuroforce,prismarmor,shadowshield,rockypayload,wonderguard,swordofruin,beadsofruin,tabletsofruin,vesselofruin', 'damage rule in BattleCalc');
+    passive('ballfetch,honeygather', 'only matters outside battle');
+    flag('teravolt,turboblaze', 'ignores BREAKABLE target abilities (engine defAbilityKey)');
+    flag('airlock', 'weather suppressed (engine effectiveWeather)');
+    ['icescales', 'wonderguard', 'wellbakedbody', 'windrider', 'punkrock', 'dazzling', 'pastelveil', 'fullmetalbody', 'mindseye', 'goodasgold', 'terashell', 'iceface', 'flowergift', 'comatose', 'shieldsdown'].forEach((k) => BREAKABLE.add(k));
+    STAT_DROP_BLOCK.fullmetalbody = 'all'; STAT_DROP_BLOCK.mindseye = ['acc'];
+    STATUS_IMMUNE.pastelveil = ['psn', 'tox']; STATUS_IMMUNE.comatose = 'all';
+    flag('fullmetalbody', 'engine boost()'); flag('comatose', 'cannot gain other statuses (engine statusBlocker)'); flag('pastelveil', 'protects the side from poison (engine statusBlocker)');
+    flag('serenegrace', 'doubles secondary effect chances (engine _applyEffectBlock)');
+    flag('tintedlens,steelworker,darkaura,aurabreak,flareboost,defeatist,gorillatactics,hadronengine,orichalcumpulse,flowergift,mindseye,deltastream,terashell', 'damage / stat modifier applied by the bridge adjuster');
+    flag('victorystar', 'accuracy x1.1 for the side (engine)');
+    flag('propellertail', 'ignores redirection (engine _redirect)');
+    flag('dazzling', 'blocks priority moves aimed at the side (engine)');
+    flag('arenatrap,magnetpull', 'traps foes (engine _isTrapped)');
+    flag('neutralizinggas', 'suppresses all other abilities (engine _refreshGas)');
+    flag('myceliummight', 'status moves act last in their bracket and ignore target abilities (engine)');
+    flag('quickdraw', '30% chance to act first in its bracket (engine)');
+    flag('truant', 'acts only every other turn (engine _beforeMove)');
+    flag('dancer', 'copies Dance moves (engine _useMove)');
+    flag('soulheart', 'Sp. Atk +1 on every faint (engine faint)');
+    flag('poisonpuppeteer', 'targets it poisons are also confused (engine setStatus)');
+    flag('forewarn', 'announces the strongest foe move on entry');
+    on('forewarn', { onSwitchIn(b, m) { const all = []; b.foesOf(m).forEach((f) => f.moves.forEach((x) => all.push(x.rec))); all.sort((a, c) => (c.power || 0) - (a.power || 0)); if (all[0]) b.addLog('ability', m.name + "'s Forewarn alerted it to " + all[0].name + '!'); } });
+    on('triage', { onModifyPriority(b, m, info, pri) { return (info.eff.drain || info.eff.heal || info.tags.includes('Healing')) ? pri + 3 : pri; } });
+    on('mistysurge', { onSwitchIn(b, m) { b.setTerrain('misty', 5, m); } });
+    on('orichalcumpulse', { onSwitchIn(b, m) { b.setWeather('sun', 5, m); } }, 'sets sun; Attack x4/3 from the bridge');
+    on('hadronengine', { onSwitchIn(b, m) { b.setTerrain('electric', 5, m); } }, 'sets Electric Terrain; Sp. Atk x4/3 from the bridge');
+    const primal = (key, w, text) => on(key, { onSwitchIn(b, m) { b.setPrimalWeather(w, key, text); } }, 'primal weather lasting while a holder is on the field');
+    primal('desolateland', 'sun', 'The sunlight turned extremely harsh!'); primal('primordialsea', 'rain', 'A heavy rain began to fall!'); primal('deltastream', 'strongwinds', 'Mysterious strong winds are protecting Flying types!');
+    const paradox = (key, note) => on(key, { onSwitchIn(b, m) { b._updateParadox(m); } }, note);
+    paradox('protosynthesis', 'boost in sun or with Booster Energy'); paradox('quarkdrive', 'boost on Electric Terrain or with Booster Energy');
+    const onceBoost = (key, ch) => on(key, { onSwitchIn(b, m) { m.once = m.once || {}; if (m.once[key]) return; m.once[key] = true; b.boost(m, ch, m, m.ability); } });
+    onceBoost('intrepidsword', { atk: 1 }); onceBoost('dauntlessshield', { def: 1 });
+    on('embodyaspect', { onSwitchIn(b, m) { m.once = m.once || {}; if (m.once.embody) return; m.once.embody = true; const n = m.baseRec.Name; b.boost(m, /Wellspring/i.test(n) ? { spd: 1 } : /Hearthflame/i.test(n) ? { atk: 1 } : /Cornerstone/i.test(n) ? { def: 1 } : { spe: 1 }, m, 'Embody Aspect'); } });
+    on('beastboost', { onKo(b, u) { const best = ['atk', 'def', 'spa', 'spd', 'spe'].reduce((a, k) => (u.stats[k] > u.stats[a] ? k : a), 'atk'); b.boost(u, { [best]: 1 }, u, 'Beast Boost'); } });
+    on('chillingneigh', { onKo(b, u) { b.boost(u, { atk: 1 }, u, 'Chilling Neigh'); } });
+    on('grimneigh', { onKo(b, u) { b.boost(u, { spa: 1 }, u, 'Grim Neigh'); } });
+    const asOne = (key, stat) => on(key, { onSwitchIn(b, m) { b.addLog('ability', m.name + ' has two Abilities! Foes are too nervous to eat Berries.'); }, onKo(b, u) { b.boost(u, { [stat]: 1 }, u, u.ability); } }, 'Unnerve plus a KO boost');
+    asOne('asoneglastrier', 'atk'); asOne('asonespectrier', 'spa');
+    on('angershell', { onHalfHp(b, m) { b.boost(m, { atk: 1, spa: 1, spe: 1, def: -1, spd: -1 }, m, 'Anger Shell'); } });
+    on('wimpout', HOOKS.emergencyexit);
+    on('ironbarbs', HOOKS.roughskin);
+    on('tanglinghair', HOOKS.gooey);
+    on('lingeringaroma', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !user.fainted && b.makesContact(user, info) && b.abilityKey(user) !== 'lingeringaroma' && b.itemKey(user) !== 'abilityshield') { user.ability = t.ability; b.addLog('ability', user.name + "'s ability became Lingering Aroma!"); } } });
+    on('cottondown', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub) b.allActive().filter((m) => m !== t).forEach((m) => b.boost(m, { spe: -1 }, t, 'Cotton Down')); } });
+    on('steamengine', reactBoost('Steam Engine', null, (b, info, out) => out.moveType === 'Fire' || out.moveType === 'Water', { spe: 6 }));
+    on('windpower', { onDamagingHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && info.tags.includes('Wind')) { t.volatiles.charge = 2; b.addLog('ability', t.name + ' became charged!'); } } });
+    on('perishbody', { onDamagingHit(b, user, t, info, out) { if (out.hitSub || user.fainted || !b.makesContact(user, info) || user.volatiles.perish) return; user.volatiles.perish = { turns: 4 }; if (!t.fainted && !t.volatiles.perish) t.volatiles.perish = { turns: 4 }; b.addLog('ability', 'Both Pokemon will faint in three turns!'); } });
+    on('toxicchain', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && b.randomChance(30, 100, 'Toxic Chain')) b.setStatus(t, 'tox', user, 'Toxic Chain', { quiet: true }); } });
+    on('baddreams', { onResidual(b, m) { b.foesOf(m).forEach((f) => { if (f.status === 'slp' || b.abilityKey(f) === 'comatose') b.damage(f, Math.max(1, Math.floor(f.maxHp / 8)), f.name + ' is tormented by bad dreams', { indirect: true }); }); } });
+    on('wellbakedbody', { onTryHit(b, user, t, info) { if (t === user || b.moveTypeOf(user, info.rec) !== 'Fire') return false; b.addLog('ability', t.name + "'s Well-Baked Body absorbed the fire!"); b.boost(t, { def: 2 }, t, 'Well-Baked Body', { noTriggers: true }); return true; } });
+    on('windrider', { onTryHit(b, user, t, info) { if (t === user || !info.tags.includes('Wind')) return false; b.boost(t, { atk: 1 }, t, 'Wind Rider', { noTriggers: true }); return true; }, onSwitchIn(b, m) { if (b.sides[m.side].cond.tailwind) b.boost(m, { atk: 1 }, m, 'Wind Rider'); } });
+    // ----- form-changing abilities (main-series forme stats live in engine FORMES) -----
+    on('multitype', { onSwitchIn(b, m) { b._typeFromItem(m); } }, 'type follows the held Plate');
+    on('rkssystem', { onSwitchIn(b, m) { b._typeFromItem(m); } }, 'type follows the held Memory');
+    on('zenmode', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
+    on('schooling', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
+    on('shieldsdown', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
+    on('powerconstruct', { onResidual(b, m) { if (!/^Zygarde/.test(m.baseRec.Name) || m.formeKey || m.hp > m.maxHp / 2) return; const before = m.maxHp; if (b.changeForme(m, 'Zygarde-Complete', { permanent: true })) { m.formeKey = 'complete'; m.hp += Math.max(0, m.maxHp - before - (m.hp - Math.round(m.hp * before / m.maxHp))); m.hp = Math.min(m.hp, m.maxHp); b.addLog('ability', m.name + ' changed into its Complete Forme!'); } } });
+    flag('gulpmissile', 'Surf / Dive load a prey that is spat back when Cramorant is hit (engine)');
+    on('gulpmissile', { onDamagingHit(b, user, t, info, out) { const g = t.volatiles.gulp; if (out.hitSub || !g || user.fainted) return; delete t.volatiles.gulp; b.addLog('ability', t.name + ' spat out its catch!'); b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + ' was hit by Gulp Missile', { indirect: true }); if (!user.fainted) { if (g === 'pikachu') b.setStatus(user, 'par', t, 'Gulp Missile', { quiet: true }); else b.boost(user, { def: -1 }, t, 'Gulp Missile'); } } });
+    flag('iceface', 'blocks the first physical hit; restored by snow (engine _dealMoveDamage)');
+    on('iceface', { onSwitchIn(b, m) { if (['snow', 'hail'].includes(b.effectiveWeather()) && m.once) m.once.iceBroken = false; } });
+    on('terashift', { onSwitchIn(b, m) { if (/^Terapagos/.test(m.baseRec.Name) && !m.formeKey && b.changeForme(m, 'Terapagos-Terastal', { permanent: true })) { m.formeKey = 'terastal'; m.ability = 'Tera Shell'; b.addLog('ability', m.name + ' transformed!'); } } });
+    on('teraformzero', { onSwitchIn(b, m) { b.field.weather = null; b.field.terrain = null; b.field.primal = null; b.addLog('ability', m.name + ' eliminated all weather and terrain!'); } });
+    on('powerofalchemy', null, "copies a fainted ally's ability (engine _receiver)");
 
     return { NO_COPY, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
 });

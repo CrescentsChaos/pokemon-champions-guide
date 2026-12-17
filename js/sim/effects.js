@@ -83,5 +83,12 @@
     const IMPLEMENTED_ITEMS = new Set(['choiceband', 'choicescarf', 'choicespecs', 'assaultvest']);
     const IMPLEMENTED_ABILITIES = new Set([]);
 
+    const extend = (key, props) => { HAND[key] = Object.assign({}, HAND[key], props); };
+    ['hyperspacehole', 'hyperspacefury'].forEach((k) => extend(k, { bypassProtect: true, bypassSub: true }));
+    extend('thousandarrows', { ignoreImmunity: true });
+    ['sunsteelstrike', 'moongeiststrike', 'lightthatburnsthesky', 'menacingmoonrazemaelstrom', 'searingsunrazesmash'].forEach((k) => extend(k, { ignoreAbility: true }));
+    extend('snipeshot', { noRedirect: true });
+    ['falseswipe', 'holdback'].forEach((k) => extend(k, { leaveOne: true }));
+
     return { HAND, BYPASS_PROTECT, ABILITY_HOOKS, ITEM_HOOKS, IMPLEMENTED_ITEMS, IMPLEMENTED_ABILITIES };
 });
