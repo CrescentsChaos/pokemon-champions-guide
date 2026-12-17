@@ -7866,5 +7866,13 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "906",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Leftovers\nAbility: Armor Tail\nLevel: 50\nEVs: 32 HP / 20 Def / 14 SpD\nCalm Nature\n- Trick Room\n- Psychic\n- Helping Hand\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

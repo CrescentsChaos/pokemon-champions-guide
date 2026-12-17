@@ -25,8 +25,27 @@
     const GENERIC = new WeakMap(); // data -> generic attack lookup
     const ALL_TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
     const NATURE_FOR = { atk: 'Adamant', spa: 'Modest' };
-    const IMMUNITY_ABILITIES = { Ground: ['levitate', 'eartheater'], Fire: ['flashfire', 'wellbakedbody'], Water: ['waterabsorb', 'stormdrain', 'dryskin'], Electric: ['voltabsorb', 'lightningrod', 'motordrive'], Grass: ['sapsipper'] };
+    const FAST_NATURE_FOR = { atk: 'Jolly', spa: 'Timid' };
+    const IMMUNITY_ABILITIES = { Ground: ['levitate', 'eartheater', 'eelevate'], Fire: ['flashfire', 'wellbakedbody'], Water: ['waterabsorb', 'stormdrain', 'dryskin'], Electric: ['voltabsorb', 'lightningrod', 'motordrive'], Grass: ['sapsipper'] };
+    const ABSORB_VALUE = { flashfire: 14, wellbakedbody: 24, stormdrain: 24, lightningrod: 24, waterabsorb: 18, voltabsorb: 18, dryskin: 18, eartheater: 18, motordrive: 18, sapsipper: 22 };
     const WEATHER_SETTERS = new Set(['drought', 'drizzle', 'sandstream', 'snowwarning', 'orichalcumpulse', 'desolateland', 'primordialsea']);
+    const TERRAIN_SETTER_ABILITY = { electricsurge: 'electric', hadronengine: 'electric', grassysurge: 'grassy', psychicsurge: 'psychic', mistysurge: 'misty' };
+    const PRIORITY_BLOCK_ABILITIES = ['armortail', 'queenlymajesty', 'dazzling'];
+    const MOLD_BREAKER_ABILITIES = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
+    const FLINCH_IMMUNE_ABILITIES = ['innerfocus', 'shielddust'];
+    const STATUS_IMMUNE_ALL = ['goodasgold', 'purifyingsalt', 'comatose'];
+    const MULTI_HIT_KEYS = new Set(['dragondarts', 'twinbeam', 'doublehit', 'surgingstrikes', 'tripleaxel', 'populationbomb', 'watershuriken', 'bulletseed', 'iciclespear', 'rockblast', 'scaleshot', 'bonemerang', 'doublekick', 'dualchop', 'geargrind', 'tailslap', 'pinmissile', 'armthrust', 'triplekick']);
+    const ABILITY_PRIORITY = {
+        goodasgold: 99, dragonsmaw: 98, transistor: 98, commander: 98, hugepower: 96, purepower: 96, intimidate: 96,
+        drizzle: 95, drought: 95, grassysurge: 95, psychicsurge: 95, orichalcumpulse: 95, hadronengine: 95, desolateland: 96, primordialsea: 96,
+        multiscale: 94, shadowshield: 94, snowwarning: 93, electricsurge: 92, armortail: 92, queenlymajesty: 92, dazzling: 92, adaptability: 92, prankster: 92, parentalbond: 92,
+        sandstream: 90, defiant: 90, competitive: 90, speedboost: 90, hospitality: 90, unaware: 89, friendguard: 88, unburden: 88, stamina: 88, magicbounce: 88,
+        protosynthesis: 87, quarkdrive: 87, magicguard: 86, toughclaws: 85, sheerforce: 85, flashfire: 85, levitate: 85, eelevate: 85, stormdrain: 85, lightningrod: 85,
+        technician: 84, roughskin: 84, ironbarbs: 84, regenerator: 84, waterbubble: 84, tintedlens: 83, serenegrace: 82, rockhead: 82, innerfocus: 80, sturdy: 80, disguise: 82,
+        swiftswim: 76, chlorophyll: 76, sandrush: 76, slushrush: 76, poisonheal: 80, moody: 78, scrappy: 78, infiltrator: 76, clearbody: 78, moldbreaker: 78,
+        sapsipper: 75, waterabsorb: 75, voltabsorb: 75, eartheater: 75, dryskin: 74, thickfat: 76, furcoat: 82, icescales: 82, filter: 78, solidrock: 78, prismarmor: 80,
+        swordofruin: 95, beadsofruin: 95, tabletsofruin: 95, vesselofruin: 95, zerotohero: 90, stancechange: 90, supremeoverlord: 88, sharpness: 86, galewings: 78
+    };
 
     // ================================================================== archetype knowledge: weather + utility (shared with the Hybrid AI)
     // profileOf() turns an ability + typing + move list into a small profile the preview scorer, the in-battle scorer and the Hybrid
@@ -255,27 +274,187 @@
     // ================================================================== knowledge from the public log
     function knowledge(battle, me) {
         let K = STATE.get(battle);
-        if (!K) { K = { cursor: 0, names: new Map(), foes: new Map() }; STATE.set(battle, K); }
+        if (!K) {
+            K = { cursor: 0, names: new Map(), foes: new Map(), takenItems: [new Set(), new Set()], teamWeatherSetters: new Set(), turnState: null };
+            const foeTeam = battle.sides[1 - me] && battle.sides[1 - me].team;
+            if (foeTeam) {
+                foeTeam.forEach((m) => {
+                    const sp = m.speciesRec; if (!sp) return;
+                    const abs = Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability];
+                    abs.forEach((a) => { const w = SETTER_ABILITY[norm(a)]; if (w) K.teamWeatherSetters.add(w); });
+                    if (sp.Moves) {
+                        const pool = sp._poolKeys || (sp._poolKeys = new Set(sp.Moves.map(norm)));
+                        Object.keys(SETTER_MOVE).forEach((mk) => { if (pool.has(mk)) K.teamWeatherSetters.add(SETTER_MOVE[mk]); });
+                    }
+                });
+            }
+            STATE.set(battle, K);
+        }
         const log = battle.log; const data = battle.data;
+        const foeSideStr = String(1 - me);
+        const matchFoeUid = (e) => {
+            if (e.mon && String(e.mon).split(':')[0] === foeSideStr) return e.mon;
+            const hit = [...K.names].filter(([u, n]) => String(u).split(':')[0] === foeSideStr && e.text && e.text.includes(n));
+            return hit.length === 1 ? hit[0][0] : null;
+        };
+        const recordItem = (uid, itemName, consumed) => {
+            if (!uid || !itemName) return;
+            const f = foeInfo(K, uid);
+            f.item = itemName;
+            if (consumed) f.itemConsumed = true;
+            K.takenItems[1 - me].add(norm(itemName));
+            if (/^Choice (Band|Specs|Scarf)$/i.test(itemName)) f.isChoice = true;
+            else f.notChoice = true;
+        };
         for (; K.cursor < log.length; K.cursor++) {
             const e = log[K.cursor];
             if (e.kind === 'rng') continue;
-            if (e.kind === 'switch' && e.mon) { const m = /(?:sent out|sent in) (.+?)! \(/.exec(e.text); if (m) K.names.set(e.mon, m[1]); continue; }
-            if (e.kind === 'move' && e.mon && e.move) {
-                if (String(e.mon).split(':')[0] !== String(me)) { const f = foeInfo(K, e.mon); f.moves.add(e.move); f.lastMove = e.move; f.lastTurn = e.turn; }
+            if (e.kind === 'turn') { K.turnState = { turn: e.turn, movers: [], speedChanged: false, trickRoomFlip: false }; continue; }
+            if (e.kind === 'switch' && e.mon) {
+                const m = /(?:sent out|sent in) (.+?)! \(/.exec(e.text);
+                if (m) K.names.set(e.mon, m[1]);
+                if (String(e.mon).split(':')[0] === foeSideStr) {
+                    const f = foeInfo(K, e.mon);
+                    f.sinceSwitchMoves.clear();
+                    f.lastProtectedTurn = -1;
+                    if (/was withdrawn/.test(e.text)) f.lastMove = null;
+                }
                 continue;
             }
-            if (e.kind === 'ability' || e.kind === 'item') {
-                const hit = [...K.names].filter(([, n]) => e.text.includes(n));
-                if (hit.length !== 1 || String(hit[0][0]).split(':')[0] === String(me)) continue;
-                const list = e.kind === 'ability' ? data.abilities : data.items; let best = null;
-                list.forEach((x) => { if (x.name && e.text.includes(x.name) && (!best || x.name.length > best.length)) best = x.name; });
-                if (best) foeInfo(K, hit[0][0])[e.kind] = best;
+            if (e.kind === 'mega' && e.mon && String(e.mon).split(':')[0] === foeSideStr) {
+                const f = foeInfo(K, e.mon);
+                const m = /'s (.+?) is reacting to the Mega Ring!/.exec(e.text);
+                if (m) recordItem(e.mon, m[1], false);
+                const m2 = /Mega Evolved into (.+?)!/.exec(e.text);
+                if (m2) {
+                    const sp = data.species(m2[1]);
+                    if (sp && sp.Ability) f.ability = Array.isArray(sp.Ability) ? sp.Ability[0] : sp.Ability;
+                }
+                continue;
+            }
+            if (e.kind === 'protect' && e.mon && !e.blocked && String(e.mon).split(':')[0] === foeSideStr) {
+                foeInfo(K, e.mon).lastProtectedTurn = e.turn;
+                continue;
+            }
+            if (e.kind === 'field') {
+                if (K.turnState && /tailwind|trick room/i.test(e.text || '')) K.turnState.speedChanged = true;
+                continue;
+            }
+            if (e.kind === 'boost' && K.turnState && /Speed/i.test(e.text || '')) { K.turnState.speedChanged = true; continue; }
+            if (e.kind === 'move' && e.mon && e.move) {
+                const isFoe = String(e.mon).split(':')[0] !== String(me);
+                const rec = data.move(e.move);
+                if (isFoe) {
+                    const f = foeInfo(K, e.mon);
+                    f.moves.add(e.move);
+                    f.sinceSwitchMoves.add(norm(e.move));
+                    f.lastMove = e.move;
+                    f.lastTurn = e.turn;
+                    if (f.sinceSwitchMoves.size >= 2 || (rec && rec.damage_class === 'Status' && !/^(trick|switcheroo)$/i.test(norm(e.move)) && f.item && !/choice/i.test(f.item))) {
+                        if (f.sinceSwitchMoves.size >= 2) f.notChoice = true;
+                    }
+                    if (rec && rec.damage_class === 'Status' && !f.item && /protect|detect|kingsshield|spikyshield|banefulbunker|wideguard|quickguard/i.test(norm(e.move))) {
+                        f.notChoice = true; f.notAV = true;
+                    }
+                    if (rec && rec.damage_class === 'Status') f.notAV = true;
+                }
+                // Track clean same-priority speed comparisons when no speed modifiers changed mid-turn
+                if (K.turnState && !K.turnState.speedChanged && rec) {
+                    const pri = rec.priority || 0;
+                    const sideIdx = +String(e.mon).split(':')[0];
+                    const monObj = battle.sides[sideIdx] && battle.sides[sideIdx].team.find((x) => x.uid === e.mon);
+                    const ab = monObj && sideIdx === me ? norm(monObj.ability) : '';
+                    const isPrankMove = ab === 'prankster' && rec.damage_class === 'Status';
+                    const it = monObj && sideIdx === me ? norm(monObj.item) : '';
+                    const oddItem = ['quickclaw', 'custapberry', 'laggingtail', 'fullincense'].includes(it);
+                    if (pri === 0 && !isPrankMove && !oddItem && !/^(quash|afteryou|instruct|stall)$/i.test(norm(e.move))) {
+                        let mySpe = null;
+                        if (sideIdx === me && monObj) {
+                            mySpe = monObj.stats.spe * stageMult(monObj.boosts.spe || 0);
+                            if (battle.sides[me].cond.tailwind) mySpe *= 2;
+                            if (monObj.status === 'par') mySpe *= 0.5;
+                            if (SWIM[norm(monObj.ability || '')] === battle.field.weather) mySpe *= 2;
+                            if (norm(monObj.item || '') === 'choicescarf') mySpe = Math.floor(mySpe * 1.5);
+                        }
+                        K.turnState.movers.push({ side: sideIdx, uid: e.mon, mySpe, tr: !!battle.field.trickRoom });
+                        if (sideIdx === me && mySpe != null) {
+                            K.turnState.movers.slice(0, -1).forEach((prev) => {
+                                if (prev.side !== me && prev.tr === !!battle.field.trickRoom) {
+                                    const f = foeInfo(K, prev.uid);
+                                    if (!prev.tr) f.minEffSpe = Math.max(f.minEffSpe || 0, mySpe);
+                                    else f.maxEffSpe = Math.min(f.maxEffSpe || 1e9, mySpe);
+                                }
+                            });
+                        } else if (isFoe) {
+                            const f = foeInfo(K, e.mon);
+                            K.turnState.movers.slice(0, -1).forEach((prev) => {
+                                if (prev.side === me && prev.mySpe != null && prev.tr === !!battle.field.trickRoom) {
+                                    if (!prev.tr) f.maxEffSpe = Math.min(f.maxEffSpe || 1e9, prev.mySpe);
+                                    else f.minEffSpe = Math.max(f.minEffSpe || 0, prev.mySpe);
+                                }
+                            });
+                        }
+                    }
+                }
+                continue;
+            }
+            if (e.kind === 'ability' || e.kind === 'item' || e.kind === 'heal' || e.kind === 'damage') {
+                const uid = matchFoeUid(e);
+                if (!uid) continue;
+                const f = foeInfo(K, uid);
+                if (e.kind === 'ability') {
+                    let best = e.pop && e.pop.ability ? e.pop.ability : null;
+                    if (!best) data.abilities.forEach((x) => { if (x.name && e.text.includes(x.name) && (!best || x.name.length > best.length)) best = x.name; });
+                    if (best) f.ability = best;
+                } else if (e.kind === 'item') {
+                    let best = null;
+                    data.items.forEach((x) => { if (x.name && e.text.includes(x.name) && (!best || x.name.length > best.length)) best = x.name; });
+                    const consumed = /(was eaten|was used up|was popped|was flung|knocked off|stole|burnt up|corroded|hung on)/i.test(e.text || '');
+                    if (best) recordItem(uid, best, consumed);
+                    else if (consumed) f.itemConsumed = true;
+                } else if (e.text) {
+                    if (/Leftovers/i.test(e.text)) recordItem(uid, 'Leftovers', false);
+                    else if (/Black Sludge/i.test(e.text)) recordItem(uid, 'Black Sludge', false);
+                    else if (/Life Orb/i.test(e.text)) recordItem(uid, 'Life Orb', false);
+                    else if (/Shell Bell/i.test(e.text)) recordItem(uid, 'Shell Bell', false);
+                    else if (/Rocky Helmet/i.test(e.text)) recordItem(uid, 'Rocky Helmet', false);
+                }
             }
         }
         return K;
     }
-    function foeInfo(K, uid) { let f = K.foes.get(uid); if (!f) { f = { moves: new Set(), lastMove: null, lastTurn: -1, ability: null, item: null }; K.foes.set(uid, f); } return f; }
+    function foeInfo(K, uid) {
+        let f = K.foes.get(uid);
+        if (!f) {
+            f = { moves: new Set(), sinceSwitchMoves: new Set(), lastMove: null, lastTurn: -1, lastProtectedTurn: -1, ability: null, item: null, itemConsumed: false, notChoice: false, isChoice: false, notAV: false, minEffSpe: 0, maxEffSpe: 1e9 };
+            K.foes.set(uid, f);
+        }
+        return f;
+    }
+    function choiceLockedMove(f) {
+        const kn = f.kn;
+        if (!kn || kn.notChoice || !kn.lastMove || kn.sinceSwitchMoves.size !== 1) return null;
+        const it = kn.item && !kn.itemConsumed ? kn.item : '';
+        const ab = kn.ability ? norm(kn.ability) : '';
+        if (/^Choice (Band|Specs|Scarf)$/i.test(it) || ab === 'gorillatactics') return kn.lastMove;
+        return null;
+    }
+    function inferAbility(ctx, f) {
+        if (f.kn.ability) return f.kn.ability;
+        const sp = f.real.speciesRec;
+        const list = (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
+        if (!list.length) return '';
+        if (f.real.mega || list.length === 1) return list[0];
+        let best = null, bestSc = -1;
+        const wx = ctx.pb ? ctx.pb.effectiveWeather() : ctx.battle.effectiveWeather();
+        list.forEach((a) => {
+            const k = norm(a);
+            let sc = ABILITY_PRIORITY[k] || 40;
+            if (SWIM[k] && (SWIM[k] === wx || (ctx.K && ctx.K.teamWeatherSetters.has(SWIM[k])))) sc += 22;
+            if (sc > bestSc) { bestSc = sc; best = a; }
+        });
+        return bestSc >= 78 ? best : '';
+    }
 
     // ================================================================== context (public view + stand-ins)
     function genericAttack(data, type, cat) {
@@ -312,10 +491,22 @@
         const offKey = sp.Attack >= sp['Sp.Atk'] ? 'atk' : 'spa';
         let evs, nature = 'Hardy';
         if (variant === 'def') evs = { hp: 22, def: 22, spd: 22 };
-        else { const spe = sp.Speed >= 75 ? 32 : sp.Speed >= 50 ? 16 : 0; evs = { [offKey]: 32, spe, hp: 66 - 32 - spe }; nature = NATURE_FOR[offKey]; }
+        else {
+            const fast = sp.Speed >= 95 || (f.kn.minEffSpe > 0 && sp.Speed >= 60);
+            const spe = sp.Speed >= 75 ? 32 : sp.Speed >= 50 ? 16 : 0;
+            evs = { [offKey]: 32, spe, hp: Math.max(0, 66 - 32 - spe) };
+            nature = fast ? FAST_NATURE_FOR[offKey] : NATURE_FOR[offKey];
+        }
         const s = b._makeMon({ species: sp.Name, ability: '', item: '', level: m.level, nature, evs, moves: [] }, m.side, m.teamIdx);
         s.uid = m.uid; s.slot = m.slot; s.side = m.side; s.name = m.name; s.speciesRec = sp; s.mega = m.mega;
-        s.ability = f.kn.ability || ''; s.baseAbility = s.ability; s.item = f.kn.item || '';
+        const ab = inferAbility(ctx, f);
+        s.ability = ab; s.baseAbility = ab;
+        let item = f.kn.item && !f.kn.itemConsumed ? f.kn.item : '';
+        if (!item && variant === 'atk' && !f.kn.notChoice && f.kn.minEffSpe > 0 && !(ctx.K && ctx.K.takenItems[ctx.foeSide].has('choicescarf'))) {
+            const maxNonScarf = Math.floor((Math.floor(((2 * sp.Speed + 31) * m.level) / 100) + 5 + 32) * 1.1) * (b.sides[m.side].cond.tailwind ? 2 : 1);
+            if (f.kn.minEffSpe > maxNonScarf * 1.05) item = 'Choice Scarf';
+        }
+        s.item = item;
         s.types = b.typesOf(m).slice(); s.terastallized = m.terastallized; s.teraType = m.terastallized ? m.teraType : null;
         s.status = m.status; s.boosts = Object.assign({}, m.boosts); s.enteredTurn = m.enteredTurn; s.moveActions = m.moveActions; s.activeTurns = m.activeTurns;
         if (m.volatiles && m.volatiles.unburden) s.volatiles.unburden = true;
@@ -409,7 +600,7 @@
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
-        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '');
+        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.ability || '') + '|' + (def.ability || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         let out = null;
         try {
@@ -422,53 +613,171 @@
         } catch (e) { out = null; }
         ctx.cache.set(key, out); return out;
     }
+    /** Chance that a foe's unrevealed (or revealed) ability is the given one: 1 / 0 once revealed or Mega, else share of the species' abilities. */
+    function abilityChance(f, keys) {
+        if (f.kn.ability) return keys.includes(norm(f.kn.ability)) ? 1 : 0;
+        const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
+        if (f.real.mega && list.length) return keys.includes(norm(list[0])) ? 1 : 0;
+        return list.length ? list.filter((a) => keys.includes(norm(a))).length / list.length : 0;
+    }
     /** Chance an unrevealed ability of this foe species makes the move useless (Levitate vs Ground, Flash Fire vs Fire...). */
     function abilityImmunity(f, type) {
-        if (f.kn.ability) return IMMUNITY_ABILITIES[type] && IMMUNITY_ABILITIES[type].includes(norm(f.kn.ability)) ? 1 : 0;
-        const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
-        const bad = IMMUNITY_ABILITIES[type]; if (!bad || !list.length) return 0;
-        return list.filter((a) => bad.includes(norm(a))).length / list.length;
+        const bad = IMMUNITY_ABILITIES[type]; if (!bad) return 0;
+        return abilityChance(f, bad);
+    }
+    /** Chance an attack with `prio > 0` aimed at foe `f` is blocked by Psychic Terrain or Armor Tail / Queenly Majesty / Dazzling. */
+    function priorityBlockProb(ctx, user, f, prio) {
+        if (prio <= 0) return 0;
+        const uk = norm(user.ability || '');
+        if (MOLD_BREAKER_ABILITIES.has(uk)) return 0;
+        if (ctx.pb.field.terrain === 'psychic') {
+            const ft = f.def.types;
+            const floating = ft.includes('Flying') || abilityChance(f, ['levitate', 'eelevate']) >= 0.5 || (f.kn.item && norm(f.kn.item) === 'airballoon' && !f.kn.itemConsumed);
+            if (!floating) return 1;
+        }
+        return ctx.foes.reduce((mx, g) => Math.max(mx, abilityChance(g, PRIORITY_BLOCK_ABILITIES)), 0);
+    }
+    /** Chance a foe is immune to flinching (Inner Focus, Shield Dust, Covert Cloak, Substitute). */
+    function flinchBlockProb(ctx, user, f) {
+        if (f.real.volatiles && f.real.volatiles.substitute && norm(user.ability || '') !== 'infiltrator') return 1;
+        if (f.kn.item && !f.kn.itemConsumed && norm(f.kn.item) === 'covertcloak') return 1;
+        if (MOLD_BREAKER_ABILITIES.has(norm(user.ability || ''))) return 0;
+        return abilityChance(f, FLINCH_IMMUNE_ABILITIES);
+    }
+    /** Expected penalty when hitting a foe with an absorbing / boost-on-hit ability. */
+    function absorbPenalty(ctx, user, f, type, inf) {
+        if (MOLD_BREAKER_ABILITIES.has(norm(user.ability || ''))) return 0;
+        const abList = IMMUNITY_ABILITIES[type]; if (!abList) return 0;
+        const list = f.kn.ability ? [f.kn.ability] : (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
+        if (!list.length) return 0;
+        const denom = f.kn.ability || f.real.mega ? 1 : list.length;
+        const src = f.kn.ability ? [f.kn.ability] : f.real.mega ? [list[0]] : list;
+        return src.reduce((x, a) => { const k = norm(a); return x + (abList.includes(k) ? (ABSORB_VALUE[k] || 15) / denom : 0); }, 0);
     }
     function pProtect(ctx, f) {
         const k = f.kn; const prot = (n) => { const r = ctx.data.move(n); return !!r && !!info(ctx, r).eff.protection; };
-        if (k.lastMove && prot(k.lastMove)) return 0.04;
-        if ([...k.moves].some(prot)) return 0.3;
-        return poolHas(f.real.speciesRec, ['protect', 'detect', 'kingsshield', 'spikyshield', 'banefulbunker']) ? 0.18 : 0;
+        if (choiceLockedMove(f) && !prot(choiceLockedMove(f))) return 0;
+        if (k.item && !k.itemConsumed && norm(k.item) === 'assaultvest') return 0;
+        if (f.real.volatiles && f.real.volatiles.taunt) return 0;
+        if (f.real.volatiles && f.real.volatiles.encore && !prot(f.real.volatiles.encore.move)) return 0;
+        if ((k.lastMove && prot(k.lastMove)) || k.lastProtectedTurn === ctx.battle.turn - 1 || f.real.protectCount > 0) return 0.03;
+        const known = [...k.moves].some(prot);
+        const base = known ? 0.32 : poolHas(f.real.speciesRec, ['protect', 'detect', 'kingsshield', 'spikyshield', 'banefulbunker']) ? 0.2 : 0;
+        if (!base) return 0;
+        const hpR = f.real.hp / f.real.maxHp;
+        if (hpR <= 0.45 && ctx.foes.length > 1) return Math.min(0.48, base + 0.14);
+        return base;
     }
     const hasRevealed = (f, keys) => [...f.kn.moves].some((m) => keys.includes(norm(m)));
 
-    /** Best predicted attack of foe f against my Pokemon d: { frac, ko } (fractions of d's current HP). */
+    /** Top competitive damaging moves from species' public move pool when moves are unrevealed. */
+    function poolTopAttacks(ctx, f) {
+        const sp = f.real.speciesRec;
+        if (!sp._topPool) {
+            const cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
+            const close = Math.min(sp.Attack, sp['Sp.Atk']) >= 0.85 * Math.max(sp.Attack, sp['Sp.Atk']);
+            const stabs = new Set(ctx.battle.typesOf(f.real));
+            const list = (sp.Moves || []).map((n) => ctx.data.move(n)).filter((r) => {
+                if (!r || !isDamaging(r)) return false;
+                if (r.damage_class !== cat && !close && (r.priority || 0) <= 0) return false;
+                const inf = info(ctx, r);
+                if (inf.hand.noop || inf.hand.selfDestruct || inf.hand.leaveOne) return false;
+                if (inf.eff.charge && !inf.eff.charge.skipWeather) return false;
+                if (/recharge|cannot move on the next turn|can't move on the next turn/i.test(r.short_descripton || '')) return false;
+                return (r.power || 0) >= 60 || (r.priority || 0) > 0 || MULTI_HIT_KEYS.has(inf.key);
+            }).map((r) => {
+                const inf = info(ctx, r);
+                const stab = stabs.has(r.type) ? 1.5 : 1;
+                const pri = (r.priority || 0) > 0 ? 1.25 : 1;
+                const spr = inf.spread ? 1.15 : 1;
+                const acc = (r.accuracy == null || r.accuracy > 100 ? 100 : r.accuracy) / 100;
+                return { r, sc: (r.power || 60) * stab * pri * spr * acc };
+            }).sort((a, b) => b.sc - a.sc);
+            const picked = [], seenTypes = new Set();
+            for (const x of list) {
+                if (picked.length >= 6) break;
+                const k = x.r.type + '|' + (x.r.priority > 0 ? 'p' : info(ctx, x.r).spread ? 's' : 'n');
+                if (!seenTypes.has(k) || picked.length < 3) { seenTypes.add(k); picked.push(x.r); }
+            }
+            sp._topPool = picked;
+        }
+        return sp._topPool;
+    }
+
+    /** Best predicted attack of foe f against my Pokemon d: { frac, ko, spreadFrac, prioFrac, prioKo } (fractions of d's current HP). */
     function threat(ctx, f, d) {
-        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || ''); if (ctx.cache.has(key)) return ctx.cache.get(key);
-        const recs = []; [...f.kn.moves].forEach((n) => { const r = ctx.data.move(n); if (r && isDamaging(r)) recs.push({ r, w: 1 }); });
-        const sp = f.real.speciesRec; const cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
-        const other = cat === 'Physical' ? 'Special' : 'Physical'; const close = Math.min(sp.Attack, sp['Sp.Atk']) >= 0.85 * Math.max(sp.Attack, sp['Sp.Atk']);
-        if (recs.length < 4) ctx.battle.typesOf(f.real).forEach((t) => {
-            [cat].concat(close ? [other] : []).forEach((c) => { const g = genericAttack(ctx.data, t, c); if (g) recs.push({ r: g, w: 0.9 }); });
-        });
-        let best = { frac: 0, ko: 0 };
+        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + (f.kn.moves.size);
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const locked = choiceLockedMove(f);
+        const recs = [];
+        if (locked) {
+            const r = ctx.data.move(locked); if (r && isDamaging(r)) recs.push({ r, w: 1 });
+        } else {
+            [...f.kn.moves].forEach((n) => { const r = ctx.data.move(n); if (r && isDamaging(r)) recs.push({ r, w: 1 }); });
+            if (f.kn.moves.size < 4) {
+                const seen = new Set([...f.kn.moves].map(norm));
+                poolTopAttacks(ctx, f).forEach((r, idx) => { if (!seen.has(norm(r.name))) recs.push({ r, w: idx < 2 ? 0.85 : 0.7 }); });
+                const sp = f.real.speciesRec; const cat = sp.Attack >= sp['Sp.Atk'] ? 'Physical' : 'Special';
+                const other = cat === 'Physical' ? 'Special' : 'Physical'; const close = Math.min(sp.Attack, sp['Sp.Atk']) >= 0.85 * Math.max(sp.Attack, sp['Sp.Atk']);
+                if (!recs.length) ctx.battle.typesOf(f.real).forEach((t) => {
+                    [cat].concat(close ? [other] : []).forEach((c) => { const g = genericAttack(ctx.data, t, c); if (g) recs.push({ r: g, w: 0.85 }); });
+                });
+            }
+        }
+        let best = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0 };
+        const dPrioBlocked = ctx.pb.field.terrain === 'psychic' && ctx.pb.isGrounded(d) ||
+            ctx.battle.sides[ctx.me].active.some((m) => m && !m.fainted && PRIORITY_BLOCK_ABILITIES.includes(norm(m.ability || '')));
         recs.forEach(({ r, w }) => {
+            const inf = info(ctx, r);
+            const effTarget = ctx.pb.targetTypeFor(f.atk, inf);
+            const isSpread = effTarget === 'allAdjacentFoes' || effTarget === 'allAdjacent';
+            const pri = prioOf(ctx, f.atk, r);
+            if (pri > 0 && dPrioBlocked && !MOLD_BREAKER_ABILITIES.has(norm(f.atk.ability || ''))) return;
             const c = calc(ctx, f.atk, d, r, false); if (!c) return;
-            const imm = 1 - abilityImmunity(f, ctx.pb.moveTypeOf(f.atk, r));
-            const v = c.mean * accOf(ctx, r) * w * imm; if (v > best.frac) best = { frac: v, ko: c.ko * accOf(ctx, r) * w * imm };
+            const v = c.mean * accOf(ctx, r) * w;
+            const ko = c.ko * accOf(ctx, r) * w;
+            if (v > best.frac) { best.frac = v; best.ko = ko; }
+            if (isSpread && v > best.spreadFrac) best.spreadFrac = v;
+            if (pri > 0 && v > best.prioFrac) { best.prioFrac = v; best.prioKo = ko; }
         });
         ctx.cache.set(key, best); return best;
     }
 
     // ================================================================== slot analysis
+    function isSashLikely(ctx, f) {
+        if (f.real.hp < f.real.maxHp) return 0;
+        if (f.kn.itemConsumed) return 0;
+        if (f.kn.item) return norm(f.kn.item) === 'focussash' ? 1 : 0;
+        if (ctx.K && ctx.K.takenItems[ctx.foeSide].has('focussash')) return 0;
+        const sp = f.real.speciesRec;
+        const bulk = sp.HP * (sp.Defense + sp['Sp.Def']) / 2;
+        if (bulk <= 13000 || poolHas(sp, ['tailwind', 'trickroom', 'spore', 'sleeppowder', 'followme', 'ragepowder', 'fakeout'])) return 0.35;
+        return 0.12;
+    }
     function analyseMine(ctx, mine) {
         const n = mine.length;
+        const myPrioBlock = ctx.pb.field.terrain === 'psychic' ? 'terrain' :
+            mine.some((w) => PRIORITY_BLOCK_ABILITIES.includes(norm(w.mon.ability || ''))) ? 'ability' : null;
         mine.forEach((u) => {
-            u.inc = 0; u.pKill = 0; u.thr = {};
+            u.inc = 0; u.spreadInc = 0; u.prioInc = 0; u.pKill = 0; u.thr = {};
             let live = 1, liveAll = 1;
+            const mon = u.evalMon || u.mon;
             ctx.foes.forEach((f) => {
-                const t = threat(ctx, f, u.mon); u.thr[f.uid] = t;
-                const aim = n > 1 ? 0.5 : 0.85; u.inc += aim * t.frac;
+                const t = threat(ctx, f, mon); u.thr[f.uid] = t;
+                const aim = n > 1 ? 0.5 : 0.85;
+                u.inc += aim * t.frac;
+                u.spreadInc += t.spreadFrac || 0;
+                u.prioInc += t.prioFrac || 0;
                 liveAll *= 1 - aim * Math.min(1, t.ko) * 0.9;
-                if (outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, u.mon)) >= 0.5) live *= 1 - aim * Math.min(1, t.ko) * 0.9;
+                if (outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, mon)) >= 0.5 || t.prioKo > 0.3) live *= 1 - aim * Math.min(1, Math.max(t.ko, t.prioKo || 0)) * 0.9;
             });
             u.pKill = 1 - live; u.pKillAll = 1 - liveAll; // pKillAll: for negative-priority moves such as Trick Room
-            u.pFake = ctx.foes.reduce((s, f) => s + (f.real.moveActions === 0 && (hasRevealed(f, ['fakeout']) || (!f.kn.moves.size && poolHas(f.real.speciesRec, ['fakeout']))) ? 0.35 : 0), 0);
+            const fakeImmune = (ctx.battle.typesOf(mon).includes('Ghost') && !ctx.foes.some((f) => abilityChance(f, ['scrappy', 'mindseye']) > 0)) ||
+                ['innerfocus', 'shielddust'].includes(norm(mon.ability || '')) ||
+                norm(mon.item || '') === 'covertcloak' ||
+                (mon.volatiles && mon.volatiles.substitute) ||
+                myPrioBlock === 'ability' || (myPrioBlock === 'terrain' && ctx.pb.isGrounded(mon));
+            u.pFake = fakeImmune ? 0 : ctx.foes.reduce((s, f) => s + (f.real.moveActions === 0 && (hasRevealed(f, ['fakeout']) || (!f.kn.moves.size && poolHas(f.real.speciesRec, ['fakeout']))) ? 0.35 : 0), 0);
         });
     }
     const surv = (u, rec) => (rec && priorityOf(rec) > 3 ? 1 : (1 - u.pKill) * (1 - Math.min(0.6, u.pFake)));
@@ -496,85 +805,131 @@
 
     // ================================================================== candidate generation
     function moveCandidates(ctx, mine, u) {
-        const a = u.req, out = []; const b = ctx.battle; const mon = u.mon; const ally = mine.find((x) => x !== u);
-        const allyReal = ally ? ally.mon : null;
+        const a = u.req, out = []; const mon = u.evalMon || u.mon; const ally = mine.find((x) => x !== u);
+        const allyReal = ally ? (ally.evalMon || ally.mon) : null;
         const push = (c) => { c.u = u; out.push(c); };
         const moves = a.moves.filter((m) => !m.disabledReason);
         if (!moves.length && a.struggle) { push({ kind: 'move', moveIndex: -1, target: null, self: -20, hits: [], tag: 'struggle' }); }
         moves.forEach((mq) => {
-            const mv = mon.moves[mq.index]; const rec = mv.rec; const inf = info(ctx, rec); const key = inf.key;
+            const mv = mon.moves[mq.index]; const rec = mv.rec; const inf = info(ctx, rec);
             if (inf.hand.noop) { push({ kind: 'move', moveIndex: mq.index, target: mq.needsTarget ? mq.targets[0] || null : null, self: -30, hits: [], tag: 'noop' }); return; }
-            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly)) && mon.moveActions > 0) return; // would fail
+            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly)) && u.mon.moveActions > 0) return; // would fail
             if (!inf.described && inf.isStatus) return; // engine would log "unimplemented" and fail
             const targets = mq.needsTarget ? mq.targets : [null];
             if (isDamaging(rec) && !inf.eff.fixedDamage || (inf.eff.fixedDamage && !inf.isStatus)) {
-                damagingCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push);
-            } else statusCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push);
+                damagingCandidates(ctx, mine, u, mon, mq, rec, inf, targets, allyReal, push);
+            } else statusCandidates(ctx, mine, u, mon, mq, rec, inf, targets, allyReal, push);
         });
         return out;
     }
 
-    function damagingCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push) {
-        const mon = u.mon; const spread = inf.spread; const type = ctx.pb.moveTypeOf(mon, rec); const acc = accOf(ctx, rec);
+    /** Likelihood (0..1) that foe f clicks a damaging attack this turn (for Sucker Punch / Thunderclap). */
+    function foeAttackLikelihood(ctx, f) {
+        let p = 0.78 - 0.65 * pProtect(ctx, f);
+        const sp = f.real.speciesRec;
+        if (Math.max(sp.Attack, sp['Sp.Atk']) < 85 && poolHas(sp, ['tailwind', 'trickroom', 'followme', 'ragepowder', 'willowisp', 'spore', 'encore', 'taunt'])) p *= 0.65;
+        return Math.max(0.2, Math.min(0.95, p));
+    }
+
+    function damagingCandidates(ctx, mine, u, mon, mq, rec, inf, targets, allyReal, push) {
+        const effTarget = ctx.pb.targetTypeFor(mon, inf);
+        const spread = effTarget === 'allAdjacentFoes' || effTarget === 'allAdjacent';
+        const type = ctx.pb.moveTypeOf(mon, rec); const acc = accOf(ctx, rec);
         const prio = prioOf(ctx, mon, rec); const live = ctx.foes;
+        const bypassProt = !!(inf.bypassProtect || (norm(mon.ability || '') === 'unseenfist' && inf.contact));
+        const multiHit = MULTI_HIT_KEYS.has(inf.key) || !!(rec.battle && rec.battle.multiHit);
+        const sucker = inf.key === 'suckerpunch' || inf.key === 'thunderclap';
         const mults = (() => { let m = 1; const d = rec.short_descripton || '';
             if (/recharge|cannot move on the next turn|can't move on the next turn/i.test(d)) m *= 0.55;
-            if (inf.eff.charge) m *= (inf.eff.charge.skipWeather && ctx.pb.effectiveWeather() === inf.eff.charge.skipWeather ? 1 : 0.6); // Electro Shot / Solar Beam skip the charge turn in their weather
+            if (inf.eff.charge) m *= (inf.eff.charge.skipWeather && ctx.pb.effectiveWeather() === inf.eff.charge.skipWeather ? 1 : norm(mon.item || '') === 'powerherb' ? 0.95 : 0.6);
             if (/rampage|for two to three turns|2-3 turns/i.test(d)) m *= 0.85; return m; })();
         let selfPart = 0;
-        if (inf.hand.selfDestruct) selfPart -= hpFrac(mon) < 0.35 ? 5 : hpFrac(mon) * 70;
-        const sec = (f, c, acc2) => { // secondary effects, in score points
+        if (inf.hand.selfDestruct) {
+            if (ctx.foes.some((f) => abilityChance(f, ['damp']) >= 0.5)) selfPart -= 60;
+            selfPart -= hpFrac(mon) < 0.35 ? 5 : hpFrac(mon) * 70;
+        }
+        // Ally-healing damaging moves like Pollen Puff
+        if (inf.eff.heal && inf.eff.heal.target === 'ally' && allyReal) {
+            const miss = 1 - hpFrac(allyReal);
+            const tAlly = targets.find((t) => t && t.side === ctx.me && t.slot === allyReal.slot);
+            if (tAlly && miss > 0.15) {
+                const hv = Math.min(frac(inf.eff.heal.fraction) || 0.5, miss) * 100 * worth(ctx, allyReal) * 0.95 * surv(u, rec);
+                push({ kind: 'move', moveIndex: mq.index, target: { side: tAlly.side, slot: tAlly.slot }, self: hv, hits: [], tag: 'heal', prio, rec });
+            }
+        }
+        const sec = (f, c, acc2, rawIm) => { // secondary effects, in score points
             let s = 0; const e = inf.eff;
-            if (inf.key === 'fakeout' && FLAGS.support) s += 8 + 70 * Math.min(1, f.threatTotal || 0.4) + 22 * speedSetterChance(ctx, f); // the flinch denies the target's whole turn
+            const fb = flinchBlockProb(ctx, mon, f);
+            if (inf.key === 'fakeout' && FLAGS.support) s += (8 + 70 * Math.min(1, f.threatTotal || 0.4) + 22 * speedSetterChance(ctx, f)) * (1 - fb) - 18 * fb;
+            if (inf.key === 'knockoff' && !f.kn.itemConsumed && !f.real.mega) s += f.kn.item ? (ctx.data.megaStones.has(norm(f.kn.item)) ? 0 : 22) : 13;
+            if (['brickbreak', 'psychicfangs', 'ragingbull'].includes(inf.key)) {
+                const fc = ctx.battle.sides[ctx.foeSide].cond;
+                s += 34 * ((fc.reflect ? 1 : 0) + (fc.lightScreen ? 1 : 0) + (fc.auroraVeil ? 1.5 : 0));
+            }
+            if (inf.key === 'feint') s += 38 * pProtect(ctx, f);
             (e.statChanges || []).forEach((g) => { const ch = (g.chance == null ? 100 : g.chance) / 100;
                 if (g.target === 'target' && g.stages < 0) s += debuffValue(ctx, mon, f, g) * ch;
                 if (g.target === 'user') s += (g.stages < 0 ? 2.5 : 3) * g.stages * ch; });
             (e.status || []).forEach((g) => { if (g.target !== 'user') s += statusValue(ctx, f, g.status, rec) * ((g.chance == null ? 100 : g.chance) / 100) * 0.6; });
-            if (typeof e.flinch === 'number' && actsBefore(ctx, mon, rec, f) >= 1) s += 12 * e.flinch / 100;
+            if (typeof e.flinch === 'number' && actsBefore(ctx, mon, rec, f) >= 1) s += (12 * e.flinch / 100) * (1 - fb);
             if (e.drain && c) s += c.mean * 100 * frac(e.drain) * 0.5;
-            if (e.recoil && e.recoil.of !== 'max_hp' && c) s -= c.mean * 100 * frac(e.recoil.fraction || [1, 4]) * 0.6;
-            return s * acc2;
+            if (e.recoil && e.recoil.of !== 'max_hp' && c && norm(mon.ability || '') !== 'rockhead') s -= c.mean * 100 * frac(e.recoil.fraction || [1, 4]) * 0.6;
+            const abPen = absorbPenalty(ctx, mon, f, type, inf);
+            return s * acc2 - abPen * (1 - pProtect(ctx, f)) * surv(u, rec) * (rawIm > 0 ? 1 : 0);
         };
         const hitOn = (f, solo) => {
-            const c = calc(ctx, mon, f.def, rec, solo); const im = 1 - abilityImmunity(f, type);
-            if (!c || im <= 0) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: 0 };
-            const p = acc * surv(u, rec) * (1 - pProtect(ctx, f)) * im * mults * redirectMod(ctx, f, spread, mon, type, inf);
-            return { f, mean: c.mean, min: c.min * im, max: c.max * im, ko: c.ko, p, sec: sec(f, c, p), before: FLAGS.targeting ? actsBefore(ctx, mon, rec, f) : 0 };
-        };
-        const finish = (hits, target, extra) => {
-            const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
-            let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
-            if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += Math.min(45, pivotValue(ctx, mine, u)) * 0.5; // U-turn / Flip Turn / Volt Switch: damage now, then a free switch
-            if (!hits.length || hits.every((h) => h.p === 0)) selfP -= 25; // blocked / immune everywhere
-            const drop = (inf.eff.statChanges || []).find((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0 && (g.chance == null || g.chance >= 100));
-            const slots = hits.filter((h) => h.p > 0.5).map((h) => h.f.slot);
-            push({ kind: 'move', moveIndex: mq.index, target, self: selfP, hits, tag: 'attack', exp, prio, rec, speedFx: drop && slots.length ? { foe: stageMult(-1), slots } : null });
-        };
-        if (spread || inf.target === 'allAdjacent') {
-            const solo = live.length < 2;
-            const hits = live.map((f) => hitOn(f, solo)); let ff = 0;
-            if (inf.target === 'allAdjacent' && allyReal && !allyReal.fainted) { // friendly fire: hurting my own partner costs at least what the same damage on a foe would be worth
-                const immune = !allyReal.abilitySuppressed && (IMMUNITY_ABILITIES[type] || []).includes(norm(allyReal.ability || ''));
-                const c = immune ? null : calc(ctx, mon, allyReal, rec, false);
-                if (c && (c.ko > 0 || c.mean >= 0.45)) return; // never knock out or gut my own partner with a spread move: pick something else
-                if (c) {
-                    const avgDanger = live.length ? live.reduce((s, f) => s + (f.danger || 1), 0) / live.length : 1;
-                    ff = -2.5 * Math.max(1, worth(ctx, allyReal)) * Math.max(1, avgDanger) * (100 * Math.min(1, c.mean) + 60 * c.ko);
+            const priBlk = priorityBlockProb(ctx, mon, f, prio);
+            if (priBlk >= 0.99) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: -12, prioBlocked: true };
+            const c = calc(ctx, mon, f.def, rec, solo);
+            const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
+            const im = mold ? 1 : 1 - abilityImmunity(f, type);
+            if (!c || im <= 0) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: -absorbPenalty(ctx, mon, f, type, inf) };
+            const protMod = bypassProt ? 1 : 1 - pProtect(ctx, f);
+            const suckMod = sucker ? foeAttackLikelihood(ctx, f) : 1;
+            const p = acc * surv(u, rec) * protMod * suckMod * (1 - priBlk) * im * mults * redirectMod(ctx, f, spread, mon, type, inf);
+            // Focus Sash / Sturdy / Disguise survival cap on full-HP foes
+            let mean = c.mean, min = c.min * im, max = c.max * im, ko = c.ko;
+            if (f.real.hp === f.real.maxHp && !multiHit) {
+                const disg = !mold && !(f.real.once && f.real.once.disguiseBusted) ? abilityChance(f, ['disguise']) : 0;
+                if (disg > 0) {
+                    mean = mean * (1 - disg) + 0.125 * disg;
+                    min *= (1 - disg); max = max * (1 - disg) + 0.125 * disg; ko *= (1 - disg);
+                }
+                const sturdyP = !mold ? abilityChance(f, ['sturdy']) : 0;
+                const sashP = Math.max(sturdyP, isSashLikely(ctx, f));
+                if (sashP > 0 && max >= 1) {
+                    ko *= (1 - sashP);
+                    mean = mean * (1 - sashP) + Math.min(mean, 0.99) * sashP;
+                    min *= (1 - sashP);
                 }
             }
-            finish(hits, null, ff); return;
+            return { f, mean, min, max, ko, p, sec: sec(f, c, p, im), before: FLAGS.targeting ? actsBefore(ctx, mon, rec, f) : 0, breaksProtect: inf.key === 'feint', acc, multiHit };
+        };
+        const finish = (hits, target, extra, allyHit) => {
+            const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
+            let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
+            if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += Math.min(45, pivotValue(ctx, mine, u)) * 0.5;
+            if (!hits.length || hits.every((h) => h.p === 0)) selfP -= 25;
+            const drop = (inf.eff.statChanges || []).find((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0 && (g.chance == null || g.chance >= 100));
+            const slots = hits.filter((h) => h.p > 0.5).map((h) => h.f.slot);
+            push({ kind: 'move', moveIndex: mq.index, target, self: selfP, hits, tag: 'attack', exp, prio, rec, type, spread, allyHit: allyHit || null, speedFx: drop && slots.length ? { foe: stageMult(-1), slots } : null });
+        };
+        if (spread || effTarget === 'allAdjacent') {
+            const solo = live.length < 2;
+            const hits = live.map((f) => hitOn(f, solo));
+            let allyHit = null;
+            if (effTarget === 'allAdjacent' && allyReal && !allyReal.fainted) {
+                const immune = !allyReal.abilitySuppressed && ((IMMUNITY_ABILITIES[type] || []).includes(norm(allyReal.ability || '')) || norm(allyReal.ability || '') === 'telepathy');
+                const c = immune ? null : calc(ctx, mon, allyReal, rec, false);
+                if (c) allyHit = { type, rec, mean: c.mean, ko: c.ko, mon: allyReal };
+            }
+            finish(hits, null, 0, allyHit); return;
         }
         if (!targets.length || !mq.needsTarget) { finish(live.map((f) => hitOn(f, true)), null); return; }
         targets.filter((t) => t.side === ctx.foeSide).forEach((t) => {
             const f = live.find((x) => x.slot === t.slot); if (!f) return;
             finish([hitOn(f, true)], { side: t.side, slot: t.slot });
         });
-    }
-    /** Chance that a foe's unrevealed (or revealed) ability is the given one: 1 / 0 once revealed, else the share of the species' abilities. */
-    function abilityChance(f, keys) {
-        if (f.kn.ability) return keys.includes(norm(f.kn.ability)) ? 1 : 0;
-        const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
-        return list.length ? list.filter((a) => keys.includes(norm(a))).length / list.length : 0;
     }
     /**
      * Share of a single-target attack that still lands on foe f. Another foe that used Follow Me / Rage Powder recently, or whose
@@ -586,7 +941,8 @@
         if (FLAGS.targeting && mon && (['stalwart', 'propellertail'].includes(norm(mon.ability || '')) || (inf && inf.hand && inf.hand.noRedirect))) return 1;
         const others = ctx.foes.filter((g) => g !== f);
         const grass = !!mon && ctx.battle.typesOf(mon).includes('Grass');
-        const pull = others.find((g) => g.kn.lastTurn >= ctx.battle.turn - 2 && (hasRevealed(g, ['followme']) || (hasRevealed(g, ['ragepowder']) && !(FLAGS.targeting && grass))));
+        const noPowder = grass || (mon && (norm(mon.ability || '') === 'overcoat' || norm(mon.item || '') === 'safetygoggles'));
+        const pull = others.find((g) => g.kn.lastTurn >= ctx.battle.turn - 2 && (hasRevealed(g, ['followme']) || (hasRevealed(g, ['ragepowder']) && !(FLAGS.targeting && noPowder))));
         let keep = pull ? 0.45 : 1;
         if (FLAGS.targeting && type && (type === 'Electric' || type === 'Water')) {
             const keys = type === 'Electric' ? ['lightningrod'] : ['stormdrain'];
@@ -597,48 +953,105 @@
     }
 
     function debuffValue(ctx, user, f, g) {
+        if (f.kn.item && !f.kn.itemConsumed && norm(f.kn.item) === 'clearamulet') return 0;
+        if (f.real.volatiles && f.real.volatiles.substitute && norm(user.ability || '') !== 'infiltrator') return 0;
         const sp = f.real.speciesRec; const st = Math.abs(g.stages);
-        if (g.stat === 'atk') return (sp.Attack >= sp['Sp.Atk'] ? 13 : 3) * st;
-        if (g.stat === 'spa') return (sp['Sp.Atk'] > sp.Attack ? 13 : 3) * st;
-        if (g.stat === 'spe') { // worth what it does to the turn order; under Trick Room it helps THEM
+        const list = f.kn.ability ? [f.kn.ability] : (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
+        const phys = sp.Attack >= sp['Sp.Atk'];
+        let base = 3 * st;
+        if (g.stat === 'atk') base = (phys ? 13 : 3) * st;
+        else if (g.stat === 'spa') base = (sp['Sp.Atk'] > sp.Attack ? 13 : 3) * st;
+        else if (g.stat === 'spe') {
             const cur = f.real.boosts.spe || 0; const flips = orderFlips(ctx, f, stageMult(Math.max(-6, cur - st)) / stageMult(cur));
-            return flips ? 14 * flips : ctx.battle.field.trickRoom ? -3 : 3 * st;
+            base = flips ? 14 * flips : ctx.battle.field.trickRoom ? -3 : 3 * st;
+        } else if (g.stat === 'def' || g.stat === 'spd') base = 5 * st;
+        if (!MOLD_BREAKER_ABILITIES.has(norm(user.ability || '')) && list.length) {
+            const denom = f.kn.ability || f.real.mega ? 1 : list.length;
+            const src = f.kn.ability ? [f.kn.ability] : f.real.mega ? [list[0]] : list;
+            let mult = 0;
+            src.forEach((ab) => {
+                const R = dropReactionOf(ctx.data, ab);
+                if (!R) { mult += 1 / denom; return; }
+                if (R.block === 'all' || (Array.isArray(R.block) && R.block.includes(g.stat))) return;
+                if (R.invert) mult -= 1.5 / denom;
+                else if (R.reflect) mult -= 1.2 / denom;
+                else if (R.gain) {
+                    const gainStat = Object.keys(R.gain)[0];
+                    const threatW = (gainStat === 'atk' && phys) || (gainStat === 'spa' && !phys) ? 3.5 : 1.5;
+                    mult -= threatW / denom;
+                } else mult += 1 / denom;
+            });
+            return base * mult;
         }
-        if (g.stat === 'def' || g.stat === 'spd') return 5 * st;
-        return 3 * st;
+        return base;
     }
     function statusValue(ctx, f, status, rec) {
         const m = f.def; if (m.status) return 0; const t = m.types; const F = ctx.battle.field;
-        const grounded = !t.includes('Flying');
-        if (F.terrain === 'misty' && grounded) return 0; if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
+        const grounded = !t.includes('Flying') && abilityChance(f, ['levitate', 'eelevate']) < 0.5;
+        if (F.terrain === 'misty' && grounded) return 0;
+        if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
+        if (abilityChance(f, STATUS_IMMUNE_ALL) >= 0.99) return 0;
         const sp = f.real.speciesRec; const phys = sp.Attack >= sp['Sp.Atk'];
-        if (status === 'slp') return 55; if (status === 'par') { if (t.includes('Electric') || (norm(rec.name) === 'thunderwave' && t.includes('Ground'))) return 0; return Math.max(4, 26 + 12 * orderFlips(ctx, f, 0.5)); }
-        if (status === 'brn') { const ab = norm(f.kn.ability || ''); if (t.includes('Fire') || ['guts', 'magicguard', 'waterveil', 'waterbubble', 'flareboost'].includes(ab)) return 0; return phys ? 24 + 34 * Math.min(1, f.threatTotal == null ? 0.5 : f.threatTotal) : 9; } if (status === 'psn' || status === 'tox') return t.includes('Poison') || t.includes('Steel') ? 0 : 18;
-        if (status === 'confusion') return 12; return 6;
+        const immuneMult = 1 - abilityChance(f, STATUS_IMMUNE_ALL);
+        if (status === 'slp') return (abilityChance(f, ['insomnia', 'vitalspirit', 'sweetveil']) >= 0.5 ? 0 : 55) * immuneMult;
+        if (status === 'par') { if (t.includes('Electric') || (norm(rec.name) === 'thunderwave' && t.includes('Ground'))) return 0; return Math.max(4, 26 + 12 * orderFlips(ctx, f, 0.5)) * (1 - abilityChance(f, ['limber'])) * immuneMult; }
+        if (status === 'brn') { if (t.includes('Fire')) return 0; const imm = abilityChance(f, ['guts', 'magicguard', 'waterveil', 'waterbubble', 'flareboost', 'thermalexchange']); return (phys ? 24 + 34 * Math.min(1, f.threatTotal == null ? 0.5 : f.threatTotal) : 9) * (1 - imm) * immuneMult; }
+        if (status === 'psn' || status === 'tox') return (t.includes('Poison') || t.includes('Steel') ? 0 : 18) * (1 - abilityChance(f, ['immunity', 'pastelveil', 'poisonheal'])) * immuneMult;
+        if (status === 'confusion') return 12 * (1 - abilityChance(f, ['owntempo'])); return 6;
+    }
+    /** Probability (0..1) a status move aimed at foe `f` is blocked by Good as Gold, Magic Bounce, Substitute, Soundproof, Bulletproof, Powder, Aroma Veil. */
+    function statusBlockPenalty(ctx, user, f, rec, inf) {
+        const uk = norm(user.ability || '');
+        const mold = MOLD_BREAKER_ABILITIES.has(uk) || uk === 'myceliummight';
+        if (f.real.volatiles && f.real.volatiles.substitute && !inf.sound && !inf.hand.bypassSub && uk !== 'infiltrator') return { block: 1, pen: 0 };
+        if (inf.tags && inf.tags.includes('Powder') && (f.def.types.includes('Grass') || (f.kn.item && norm(f.kn.item) === 'safetygoggles') || (!mold && abilityChance(f, ['overcoat']) >= 0.5))) return { block: 1, pen: 0 };
+        if (inf.sound && !mold && abilityChance(f, ['soundproof']) >= 0.5) return { block: 1, pen: 0 };
+        if (!mold) {
+            const gag = abilityChance(f, ['goodasgold']);
+            const bounce = abilityChance(f, ['magicbounce']);
+            if (gag >= 0.99) return { block: 1, pen: 0 };
+            if (bounce > 0) return { block: Math.min(1, gag + bounce), pen: -35 * bounce };
+            if (gag > 0) return { block: gag, pen: 0 };
+        }
+        return { block: 0, pen: 0 };
     }
 
-    function statusCandidates(ctx, mine, u, mq, rec, inf, targets, allyReal, push) {
-        const mon = u.mon; const key = inf.key; const e = inf.eff; const h = inf.hand; const b = ctx.battle; const F = b.field;
+    function statusCandidates(ctx, mine, u, mon, mq, rec, inf, targets, allyReal, push) {
+        const key = inf.key; const e = inf.eff; const h = inf.hand; const b = ctx.battle; const F = b.field;
+        const effTarget = ctx.pb.targetTypeFor(mon, inf);
         const base = { kind: 'move', moveIndex: mq.index, hits: [], rec };
         const add = (target, self, tag, extra) => push(Object.assign({}, base, { target, self, tag }, extra || {}));
         const s = surv(u, rec); const myCond = b.sides[ctx.me].cond;
         const firstTurn = mon.moveActions === 0;
+        const prio = prioOf(ctx, mon, rec);
         // ---- protection
         if (e.protection && e.protection.scope !== 'team' && e.protection.class !== 'survive') {
             if (mon.protectCount > 0) return; // never twice in a row
             const pAtk = ctx.foes.map((f) => (f.kn.lastMove && info(ctx, ctx.data.move(f.kn.lastMove) || rec).eff.protection ? 0.95 : 0.78));
             const risk = ctx.foes.reduce((sum, f, i) => sum + pAtk[i] * (u.thr[f.uid] ? u.thr[f.uid].frac : 0) * (ctx.foes.length > 1 && mine.length > 1 ? 0.5 : 0.85), 0);
-            let v = 3 + 42 * Math.min(1, risk) * (0.8 + 0.4 * (1 - hpFrac(mon))) + 30 * u.pKill + (u.pFake > 0 ? 25 * u.pFake : 0); // protecting only delays damage, so it is worth well under the damage it avoids
-            const foeTW = ctx.battle.sides[1 - ctx.me].cond.tailwind || 0; // stalling is worth most as their speed control runs out
+            let v = 3 + 42 * Math.min(1, risk) * (0.8 + 0.4 * (1 - hpFrac(mon))) + 30 * u.pKill + (u.pFake > 0 ? 25 * u.pFake : 0);
+            const foeTW = ctx.battle.sides[1 - ctx.me].cond.tailwind || 0;
             if (F.trickRoom && speedEdge(ctx, true) < speedEdge(ctx, false)) v += F.trickRoom <= 2 ? 20 : 10;
             if (foeTW) v += foeTW <= 2 ? 16 : 8;
             if (firstTurn && ctx.foes.some((f) => f.real.moveActions === 0 && hasRevealed(f, ['fakeout']))) v += 15;
+            if (mon.volatiles && (mon.volatiles.leechSeed || mon.volatiles.yawn)) v -= 15;
             if (ctx.battle.sides[ctx.me].team.some((m) => m !== mon && !m.fainted)) v += 0.6 * KEEP * u.pKill * worth(ctx, mon);
             add(null, v, 'protect'); return;
         }
+        if (e.protection && e.protection.scope === 'team') {
+            if (mon.protectCount > 0) return;
+            if (e.protection.class === 'multi_target_only') {
+                const spreadThreat = mine.reduce((sum, w) => sum + w.spreadInc, 0);
+                const v = spreadThreat > 0.2 ? 6 + 68 * Math.min(1.6, spreadThreat) : -5;
+                add(null, v, 'wideguard'); return;
+            }
+            if (e.protection.class === 'priority_only') {
+                const prioThreat = mine.reduce((sum, w) => sum + w.prioInc + (w.pFake > 0 ? 0.45 : 0), 0);
+                const v = prioThreat > 0.15 ? 6 + 64 * Math.min(1.6, prioThreat) : -5;
+                add(null, v, 'quickguard'); return;
+            }
+        }
         if (e.protection) { add(null, 3, 'noop'); return; }
-        // ---- Fake Out
-        // (damaging; handled in damagingCandidates, special value added there via flinch)
         // ---- speed control
         if (key === 'tailwind') {
             if (myCond.tailwind) return; const v = tailwindValue(ctx);
@@ -649,10 +1062,18 @@
         }
         // ---- doubles support
         if (key === 'helpinghand') { if (allyReal) add({ side: ctx.me, slot: allyReal.slot }, 0, 'hh'); return; }
+        if (key === 'coaching' && allyReal) {
+            const boostVal = (18 * offenseSplit(allyReal) + 8) * worth(ctx, allyReal) * s;
+            add(null, boostVal, 'support'); return;
+        }
         if (h.volatile === 'followMe' || h.volatile === 'ragePowder') {
             if (!allyReal) return;
-            let v = 10 + 4 * Math.min(1, ctx.foes.reduce((x, f) => x + f.threatTotal, 0));
-            v -= 40 * Math.max(0, u.inc - 0.45); add(null, v * (1 - u.pKill * 0.5), 'redirect'); return;
+            const spreadShare = mine.reduce((x, w) => x + w.spreadInc, 0) / Math.max(0.2, mine.reduce((x, w) => x + w.inc, 0));
+            const powderBypass = h.volatile === 'ragePowder' ? ctx.foes.filter((f) => f.def.types.includes('Grass') || abilityChance(f, ['overcoat']) >= 0.5 || (f.kn.item && norm(f.kn.item) === 'safetygoggles')).length / Math.max(1, ctx.foes.length) : 0;
+            const stalwart = ctx.foes.some((f) => abilityChance(f, ['stalwart', 'propellertail']) >= 0.5) ? 0.5 : 0;
+            const effRedir = Math.max(0, 1 - 0.65 * Math.min(1, spreadShare) - powderBypass - stalwart);
+            let v = (10 + 18 * Math.min(1, ctx.foes.reduce((x, f) => x + f.threatTotal, 0))) * effRedir;
+            v -= 40 * Math.max(0, u.inc - 0.55); add(null, v * (1 - u.pKill * 0.4), 'redirect', { effRedir }); return;
         }
         // ablated support model: disruption, screens, healing and pivots are scored as a plain do-nothing move
         if (!FLAGS.support && ((h.side && ['reflect', 'lightScreen', 'auroraVeil'].includes(h.side)) || h.volatile === 'taunt' || h.volatile === 'encore' || key === 'quash' || key === 'healpulse'
@@ -670,49 +1091,95 @@
             let v = 7; const types = mine.map((x) => x.mon.moves.filter((m) => isDamaging(m.rec)).map((m) => m.rec.type));
             const boost = { sun: 'Fire', rain: 'Water', electric: 'Electric', grassy: 'Grass', psychic: 'Psychic' }[want];
             if (boost) mine.forEach((x, i) => { if (types[i].includes(boost)) v += 8; }); if (want === 'sand' || want === 'snow') v += 3;
-            if (h.weather) v = 4 + Math.max(0, weatherGain(ctx, want)) + (isPrank(mon, rec) ? 2 : 0); // dependents (Swift Swim, Electro Shot, 100% Hurricane, the Water boost) are what make the weather worth a turn
+            if (h.weather) v = 4 + Math.max(0, weatherGain(ctx, want)) + (isPrank(mon, rec) ? 2 : 0);
             add(null, v * (1 - u.pKill * 0.6), 'field'); return;
         }
-        if (h.hazard) { const have = h.hazard === 'spikes' ? myCond.spikes : 0; const fc = b.sides[1 - ctx.me].cond; if ((h.hazard !== 'spikes' && fc[h.hazard]) || (h.hazard === 'spikes' && (fc.spikes || 0) >= 3)) return; add(null, 5 + 5 * ctx.reserve, 'hazard'); return; }
+        if (h.hazard) { const fc = b.sides[1 - ctx.me].cond; if ((h.hazard !== 'spikes' && fc[h.hazard]) || (h.hazard === 'spikes' && (fc.spikes || 0) >= 3)) return; add(null, 5 + 5 * ctx.reserve, 'hazard'); return; }
+        // ---- Perish Song
+        if (key === 'perishsong') {
+            const myAlive = b.sides[ctx.me].bring.filter((m) => !m.fainted).length;
+            const foeAlive = ctx.foes.length + ctx.reserve;
+            const anyUnperished = ctx.foes.some((f) => !(f.real.volatiles && f.real.volatiles.perish));
+            if (!anyUnperished) { add(null, -20, 'misc'); return; }
+            const trap = mine.some((w) => norm(w.mon.ability || '') === 'shadowtag') ? 30 : 0;
+            const v = myAlive > foeAlive ? 28 * (myAlive - foeAlive) + trap : myAlive === foeAlive && trap ? 22 : -25;
+            add(null, v * s, 'misc'); return;
+        }
         // ---- self buffs
         const sc = (e.statChanges || []).filter((g) => g.timing !== 'on_charge');
         if (sc.length && sc.every((g) => g.target === 'user')) {
             let v = 0; const bestPhys = bestPower(mon, 'Physical'), bestSpec = bestPower(mon, 'Special');
             sc.forEach((g) => {
                 const cur = mon.boosts[g.stat] || 0; const room = g.stages > 0 ? (cur >= 4 ? 0 : cur >= 2 ? 0.5 : 1) : 1;
-                if (g.stat === 'atk') v += g.stages * (bestPhys > 0 ? 18 : 1) * room; else if (g.stat === 'spa') v += g.stages * (bestSpec > 0 ? 18 : 1) * room;
+                if (g.stat === 'atk') v += g.stages * (bestPhys > 0 ? 19 : 1) * room; else if (g.stat === 'spa') v += g.stages * (bestSpec > 0 ? 19 : 1) * room;
                 else if (g.stat === 'spe') v += g.stages * (F.trickRoom ? -4 : speedFlips(ctx, [u], 1) > 0 ? 17 : 6) * room;
-                else if (g.stat === 'def' || g.stat === 'spd') v += g.stages * 8 * room; else v += g.stages * 3;
+                else if (g.stat === 'def' || g.stat === 'spd') v += g.stages * 9 * room; else v += g.stages * 3;
             });
-            v *= s * (hpFrac(mon) >= 0.5 ? 1 : 0.6) * (u.inc >= 0.7 ? 0.4 : 1); add(null, v, 'setup'); return;
+            v *= s * (hpFrac(mon) >= 0.45 ? 1 : 0.45) * (u.inc >= 0.75 ? 0.4 : 1); add(null, v, 'setup'); return;
         }
         // ---- healing
         if (e.heal && (e.heal.target === 'user' || e.heal.target === 'replacement' || e.heal.target === 'user_and_allies') && !e.status) {
             const miss = 1 - hpFrac(mon); const f = frac(e.heal.fraction) || 0.5; const gain = Math.min(f, miss);
-            const al = e.heal.target === 'user_and_allies' && allyReal ? Math.min(f, 1 - hpFrac(allyReal)) : 0; // Life Dew also heals the partner
+            const al = e.heal.target === 'user_and_allies' && allyReal ? Math.min(f, 1 - hpFrac(allyReal)) : 0;
             const own = gain * 100 * (u.inc > hpFrac(mon) + gain ? 0.5 : 1) * (miss > 0.12 ? 1 : 0), part = al > 0.1 ? al * 100 * worth(ctx, allyReal) * 0.9 : 0;
             add(null, own + part, 'heal'); return;
         }
         if (key === 'healpulse' && allyReal) { const m2 = 1 - hpFrac(allyReal); add({ side: ctx.me, slot: allyReal.slot }, m2 > 0.15 ? Math.min(0.5, m2) * 100 * worth(ctx, allyReal) * 0.9 : -5, 'heal'); return; }
+        // ---- Haze (net boost swing: clears foe boosts AND our own negative drops!)
+        if (key === 'haze') {
+            const foePos = ctx.foes.reduce((x, f) => x + Object.values(f.real.boosts).reduce((p, q) => p + Math.max(0, q), 0), 0);
+            const myNet = mine.reduce((x, w) => x + Object.values(w.mon.boosts).reduce((p, q) => p + q, 0), 0);
+            const swing = foePos - myNet;
+            add(null, swing >= 2 ? 14 * swing : -10, 'misc'); return;
+        }
         // ---- opponent-targeting status
         const foeTargets = targets.filter((t) => t && t.side === ctx.foeSide);
-        const pr = isPrank(mon, rec); const open = (f) => (pr && f.def.types.includes('Dark') ? 0 : 1); // Prankster moves fail against Dark types
-        const eachFoe = (fn) => (inf.spread || inf.target === 'allAdjacentFoes') ? add(null, ctx.foes.reduce((x, f) => x + fn(f) * open(f), 0) * accOf(ctx, rec) * s, 'status') : foeTargets.forEach((t) => { const f = ctx.foes.find((x) => x.slot === t.slot); if (f) add({ side: t.side, slot: t.slot }, fn(f) * open(f) * accOf(ctx, rec) * s * (1 - pProtect(ctx, f)), 'status'); });
-        const piv = e.forceSwitch && e.forceSwitch.target === 'user' ? Math.min(45, pivotValue(ctx, mine, u)) * 0.5 : 0; // Parting Shot: weaken the target, then leave
+        const pr = isPrank(mon, rec);
+        const open = (f) => {
+            if (pr && f.def.types.includes('Dark')) return 0;
+            return 1 - priorityBlockProb(ctx, mon, f, prio);
+        };
+        const eachFoe = (fn) => {
+            if (inf.spread || effTarget === 'allAdjacentFoes') {
+                const v = ctx.foes.reduce((x, f) => { const bp = statusBlockPenalty(ctx, mon, f, rec, inf); return x + (fn(f) * (1 - bp.block) + bp.pen) * open(f); }, 0);
+                add(null, v * accOf(ctx, rec) * s, 'status');
+            } else {
+                foeTargets.forEach((t) => {
+                    const f = ctx.foes.find((x) => x.slot === t.slot); if (!f) return;
+                    const bp = statusBlockPenalty(ctx, mon, f, rec, inf);
+                    const sc2 = (fn(f) * (1 - bp.block) + bp.pen) * open(f) * accOf(ctx, rec) * s * (1 - pProtect(ctx, f));
+                    add({ side: t.side, slot: t.slot }, sc2, 'status');
+                });
+            }
+        };
+        const piv = e.forceSwitch && e.forceSwitch.target === 'user' ? Math.min(45, pivotValue(ctx, mine, u)) * 0.5 : 0;
         const inflicts = (e.status || []).filter((g) => g.target !== 'user'); const debuffs = sc.filter((g) => g.target === 'target' && g.stages < 0);
         if (inflicts.length || debuffs.length) {
             eachFoe((f) => inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0) + piv); return;
         }
-        if (h.volatile === 'taunt') { eachFoe((f) => (hasRevealed(f, ['tailwind', 'trickroom', 'followme', 'ragepowder', 'fakeout', 'reflect', 'lightscreen', 'protect', 'detect', 'wideguard']) || poolHas(f.real.speciesRec, ['tailwind', 'trickroom']) ? 24 + 8 * (f.threatTotal > 0.5 ? 1 : 0) : 5) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.6)); return; }
-        if (h.volatile === 'encore') { eachFoe((f) => { const l = f.kn.lastMove && ctx.data.move(f.kn.lastMove); if (!l) return 0; const k = norm(l.name); // locking a foe into Fake Out / Protect / a setup or support move wastes its turns
-            if (k === 'fakeout' || k === 'firstimpression') return 60; if (info(ctx, l).eff.protection) return 36; return l.damage_class === 'Status' ? 30 : 3; }); return; }
-        if (key === 'quash') { // the target moves last this turn: worth most when it outspeeds my partner, who then gets to act first
-            eachFoe((f) => { if (!allyReal) return 4; const faster = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, allyReal)) >= 0.5 ? 1 : 0; let off = 0;
+        if (h.volatile === 'taunt') {
+            eachFoe((f) => {
+                if ((f.real.volatiles && f.real.volatiles.taunt) || (f.kn.item && norm(f.kn.item) === 'assaultvest') || abilityChance(f, ['oblivious', 'aromaveil']) >= 0.5) return 0;
+                return (hasRevealed(f, ['tailwind', 'trickroom', 'followme', 'ragepowder', 'fakeout', 'reflect', 'lightscreen', 'protect', 'detect', 'wideguard']) || poolHas(f.real.speciesRec, ['tailwind', 'trickroom', 'followme', 'ragepowder']) ? 26 + 8 * (f.threatTotal > 0.5 ? 1 : 0) : 5) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.5);
+            }); return;
+        }
+        if (h.volatile === 'encore') {
+            eachFoe((f) => {
+                if ((f.real.volatiles && f.real.volatiles.encore) || abilityChance(f, ['aromaveil']) >= 0.5) return 0;
+                const l = f.kn.lastMove && ctx.data.move(f.kn.lastMove); if (!l) return 0; const k = norm(l.name);
+                if (k === 'fakeout' || k === 'firstimpression') return 62; if (info(ctx, l).eff.protection) return 40; return l.damage_class === 'Status' ? 32 : 3;
+            }); return;
+        }
+        if (key === 'quash') {
+            eachFoe((f) => {
+                if (!allyReal) return 4;
+                const faster = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, allyReal)) >= 0.5 ? 1 : 0; let off = 0;
                 allyReal.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, allyReal, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec)); });
-                return (6 + faster * 34 * Math.min(1, 0.5 + off) * Math.min(1, (f.threatTotal || 0.3) + 0.3)) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.3); }); return; }
-        if (h.volatile === 'leechSeed') { eachFoe((f) => (f.def.types.includes('Grass') ? 0 : 16)); return; }
-        if (h.volatile === 'yawn') { eachFoe((f) => (f.def.status ? 0 : 14)); return; }
-        if (key === 'haze') { const th = ctx.foes.reduce((x, f) => x + Object.values(f.real.boosts).reduce((p, q) => p + Math.max(0, q), 0), 0); add(null, th >= 3 ? 14 * th : 0, 'misc'); return; }
+                return (6 + faster * 34 * Math.min(1, 0.5 + off) * Math.min(1, (f.threatTotal || 0.3) + 0.3)) * (actsBefore(ctx, mon, rec, f) >= 1 ? 1 : 0.3);
+            }); return;
+        }
+        if (h.volatile === 'leechSeed') { eachFoe((f) => (f.def.types.includes('Grass') || (f.real.volatiles && f.real.volatiles.leechSeed) ? 0 : 16)); return; }
+        if (h.volatile === 'yawn') { eachFoe((f) => (f.def.status || (f.real.volatiles && f.real.volatiles.yawn) || statusValue(ctx, f, 'slp', rec) === 0 ? 0 : 18)); return; }
         if (e.forceSwitch) { add(targets[0] || null, 6, 'misc'); return; }
         add(targets.length && targets[0] && targets[0].side === ctx.foeSide ? targets[0] : null, 2, 'misc');
     }
@@ -737,101 +1204,443 @@
         return sc + 0.3 * archOf(ctx, mon).util; // disruption / support is a reason to be on the field even with no damage
     }
     function hazardFrac(ctx, mon) {
+        if (norm(mon.item || '') === 'heavydutyboots') return 0;
         const c = ctx.battle.sides[ctx.me].cond; let h = 0;
         if (c.stealthRock) h += eff(ctx, 'Rock', mon.types) / 8;
         if (c.spikes && !mon.types.includes('Flying') && ctx.battle.abilityKey(mon) !== 'levitate') h += [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, c.spikes)];
         return h;
     }
+    /** Entry-effect value when switching `bm` in (replacing `outMon`, alongside `allyMon`). */
+    function entrySwitchValue(ctx, bm, outMon, allyMon) {
+        let v = setterGain(ctx, bm, outMon);
+        const ab = norm(bm.ability || '');
+        if (ab === 'intimidate' && FLAGS.counterLead) {
+            ctx.foes.forEach((f) => {
+                if (f.real.volatiles && f.real.volatiles.substitute) return;
+                const sp = f.real.speciesRec; const phys = sp.Attack >= sp['Sp.Atk'] ? 1 : 0.25;
+                const list = f.kn.ability ? [f.kn.ability] : (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
+                const denom = f.kn.ability || f.real.mega ? 1 : Math.max(1, list.length);
+                const src = f.kn.ability ? [f.kn.ability] : f.real.mega ? [list[0]] : list;
+                let mult = 0;
+                src.forEach((a) => { mult += -dropOutcome(dropReactionOf(ctx.data, a), phys, { atk: -1 }) / denom; });
+                v += 34 * mult;
+            });
+        }
+        if (ab === 'hospitality' && allyMon && !allyMon.fainted && FLAGS.support) {
+            const miss = 1 - hpFrac(allyMon);
+            if (miss > 0.08) v += Math.min(0.25, miss) * 100 * worth(ctx, allyMon);
+        }
+        if (ab === 'commander' && allyMon && !allyMon.fainted && /^Dondozo/.test(allyMon.baseRec.Name) && !(allyMon.volatiles && allyMon.volatiles.commanded)) {
+            v += 130;
+        }
+        const terr = TERRAIN_SETTER_ABILITY[ab];
+        if (terr && ctx.pb.field.terrain !== terr) {
+            v += 14;
+            if (ctx.pb.field.terrain) v += 6;
+            if (terr === 'psychic' && ctx.foes.some((f) => poolHas(f.real.speciesRec, ['fakeout', 'suckerpunch', 'extremespeed']))) v += 14;
+            if (['grassyseed', 'psychicseed', 'electricseed', 'mistyseed'].includes(norm(bm.item || '')) && norm(bm.item || '').startsWith(terr)) v += 14;
+        }
+        if (outMon) {
+            const outAb = norm(outMon.ability || '');
+            if (outAb === 'regenerator') v += 30 * (1 - hpFrac(outMon));
+            if (outAb === 'naturalcure' && outMon.status) v += 20;
+        }
+        return v;
+    }
     function switchCandidates(ctx, mine, u, req, cands, force) {
         const a = u.req; if (!a.canSwitch) return;
+        const mon = u.evalMon || u.mon;
+        const ally = mine.find((x) => x !== u);
+        const allyMon = ally ? (ally.evalMon || ally.mon) : null;
         const stay = cands.reduce((m, c) => Math.max(m, c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0)), 0);
-        const myMatch = matchup(ctx, u.mon);
-        const trouble = u.pKill >= 0.45 || u.inc >= 0.65 || myMatch < -0.5 || u.mon.status === 'slp' || u.mon.status === 'frz' || (u.mon.boosts.atk <= -2 && bestPower(u.mon, 'Physical') > bestPower(u.mon, 'Special')) || (u.mon.boosts.spa <= -2 && bestPower(u.mon, 'Special') > bestPower(u.mon, 'Physical')) || (stay < 18 && myMatch < 0);
-        const wxBest = Math.max(0, ...req.bench.filter((b) => b.hp / b.maxHp >= 0.3).map((bq) => setterGain(ctx, ctx.battle.sides[ctx.me].team[bq.teamIdx], u.mon)));
-        if (!trouble && !force && wxBest < 22) return; // bringing the weather setter back is reason enough to consider a switch
-        const posBoost = Object.values(u.mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
-        req.bench.filter((b) => b.hp / b.maxHp >= 0.3).forEach((bq) => {
+        const myMatch = matchup(ctx, mon);
+        const perishUrgent = !!(mon.volatiles && mon.volatiles.perish && mon.volatiles.perish.turns <= 1);
+        const yawnUrgent = !!(mon.volatiles && mon.volatiles.yawn && mon.volatiles.yawn.turns <= 1 && !mon.status);
+        const encoreBad = !!(mon.volatiles && mon.volatiles.encore && ['fakeout', 'firstimpression', 'protect', 'detect'].includes(norm(mon.volatiles.encore.move)));
+        const lockedImmune = stay <= -15;
+        const trouble = perishUrgent || yawnUrgent || encoreBad || lockedImmune || u.pKill >= 0.45 || u.inc >= 0.65 || myMatch < -0.5 || mon.status === 'slp' || mon.status === 'frz' || (mon.boosts.atk <= -2 && bestPower(mon, 'Physical') > bestPower(mon, 'Special')) || (mon.boosts.spa <= -2 && bestPower(mon, 'Special') > bestPower(mon, 'Physical')) || (stay < 18 && myMatch < 0);
+        const minHp = (force || perishUrgent || lockedImmune) ? 0 : 0.3;
+        const wxBest = Math.max(0, ...req.bench.filter((b) => b.hp / b.maxHp >= minHp).map((bq) => entrySwitchValue(ctx, ctx.battle.sides[ctx.me].team[bq.teamIdx], mon, allyMon)));
+        if (!trouble && !force && wxBest < 22) return;
+        const posBoost = Object.values(mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
+        req.bench.filter((b) => b.hp / b.maxHp >= minHp).forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
             const hz = hazardFrac(ctx, bm); const bInc = ctx.foes.reduce((s, f) => s + (mine.length > 1 ? 0.5 : 0.85) * threat(ctx, f, bm).frac, 0);
             const absorb = Math.max(0, u.inc - bInc) * 80;
-            let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (u.mon.activeTurns <= 0 ? 14 : 0);
-            if (u.mon.moveActions === 0 && u.mon.activeTurns <= 0) v -= 6;
-            v += KEEP * u.pKill * worth(ctx, u.mon); // saving a threatened Pokemon for later
-            v += setterGain(ctx, bm, u.mon); // Pelipper / Torkoal / ... back in to (re)start the weather my teammates need
-            v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm)); // do not pivot into something that just dies
-            cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch' });
+            let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (mon.activeTurns <= 0 ? 14 : 0);
+            if (mon.moveActions === 0 && mon.activeTurns <= 0) v -= 6;
+            if (perishUrgent) v += 220;
+            if (yawnUrgent) v += 45;
+            if (encoreBad) v += 80;
+            if (lockedImmune) v += 65;
+            v += KEEP * u.pKill * worth(ctx, mon);
+            v += entrySwitchValue(ctx, bm, mon, allyMon);
+            v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm));
+            cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch', bm });
         });
     }
 
     // ================================================================== joint choice
     function pairScore(ctx, cs) {
         let total = 0; const real = cs.filter(Boolean);
-        const hh = real.filter((c) => c.tag === 'hh');
         real.forEach((c) => { total += c.self; });
-        // Helping Hand / redirection depend on what the partner does
+        const hasProtect = (slot) => real.some((c) => c.u.slot === slot && c.tag === 'protect');
+        const hasWG = real.some((c) => c.tag === 'wideguard');
+        const hasQG = real.some((c) => c.tag === 'quickguard');
+        const redir = real.find((c) => c.tag === 'redirect');
+        // Partner interactions: Helping Hand, redirection, Feint, ally-hitting spread + Protect/Switch, dynamic speed
+        const hhBoost = new Map();
+        const protectBroken = new Set();
         real.forEach((c) => {
-            total += dynamicBonus(ctx, c, real.find((x) => x !== c));
-            const p = real.find((x) => x !== c); const attack = p && p.tag === 'attack' ? p.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0) : 0;
-            if (c.tag === 'hh') total += p && p.tag === 'attack' ? 0.5 * attack - 4 : -25;
-            if (c.tag === 'redirect' && p) total += p.tag === 'attack' ? 0.2 * attack + 8 : p.tag === 'setup' || p.tag === 'speed' ? 18 : 0;
-            if (c.tag === 'attack' && c.rec && norm(c.rec.name) === 'fakeout' && p && (p.tag === 'setup' || p.tag === 'speed')) total += 14;
+            const p = real.find((x) => x !== c);
+            total += dynamicBonus(ctx, c, p);
+            const attack = p && p.tag === 'attack' ? p.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0) : 0;
+            if (c.tag === 'hh') {
+                if (p && p.tag === 'attack') { hhBoost.set(p, 1.5); total -= 2; }
+                else total -= 35;
+            }
+            if (c.tag === 'redirect' && p) {
+                const effR = c.effRedir == null ? 1 : c.effRedir;
+                const savePartner = p.u.pKill * worth(ctx, p.u.evalMon || p.u.mon) * 48 * effR;
+                total += savePartner + (p.tag === 'attack' ? 0.2 * attack + 6 : p.tag === 'setup' || p.tag === 'speed' ? 22 : 0);
+            }
+            if (c.tag === 'attack' && c.rec && norm(c.rec.name) === 'fakeout' && p && (p.tag === 'setup' || p.tag === 'speed')) total += 16;
+            if (c.hits) c.hits.forEach((h) => { if (h.breaksProtect && h.p > 0.3) protectBroken.add(h.f.uid); });
+            // Friendly fire for allAdjacent moves (Earthquake, Surf, Discharge, Explosion)
+            if (c.allyHit && p) {
+                if (p.tag === 'protect') { /* partner Protects: zero friendly fire! */ }
+                else if (p.kind === 'switch' && p.bm) {
+                    const immune = !p.bm.abilitySuppressed && ((IMMUNITY_ABILITIES[c.allyHit.type] || []).includes(norm(p.bm.ability || '')) || norm(p.bm.ability || '') === 'telepathy');
+                    const sc = immune ? null : calc(ctx, c.u.evalMon || c.u.mon, p.bm, c.allyHit.rec, false);
+                    if (sc) {
+                        if (sc.ko > 0 || sc.mean >= 0.45) total -= 180 + 100 * sc.ko;
+                        else total -= 2.2 * Math.max(1, worth(ctx, p.bm)) * (100 * sc.mean + 60 * sc.ko);
+                    }
+                } else {
+                    const ah = c.allyHit;
+                    if (ah.ko > 0 || ah.mean >= 0.45) total -= 180 + 100 * ah.ko;
+                    else {
+                        const avgDanger = ctx.foes.length ? ctx.foes.reduce((s, f) => s + (f.danger || 1), 0) / ctx.foes.length : 1;
+                        total -= 2.4 * Math.max(1, worth(ctx, ah.mon)) * Math.max(1, avgDanger) * (100 * Math.min(1, ah.mean) + 60 * ah.ko);
+                    }
+                }
+            }
         });
         if (real.length === 2) {
             const [x, y] = real;
-            if (x.tag === 'protect' && y.tag === 'protect') total -= 55;
+            if (x.tag === 'protect' && y.tag === 'protect') total -= 65;
+            if ((x.tag === 'wideguard' && y.tag === 'wideguard') || (x.tag === 'quickguard' && y.tag === 'quickguard')) total -= 85;
             if (x.tag === 'switch' && y.tag === 'switch') total -= 18;
-            if (x.tag === 'speed' && y.tag === 'speed') total -= 45;
+            if (x.tag === 'speed' && y.tag === 'speed') total -= 55;
+            if (x.tag === 'attack' && y.tag === 'attack' && x.rec && y.rec && norm(x.rec.name) === 'fakeout' && norm(y.rec.name) === 'fakeout' && x.target && y.target && x.target.slot === y.target.slot) total -= 55;
             if (x.kind === 'switch' && y.kind === 'switch' && x.teamIdx === y.teamIdx) return -1e9;
         }
-        // damage on each foe, with diminishing returns once it is dead and a bonus for jointly securing the KO
+        // Track per-foe denial before foe acts so partner gets credit for saving an endangered attacker
+        const foeDenied = new Map();
         ctx.foes.forEach((f) => {
-            const hs = []; real.forEach((c) => c.hits.forEach((h) => { if (h.f === f && h.p > 0) hs.push(h); }));
-            if (!hs.length) return;
-            const sumMean = hs.reduce((s, h) => s + h.mean * h.p, 0), sumMin = hs.reduce((s, h) => s + h.min, 0), sumMax = hs.reduce((s, h) => s + h.max, 0);
-            let pKo = 1 - hs.reduce((s, h) => s * (1 - Math.min(1, h.ko) * h.p), 1);
-            if (hs.length > 1 && sumMax > sumMin) { const joint = Math.max(0, Math.min(1, (sumMax - 1) / (sumMax - sumMin))) * hs.reduce((s, h) => s * Math.min(1, h.p + 0.15), 1); pKo = Math.max(pKo, joint); }
+            const hs = [];
+            real.forEach((c) => {
+                const hh = hhBoost.get(c) || 1;
+                c.hits.forEach((h) => { if (h.f === f && h.p > 0) hs.push({ h, hh, c }); });
+            });
+            if (!hs.length) { foeDenied.set(f.uid, 0); return; }
+            let sumMean = 0, sumMin = 0, sumMax = 0, missKo = 1, missFirst = 1, pProbProd = 1, relBonus = 0;
+            hs.forEach(({ h, hh, c }) => {
+                const protBoost = (!h.breaksProtect && protectBroken.has(f.uid)) ? 1 / Math.max(0.25, 1 - pProtect(ctx, f)) : 1;
+                const p = Math.min(1, h.p * protBoost);
+                const mean = h.mean * hh, min = h.min * hh, max = h.max * hh;
+                const ko = hh > 1 ? (min >= 1 ? 1 : max < 1 ? 0 : Math.min(1, Math.max(h.ko, (max - 1) / Math.max(0.01, max - min)))) : h.ko;
+                sumMean += mean * p; sumMin += min; sumMax += max;
+                missKo *= 1 - Math.min(1, ko) * p;
+                missFirst *= 1 - Math.min(1, ko) * p * (h.before || 0);
+                pProbProd *= Math.min(1, p + 0.15);
+                if (ko >= 0.99 && (h.acc || 1) >= 0.99 && pProtect(ctx, f) < 0.15) relBonus = Math.max(relBonus, 10);
+                if (h.breaksProtect && hs.length > 1) total += 34 * pProtect(ctx, f); // Feint + partner attack breaks Protect
+            });
+            let pKo = 1 - missKo;
+            if (hs.length > 1 && sumMax > sumMin) {
+                const joint = Math.max(0, Math.min(1, (sumMax - 1) / (sumMax - sumMin))) * pProbProd;
+                pKo = Math.max(pKo, joint);
+            }
+            const pKoFirst = 1 - missFirst;
             const share = f.share == null ? 0.5 : f.share;
-            total += (0.8 + 0.4 * share) * (f.danger || 1) * (100 * Math.min(1, sumMean) + 45 * pKo * (1 + share));
-            if (FLAGS.targeting) { // a KO that lands before the foe moves also removes its attack this turn: worth more the more it threatens me
-                const pKoFirst = 1 - hs.reduce((x, h) => x * (1 - Math.min(1, h.ko) * h.p * (h.before || 0)), 1);
+            total += (0.8 + 0.4 * share) * (f.danger || 1) * (100 * Math.min(1, sumMean) + 45 * pKo * (1 + share)) + relBonus;
+            if (FLAGS.targeting) {
                 total += 38 * Math.min(1, f.threatTotal == null ? 0.4 : f.threatTotal) * (f.danger || 1) * pKoFirst;
+            }
+            // Overkill penalty if a faster guaranteed KO already lands on a low-protect foe and partner also single-targets the same foe
+            if (hs.length === 2 && hs.every(({ c }) => !c.spread) && pProtect(ctx, f) < 0.15) {
+                const fastKill = hs.some(({ h, hh }) => (h.before || 0) >= 1 && h.min * hh >= 1 && (h.acc || 1) >= 0.95);
+                if (fastKill && f.real.hp < f.real.maxHp) total -= 16;
+            }
+            const fakeDenial = hs.reduce((d, { h, c }) => Math.max(d, c.rec && norm(c.rec.name) === 'fakeout' ? h.p * (1 - flinchBlockProb(ctx, c.u.evalMon || c.u.mon, f)) : 0), 0);
+            foeDenied.set(f.uid, 1 - (1 - pKoFirst) * (1 - fakeDenial));
+        });
+        // Dynamic survival credit: if partner removed/blocked the threat that made u.pKill high, reward u for acting instead of cowering
+        real.forEach((c) => {
+            if (c.tag === 'protect' || c.tag === 'switch') return;
+            const u = c.u; if (u.pKill < 0.25) return;
+            let cleared = 0;
+            ctx.foes.forEach((f) => {
+                const t = u.thr[f.uid]; if (!t || t.ko < 0.2) return;
+                const d = foeDenied.get(f.uid) || 0;
+                const wgSave = hasWG && t.spreadFrac >= t.frac * 0.8 ? 0.85 : 0;
+                const qgSave = hasQG && t.prioFrac >= t.frac * 0.8 ? 0.85 : 0;
+                const redSave = redir && redir.u !== u && t.spreadFrac < t.frac * 0.7 ? 0.65 * (redir.effRedir || 1) : 0;
+                cleared = Math.max(cleared, Math.min(1, d + wgSave + qgSave + redSave));
+            });
+            if (cleared > 0.25 && (c.tag === 'attack' || c.tag === 'setup' || c.tag === 'speed')) {
+                total += 32 * u.pKill * cleared;
             }
         });
         return total;
     }
 
+    /** Build top likely opposing joint plays for 1-ply adversarial lookahead (from public info only). */
+    function foeJointCandidates(ctx, mine) {
+        const perFoe = ctx.foes.map((f) => {
+            const cands = [];
+            const locked = choiceLockedMove(f);
+            const pool = locked ? [ctx.data.move(locked)].filter(Boolean)
+                : [...f.kn.moves].map((n) => ctx.data.move(n)).filter(Boolean).concat(f.kn.moves.size < 4 ? poolTopAttacks(ctx, f) : []);
+            const seen = new Set();
+            pool.forEach((r) => {
+                const k = norm(r.name); if (seen.has(k)) return; seen.add(k);
+                const inf = info(ctx, r);
+                if (inf.hand.firstTurnOnly && f.real.moveActions > 0) return;
+                if (!isDamaging(r)) return;
+                const effT = ctx.pb.targetTypeFor(f.atk, inf);
+                const isSpr = effT === 'allAdjacentFoes' || effT === 'allAdjacent';
+                const pri = prioOf(ctx, f.atk, r);
+                if (isSpr) {
+                    const hits = mine.map((u) => { const c = calc(ctx, f.atk, u.evalMon || u.mon, r, mine.length < 2); return { u, mean: c ? c.mean : 0, ko: c ? c.ko : 0 }; });
+                    const val = hits.reduce((s, h) => s + Math.min(1, h.mean) + 0.5 * h.ko, 0) * accOf(ctx, r);
+                    cands.push({ kind: 'attack', f, rec: r, inf, pri, spread: true, targetSlot: null, hits, val, prior: 1 });
+                } else {
+                    mine.forEach((u) => {
+                        const c = calc(ctx, f.atk, u.evalMon || u.mon, r, true); if (!c) return;
+                        const foB = k === 'fakeout' ? 0.85 : 0;
+                        const val = (Math.min(1.1, c.mean) + 0.5 * c.ko) * accOf(ctx, r) + foB;
+                        cands.push({ kind: 'attack', f, rec: r, inf, pri, spread: false, targetSlot: u.slot, hits: [{ u, mean: c.mean, ko: c.ko }], val, prior: k === 'fakeout' ? 1.15 : 1 });
+                    });
+                }
+            });
+            cands.sort((a, b) => b.val - a.val);
+            const keep = cands.slice(0, 3);
+            const pp = pProtect(ctx, f);
+            if (pp >= 0.14) keep.push({ kind: 'protect', f, pri: 4, val: 0.4 + 0.8 * (1 - hpFrac(f.real)), prior: pp * 2.2 });
+            if (speedSetterChance(ctx, f) >= 0.4) keep.push({ kind: 'speed', f, pri: poolHas(f.real.speciesRec, ['trickroom']) && !poolHas(f.real.speciesRec, ['tailwind']) ? -7 : 0, val: 0.75, prior: 0.7 });
+            if (!keep.length) keep.push({ kind: 'noop', f, pri: 0, val: 0, prior: 1 });
+            return keep;
+        });
+        const joints = [];
+        if (perFoe.length === 1) perFoe[0].forEach((a) => joints.push([a]));
+        else if (perFoe.length >= 2) {
+            perFoe[0].forEach((a) => perFoe[1].forEach((b) => {
+                if (a.kind === 'protect' && b.kind === 'protect') return;
+                joints.push([a, b]);
+            }));
+        }
+        return joints.sort((x, y) => y.reduce((s, z) => s + z.val, 0) - x.reduce((s, z) => s + z.val, 0)).slice(0, 6);
+    }
+
+    /** Fast 1-turn simultaneous evaluation of (myJoint, foeJoint) using cached BattleCalc numbers. */
+    function simTurnValue(ctx, mine, myJoint, foeJoint) {
+        const myHp = new Map(), myAlive = new Map();
+        mine.forEach((u) => { const m = u.evalMon || u.mon; myHp.set(u.slot, hpFrac(m)); myAlive.set(u.slot, true); });
+        const foeHp = new Map();
+        ctx.foes.forEach((f) => { foeHp.set(f.uid, hpFrac(f.real)); });
+        const protMe = new Set(), protFoe = new Set();
+        let wgMe = false, qgMe = false, redirSlot = null, myTW = !!ctx.battle.sides[ctx.me].cond.tailwind;
+        let tr = !!ctx.battle.field.trickRoom, hhSlot = null, bonus = 0;
+
+        // 1. Switches happen first (priority 6+)
+        myJoint.forEach((c) => {
+            if (c.kind === 'switch') {
+                myAlive.set(c.u.slot, false);
+                bonus += c.self * 0.45; // switch matchup + entry value
+            }
+        });
+        // 2. Collect actions into priority queue
+        const acts = [];
+        myJoint.forEach((c) => {
+            if (c.kind !== 'move') return;
+            const mon = c.u.evalMon || c.u.mon;
+            const pri = c.rec ? prioOf(ctx, mon, c.rec) : (c.prio || 0);
+            acts.push({ side: 0, c, mon, pri, spe: speedOf(ctx, mon) });
+        });
+        foeJoint.forEach((fc) => {
+            if (fc.kind === 'noop') return;
+            acts.push({ side: 1, fc, mon: fc.f.atk, pri: fc.pri || 0, spe: speedOf(ctx, fc.f.atk) });
+        });
+        const effSpe = (a) => a.spe * (a.side === 0 && myTW && !ctx.battle.sides[ctx.me].cond.tailwind ? 2 : 1);
+        const flinchedMe = new Set(), flinchedFoe = new Set();
+        const protectBrokenFoe = new Set();
+        const hhActive = new Map();
+
+        // Sort dynamically by picking next highest (pri, speed)
+        const remaining = acts.slice();
+        while (remaining.length) {
+            remaining.sort((a, b) => {
+                if (a.pri !== b.pri) return b.pri - a.pri;
+                const sa = effSpe(a), sb = effSpe(b);
+                return tr ? sa - sb : sb - sa;
+            });
+            const a = remaining.shift();
+            if (a.side === 0) {
+                const c = a.c;
+                if (!myAlive.get(c.u.slot) || (myHp.get(c.u.slot) || 0) <= 0 || flinchedMe.has(c.u.slot)) continue;
+                if (c.tag === 'protect') { protMe.add(c.u.slot); continue; }
+                if (c.tag === 'wideguard') { wgMe = true; continue; }
+                if (c.tag === 'quickguard') { qgMe = true; continue; }
+                if (c.tag === 'hh' && c.target) { hhActive.set(c.target.slot, 1.5); continue; }
+                if (c.tag === 'redirect') { redirSlot = c.u.slot; continue; }
+                if (c.rec && norm(c.rec.name) === 'tailwind') { myTW = true; bonus += 16; continue; }
+                if (c.rec && norm(c.rec.name) === 'trickroom') { tr = !tr; bonus += 18; continue; }
+                if (c.tag === 'setup' || c.tag === 'heal' || c.tag === 'screen' || c.tag === 'field' || c.tag === 'status' || c.tag === 'support') {
+                    bonus += Math.max(-10, c.self * 0.55); continue;
+                }
+                if (c.tag === 'attack') {
+                    const hh = hhActive.get(c.u.slot) || 1;
+                    c.hits.forEach((h) => {
+                        const f = h.f; const cur = foeHp.get(f.uid) || 0; if (cur <= 0) return;
+                        if (h.breaksProtect) protectBrokenFoe.add(f.uid);
+                        if (protFoe.has(f.uid) && !h.breaksProtect && !protectBrokenFoe.has(f.uid)) return;
+                        if (h.prioBlocked) return;
+                        const acc = h.acc || 1;
+                        const dmg = Math.min(cur, h.mean * hh * acc * (f.real.hp / f.real.maxHp));
+                        foeHp.set(f.uid, Math.max(0, cur - dmg));
+                        if (c.rec && norm(c.rec.name) === 'fakeout' && flinchBlockProb(ctx, a.mon, f) < 0.5) flinchedFoe.add(f.uid);
+                    });
+                    if (c.allyHit) {
+                        const ally = mine.find((x) => x.slot !== c.u.slot);
+                        if (ally && myAlive.get(ally.slot) && !protMe.has(ally.slot)) {
+                            const ah = c.allyHit;
+                            myHp.set(ally.slot, Math.max(0, (myHp.get(ally.slot) || 0) - ah.mean * hpFrac(ah.mon)));
+                        }
+                    }
+                }
+            } else {
+                const fc = a.fc, f = fc.f;
+                if ((foeHp.get(f.uid) || 0) <= 0 || flinchedFoe.has(f.uid)) continue;
+                if (fc.kind === 'protect') { protFoe.add(f.uid); continue; }
+                if (fc.kind === 'speed') { bonus -= 14; continue; }
+                if (fc.kind === 'attack') {
+                    if (fc.spread && wgMe) continue;
+                    if (fc.pri > 0 && qgMe) continue;
+                    fc.hits.forEach((h) => {
+                        let tSlot = fc.spread ? h.u.slot : (redirSlot != null ? redirSlot : fc.targetSlot);
+                        if (!myAlive.get(tSlot)) return;
+                        if (protMe.has(tSlot)) return;
+                        const cur = myHp.get(tSlot) || 0; if (cur <= 0) return;
+                        const tMon = mine.find((x) => x.slot === tSlot);
+                        const fracHit = fc.spread ? h.mean : (tMon && h.u.slot === tSlot ? h.mean : (calc(ctx, f.atk, tMon ? (tMon.evalMon || tMon.mon) : h.u.mon, fc.rec, true) || { mean: 0.3 }).mean);
+                        const dmg = Math.min(cur, fracHit * accOf(ctx, fc.rec) * (tMon ? hpFrac(tMon.evalMon || tMon.mon) : 1));
+                        myHp.set(tSlot, Math.max(0, cur - dmg));
+                        if (norm(fc.rec.name) === 'fakeout' && tMon && tMon.pFake > 0) flinchedMe.add(tSlot);
+                    });
+                }
+            }
+        }
+        // Score end-of-turn state delta
+        let delta = bonus;
+        ctx.foes.forEach((f) => {
+            const before = hpFrac(f.real), after = foeHp.get(f.uid) || 0;
+            delta += (before - after) * 105 * (f.danger || 1);
+            if (before > 0 && after <= 0) delta += 52 * (f.danger || 1);
+        });
+        mine.forEach((u) => {
+            if (!myAlive.get(u.slot)) return;
+            const mon = u.evalMon || u.mon;
+            const before = hpFrac(mon), after = myHp.get(u.slot) || 0;
+            const w = worth(ctx, mon);
+            delta -= (before - after) * 95 * w;
+            if (before > 0 && after <= 0) delta -= 60 * w;
+        });
+        return delta;
+    }
+
+    function makeMegaPreview(ctx, mon, formeName) {
+        const sp = ctx.data.species(formeName); if (!sp) return mon;
+        const ab = Array.isArray(sp.Ability) ? sp.Ability[0] : sp.Ability;
+        const c = ctx.battle._makeMon({
+            species: sp.Name, ability: ab || mon.ability, item: mon.item, level: mon.level,
+            nature: mon.nature, evs: mon.evs, ivs: mon.ivs, moves: mon.moves.map((m) => m.name)
+        }, mon.side, mon.teamIdx);
+        c.uid = mon.uid; c.slot = mon.slot; c.side = mon.side; c.name = mon.name;
+        c.hp = mon.hp; c.maxHp = mon.maxHp; c.mega = true;
+        c.status = mon.status; c.boosts = Object.assign({}, mon.boosts);
+        c.moveActions = mon.moveActions; c.activeTurns = mon.activeTurns; c.protectCount = mon.protectCount;
+        c.volatiles = Object.assign({}, mon.volatiles);
+        c.terastallized = mon.terastallized; c.teraType = mon.teraType;
+        return c;
+    }
+
     function chooseMove(ctx, req) {
         const mine = req.active.map((a, i) => (a ? { req: a, slot: i, mon: ctx.battle.sides[ctx.me].active[i] } : null)).filter(Boolean);
         ctx.megaSpe = new Map(); ctx.trMode = trMode(ctx.battle.sides[ctx.me].team);
-        mine.forEach((u) => { // Mega Evolution changes Speed before anyone moves
-            const f = u.req.canMega && u.req.megaForme && ctx.data.species(u.req.megaForme);
-            if (f) ctx.megaSpe.set(u.mon, (+f.Speed + 36) / (+u.mon.speciesRec.Speed + 36));
-        });
-        analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
-        const slotsOut = [null, null]; const perSlot = [];
+        // Primary Mega slot: pick the Mega holder with highest BST so analyseMine + moveCandidates evaluate post-Mega stats/ability/weather
+        let primaryMegaSlot = -1, bestMegaBst = -1;
         mine.forEach((u) => {
-            if (u.req.forced) { u.cands = [{ kind: 'forced', u, self: 0, hits: [], tag: 'forced' }]; return; }
-            const cands = moveCandidates(ctx, mine, u);
-            if (!cands.length && u.req.canSwitch) switchCandidates(ctx, mine, u, req, cands, true); // every move would fail (e.g. only Protect left after using it): leaving is the only useful play
-            if (!cands.length) cands.push(u.req.struggle ? { kind: 'move', moveIndex: -1, target: null, self: -20, hits: [], tag: 'struggle', u } : { kind: 'move', moveIndex: (u.req.moves.find((m) => !m.disabledReason) || { index: 0 }).index, target: null, self: -50, hits: [], tag: 'noop', u });
-            switchCandidates(ctx, mine, u, req, cands);
-            const clean = cands.filter(Boolean);
-            const solo = (c) => c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0);
-            clean.sort((p, q) => solo(q) - solo(p));
-            const keep = clean.filter((c) => c.kind !== 'switch').slice(0, 9).concat(clean.filter((c) => c.kind === 'switch').slice(0, 2));
-            // helpers (Helping Hand etc.) are cheap to keep and only valued jointly
-            clean.filter((c) => (c.tag === 'hh' || c.tag === 'redirect' || c.tag === 'protect') && !keep.includes(c)).forEach((c) => keep.push(c));
-            u.cands = keep;
+            if (u.req.canMega && u.req.megaForme) {
+                const b = bestBst(ctx, u);
+                if (b > bestMegaBst) { bestMegaBst = b; primaryMegaSlot = u.slot; }
+            }
         });
-        let best = [], bestV = -Infinity;
-        const A = mine[0] ? mine[0].cands : [null], B = mine[1] ? mine[1].cands : [null];
-        (mine.length === 1 ? [[null]] : [[null]]).length; // (kept for clarity)
-        const lists = mine.map((u) => u.cands);
-        const combos = [];
-        if (mine.length === 1) lists[0].forEach((c) => combos.push([c])); else lists[0].forEach((c0) => lists[1].forEach((c1) => combos.push([c0, c1])));
-        combos.forEach((cs) => { const v = pairScore(ctx, cs); if (ctx.collect) ctx.collect.push({ v, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) }); if (v > bestV + 2.5) { bestV = v; best = [cs]; } else if (v > bestV - 2.5) { if (v > bestV) bestV = v; best.push(cs); } });
-        const pick = best.filter((cs) => pairScore(ctx, cs) >= bestV - 2.5);
-        const chosen = pick[pick.length > 1 ? ctx.rand(pick.length) : 0];
+        mine.forEach((u) => {
+            if (u.slot === primaryMegaSlot && u.req.megaForme) {
+                u.evalMon = makeMegaPreview(ctx, u.mon, u.req.megaForme);
+            } else {
+                u.evalMon = u.mon;
+            }
+        });
+        // If primary Mega sets weather on Mega Evolution, evaluate under that weather
+        const megaMon = mine.find((u) => u.slot === primaryMegaSlot && u.evalMon !== u.mon);
+        const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
+        const evalFn = () => {
+            analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
+            mine.forEach((u) => {
+                if (u.req.forced) { u.cands = [{ kind: 'forced', u, self: 0, hits: [], tag: 'forced' }]; return; }
+                const cands = moveCandidates(ctx, mine, u);
+                if (!cands.length && u.req.canSwitch) switchCandidates(ctx, mine, u, req, cands, true);
+                if (!cands.length) cands.push(u.req.struggle ? { kind: 'move', moveIndex: -1, target: null, self: -20, hits: [], tag: 'struggle', u } : { kind: 'move', moveIndex: (u.req.moves.find((m) => !m.disabledReason) || { index: 0 }).index, target: null, self: -50, hits: [], tag: 'noop', u });
+                switchCandidates(ctx, mine, u, req, cands);
+                const clean = cands.filter(Boolean);
+                const solo = (c) => c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0);
+                clean.sort((p, q) => solo(q) - solo(p));
+                const keep = clean.filter((c) => c.kind !== 'switch').slice(0, 9).concat(clean.filter((c) => c.kind === 'switch').slice(0, 3));
+                clean.filter((c) => (c.tag === 'hh' || c.tag === 'redirect' || c.tag === 'protect' || c.tag === 'wideguard' || c.tag === 'quickguard') && !keep.includes(c)).forEach((c) => keep.push(c));
+                u.cands = keep;
+            });
+            const lists = mine.map((u) => u.cands);
+            const combos = [];
+            if (mine.length === 1) lists[0].forEach((c) => combos.push([c])); else lists[0].forEach((c0) => lists[1].forEach((c1) => combos.push([c0, c1])));
+            const scored = combos.map((cs) => ({ cs, baseV: pairScore(ctx, cs) })).sort((a, b) => b.baseV - a.baseV);
+            // 1-ply adversarial lookahead over top 8 candidate pairs vs top 6 foe responses
+            const foeJoints = ctx.foes.length ? foeJointCandidates(ctx, mine) : [];
+            const topN = scored.slice(0, 8);
+            if (foeJoints.length && topN.length > 1) {
+                const foeW = foeJoints.map((fj) => {
+                    const avg = topN.reduce((s, x) => s + simTurnValue(ctx, mine, x.cs, fj), 0) / topN.length;
+                    const prior = fj.reduce((p, z) => p * (z.prior || 1), 1);
+                    return { fj, w: prior * Math.exp(-0.035 * avg) };
+                });
+                const wSum = foeW.reduce((s, x) => s + x.w, 0) || 1;
+                topN.forEach((x) => {
+                    const adv = foeW.reduce((s, fw) => s + (fw.w / wSum) * simTurnValue(ctx, mine, x.cs, fw.fj), 0);
+                    x.v = 0.62 * x.baseV + 0.38 * adv;
+                });
+                scored.slice(8).forEach((x) => { x.v = x.baseV; });
+                scored.sort((a, b) => b.v - a.v);
+            } else {
+                scored.forEach((x) => { x.v = x.baseV; });
+            }
+            if (ctx.collect) scored.forEach((x) => ctx.collect.push({ v: x.v, cs: x.cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) }));
+            const bestV = scored[0].v;
+            const pick = scored.filter((x) => x.v >= bestV - 1.2).map((x) => x.cs);
+            return pick[pick.length > 1 ? ctx.rand(pick.length) : 0];
+        };
+        const chosen = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal ? inWeather(ctx, megaWx, evalFn) : evalFn();
         // Mega / Tera
         const decisions = [null, null]; let megaDone = false, teraDone = false;
         const order = mine.map((u, k) => ({ u, c: chosen[k] })).sort((p, q) => (q.u.req.canMega ? bestBst(ctx, q.u) : 0) - (p.u.req.canMega ? bestBst(ctx, p.u) : 0));
@@ -850,9 +1659,20 @@
     }
     const bestBst = (ctx, u) => { const f = u.req.megaForme && ctx.data.species(u.req.megaForme); return f ? ['HP', 'Attack', 'Defense', 'Sp.Atk', 'Sp.Def', 'Speed'].reduce((s, k) => s + (+f[k] || 0), 0) : 0; };
     function wantTera(ctx, u, c) {
-        const mon = u.mon; const tt = mon.teraType; if (!tt || !c.rec) return false;
-        if (c.tag === 'attack' && c.rec.type === tt && (c.exp || 0) >= 0.3) return true;
-        if (u.inc >= 0.9 && ctx.foes.some((f) => { const t = threat(ctx, f, mon); return t.frac >= 0.6 && eff(ctx, ctx.pb.moveTypeOf(f.atk, genericAttack(ctx.data, ctx.battle.typesOf(f.real)[0], 'Physical') || c.rec), [tt]) < 1; })) return true;
+        const mon = u.evalMon || u.mon; const tt = mon.teraType; if (!tt || !c.rec) return false;
+        if (['protect', 'wideguard', 'quickguard', 'noop', 'struggle'].includes(c.tag)) return false;
+        if (c.tag === 'attack' && c.rec.type === tt) {
+            const stabBoost = ctx.battle.typesOf(mon).includes(tt) ? 2 / 1.5 : 1.5;
+            if (c.hits.some((h) => h.p > 0.35 && h.ko < 0.9 && h.mean * stabBoost >= 1.0)) return true;
+            if ((c.exp || 0) >= 0.45 && hpFrac(mon) >= 0.4) return true;
+        }
+        if (u.pKill >= 0.45 || u.inc >= 0.8) {
+            const orig = mon.types, origTera = mon.terastallized, origTT = mon.teraType;
+            mon.types = [tt]; mon.terastallized = true; mon.teraType = tt;
+            const afterInc = ctx.foes.reduce((s, f) => s + (ctx.foes.length > 1 ? 0.5 : 0.85) * threat(ctx, f, mon).frac, 0);
+            mon.types = orig; mon.terastallized = origTera; mon.teraType = origTT;
+            if (afterInc <= u.inc * 0.6 && afterInc < 0.65) return true;
+        }
         return false;
     }
 
@@ -860,12 +1680,13 @@
     function chooseSwitch(ctx, req) {
         const out = req.slots.map(() => null); const used = new Set();
         const pool = req.bench.slice();
+        const activeAllies = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
         for (let k = 0; k < req.count; k++) {
             let best = null, bv = -Infinity;
             pool.forEach((bq) => {
                 if (used.has(bq.teamIdx)) return; const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
-                const v = ctx.foes.length ? matchup(ctx, bm) * 40 : 0;
-                const val = v + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + setterGain(ctx, bm, null) + 0.001 * (100 - bq.teamIdx);
+                const v = ctx.foes.length ? matchup(ctx, bm) * 42 : 0;
+                const val = v + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null) + 0.001 * (100 - bq.teamIdx);
                 if (val > bv) { bv = val; best = bq; }
             });
             used.add(best.teamIdx); out[k] = best.teamIdx;
@@ -879,14 +1700,23 @@
         const keys = new Set(mon.moves.map((m) => norm(m.name))); const dmg = mon.moves.filter((m) => isDamaging(m.rec));
         const types = new Set(); ALL_TYPES.forEach((t) => { if (dmg.some((m) => eff(ctx, m.rec.type, [t]) >= 2)) types.add(t); });
         const effs = mon.moves.map((m) => info(ctx, m.rec).eff);
-        const ab = norm(mon.ability); const st = mon.stats;
-        const o = { mon, off: Math.max(st.atk, st.spa), spe: st.spe, bulk: Math.sqrt(mon.maxHp * (st.def + st.spd) / 2), cover: types,
+        const ab = norm(mon.ability);
+        const mf = mon.item ? ctx.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+        const evalMon = mf ? makeMegaPreview(ctx, mon, mf.Name) : mon;
+        const st = evalMon.stats;
+        const it = norm(mon.item || '');
+        const o = { mon, evalMon, off: Math.max(st.atk, st.spa), spe: st.spe, bulk: Math.sqrt(evalMon.maxHp * (st.def + st.spd) / 2), cover: types,
             has: (k) => keys.has(k), fakeout: keys.has('fakeout'), tailwind: keys.has('tailwind'), tr: keys.has('trickroom'), redirect: keys.has('followme') || keys.has('ragepowder'), hh: keys.has('helpingphand') || keys.has('helpinghand'),
             speedDrop: effs.some((e) => (e.statChanges || []).some((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0)) || keys.has('thunderwave'),
             setup: effs.some((e) => (e.statChanges || []).some((g) => g.target === 'user' && g.stages > 0 && (g.stat === 'atk' || g.stat === 'spa'))), protect: effs.some((e) => e.protection && e.protection.scope !== 'team'),
-            intimidate: ab === 'intimidate', weather: WEATHER_SETTERS.has(ab), screens: keys.has('reflect') || keys.has('lightscreen') || keys.has('auroraveil'),
-            arch: archOf(ctx, mon), react: dropReactionOf(ctx.data, mon.ability), phys: offenseSplit(mon),
-            mega: !!ctx.data.megaFormeFor(mon.baseRec.Name, mon.item), prio: dmg.some((m) => (m.rec.priority || 0) > 0 && norm(m.name) !== 'fakeout') };
+            intimidate: ab === 'intimidate', weather: WEATHER_SETTERS.has(ab) || WEATHER_SETTERS.has(norm(evalMon.ability || '')), screens: keys.has('reflect') || keys.has('lightscreen') || keys.has('auroraveil'),
+            auroraVeil: keys.has('auroraveil'), terrain: TERRAIN_SETTER_ABILITY[ab] || null,
+            seed: { electricseed: 'electric', grassyseed: 'grassy', mistyseed: 'misty', psychicseed: 'psychic' }[it] || null,
+            expForce: keys.has('expandingforce'), grassyGlide: keys.has('grassyglide'), risingVolt: keys.has('risingvoltage'),
+            commander: ab === 'commander', dondozo: /^Dondozo/.test(mon.baseRec.Name),
+            cleaner: keys.has('lastrespects') || ab === 'supremeoverlord' || it === 'choicescarf',
+            arch: archOf(ctx, mon), react: dropReactionOf(ctx.data, mon.ability), phys: offenseSplit(evalMon),
+            mega: !!mf, prio: dmg.some((m) => (m.rec.priority || 0) > 0 && norm(m.name) !== 'fakeout') };
         o.base = 0.45 * o.off + 0.25 * o.bulk + 0.2 * o.spe;
         o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.tr ? 8 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
         return o;
@@ -895,18 +1725,32 @@
         let s = set.reduce((x, o) => x + o.base + o.role, 0);
         const cov = new Set(); set.forEach((o) => o.cover.forEach((t) => cov.add(t))); s += cov.size * 2.2;
         ALL_TYPES.forEach((t) => {
-            let weak = 0, res = 0; set.forEach((o) => { const m = eff(ctx, t, o.mon.types); if (m >= 2) weak += m >= 4 ? 1.5 : 1; else if (m < 1) res++; });
+            let weak = 0, res = 0; set.forEach((o) => { const m = eff(ctx, t, o.evalMon.types); if (m >= 2) weak += m >= 4 ? 1.5 : 1; else if (m < 1) res++; });
             if (weak >= 3) s -= 18 * (weak - 2); else if (weak >= 2 && res === 0) s -= 5; if (res >= 2) s += 2;
         });
         const trs = set.filter((o) => o.tr).length; const slow = set.filter((o) => o.spe <= 85 && o.off >= 100).length;
-        if (ctx.trMode === 'hard') { // bring a setter and the Pokemon that want it; Speed is not a virtue here
+        if (ctx.trMode === 'hard') {
             s += trs ? 8 + 8 * slow : -30;
             s += set.reduce((x, o) => x + (o.spe <= TR_SLOW ? 0.2 * Math.max(0, 140 - 2 * o.spe) : 0), 0);
         } else {
             if (trs) s += 6 * Math.min(2, slow); else s -= 2 * Math.max(0, slow - 2);
             if (trs > 1) s -= 8 * (trs - 1);
-        } if (set.filter((o) => o.fakeout).length > 1) s -= 6; if (set.filter((o) => o.mega).length > 1) s -= 4;
+        }
+        if (set.filter((o) => o.fakeout).length > 1) s -= 6; if (set.filter((o) => o.mega).length > 1) s -= 4;
         if (set.filter((o) => o.off >= 110).length < 2) s -= 10;
+        // Commander (Dondozo + Tatsugiri) synergy
+        const hasDozo = set.some((o) => o.dondozo), hasCmd = set.some((o) => o.commander);
+        if (hasDozo && hasCmd) s += 45;
+        else if (hasDozo || hasCmd) s -= 25;
+        // Terrain & Aurora Veil synergies
+        const terrains = new Set(set.map((o) => o.terrain).filter(Boolean));
+        set.forEach((o) => {
+            if (o.seed) s += terrains.has(o.seed) ? 16 : -14;
+            if (o.expForce && terrains.has('psychic')) s += 16;
+            if (o.grassyGlide && terrains.has('grassy')) s += 8;
+            if (o.risingVolt && terrains.has('electric')) s += 14;
+        });
+        if (set.some((o) => o.auroraVeil) && set.some((o) => o.arch.setter === 'snow')) s += 16;
         return s;
     }
     function leadScore(ctx, set) {
@@ -914,11 +1758,21 @@
         const attacker = (o) => o.off >= 105;
         if (p && q) {
             [[p, q], [q, p]].forEach(([x, y]) => {
-                if (x.fakeout && attacker(y)) s += 14; if ((x.tailwind || x.tr) && attacker(y)) s += 10; if (x.redirect && (attacker(y) || y.setup)) s += 10; if (x.hh && attacker(y)) s += 4;
+                if (x.fakeout && attacker(y)) s += 14;
+                if ((x.tailwind || x.tr) && attacker(y)) s += 10;
+                if (x.redirect && (attacker(y) || y.setup)) s += 10;
+                if (x.hh && attacker(y)) s += 4;
+                if (x.terrain === 'psychic' && y.expForce) s += 14;
+                if (x.terrain && y.seed === x.terrain) s += 12;
+                if (x.arch.setter === 'snow' && y.auroraVeil) s += 12;
             });
-            if ((p.tailwind || p.tr) && (q.tailwind || q.tr)) s -= 10; if (p.intimidate || q.intimidate) s += 5;
+            if ((p.tailwind || p.tr) && (q.tailwind || q.tr)) s -= 10;
+            if (p.intimidate || q.intimidate) s += 5;
+            if (p.auroraVeil && p.arch.setter === 'snow') s += 10;
+            if (q.auroraVeil && q.arch.setter === 'snow') s += 10;
             if (ctx.trMode === 'hard' && (p.tr || q.tr)) s += 16 + (p.fakeout || q.fakeout || p.redirect || q.redirect ? 12 : 0);
             if (p.tr && q.tr) s -= 12; if (p.mega && !p.fakeout && !p.tailwind && q.mega) s -= 3;
+            if (p.has('lastrespects')) s -= 10; if (q.has('lastrespects')) s -= 10;
         }
         return s;
     }
@@ -926,15 +1780,15 @@
     function matchTable(ctx, own, w) {
         const foes = ctx.battle.sides[ctx.foeSide].team.map((m) => {
             const f = { real: m, uid: m.uid, kn: foeInfo(ctx.K, m.uid) }; f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk');
-            if (w) { const list = (Array.isArray(m.speciesRec.Ability) ? m.speciesRec.Ability : [m.speciesRec.Ability]).filter(Boolean); const sw = list.find((a) => SWIM[norm(a)] === w); if (sw && list.length <= 2) f.atk.ability = sw; } // a Swift Swim species is twice as fast in rain
+            if (w) { const list = (Array.isArray(m.speciesRec.Ability) ? m.speciesRec.Ability : [m.speciesRec.Ability]).filter(Boolean); const sw = list.find((a) => SWIM[norm(a)] === w); if (sw && list.length <= 2) f.atk.ability = sw; }
             return f;
         });
-        const mySpe = (o) => speedOf(ctx, o.mon) * (w && o.arch.swim === w && SWIM[norm(o.mon.ability)] !== w ? 2 : 1); // Mega Swampert's Swift Swim counts before it has Mega Evolved
+        const mySpe = (o) => speedOf(ctx, o.evalMon) * (w && o.arch.swim === w && SWIM[norm(o.evalMon.ability)] !== w ? 2 : 1);
         const t = own.map((o) => foes.map((f) => {
             let off = 0;
-            o.mon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, o.mon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
+            o.evalMon.moves.forEach((mv) => { if (!isDamaging(mv.rec)) return; const c = calc(ctx, o.evalMon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
             const first = outspeeds(ctx, mySpe(o), speedOf(ctx, f.atk));
-            return Math.min(1, off) - 0.85 * Math.min(1, threat(ctx, f, o.mon).frac) + 0.3 * (first - 0.5);
+            return Math.min(1, off) - 0.85 * Math.min(1, threat(ctx, f, o.evalMon).frac) + 0.3 * (first - 0.5);
         }));
         t.foes = foes; return t;
     }
@@ -952,16 +1806,14 @@
         // matchups re-scored with a weather up: mine (any setter I can start) and whatever the turn-1 weather war can produce
         const tabs = {}; const tabFor = (w) => (w ? tabs[w] || (tabs[w] = inWeather(ctx, w, () => matchTable(ctx, all, w))) : table);
         const wxs = [...new Set(all.filter((o) => o.arch.setter && o.arch.setterStrength >= 1).map((o) => o.arch.setter))];
-        const options = [], PW = Object.assign({ team: 0.45, cover: 260, syn: 1, lead: 0.7, counter: 110, lsyn: 1 }, ctx.opts && ctx.opts.w); // preview weights (defaults = the shipped heuristic)
+        const options = [], PW = Object.assign({ team: 0.45, cover: 260, syn: 1, lead: 0.7, counter: 110, lsyn: 1 }, ctx.opts && ctx.opts.w);
         chooseSubset(all, k).forEach((set) => {
             const profs = set.map((o) => o.arch); let syn = 0, wset = null;
             wxs.forEach((w) => { const x = weatherSynergy(profs, w); if (x > syn) { syn = x; wset = w; } });
             syn = weatherSynergy(profs); const T = tabFor(wset);
-            // every opposing Pokemon that is LIKELY to be brought should have a good answer (weighted by how likely it is), preferably a second one
             let cover = 0;
             for (let j = 0; j < nf; j++) { const v = set.map((o) => T[idx.get(o)][j]).sort((p, q) => q - p); cover += pB[j] * (v[0] + 0.4 * (v.length > 1 ? v[1] : v[0])); }
-            const bring = PW.team * teamScore(ctx, set) + PW.cover * cover / pSum + PW.syn * syn; // syn: setter + the teammates that need its weather
-            // soft Trick Room: the second mode is worth bringing against fast or Tailwind teams
+            const bring = PW.team * teamScore(ctx, set) + PW.cover * cover / pSum + PW.syn * syn;
             let room = 0;
             if (ctx.trMode === 'soft' && set.some((o) => o.tr) && set.some((o) => !o.tr && o.spe <= TR_SLOW)) {
                 const mid = set.map((o) => o.spe).sort((p, q) => p - q)[set.length >> 1];
@@ -970,15 +1822,13 @@
             chooseSubset(set, L).forEach((leads) => {
                 const lp = leads.map((o) => o.arch), bp = set.filter((o) => !leads.includes(o)).map((o) => o.arch);
                 const li = leads.map((o) => idx.get(o)), si = set.map((o) => idx.get(o));
-                // counter-lead: against each opening they could plan, how do my two fare once the turn-1 weather war is settled?
                 let counter = 0;
                 model.plans.forEach((pl) => {
                     const war = weatherWar(leads.map((o) => ({ prof: o.arch, spe: o.spe })), pl.leads.map((j) => ({ prof: infos[j].prof, spe: infos[j].spe })), !!ctx.battle.field.trickRoom);
                     const Tw = tabFor(war.w);
-                    const hitTheirs = pl.leads.reduce((x, j) => x + Math.max(...li.map((i) => Tw[i][j])), 0); // can I answer both of their leads?
-                    const hitMine = li.reduce((x, i) => x + Math.max(...pl.leads.map((j) => Tw[i][j])), 0); // does each of mine have a good target?
+                    const hitTheirs = pl.leads.reduce((x, j) => x + Math.max(...li.map((i) => Tw[i][j])), 0);
+                    const hitMine = li.reduce((x, i) => x + Math.max(...pl.leads.map((j) => Tw[i][j])), 0);
                     const backs = pl.bring.filter((j) => !pl.leads.includes(j)); const back = backs.reduce((x, j) => x + Math.max(...si.map((i) => table[i][j])), 0) / Math.max(1, backs.length);
-                    // Intimidate-style entry drops: if they are likely to open with one, leads that block / reflect / invert / profit from it gain and physical leads lose
                     const ent = entryOf(pl.leads.map((j) => infos[j].prof)); let drop = 0;
                     if (ent) drop = ent.p * leads.reduce((x, o) => x + dropOutcome(o.react, o.phys, ent.map), 0);
                     counter += pl.w * (0.6 * hitTheirs + 0.4 * hitMine + 0.4 * back + 1.5 * drop);
@@ -986,11 +1836,11 @@
                 options.push({ set, leads, v: bring + room + PW.lead * leadScore(ctx, leads) + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
             });
         });
-        // weighted pick among the near-best plans, so one matchup does not always open the same way
-        const top = Math.max(...options.map((o) => o.v));
-        const TEMP = (ctx.opts && ctx.opts.temp) || 16, near = options.filter((o) => o.v >= top - (ctx.opts && ctx.opts.temp ? 3 * TEMP : 45));
+        options.sort((a, b) => b.v - a.v);
+        const top = options[0].v;
+        const TEMP = (ctx.opts && ctx.opts.temp) || 6, near = options.filter((o) => o.v >= top - (ctx.opts && ctx.opts.temp ? 3 * TEMP : 18));
         const weights = near.map((o) => Math.exp((o.v - top) / TEMP)); let roll = ctx.rand(1000000) / 1000000 * weights.reduce((x, y) => x + y, 0);
-        let pick = near[near.length - 1];
+        let pick = near[0];
         for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
         const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
         return pick.leads.slice().sort(byPower).concat(pick.set.filter((o) => !pick.leads.includes(o)).sort(byPower)).map((o) => o.mon.teamIdx);

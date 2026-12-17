@@ -4,4 +4,4 @@ Disallow: /settings/
 Disallow: /scratch/
 Disallow: /scripts/
 
-Sitemap: https://example.com/sitemap.xml
+Sitemap: https://crescentschaos.github.io/pokemon-champions-guide/sitemap.xml
