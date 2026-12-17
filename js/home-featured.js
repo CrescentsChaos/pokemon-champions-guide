@@ -130,8 +130,8 @@
             var perm = permanentForm(species, item);
             if (perm && pokemonMap[perm]) return pokemonMap[perm];
             var it = norm(item);
-            if ((/ite$/.test(it) || /itex$/.test(it) || /itey$/.test(it)) && it !== 'eviolite' && it !== 'meteorite') {
-                var suffix = /itex$/.test(it) ? 'megax' : /itey$/.test(it) ? 'megay' : 'mega';
+            if ((/ite$/.test(it) || /itex$/.test(it) || /itey$/.test(it) || /itez$/.test(it)) && it !== 'eviolite' && it !== 'meteorite') {
+                var suffix = /itex$/.test(it) ? 'megax' : /itey$/.test(it) ? 'megay' : /itez$/.test(it) ? 'megaz' : 'mega';
                 var mega = pokemonMap[norm(species) + suffix];
                 if (mega) return mega;
             }

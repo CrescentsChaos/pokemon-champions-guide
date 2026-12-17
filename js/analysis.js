@@ -1816,7 +1816,9 @@ async function analyzeMetaThreats(activeMons, format = 'Singles') {
             dangerLevel,
             threatMoves,
             item: latestBuild ? (threatParsed?.item || '') : '',
-            ability: latestBuild ? (threatParsed?.ability || '') : (threatDb?.Ability?.[0] || ''),
+            ability: (/-Mega(?:-[XYZ])?$|-Primal$/i.test(threatDbEffective?.Name || '') && threatDbEffective?.Ability?.[0])
+                ? threatDbEffective.Ability[0]
+                : (latestBuild ? (threatParsed?.ability || '') : (threatDb?.Ability?.[0] || '')),
             buildId: latestBuild ? latestBuild.id : null,
             offensiveChecks,
             defensiveHits,

@@ -6788,7 +6788,8 @@
     "short_descripton": "Has an increased chance for a critical hit.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Slicing"
     ],
     "effects": {
       "critStage": 1

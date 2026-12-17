@@ -57,7 +57,11 @@
         pk.ivs = { ...(slot.ivs || pk.ivs) };
         pk.evs = { ...(slot.evs || pk.evs) };
         pk.nature = slot.nature || 'Serious';
-        pk.ability = slot.ability || (Array.isArray(db.Ability) ? db.Ability[0] : db.Ability) || 'None';
+        const dbAbility = (Array.isArray(db.Ability) ? db.Ability[0] : db.Ability) || '';
+        const isFixedBattleForme = /-Mega(?:-[XYZ])?$|-Primal$/i.test(db.Name || '');
+        pk.ability = (isFixedBattleForme && dbAbility)
+            ? dbAbility
+            : (slot.ability || dbAbility || 'None');
         pk.item = slot.item || 'None';
         pk.tera = false;
         pk.teraType = slot.tera || 'Normal';

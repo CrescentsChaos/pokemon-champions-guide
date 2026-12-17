@@ -3390,7 +3390,7 @@
                     if (crowned) return crowned;
                 }
 
-                if ((it.endsWith('ite') || it.endsWith('itex') || it.endsWith('itey') || (it.endsWith('dorb')) || (it.endsWith('eorb'))) && it !== 'eviolite' && it !== 'meteorite') {
+                if ((it.endsWith('ite') || it.endsWith('itex') || it.endsWith('itey') || it.endsWith('itez') || it.endsWith('dorb') || it.endsWith('eorb')) && it !== 'eviolite' && it !== 'meteorite') {
                     let suffix = '-Mega';
                     if (it.endsWith('itex')) suffix = '-Mega-X';
                     else if (it.endsWith('itey')) suffix = '-Mega-Y';
@@ -3421,7 +3421,7 @@
             document.getElementById('item-input').value = p.item || '';
 
             const abilityIn = document.getElementById('ability-input');
-            const baseAbility = (dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : (p.ability || '');
+            const baseAbility = p.ability || ((dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : '');
             const megaAbility = (dbMega.Ability && dbMega.Ability.length > 0) ? dbMega.Ability[0] : baseAbility;
             // Store the default so the saved team / other consumers see what the editor shows
             if (!p.ability && p.species && baseAbility) p.ability = baseAbility;

@@ -1003,10 +1003,11 @@
                     if (permDbRef) return permDbRef;
                 }
 
-                if ((it.endsWith('ite') || it.endsWith('itex') || it.endsWith('itey')) && it !== 'eviolite' && it !== 'meteorite') {
+                if ((it.endsWith('ite') || it.endsWith('itex') || it.endsWith('itey') || it.endsWith('itez')) && it !== 'eviolite' && it !== 'meteorite') {
                     let suffix = '-Mega';
                     if (it.endsWith('itex')) suffix = '-Mega-X';
                     else if (it.endsWith('itey')) suffix = '-Mega-Y';
+                    else if (it.endsWith('itez')) suffix = '-Mega-Z';
                     const megaSearch = (name + suffix).toLowerCase().replace(/[^a-z0-9]/g, '');
                     const megaDbRef = getBasePokemonData(megaSearch);
                     if (megaDbRef) return megaDbRef;
