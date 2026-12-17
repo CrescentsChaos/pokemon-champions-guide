@@ -1,6 +1,6 @@
 /**
  * Local mega sprite catalog + URL helpers.
- * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/.
+ * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/ (front) and assets/mega-sprites-back/ (back, same file names).
  * Prefer those GIFs before remote Showdown URLs.
  */
 (function (global) {
@@ -297,7 +297,7 @@
      * @param {string} species  Name as the site stores it ("Charizard-Mega-X", "Tauros-Paldea-Aqua", ...)
      * @param {{shiny?:boolean, item?:string, prefix?:string}} [options]
      *   item: a held Mega Stone / Primal Orb / form item switches the sprite to that form (Charizard + Charizardite X)
-     *   back: true -> Showdown BACK sprites (sprites/ani-back/) for the exact form first, then the normal front chain below
+     *   back: true -> local assets/mega-sprites-back/ (mega forms), then Showdown BACK sprites (sprites/ani-back/) for the exact form, then the normal front chain below
      * @returns {string[]} URLs to try in order
      */
     function spriteChain(species, options) {
@@ -306,9 +306,10 @@
             spriteChain.lastExact = [];
             const front = spriteChain(species, Object.assign({}, o, { back: false }));
             const exact = spriteChain.lastExact || [];
+            const localBack = spriteChain.lastLocalBack || []; // assets/mega-sprites-back/<same name as the front gif>.gif (mega forms only)
             const backs = exact.map((u) => u.replace('/sprites/ani/', '/sprites/ani-back/').replace('/sprites/ani-shiny/', '/sprites/ani-back-shiny/'));
             const out = [];
-            backs.concat(front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
+            localBack.concat(backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
             return out;
         }
         const shiny = !!o.shiny;
@@ -345,6 +346,7 @@
             idVariants(slug).forEach((v) => { const u = sd(v); exactSd.push(u); add(u); });
             add(smogon(slug));
         }
+        spriteChain.lastLocalBack = form ? candidateBasenames(base, form).map((b) => `${prefix}assets/mega-sprites-back/${b}.gif`) : [];
         spriteChain.lastExact = exactSd; // read by the back-sprite branch above (same call stack, synchronous)
 
         // Nothing for this exact form: show the base species rather than a broken image

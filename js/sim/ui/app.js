@@ -309,7 +309,7 @@
                 const k = pick.indexOf(m.teamIdx); const on = k >= 0;
                 return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (on ? ', picked' : ''),
                     on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
-                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, true, false)]);
+                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, false, false)]);
             });
             const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
                 open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));

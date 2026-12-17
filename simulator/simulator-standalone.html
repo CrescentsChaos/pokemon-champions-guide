@@ -3389,7 +3389,7 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
 <script>
 /**
  * Local mega sprite catalog + URL helpers.
- * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/.
+ * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/ (front) and assets/mega-sprites-back/ (back, same file names).
  * Prefer those GIFs before remote Showdown URLs.
  */
 (function (global) {
@@ -3686,7 +3686,7 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
      * @param {string} species  Name as the site stores it ("Charizard-Mega-X", "Tauros-Paldea-Aqua", ...)
      * @param {{shiny?:boolean, item?:string, prefix?:string}} [options]
      *   item: a held Mega Stone / Primal Orb / form item switches the sprite to that form (Charizard + Charizardite X)
-     *   back: true -> Showdown BACK sprites (sprites/ani-back/) for the exact form first, then the normal front chain below
+     *   back: true -> local assets/mega-sprites-back/ (mega forms), then Showdown BACK sprites (sprites/ani-back/) for the exact form, then the normal front chain below
      * @returns {string[]} URLs to try in order
      */
     function spriteChain(species, options) {
@@ -3695,9 +3695,10 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
             spriteChain.lastExact = [];
             const front = spriteChain(species, Object.assign({}, o, { back: false }));
             const exact = spriteChain.lastExact || [];
+            const localBack = spriteChain.lastLocalBack || []; // assets/mega-sprites-back/<same name as the front gif>.gif (mega forms only)
             const backs = exact.map((u) => u.replace('/sprites/ani/', '/sprites/ani-back/').replace('/sprites/ani-shiny/', '/sprites/ani-back-shiny/'));
             const out = [];
-            backs.concat(front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
+            localBack.concat(backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
             return out;
         }
         const shiny = !!o.shiny;
@@ -3734,6 +3735,7 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
             idVariants(slug).forEach((v) => { const u = sd(v); exactSd.push(u); add(u); });
             add(smogon(slug));
         }
+        spriteChain.lastLocalBack = form ? candidateBasenames(base, form).map((b) => `${prefix}assets/mega-sprites-back/${b}.gif`) : [];
         spriteChain.lastExact = exactSd; // read by the back-sprite branch above (same call stack, synchronous)
 
         // Nothing for this exact form: show the base species rather than a broken image
@@ -11213,7 +11215,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 const k = pick.indexOf(m.teamIdx); const on = k >= 0;
                 return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (on ? ', picked' : ''),
                     on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
-                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, true, false)]);
+                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, false, false)]);
             });
             const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
                 open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));
