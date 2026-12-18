@@ -5,7 +5,7 @@
   fetch(new URL('weights.json', src)).then((r) => r.json()).then((n) => (net = n)).catch(() => {});
   fetch(new URL('priors.json', src)).then((r) => r.json()).then((p) => (priors = p)).catch(() => {});
   // optional real ladder usage (scripts/build-usage.js -> usage.json); without it the belief tracker keeps the base-stat priors
-  fetch(new URL('usage.json', src)).then((r) => r.json()).then((u) => { if (S.UsageModel && u && u.species) usage = new S.UsageModel(u); }).catch(() => {});
+  fetch(new URL('usage.json', src)).then((r) => r.json()).then((u) => { if (S.UsageModel && u && u.species) { usage = new S.UsageModel(u); if (S.HeuristicAI.setUsageModel) S.HeuristicAI.setUsageModel(usage); } }).catch(() => {});
   fetch(new URL('pool-priors.json', src)).then((r) => r.json()).then((p) => { if (p && p.format === 'Doubles' && p.species) pool = p; }).catch(() => {});
   try { worker = new Worker(new URL('searchWorker.js', src)); worker.onmessage = (e) => { const f = pending.get(e.data.id); if (f) f(e.data.result); }; worker.onerror = () => (worker = null); } catch (e) { worker = null; }
   const stats = { searched: 0, fallback: 0 }; // move turns decided by the search / handed to the heuristic
