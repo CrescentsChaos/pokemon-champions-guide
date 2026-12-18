@@ -1940,8 +1940,8 @@
         if (e.protection && e.protection.scope !== 'team' && e.protection.class !== 'survive') {
             // Prevented damage and KOs are scored once in the joint forecast.
             const residual = mon.volatiles && (mon.volatiles.leechSeed || mon.volatiles.yawn) ? -0.1 : 0;
-            const protectChance = 1 / Math.pow(3, Math.min(mon.protectCount || 0, 6));
-            add(null, boardValue({ ctx, mon, tempo: residual - 0.2 }), 'protect', { protectChance }); return;
+            if (mon.protectCount > 0) return; // never twice in a row (the real success chance is 1/3, so a repeat is a wasted turn)
+            add(null, boardValue({ ctx, mon, tempo: residual - 0.2 }), 'protect', { protectChance: 1 }); return;
         }
         if (e.protection && e.protection.scope === 'team') {
             if (e.protection.class === 'multi_target_only') {
@@ -2857,7 +2857,7 @@
                 let value = 0;
                 units.forEach((u, i) => {
                     const risk = incomingRisk[i], hp = hpFrac(u.mon);
-                    value -= boardValue({ ctx, mon: bm, hp: risk.inc * hp, ko: risk.ko });
+                    value -= boardValue({ ctx, mon: u.mon, hp: risk.inc * hp, ko: risk.ko });
                     if (u.incoming) {
                         const e = u.incoming, ally = units.find((x) => x !== u);
                         value += 24 * matchup(ctx, u.mon) + 25 * hp;
@@ -3178,7 +3178,7 @@
                         const theirTags = leadPairTags(pl.leads.map((j) => ({ ...infos[j].prof, off: infos[j].off })));
                         const ourTags = ownLeadCache.get(li.join(',')).tags;
                         const answers = leads.reduce((n, o) => n + (o.fakeout ? 1 : 0) + (o.arch.disrupt ? 0.5 : 0) + (o.redirect ? 0.35 : 0), 0);
-                        const tactical = 0.18 * ourTags.bonus - 0.2 * theirTags.bonus + 2.5 * answers;
+                        const tactical = 0.02 * ourTags.bonus - 0.02 * theirTags.bonus + 0.25 * answers; // a tiebreaker next to the matchup terms (sd ~0.4); own-lead roles are already in leadScore
                         matchupLeadCache.set(key, 0.6 * hitTheirs + 0.4 * hitMine + 1.5 * drop - 0.45 * spreadRisk * guard + tactical);
                     }
                     const backs = pl.bring.filter((j) => !pl.leads.includes(j));
