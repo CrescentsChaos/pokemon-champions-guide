@@ -62,13 +62,28 @@ test(`heuristic AI: never illegal across ${N} seeded battles (both sides, tera o
                         if (d.mega) stat.mega++; if (d.tera) stat.tera++;
                         if (info.eff.protection && info.eff.protection.scope !== 'team') { stat.protect++; const alt = req.active[k].moves.some((m) => { if (m.disabledReason) return false; const ii = bt.moveInfo(mon.moves[m.index].rec); return !(ii.eff.protection && ii.eff.protection.scope !== 'team') && !(ii.hand.firstTurnOnly && mon.moveActions > 0); });
                             assert.ok(!(mon.protectCount > 0 && alt), 'seed ' + seed + ': Protect twice in a row'); }
-                        if (name === 'fakeout') { stat.fakeOut++; assert.equal(mon.moveActions, 0, 'seed ' + seed + ': Fake Out after the first turn'); }
+                        if (name === 'fakeout') {
+                            stat.fakeOut++;
+                            const alternative = req.active[k].moves.some((m) => {
+                                if (m.disabledReason || m.index === d.moveIndex) return false;
+                                const ii = bt.moveInfo(mon.moves[m.index].rec);
+                                return !(ii.hand.firstTurnOnly || (ii.eff.protection && ii.eff.protection.firstTurnOnly));
+                            });
+                            assert.ok(mon.moveActions === 0 || !alternative, 'seed ' + seed + ': Fake Out chosen despite a usable alternative');
+                        }
                         if (name === 'helpinghand') {
                             stat.helpingHand++; const pd = c[1 - k]; const pm = pd && pd.kind === 'move' ? bt.sides[si].active[1 - k].moves[pd.moveIndex] : null;
                             const forcedHere = !req.active[1 - k] || req.active[k].moves.filter((m) => !m.disabledReason).length < 2; // no partner / locked into it: nothing else to do
                             assert.ok(forcedHere || (pm && pm.rec.damage_class !== 'Status'), 'seed ' + seed + ': Helping Hand without an attacking partner');
                         }
-                        if (mv.rec.damage_class !== 'Status' && !info.spread && info.target === 'normal' && d.target) assert.equal(d.target.side, 1 - si, 'seed ' + seed + ': single-target attack aimed at its own side');
+                        if (mv.rec.damage_class !== 'Status' && !info.spread && info.target === 'normal' && d.target && d.target.side === si) {
+                            const ally = bt.sides[si].active[d.target.slot]; const ability = bt.abilityKey(ally);
+                            const type = bt.moveTypeOf(mon, mv.rec);
+                            const absorbed = { Fire: ['flashfire', 'wellbakedbody'], Water: ['stormdrain', 'waterabsorb', 'dryskin', 'watercompaction', 'steamengine'], Electric: ['lightningrod', 'motordrive', 'voltabsorb'], Grass: ['sapsipper'], Dark: ['justified', 'rattled'], Ghost: ['rattled'], Bug: ['rattled'] };
+                            const reactive = ['stamina', 'weakarmor', 'thermalexchange', 'angerpoint'].includes(ability);
+                            const weaknessPolicy = norm(ally.item) === 'weaknesspolicy' && S.env.BC.getTypeModifier(type, bt.typesOf(ally)) > 1;
+                            assert.ok((absorbed[type] || []).includes(ability) || reactive || weaknessPolicy || norm(mv.name) === 'beatup' || norm(mv.name) === 'pollenpuff', 'seed ' + seed + ': ' + mon.name + ' used ' + mv.name + ' (' + type + ') on ally ' + ally.name + ' (' + ability + ', ' + ally.item + ')');
+                        }
                     });
                 }
             });
@@ -171,6 +186,92 @@ test('heuristic AI: uses Mega Evolution when available', (t) => {
     const b = [H.tank('Blastoise', ['Tackle', 'Splash']), H.tank('Venusaur', ['Tackle', 'Splash']), ...H.filler()];
     const bt = H.battle(a, b); const req = bt.getRequest(0); if (!req.active[0].canMega) return t.skip('stone not usable in this ruleset');
     const c = AI.choose(bt, 0, () => 0); assert.equal(c[0].mega, true);
+});
+
+test('heuristic AI: Protects a threatened asset for a partner KO and respects special ability damage rules', () => {
+    const own = [
+        H.slot('Blastoise', { moves: ['Protect', 'Surf', 'Ice Beam', 'Tackle'] }),
+        H.slot('Garchomp', { moves: ['Earthquake', 'Dragon Claw', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.slot('Snorlax', { moves: ['Tackle', 'Splash'] }), H.slot('Blissey', { moves: ['Tackle', 'Splash'] })
+    ];
+    const foe = [
+        H.slot('Garchomp', { moves: ['Earthquake', 'Dragon Claw', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.slot('Blastoise', { moves: ['Surf', 'Ice Beam', 'Protect', 'Tackle'] }),
+        H.slot('Snorlax', { moves: ['Tackle', 'Splash'] }), H.slot('Blissey', { moves: ['Tackle', 'Splash'] })
+    ];
+    const bt = H.battle(own, foe, { rules: { bring: 2 } });
+    bt.sides[0].active[0].hp = 30; bt.sides[1].active[0].hp = 35;
+    const choice = AI.choose(bt, 0, () => 0);
+    assert.equal(bt.sides[0].active[0].moves[choice[0].moveIndex].name, 'Protect');
+    assert.equal(bt.sides[0].active[1].moves[choice[1].moveIndex].name, 'Dragon Claw');
+    assert.equal(choice[1].target.slot, 0);
+
+    const wonderGuard = H.battle([
+        H.slot('Garchomp', { moves: ['Tackle', 'Fire Fang', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.tank('Blastoise', ['Tackle', 'Protect', 'Surf', 'Ice Beam']), ...H.filler()
+    ], [
+        H.slot('Shedinja', { ability: 'Wonder Guard', moves: ['Shadow Sneak', 'Will-O-Wisp'] }),
+        H.tank('Garchomp', ['Tackle', 'Earthquake']), ...H.filler()
+    ]);
+    const wgChoice = AI.choose(wonderGuard, 0, () => 0);
+    assert.equal(wonderGuard.sides[0].active[0].moves[wgChoice[0].moveIndex].name, 'Fire Fang');
+    assert.equal(wgChoice[0].target.slot, 0);
+
+    const dragonize = H.battle([
+        H.slot('Garchomp', { ability: 'Dragonize', moves: ['Body Slam', 'Dragon Claw', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.tank('Snorlax', ['Tackle', 'Splash']), ...H.filler()
+    ], [
+        H.tank('Dragonite', ['Tackle', 'Splash']), H.tank('Blissey', ['Tackle', 'Splash']), ...H.filler()
+    ]);
+    const dragonizeChoice = AI.choose(dragonize, 0, () => 0);
+    assert.equal(dragonize.sides[0].active[0].moves[dragonizeChoice[0].moveIndex].name, 'Body Slam');
+    assert.equal(dragonizeChoice[0].target.slot, 0);
+
+    const megaSolChoice = (ability) => {
+        const battle = H.battle([
+            H.slot('Blastoise', { ability, moves: ['Fire Blast', 'Hydro Pump', 'Tackle', 'Splash'], nature: 'Modest', evs: { spa: 32, spe: 32, hp: 2 } }),
+            H.tank('Snorlax', ['Tackle', 'Protect', 'Splash', 'Swords Dance']), ...H.filler()
+        ], [
+            H.tank('Blissey', ['Tackle', 'Splash']), H.tank('Snorlax', ['Tackle', 'Splash']), ...H.filler()
+        ]);
+        return battle.sides[0].active[0].moves[AI.choose(battle, 0, () => 0)[0].moveIndex].name;
+    };
+    assert.equal(megaSolChoice('Mega Sol'), 'Fire Blast');
+    assert.equal(megaSolChoice(''), 'Hydro Pump');
+});
+
+test('heuristic AI: avoids Commander while Tatsugiri is invulnerable; only scores it after a faster guaranteed Dondozo KO', () => {
+    const own = [
+        H.slot('Blastoise', { moves: ['Hydro Pump', 'Protect', 'Surf', 'Ice Beam'], nature: 'Modest', evs: { spa: 32, hp: 32 } }),
+        H.slot('Garchomp', { moves: ['Earthquake', 'Dragon Claw', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.slot('Snorlax', { moves: ['Tackle', 'Splash'] }), H.slot('Blissey', { moves: ['Tackle', 'Splash'] })
+    ];
+    const foe = [
+        H.slot('Dondozo', { ability: 'Unaware', moves: ['Tackle', 'Protect', 'Order Up', 'Wave Crash'] }),
+        H.slot('Tatsugiri', { ability: 'Commander', moves: ['Muddy Water', 'Protect'] }),
+        H.slot('Snorlax', { moves: ['Tackle', 'Splash'] }), H.slot('Blissey', { moves: ['Tackle', 'Splash'] })
+    ];
+    const battleAt = (dondozoHp, slowAlly) => {
+        const bt = H.battle(own, foe, { rules: { bring: 2 } });
+        const dondozo = bt.sides[1].active[0];
+        dondozo.hp = Math.round(dondozo.maxHp * dondozoHp);
+        if (slowAlly) bt.sides[0].active[1].stats.spe = 1;
+        return bt;
+    };
+    const fullHp = battleAt(1, false);
+    const commanderSlot = fullHp.sides[1].active[1].slot;
+    const choice = AI.choose(fullHp, 0, () => 0);
+    assert.ok(choice.every((d) => !d || !d.target || d.target.side !== 1 || d.target.slot !== commanderSlot));
+
+    const koSetup = (bt) => AI.moveScores(bt, 0, () => 0)
+        .filter((entry) => entry.cs.some((c) => c.slot === 0 && c.target && c.target.side === 1 && c.target.slot === commanderSlot) &&
+            entry.cs.some((c) => c.slot === 1 && c.target && c.target.side === 1 && c.target.slot === 0 &&
+                bt.sides[0].active[1].moves[c.moveIndex].name === 'Dragon Claw'))
+        .sort((a, b) => b.v - a.v)[0];
+    const fast = koSetup(battleAt(0.12, false));
+    const slow = koSetup(battleAt(0.12, true));
+    assert.ok(fast && slow);
+    assert.ok(fast.v > slow.v + 20, 'Commander target should only gain value when the faster partner can remove Dondozo');
 });
 
 test('heuristic AI: team preview picks `bring` distinct Pokemon with a sensible lead pair, and does not need the opponent team', () => {

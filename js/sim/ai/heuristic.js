@@ -774,6 +774,10 @@
     function threat(ctx, f, d) {
         const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + f.kn.moves.size;
         if (ctx.cache.has(key)) return ctx.cache.get(key);
+        if (f.real.volatiles && f.real.volatiles.commanding) {
+            const none = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0 };
+            ctx.cache.set(key, none); return none;
+        }
         const locked = choiceLockedMove(f);
         const recs = [];
         if (locked) {
@@ -866,9 +870,11 @@
     function dangerOf(ctx) {
         const alive = ctx.battle.sides[ctx.me].team.filter((m) => !m.fainted && ctx.battle.sides[ctx.me].bring.includes(m));
         ctx.foes.forEach((f) => {
-            const hit = alive.filter((m) => threat(ctx, f, m).frac >= 0.6).length / Math.max(1, alive.length);
+            const threats = alive.map((m) => threat(ctx, f, m));
+            const hit = threats.filter((t) => t.frac >= 0.6).length / Math.max(1, alive.length);
+            const immediateKo = Math.max(0, ...threats.map((t) => t.ko));
             const boosts = ['atk', 'spa', 'spe'].reduce((x, k) => x + Math.max(0, f.real.boosts[k] || 0), 0);
-            f.danger = 1 + DANGER * hit + 0.12 * Math.min(4, boosts) + 0.2 * speedSetterChance(ctx, f);
+            f.danger = 1 + DANGER * hit + 0.12 * Math.min(4, boosts) + 0.2 * speedSetterChance(ctx, f) + 0.4 * immediateKo;
         });
     }
 
@@ -882,7 +888,7 @@
         moves.forEach((mq) => {
             const mv = mon.moves[mq.index]; const rec = mv.rec; const inf = info(ctx, rec);
             if (inf.hand.noop) { push({ kind: 'move', moveIndex: mq.index, target: mq.needsTarget ? mq.targets[0] || null : null, self: -30, hits: [], tag: 'noop' }); return; }
-            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly)) && u.mon.moveActions > 0) return; // would fail
+            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly) || ['fakeout', 'firstimpression'].includes(inf.key)) && u.mon.moveActions > 0) return; // would fail
             if (!inf.described && inf.isStatus) return; // engine would log "unimplemented" and fail
             const targets = mq.needsTarget ? mq.targets : [null];
             if (isDamaging(rec)) {
@@ -1039,9 +1045,15 @@
             const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
             const im = mold ? 1 : 1 - abilityImmunity(f, type);
             if (!c || im <= 0) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: -absorbPenalty(ctx, mon, f, type) };
+            const typeMod = ctx.BC.getTypeModifier(type, f.def.types);
+            const wonderGuard = !mold && type !== 'None' && typeMod <= 1 ? abilityChance(f, ['wonderguard']) : 0;
             const protMod = bypassProt ? 1 : 1 - pProtect(ctx, f);
-            const p = acc * surv(u, rec) * protMod * suckMod * (1 - priBlk) * im * mults * redirectMod(ctx, f, spread, mon, type, inf);
+            let p = acc * surv(u, rec) * protMod * suckMod * (1 - priBlk) * im * (1 - wonderGuard) * mults * redirectMod(ctx, f, spread, mon, type, inf);
             let mean = c.mean, min = c.min * im, max = c.max * im, ko = c.ko;
+            let commanderUid = null, commanderP = 0;
+            if (f.real.volatiles && f.real.volatiles.invulnerable === 'commander' && f.real.volatiles.commanding) {
+                commanderUid = f.real.volatiles.commanding; commanderP = p; p = 0;
+            }
             if (f.real.hp === f.real.maxHp && !multiHit) {
                 const disg = !mold && !(f.real.once && f.real.once.disguiseBusted) ? abilityChance(f, ['disguise']) : 0;
                 if (disg > 0) { mean = mean * (1 - disg) + 0.125 * disg; min *= (1 - disg); max = max * (1 - disg) + 0.125 * disg; ko *= (1 - disg); }
@@ -1049,7 +1061,7 @@
                 const sashP = Math.max(sturdyP, isSashLikely(ctx, f));
                 if (sashP > 0 && max >= 1) { ko *= (1 - sashP); mean = mean * (1 - sashP) + Math.min(mean, 0.99) * sashP; min *= (1 - sashP); }
             }
-            return { f, mean, min, max, ko, p, sec: sec(f, c, p, im), before: FLAGS.targeting ? actsBefore(ctx, mon, rec, f) : 0, breaksProtect: inf.key === 'feint', acc, multiHit };
+            return { f, mean, min, max, ko, p, commanderUid, commanderP, sec: sec(f, c, p, im), before: FLAGS.targeting ? actsBefore(ctx, mon, rec, f) : 0, breaksProtect: inf.key === 'feint', acc, multiHit };
         };
         const finish = (hits, target, extra, allyHit) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
@@ -1481,6 +1493,7 @@
         req.bench.filter((b) => b.hp / b.maxHp >= minHp).forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
             const hz = hazardFrac(ctx, bm); const bInc = ctx.foes.reduce((s, f) => s + (mine.length > 1 ? 0.5 : 0.85) * threat(ctx, f, bm).frac, 0);
+            const bKo = 1 - ctx.foes.reduce((p, f) => p * (1 - (mine.length > 1 ? 0.65 : 0.9) * threat(ctx, f, bm).ko), 1);
             const absorb = Math.max(0, u.inc - bInc) * 80;
             let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (mon.activeTurns <= 0 ? 14 : 0);
             if (mon.moveActions === 0 && mon.activeTurns <= 0) v -= 6;
@@ -1490,14 +1503,31 @@
             if (lockedImmune) v += 65;
             v += KEEP * u.pKill * worth(ctx, mon);
             v += entrySwitchValue(ctx, bm, mon, allyMon);
+            v -= 70 * bKo;
             v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm));
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch', bm });
         });
     }
 
     // ================================================================== joint choice
+    function actsBeforeAlly(ctx, a, b) {
+        const ap = prioOf(ctx, a.u.evalMon || a.u.mon, a.rec), bp = prioOf(ctx, b.u.evalMon || b.u.mon, b.rec);
+        if (ap !== bp) return ap > bp;
+        return speedOf(ctx, a.u.evalMon || a.u.mon) > speedOf(ctx, b.u.evalMon || b.u.mon);
+    }
+    function commanderCanBeHit(ctx, candidate, partner, hit) {
+        if (!partner || partner.tag !== 'attack' || !partner.rec || !actsBeforeAlly(ctx, partner, candidate)) return false;
+        const dondozo = ctx.battle.sides[ctx.foeSide].active.find((m) => m && m.uid === hit.commanderUid);
+        if (!dondozo || dondozo.fainted || !/^Dondozo/.test(dondozo.baseRec.Name)) return false;
+        return partner.hits.some((h) => h.f.uid === dondozo.uid && h.p >= 0.9 && h.acc >= 0.95 && h.min >= 1);
+    }
     function pairScore(ctx, cs) {
-        let total = 0; const real = cs.filter(Boolean);
+        let total = 0; const choices = cs.filter(Boolean);
+        const real = choices.map((c) => {
+            const partner = choices.find((x) => x !== c);
+            const hits = c.hits.map((h) => h.commanderUid && commanderCanBeHit(ctx, c, partner, h) ? Object.assign({}, h, { p: h.commanderP }) : h);
+            return Object.assign({}, c, { hits });
+        });
         real.forEach((c) => { total += c.self; });
         const hasWG = real.some((c) => c.tag === 'wideguard');
         const hasQG = real.some((c) => c.tag === 'quickguard');
@@ -1587,6 +1617,16 @@
             const fakeDenial = hs.reduce((d, { h, c }) => Math.max(d, c.rec && norm(c.rec.name) === 'fakeout' ? h.p * (1 - flinchBlockProb(ctx, c.u.evalMon || c.u.mon, f)) : 0), 0);
             foeDenied.set(f.uid, 1 - (1 - pKoFirst) * (1 - fakeDenial));
         });
+        real.forEach((c) => {
+            if (c.tag !== 'protect') return;
+            const partner = real.find((x) => x !== c);
+            if (!partner || partner.tag !== 'attack') return;
+            ctx.foes.forEach((f) => {
+                const incoming = c.u.thr[f.uid];
+                if (!incoming || incoming.frac <= 0.2) return;
+                total += 24 * Math.min(1, incoming.frac) * (foeDenied.get(f.uid) || 0);
+            });
+        });
         // Dynamic survival credit: if partner removes/blocks the threat that made u.pKill high, reward u for acting
         real.forEach((c) => {
             if (c.tag === 'protect' || c.tag === 'switch') return;
@@ -1650,7 +1690,7 @@
                 const solo = (c) => c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0);
                 clean.sort((p, q) => solo(q) - solo(p));
                 const keep = clean.filter((c) => c.kind !== 'switch').slice(0, 10).concat(clean.filter((c) => c.kind === 'switch').slice(0, 2));
-                clean.filter((c) => (c.tag === 'hh' || c.tag === 'redirect' || c.tag === 'protect' || c.tag === 'wideguard' || c.tag === 'quickguard' || c.tag === 'allyTrigger') && !keep.includes(c)).forEach((c) => keep.push(c));
+                clean.filter((c) => (c.tag === 'hh' || c.tag === 'redirect' || c.tag === 'protect' || c.tag === 'wideguard' || c.tag === 'quickguard' || c.tag === 'allyTrigger' || c.hits.some((h) => h.commanderUid)) && !keep.includes(c)).forEach((c) => keep.push(c));
                 u.cands = keep;
             });
             let best = [], bestV = -Infinity;
