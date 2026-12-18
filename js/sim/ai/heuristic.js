@@ -376,7 +376,9 @@
 
     // ================================================================== knowledge from the public log
     function knowledge(battle, me) {
-        let K = STATE.get(battle);
+        let bySide = STATE.get(battle);
+        if (!bySide) { bySide = new Map(); STATE.set(battle, bySide); }
+        let K = bySide.get(me);
         if (!K) {
             K = {
                 cursor: 0, names: new Map(), foes: new Map(), takenItems: [new Set(), new Set()],
@@ -395,7 +397,7 @@
                     }
                 });
             }
-            STATE.set(battle, K);
+            bySide.set(me, K);
         }
         const log = battle.log; const data = battle.data;
         const foeSideStr = String(1 - me);
@@ -676,9 +678,27 @@
     /** Does speed a beat speed b (Trick Room reverses; ties count half)? */
     function outspeeds(ctx, sa, sb) { if (sa === sb) return 0.5; const tr = !!ctx.battle.field.trickRoom; return (tr ? sa < sb : sa > sb) ? 1 : 0; }
     const isPrank = (mon, rec) => norm(mon.ability) === 'prankster' && rec.damage_class === 'Status';
+    function actionBefore(ctx, a, aPriority, b, bPriority) {
+        if (aPriority !== bPriority) return aPriority > bPriority ? 1 : 0;
+        return outspeeds(ctx, speedOf(ctx, a), speedOf(ctx, b));
+    }
     function actsBefore(ctx, u, rec, foe) {
-        const pu = prioOf(ctx, u, rec); if (pu > 0) return 1; if (pu < 0) return 0;
-        return outspeeds(ctx, speedOf(ctx, u), speedOf(ctx, foe.atk));
+        const ownPriority = prioOf(ctx, u, rec), defender = foe.atk;
+        const options = threat(ctx, foe, u).options || [];
+        if (!options.length) return actionBefore(ctx, u, ownPriority, defender, 0);
+        // Weight each plausible opposing priority bracket by its attack quality.
+        // This preserves uncertainty when a foe has both priority and normal moves.
+        const brackets = new Map();
+        options.forEach((o) => {
+            const weight = Math.max(0.01, o.frac || o.hit || 0);
+            brackets.set(o.priority, (brackets.get(o.priority) || 0) + weight);
+        });
+        let value = 0, total = 0;
+        brackets.forEach((weight, priority) => {
+            value += weight * actionBefore(ctx, u, ownPriority, defender, priority);
+            total += weight;
+        });
+        return total ? value / total : actionBefore(ctx, u, ownPriority, defender, 0);
     }
     // ================================================================== speed control
     // Turn order = priority bracket, then effective Speed (Trick Room reverses it). effectiveSpeed already covers Tailwind, paralysis,
@@ -939,9 +959,9 @@
     }
     function beforeAction(ctx, f, mon, priority, ownPriority) {
         if (priority !== ownPriority) return priority > ownPriority ? 1 : 0;
-        const key = 'order|' + f.uid + '|' + mon.uid + '|' + !!mon.mega + '|' + (ctx.wx || '');
+        const key = 'order|' + f.uid + '|' + mon.uid + '|' + priority + '|' + ownPriority + '|' + !!mon.mega + '|' + (ctx.wx || '');
         if (ctx.cache && ctx.cache.has(key)) return ctx.cache.get(key);
-        const order = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, mon));
+        const order = actionBefore(ctx, f.atk, priority, mon, ownPriority);
         if (ctx.cache) ctx.cache.set(key, order);
         return order;
     }
@@ -2233,6 +2253,64 @@
         const activeAllies = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
         const lineup = activeAllies.map((mon) => ({ mon, slot: mon.slot,
             thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, mon)])) }));
+        // A simultaneous double KO needs one joint replacement decision. Score
+        // every legal pair on the resulting board so shared weaknesses and
+        // setter/support combinations affect the choice.
+        if (req.count > 1) {
+            let best = null, bestValue = -Infinity;
+            const chosen = [];
+            const evaluate = () => {
+                const entries = chosen.map((bq, i) => {
+                    const mon = ctx.battle.sides[ctx.me].team[bq.teamIdx], hazard = hazardFrac(ctx, mon);
+                    const hp = Math.max(1, mon.hp - hazard * mon.maxHp);
+                    const projected = Object.assign({}, mon, { hp });
+                    return { bq, mon, projected, hazard, slot: req.slots[i] };
+                });
+                const bySlot = new Map(entries.map((e) => [e.slot, e]));
+                const units = [0, 1].map((slot) => {
+                    const incoming = bySlot.get(slot), current = ctx.battle.sides[ctx.me].active[slot];
+                    const mon = incoming ? incoming.projected : current && !current.fainted ? current : null;
+                    return mon ? { mon, evalMon: mon, slot, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, mon)])), incoming } : null;
+                }).filter(Boolean);
+                const actions = units.map((u) => u.incoming ? { kind: 'switch', bm: u.mon, u, teamIdx: u.incoming.bq.teamIdx } : null);
+                const incomingRisk = forecastIncoming(ctx, units, actions, null, true);
+                let value = 0;
+                units.forEach((u, i) => {
+                    const risk = incomingRisk[i], hp = hpFrac(u.mon);
+                    value -= boardValue({ hp: risk.inc * hp, ko: risk.ko });
+                    if (u.incoming) {
+                        const e = u.incoming, ally = units.find((x) => x !== u);
+                        value += 24 * matchup(ctx, u.mon) + 25 * hp;
+                        value -= 100 * e.hazard + entryConditionCost(ctx, e.mon);
+                        value += entrySwitchValue(ctx, e.mon, null, ally && ally.mon);
+                        value += residualScore(ctx, e.mon, Math.max(0, u.mon.hp * (1 - risk.inc)), true);
+                    }
+                });
+                if (entries.length > 1) {
+                    const profiles = entries.map((e) => archOf(ctx, e.mon));
+                    value += weatherSynergy(profiles) * 0.35 + leadSynergy(profiles, []) * 0.35;
+                    // Avoid sending two Pokemon into the same revealed spread weakness.
+                    ctx.foes.forEach((f) => {
+                        const attacks = (f.kn.moves || new Set());
+                        attacks.forEach((name) => {
+                            const move = ctx.data.move(name); if (!move || !isDamaging(move)) return;
+                            const weak = entries.filter((e) => eff(ctx, ctx.pb.moveTypeOf(f.atk, move), ctx.pb.typesOf(e.mon)) >= 2).length;
+                            if (weak > 1) value -= 8 * (weak - 1) * Math.min(1, threat(ctx, f, entries[0].mon).frac);
+                        });
+                    });
+                }
+                const result = entries.map((e) => e.bq.teamIdx);
+                if (value > bestValue) { bestValue = value; best = result; }
+            };
+            const select = (start) => {
+                if (chosen.length === req.count) { evaluate(); return; }
+                for (let i = start; i <= pool.length - (req.count - chosen.length); i++) {
+                    chosen.push(pool[i]); select(i + 1); chosen.pop();
+                }
+            };
+            select(0);
+            return best || req.slots.map((_, i) => pool[i] && pool[i].teamIdx);
+        }
         for (let k = 0; k < req.count; k++) {
             let best = null, bv = -Infinity;
             pool.forEach((bq) => {
