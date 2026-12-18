@@ -11143,7 +11143,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     // ================================================================== knowledge from the public log
     function knowledge(battle, me) {
-        let K = STATE.get(battle);
+        let bySide = STATE.get(battle);
+        if (!bySide) { bySide = new Map(); STATE.set(battle, bySide); }
+        let K = bySide.get(me);
         if (!K) {
             K = {
                 cursor: 0, names: new Map(), foes: new Map(), takenItems: [new Set(), new Set()],
@@ -11162,7 +11164,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                     }
                 });
             }
-            STATE.set(battle, K);
+            bySide.set(me, K);
         }
         const log = battle.log; const data = battle.data;
         const foeSideStr = String(1 - me);
@@ -11383,7 +11385,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const pb = Object.create(battle);
         pb.sides = me === 0 ? [battle.sides[0], fake] : [fake, battle.sides[1]];
         ctx.pb = pb;
-        ctx.foes.forEach((f) => { f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk'); fake.active[f.slot] = f.atk; });
+        ctx.foes.forEach((f) => { f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk');
+            f.atkVariants = [{ mon: f.atk, weight: 0.65 }, { mon: standIn(ctx, f, 'bulk'), weight: 0.35 }];
+            fake.active[f.slot] = f.atk; });
         ctx.reserve = Math.max(0, battle.rules.bring - fainted - realFoes.length);
         // Track known unrevealed back Pokemon once 4 distinct foes have been seen
         ctx.knownBack = [];
@@ -11400,6 +11404,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const offKey = sp.Attack >= sp['Sp.Atk'] ? 'atk' : 'spa';
         let evs, nature = 'Hardy';
         if (variant === 'def') evs = { hp: 22, def: 22, spd: 22 };
+        else if (variant === 'bulk') { evs = { [offKey]: 24, hp: 30, spe: 12 }; nature = NATURE_FOR[offKey]; }
         else {
             const fast = sp.Speed >= 95 || (f.kn.minEffSpe > 0 && sp.Speed >= 60);
             const spe = sp.Speed >= 75 ? 32 : sp.Speed >= 50 ? 16 : 0;
@@ -11443,9 +11448,31 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     /** Does speed a beat speed b (Trick Room reverses; ties count half)? */
     function outspeeds(ctx, sa, sb) { if (sa === sb) return 0.5; const tr = !!ctx.battle.field.trickRoom; return (tr ? sa < sb : sa > sb) ? 1 : 0; }
     const isPrank = (mon, rec) => norm(mon.ability) === 'prankster' && rec.damage_class === 'Status';
+    function actionBefore(ctx, a, aPriority, b, bPriority) {
+        if (aPriority !== bPriority) return aPriority > bPriority ? 1 : 0;
+        return outspeeds(ctx, speedOf(ctx, a), speedOf(ctx, b));
+    }
     function actsBefore(ctx, u, rec, foe) {
-        const pu = prioOf(ctx, u, rec); if (pu > 0) return 1; if (pu < 0) return 0;
-        return outspeeds(ctx, speedOf(ctx, u), speedOf(ctx, foe.atk));
+        const ownPriority = prioOf(ctx, u, rec), defender = foe.atk;
+        const options = threat(ctx, foe, u).options || [];
+        if (!options.length) return actionBefore(ctx, u, ownPriority, defender, 0);
+        // Weight each plausible opposing priority bracket by its attack quality.
+        // This preserves uncertainty when a foe has both priority and normal moves.
+        const brackets = new Map();
+        options.forEach((o) => {
+            const weight = Math.max(0.01, o.frac || o.hit || 0);
+            brackets.set(o.priority, (brackets.get(o.priority) || 0) + weight);
+        });
+        let value = 0, total = 0;
+        brackets.forEach((weight, priority) => {
+            const variants = foe.atkVariants || [{ mon: defender, weight: 1 }];
+            variants.forEach((variant) => {
+                const w = weight * variant.weight;
+                value += w * actionBefore(ctx, u, ownPriority, variant.mon, priority);
+                total += w;
+            });
+        });
+        return total ? value / total : actionBefore(ctx, u, ownPriority, defender, 0);
     }
     // ================================================================== speed control
     // Turn order = priority bracket, then effective Speed (Trick Room reverses it). effectiveSpeed already covers Tailwind, paralysis,
@@ -11535,7 +11562,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
-        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.ability || '') + '|' + (def.ability || '') + '|' + (att.previewView || '') + '|' + (def.previewView || '') + '|' + (att.terastallized ? att.teraType : '') + '|' + (def.terastallized ? def.teraType : '');
+        const fingerprint = (m) => [m.hp, m.maxHp, m.item, m.status, m.ability, m.types && m.types.join(','), m.terastallized ? m.teraType : '',
+            m.stats && [m.stats.atk, m.stats.def, m.stats.spa, m.stats.spd, m.stats.spe].join(','),
+            m.boosts && ['atk', 'def', 'spa', 'spd', 'spe'].map((k) => m.boosts[k] || 0).join(',')].join(':');
+        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + fingerprint(att) + '|' + fingerprint(def) + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (ctx.pb.field.terrain || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.previewView || '') + '|' + (def.previewView || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         let out = null;
         try {
@@ -11643,6 +11673,27 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 ctx.battle.typesOf(f.real).forEach((t) => {
                     [cat].concat(close ? [other] : []).forEach((c) => { const g = genericAttack(ctx.data, t, c); if (g) recs.push({ r: g, w: 0.6 }); });
                 });
+                // The visible species move pool is public. Add a few plausible
+                // non-STAB coverage options so common matchup attacks are not
+                // invisible before the opponent reveals its set.
+                const seen = new Set(recs.map((x) => norm(x.r.name)));
+                const defTypes = ctx.pb.typesOf(d), stabs = new Set(ctx.battle.typesOf(f.real));
+                const coverage = (sp.Moves || []).map((name) => ctx.data.move(name)).filter((r) => {
+                    if (!r || seen.has(norm(r.name)) || !r.power || r.power < 55 || !['Physical', 'Special'].includes(r.damage_class)) return false;
+                    if (ctx.BC.MoveIndex.isSpread(r.name)) return false;
+                    const type = ctx.pb.moveTypeOf(f.atk, r);
+                    return !stabs.has(type) && eff(ctx, type, defTypes) > 1;
+                }).map((r) => {
+                    const type = ctx.pb.moveTypeOf(f.atk, r), typeMod = eff(ctx, type, defTypes);
+                    const offense = r.damage_class === 'Physical' ? sp.Attack : sp['Sp.Atk'];
+                    return { r, score: 100 * typeMod + Math.min(100, r.power || 0) + Math.min(30, offense / 5) + (r.accuracy == null || r.accuracy >= 100 ? 8 : r.accuracy / 12) };
+                }).sort((a, b) => b.score - a.score);
+                const coverageTypes = new Set();
+                coverage.slice(0, 12).forEach(({ r }) => {
+                    const type = ctx.pb.moveTypeOf(f.atk, r);
+                    if (coverageTypes.has(type) || recs.filter((x) => x.w === 0.2).length >= 4) return;
+                    coverageTypes.add(type); recs.push({ r, w: 0.2 });
+                });
             }
         }
         let best = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0, options: [] };
@@ -11655,12 +11706,20 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const isSpread = effTarget === 'allAdjacentFoes' || effTarget === 'allAdjacent';
             const pri = prioOf(ctx, f.atk, r);
             if (pri > 0 && dPrioBlocked && !MOLD_BREAKER_ABILITIES.has(norm(f.atk.ability || ''))) return;
-            const c = calc(ctx, f.atk, d, r, false); if (!c) return;
+            const variants = f.atkVariants || [{ mon: f.atk, weight: 1 }];
+            const samples = variants.map((v) => ({ ...v, c: calc(ctx, v.mon, d, r, false) })).filter((v) => v.c);
+            if (!samples.length) return;
+            const c = {
+                mean: samples.reduce((s, v) => s + v.weight * v.c.mean, 0),
+                min: Math.min(...samples.map((v) => v.c.min)), max: Math.max(...samples.map((v) => v.c.max)),
+                ko: samples.reduce((s, v) => s + v.weight * v.c.ko, 0),
+                rolls: samples.flatMap((v) => Array.from({ length: Math.max(1, Math.round(v.weight * 20)) }, () => v.c.rolls || []).flat())
+            };
             const imm = 1 - abilityImmunity(f, ctx.pb.moveTypeOf(f.atk, r));
             const v = c.mean * accOf(ctx, r) * w * imm;
             const ko = c.ko * accOf(ctx, r) * w * imm;
             best.options.push({ ...c, name: r.name, physical: r.damage_class === 'Physical', hit: accOf(ctx, r) * w * imm, frac: v, ko, priority: pri, spread: isSpread });
-            if (v > best.frac) { best.frac = v; best.ko = ko; }
+            if (v + 0.65 * ko > best.frac + 0.65 * best.ko) { best.frac = v; best.ko = ko; }
             if (isSpread && v > best.spreadFrac) best.spreadFrac = v;
             if (pri > 0 && v > best.prioFrac) { best.prioFrac = v; best.prioKo = ko; }
         });
@@ -11706,9 +11765,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
     function beforeAction(ctx, f, mon, priority, ownPriority) {
         if (priority !== ownPriority) return priority > ownPriority ? 1 : 0;
-        const key = 'order|' + f.uid + '|' + mon.uid + '|' + !!mon.mega + '|' + (ctx.wx || '');
+        const key = 'order|' + f.uid + '|' + mon.uid + '|' + priority + '|' + ownPriority + '|' + !!mon.mega + '|' + (ctx.wx || '');
         if (ctx.cache && ctx.cache.has(key)) return ctx.cache.get(key);
-        const order = outspeeds(ctx, speedOf(ctx, f.atk), speedOf(ctx, mon));
+        const variants = f.atkVariants || [{ mon: f.atk, weight: 1 }];
+        const order = variants.reduce((sum, v) => sum + v.weight * actionBefore(ctx, v.mon, priority, mon, ownPriority), 0);
         if (ctx.cache) ctx.cache.set(key, order);
         return order;
     }
@@ -12705,7 +12765,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const keep = new Set();
         groups.forEach((cs) => {
             cs.sort((a, b) => solo(b) - solo(a));
-            cs.slice(0, 2).forEach((c) => keep.add(c));
+            // Keep enough alternatives for a move that only becomes strong
+            // when paired with the other slot's action.
+            cs.slice(0, 3).forEach((c) => keep.add(c));
             cs.filter((c) => c.hits.some((h) => h.commanderUid)).forEach((c) => keep.add(c));
         });
         return candidates.filter((c) => keep.has(c));
@@ -12882,18 +12944,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     function chooseMove(ctx, req) {
         const mine = req.active.map((a, i) => (a ? { req: a, slot: i, mon: ctx.battle.sides[ctx.me].active[i] } : null)).filter(Boolean);
         ctx.megaSpe = new Map(); ctx.trMode = trMode(ctx.battle.sides[ctx.me].team);
-        let primaryMegaSlot = -1, bestMegaBst = -1;
-        mine.forEach((u) => {
-            if (u.req.canMega && u.req.megaForme) {
-                const b = bestBst(ctx, u);
-                if (b > bestMegaBst) { bestMegaBst = b; primaryMegaSlot = u.slot; }
-            }
-        });
-        mine.forEach((u) => {
-            u.evalMon = (u.slot === primaryMegaSlot && u.req.megaForme) ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon;
-        });
-        const megaMon = mine.find((u) => u.slot === primaryMegaSlot && u.evalMon !== u.mon);
-        const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
+        let primaryMegaSlot = -1;
         const evalFn = () => {
             analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
             mine.forEach((u) => {
@@ -12911,18 +12962,40 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (mine.length === 1) lists[0].forEach((c) => combos.push([c])); else lists[0].forEach((c0) => lists[1].forEach((c1) => combos.push([c0, c1])));
             combos.forEach((cs) => {
                 const v = pairScore(ctx, cs);
-                if (ctx.collect) ctx.collect.push({ v, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
-                if (v > bestV + 0.8) { bestV = v; best = [{ cs, v }]; }
-                else if (v > bestV - 0.8) { if (v > bestV) bestV = v; best.push({ cs, v }); }
+                const teraValue = Math.max(0, ...cs.map((c) => c.u.req.canTera && !c.u.req.canMega ? teraAssessment(ctx, c.u, c) : 0));
+                const rankedValue = v + teraValue;
+                if (ctx.collect) ctx.collect.push({ v: rankedValue, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
+                if (rankedValue > bestV + 0.8) { bestV = rankedValue; best = [{ cs, v: rankedValue }]; }
+                else if (rankedValue > bestV - 0.8) { if (rankedValue > bestV) bestV = rankedValue; best.push({ cs, v: rankedValue }); }
             });
             const pick = best.filter((entry) => entry.v >= bestV - 0.8);
-            return pick[pick.length > 1 ? ctx.rand(pick.length) : 0].cs;
+            return { cs: pick[pick.length > 1 ? ctx.rand(pick.length) : 0].cs, score: bestV };
         };
-        const chosen = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal ? inWeather(ctx, megaWx, evalFn) : evalFn();
+        const scenarios = mine.filter((u) => u.req.canMega && u.req.megaForme).map((u) => u.slot);
+        if (!scenarios.length) scenarios.push(-1);
+        let selected = null;
+        scenarios.forEach((slot) => {
+            primaryMegaSlot = slot;
+            mine.forEach((u) => { u.evalMon = u.slot === slot ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon; });
+            ctx.cache.clear();
+            const megaMon = mine.find((u) => u.slot === slot && u.evalMon !== u.mon);
+            const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
+            const result = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
+                ? inWeather(ctx, megaWx, evalFn) : evalFn();
+            if (!selected || result.score > selected.score) selected = { ...result, slot };
+        });
+        primaryMegaSlot = selected ? selected.slot : -1;
+        mine.forEach((u) => { u.evalMon = u.slot === primaryMegaSlot ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon; });
+        ctx.cache.clear();
+        // Restore the selected scenario's context before the final Tera decision.
+        const chosenMega = mine.find((u) => u.slot === primaryMegaSlot && u.evalMon !== u.mon);
+        const selectedWeather = chosenMega ? SETTER_ABILITY[norm(chosenMega.evalMon.ability || '')] : null;
+        const chosen = selectedWeather && selectedWeather !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
+            ? inWeather(ctx, selectedWeather, () => selected.cs) : selected.cs;
         // Mega / Tera
         const decisions = [null, null]; let megaDone = false, teraDone = false;
         const order = mine.map((u, k) => ({ u, c: chosen[k], teraValue: u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, chosen[k]) : 0 }))
-            .sort((p, q) => (q.u.req.canMega ? bestBst(ctx, q.u) : 0) - (p.u.req.canMega ? bestBst(ctx, p.u) : 0) || q.teraValue - p.teraValue);
+            .sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.teraValue - p.teraValue);
         order.forEach(({ u, c }) => {
             let d;
             if (c.kind === 'forced') d = { kind: 'forced' };
@@ -12936,7 +13009,6 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         });
         return decisions;
     }
-    const bestBst = (ctx, u) => { const f = u.req.megaForme && ctx.data.species(u.req.megaForme); return f ? ['HP', 'Attack', 'Defense', 'Sp.Atk', 'Sp.Def', 'Speed'].reduce((s, k) => s + (+f[k] || 0), 0) : 0; };
     function teraCloserValue(mon) {
         if (!mon.teraType || mon.fainted || mon.terastallized || mon.mega) return 0;
         const attacks = mon.moves.filter((m) => isDamaging(m.rec));
@@ -12948,8 +13020,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
     function teraAssessment(ctx, u, c) {
         const mon = u.evalMon || u.mon;
-        if (!c || !c.rec || !mon.teraType || mon.terastallized || ['protect', 'wideguard', 'quickguard', 'noop', 'struggle', 'allyTrigger'].includes(c.tag)) return 0;
-        const key = 'teraValue|' + mon.uid + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
+        if (!c || !c.rec || !mon.teraType || mon.terastallized || ['noop', 'struggle', 'allyTrigger'].includes(c.tag)) return 0;
+        const key = 'teraValue|' + mon.uid + '|' + c.tag + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         // Preserve original types for STAB. The simulator derives defensive
         // typing from the Terastallized flag.
@@ -12966,6 +13038,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const priorities = active.map((m, i) => i === slot ? prioOf(ctx, mon, c.rec) : 0);
         const beforeMove = forecastIncoming(ctx, lineup, null, priorities)[slot];
         const afterMove = forecastIncoming(ctx, after, null, priorities)[slot];
+        const allBefore = forecastIncoming(ctx, lineup, null, null)[slot];
         const allAfter = forecastIncoming(ctx, after, null, null)[slot];
         let offense = 0, koBack = 0;
         if (c.tag === 'attack') c.hits.forEach((h) => {
@@ -12978,16 +13051,18 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             offense += land * (Math.max(0, Math.min(1, boosted.mean) - oldDmg) + 0.65 * Math.max(0, boosted.ko - oldKo));
             koBack = Math.max(koBack, land * boosted.ko);
         });
-        const defensiveFlip = beforeMove.ko >= 0.85 && afterMove.ko <= 0.35;
-        const emergency = defensiveFlip && (koBack >= 0.5 || (allAfter.ko < 0.5 && !['protect', 'wideguard', 'quickguard'].includes(c.tag)));
-        const defensive = defensiveFlip ? (beforeMove.ko - afterMove.ko) * (0.7 + 0.5 * koBack) : 0;
+        const defensiveFlip = c.tag === 'protect'
+            ? allBefore.ko >= 0.5 && allAfter.ko <= 0.35
+            : beforeMove.ko >= 0.85 && afterMove.ko <= 0.35;
+        const emergency = defensiveFlip && (koBack >= 0.5 || allAfter.ko < 0.5);
+        const defensive = defensiveFlip ? (c.tag === 'protect' ? allBefore.ko - allAfter.ko : beforeMove.ko - afterMove.ko) * (0.7 + 0.5 * koBack) : 0;
         const side = ctx.battle.sides[ctx.me];
         const back = side.bring.filter((m) => !side.active.includes(m) && !m.fainted);
         const bestBack = Math.max(0, ...back.map(teraCloserValue));
         const current = teraCloserValue(mon);
         const early = ctx.battle.turn <= 2 ? 1 : 0.35;
-        const reserveCost = early * Math.max(0, bestBack - current) * 0.85;
-        const value = emergency ? defensive + offense : defensive + offense - reserveCost - 0.08;
+        const reserveCost = early * Math.max(0, bestBack - current) * 85;
+        const value = emergency ? 100 * (defensive + offense) : 100 * (defensive + offense) - reserveCost - 8;
         ctx.cache.set(key, value);
         return value;
     }
@@ -13000,6 +13075,64 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const activeAllies = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
         const lineup = activeAllies.map((mon) => ({ mon, slot: mon.slot,
             thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, mon)])) }));
+        // A simultaneous double KO needs one joint replacement decision. Score
+        // every legal pair on the resulting board so shared weaknesses and
+        // setter/support combinations affect the choice.
+        if (req.count > 1) {
+            let best = null, bestValue = -Infinity;
+            const chosen = [];
+            const evaluate = () => {
+                const entries = chosen.map((bq, i) => {
+                    const mon = ctx.battle.sides[ctx.me].team[bq.teamIdx], hazard = hazardFrac(ctx, mon);
+                    const hp = Math.max(1, mon.hp - hazard * mon.maxHp);
+                    const projected = Object.assign({}, mon, { hp });
+                    return { bq, mon, projected, hazard, slot: req.slots[i] };
+                });
+                const bySlot = new Map(entries.map((e) => [e.slot, e]));
+                const units = [0, 1].map((slot) => {
+                    const incoming = bySlot.get(slot), current = ctx.battle.sides[ctx.me].active[slot];
+                    const mon = incoming ? incoming.projected : current && !current.fainted ? current : null;
+                    return mon ? { mon, evalMon: mon, slot, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, mon)])), incoming } : null;
+                }).filter(Boolean);
+                const actions = units.map((u) => u.incoming ? { kind: 'switch', bm: u.mon, u, teamIdx: u.incoming.bq.teamIdx } : null);
+                const incomingRisk = forecastIncoming(ctx, units, actions, null, true);
+                let value = 0;
+                units.forEach((u, i) => {
+                    const risk = incomingRisk[i], hp = hpFrac(u.mon);
+                    value -= boardValue({ hp: risk.inc * hp, ko: risk.ko });
+                    if (u.incoming) {
+                        const e = u.incoming, ally = units.find((x) => x !== u);
+                        value += 24 * matchup(ctx, u.mon) + 25 * hp;
+                        value -= 100 * e.hazard + entryConditionCost(ctx, e.mon);
+                        value += entrySwitchValue(ctx, e.mon, null, ally && ally.mon);
+                        value += residualScore(ctx, e.mon, Math.max(0, u.mon.hp * (1 - risk.inc)), true);
+                    }
+                });
+                if (entries.length > 1) {
+                    const profiles = entries.map((e) => archOf(ctx, e.mon));
+                    value += weatherSynergy(profiles) * 0.35 + leadSynergy(profiles, []) * 0.35;
+                    // Avoid sending two Pokemon into the same revealed spread weakness.
+                    ctx.foes.forEach((f) => {
+                        const attacks = (f.kn.moves || new Set());
+                        attacks.forEach((name) => {
+                            const move = ctx.data.move(name); if (!move || !isDamaging(move)) return;
+                            const weak = entries.filter((e) => eff(ctx, ctx.pb.moveTypeOf(f.atk, move), ctx.pb.typesOf(e.mon)) >= 2).length;
+                            if (weak > 1) value -= 8 * (weak - 1) * Math.min(1, threat(ctx, f, entries[0].mon).frac);
+                        });
+                    });
+                }
+                const result = entries.map((e) => e.bq.teamIdx);
+                if (value > bestValue) { bestValue = value; best = result; }
+            };
+            const select = (start) => {
+                if (chosen.length === req.count) { evaluate(); return; }
+                for (let i = start; i <= pool.length - (req.count - chosen.length); i++) {
+                    chosen.push(pool[i]); select(i + 1); chosen.pop();
+                }
+            };
+            select(0);
+            return best || req.slots.map((_, i) => pool[i] && pool[i].teamIdx);
+        }
         for (let k = 0; k < req.count; k++) {
             let best = null, bv = -Infinity;
             pool.forEach((bq) => {

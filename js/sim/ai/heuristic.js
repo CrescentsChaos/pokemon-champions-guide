@@ -618,7 +618,9 @@
         const pb = Object.create(battle);
         pb.sides = me === 0 ? [battle.sides[0], fake] : [fake, battle.sides[1]];
         ctx.pb = pb;
-        ctx.foes.forEach((f) => { f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk'); fake.active[f.slot] = f.atk; });
+        ctx.foes.forEach((f) => { f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk');
+            f.atkVariants = [{ mon: f.atk, weight: 0.65 }, { mon: standIn(ctx, f, 'bulk'), weight: 0.35 }];
+            fake.active[f.slot] = f.atk; });
         ctx.reserve = Math.max(0, battle.rules.bring - fainted - realFoes.length);
         // Track known unrevealed back Pokemon once 4 distinct foes have been seen
         ctx.knownBack = [];
@@ -635,6 +637,7 @@
         const offKey = sp.Attack >= sp['Sp.Atk'] ? 'atk' : 'spa';
         let evs, nature = 'Hardy';
         if (variant === 'def') evs = { hp: 22, def: 22, spd: 22 };
+        else if (variant === 'bulk') { evs = { [offKey]: 24, hp: 30, spe: 12 }; nature = NATURE_FOR[offKey]; }
         else {
             const fast = sp.Speed >= 95 || (f.kn.minEffSpe > 0 && sp.Speed >= 60);
             const spe = sp.Speed >= 75 ? 32 : sp.Speed >= 50 ? 16 : 0;
@@ -695,8 +698,12 @@
         });
         let value = 0, total = 0;
         brackets.forEach((weight, priority) => {
-            value += weight * actionBefore(ctx, u, ownPriority, defender, priority);
-            total += weight;
+            const variants = foe.atkVariants || [{ mon: defender, weight: 1 }];
+            variants.forEach((variant) => {
+                const w = weight * variant.weight;
+                value += w * actionBefore(ctx, u, ownPriority, variant.mon, priority);
+                total += w;
+            });
         });
         return total ? value / total : actionBefore(ctx, u, ownPriority, defender, 0);
     }
@@ -788,7 +795,10 @@
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
-        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.ability || '') + '|' + (def.ability || '') + '|' + (att.previewView || '') + '|' + (def.previewView || '') + '|' + (att.terastallized ? att.teraType : '') + '|' + (def.terastallized ? def.teraType : '');
+        const fingerprint = (m) => [m.hp, m.maxHp, m.item, m.status, m.ability, m.types && m.types.join(','), m.terastallized ? m.teraType : '',
+            m.stats && [m.stats.atk, m.stats.def, m.stats.spa, m.stats.spd, m.stats.spe].join(','),
+            m.boosts && ['atk', 'def', 'spa', 'spd', 'spe'].map((k) => m.boosts[k] || 0).join(',')].join(':');
+        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + fingerprint(att) + '|' + fingerprint(def) + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (ctx.pb.field.terrain || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.previewView || '') + '|' + (def.previewView || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         let out = null;
         try {
@@ -896,6 +906,27 @@
                 ctx.battle.typesOf(f.real).forEach((t) => {
                     [cat].concat(close ? [other] : []).forEach((c) => { const g = genericAttack(ctx.data, t, c); if (g) recs.push({ r: g, w: 0.6 }); });
                 });
+                // The visible species move pool is public. Add a few plausible
+                // non-STAB coverage options so common matchup attacks are not
+                // invisible before the opponent reveals its set.
+                const seen = new Set(recs.map((x) => norm(x.r.name)));
+                const defTypes = ctx.pb.typesOf(d), stabs = new Set(ctx.battle.typesOf(f.real));
+                const coverage = (sp.Moves || []).map((name) => ctx.data.move(name)).filter((r) => {
+                    if (!r || seen.has(norm(r.name)) || !r.power || r.power < 55 || !['Physical', 'Special'].includes(r.damage_class)) return false;
+                    if (ctx.BC.MoveIndex.isSpread(r.name)) return false;
+                    const type = ctx.pb.moveTypeOf(f.atk, r);
+                    return !stabs.has(type) && eff(ctx, type, defTypes) > 1;
+                }).map((r) => {
+                    const type = ctx.pb.moveTypeOf(f.atk, r), typeMod = eff(ctx, type, defTypes);
+                    const offense = r.damage_class === 'Physical' ? sp.Attack : sp['Sp.Atk'];
+                    return { r, score: 100 * typeMod + Math.min(100, r.power || 0) + Math.min(30, offense / 5) + (r.accuracy == null || r.accuracy >= 100 ? 8 : r.accuracy / 12) };
+                }).sort((a, b) => b.score - a.score);
+                const coverageTypes = new Set();
+                coverage.slice(0, 12).forEach(({ r }) => {
+                    const type = ctx.pb.moveTypeOf(f.atk, r);
+                    if (coverageTypes.has(type) || recs.filter((x) => x.w === 0.2).length >= 4) return;
+                    coverageTypes.add(type); recs.push({ r, w: 0.2 });
+                });
             }
         }
         let best = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0, options: [] };
@@ -908,12 +939,20 @@
             const isSpread = effTarget === 'allAdjacentFoes' || effTarget === 'allAdjacent';
             const pri = prioOf(ctx, f.atk, r);
             if (pri > 0 && dPrioBlocked && !MOLD_BREAKER_ABILITIES.has(norm(f.atk.ability || ''))) return;
-            const c = calc(ctx, f.atk, d, r, false); if (!c) return;
+            const variants = f.atkVariants || [{ mon: f.atk, weight: 1 }];
+            const samples = variants.map((v) => ({ ...v, c: calc(ctx, v.mon, d, r, false) })).filter((v) => v.c);
+            if (!samples.length) return;
+            const c = {
+                mean: samples.reduce((s, v) => s + v.weight * v.c.mean, 0),
+                min: Math.min(...samples.map((v) => v.c.min)), max: Math.max(...samples.map((v) => v.c.max)),
+                ko: samples.reduce((s, v) => s + v.weight * v.c.ko, 0),
+                rolls: samples.flatMap((v) => Array.from({ length: Math.max(1, Math.round(v.weight * 20)) }, () => v.c.rolls || []).flat())
+            };
             const imm = 1 - abilityImmunity(f, ctx.pb.moveTypeOf(f.atk, r));
             const v = c.mean * accOf(ctx, r) * w * imm;
             const ko = c.ko * accOf(ctx, r) * w * imm;
             best.options.push({ ...c, name: r.name, physical: r.damage_class === 'Physical', hit: accOf(ctx, r) * w * imm, frac: v, ko, priority: pri, spread: isSpread });
-            if (v > best.frac) { best.frac = v; best.ko = ko; }
+            if (v + 0.65 * ko > best.frac + 0.65 * best.ko) { best.frac = v; best.ko = ko; }
             if (isSpread && v > best.spreadFrac) best.spreadFrac = v;
             if (pri > 0 && v > best.prioFrac) { best.prioFrac = v; best.prioKo = ko; }
         });
@@ -961,7 +1000,8 @@
         if (priority !== ownPriority) return priority > ownPriority ? 1 : 0;
         const key = 'order|' + f.uid + '|' + mon.uid + '|' + priority + '|' + ownPriority + '|' + !!mon.mega + '|' + (ctx.wx || '');
         if (ctx.cache && ctx.cache.has(key)) return ctx.cache.get(key);
-        const order = actionBefore(ctx, f.atk, priority, mon, ownPriority);
+        const variants = f.atkVariants || [{ mon: f.atk, weight: 1 }];
+        const order = variants.reduce((sum, v) => sum + v.weight * actionBefore(ctx, v.mon, priority, mon, ownPriority), 0);
         if (ctx.cache) ctx.cache.set(key, order);
         return order;
     }
@@ -1958,7 +1998,9 @@
         const keep = new Set();
         groups.forEach((cs) => {
             cs.sort((a, b) => solo(b) - solo(a));
-            cs.slice(0, 2).forEach((c) => keep.add(c));
+            // Keep enough alternatives for a move that only becomes strong
+            // when paired with the other slot's action.
+            cs.slice(0, 3).forEach((c) => keep.add(c));
             cs.filter((c) => c.hits.some((h) => h.commanderUid)).forEach((c) => keep.add(c));
         });
         return candidates.filter((c) => keep.has(c));
@@ -2135,18 +2177,7 @@
     function chooseMove(ctx, req) {
         const mine = req.active.map((a, i) => (a ? { req: a, slot: i, mon: ctx.battle.sides[ctx.me].active[i] } : null)).filter(Boolean);
         ctx.megaSpe = new Map(); ctx.trMode = trMode(ctx.battle.sides[ctx.me].team);
-        let primaryMegaSlot = -1, bestMegaBst = -1;
-        mine.forEach((u) => {
-            if (u.req.canMega && u.req.megaForme) {
-                const b = bestBst(ctx, u);
-                if (b > bestMegaBst) { bestMegaBst = b; primaryMegaSlot = u.slot; }
-            }
-        });
-        mine.forEach((u) => {
-            u.evalMon = (u.slot === primaryMegaSlot && u.req.megaForme) ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon;
-        });
-        const megaMon = mine.find((u) => u.slot === primaryMegaSlot && u.evalMon !== u.mon);
-        const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
+        let primaryMegaSlot = -1;
         const evalFn = () => {
             analyseMine(ctx, mine); foeShare(ctx, mine); dangerOf(ctx);
             mine.forEach((u) => {
@@ -2164,18 +2195,40 @@
             if (mine.length === 1) lists[0].forEach((c) => combos.push([c])); else lists[0].forEach((c0) => lists[1].forEach((c1) => combos.push([c0, c1])));
             combos.forEach((cs) => {
                 const v = pairScore(ctx, cs);
-                if (ctx.collect) ctx.collect.push({ v, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
-                if (v > bestV + 0.8) { bestV = v; best = [{ cs, v }]; }
-                else if (v > bestV - 0.8) { if (v > bestV) bestV = v; best.push({ cs, v }); }
+                const teraValue = Math.max(0, ...cs.map((c) => c.u.req.canTera && !c.u.req.canMega ? teraAssessment(ctx, c.u, c) : 0));
+                const rankedValue = v + teraValue;
+                if (ctx.collect) ctx.collect.push({ v: rankedValue, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
+                if (rankedValue > bestV + 0.8) { bestV = rankedValue; best = [{ cs, v: rankedValue }]; }
+                else if (rankedValue > bestV - 0.8) { if (rankedValue > bestV) bestV = rankedValue; best.push({ cs, v: rankedValue }); }
             });
             const pick = best.filter((entry) => entry.v >= bestV - 0.8);
-            return pick[pick.length > 1 ? ctx.rand(pick.length) : 0].cs;
+            return { cs: pick[pick.length > 1 ? ctx.rand(pick.length) : 0].cs, score: bestV };
         };
-        const chosen = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal ? inWeather(ctx, megaWx, evalFn) : evalFn();
+        const scenarios = mine.filter((u) => u.req.canMega && u.req.megaForme).map((u) => u.slot);
+        if (!scenarios.length) scenarios.push(-1);
+        let selected = null;
+        scenarios.forEach((slot) => {
+            primaryMegaSlot = slot;
+            mine.forEach((u) => { u.evalMon = u.slot === slot ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon; });
+            ctx.cache.clear();
+            const megaMon = mine.find((u) => u.slot === slot && u.evalMon !== u.mon);
+            const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
+            const result = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
+                ? inWeather(ctx, megaWx, evalFn) : evalFn();
+            if (!selected || result.score > selected.score) selected = { ...result, slot };
+        });
+        primaryMegaSlot = selected ? selected.slot : -1;
+        mine.forEach((u) => { u.evalMon = u.slot === primaryMegaSlot ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon; });
+        ctx.cache.clear();
+        // Restore the selected scenario's context before the final Tera decision.
+        const chosenMega = mine.find((u) => u.slot === primaryMegaSlot && u.evalMon !== u.mon);
+        const selectedWeather = chosenMega ? SETTER_ABILITY[norm(chosenMega.evalMon.ability || '')] : null;
+        const chosen = selectedWeather && selectedWeather !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
+            ? inWeather(ctx, selectedWeather, () => selected.cs) : selected.cs;
         // Mega / Tera
         const decisions = [null, null]; let megaDone = false, teraDone = false;
         const order = mine.map((u, k) => ({ u, c: chosen[k], teraValue: u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, chosen[k]) : 0 }))
-            .sort((p, q) => (q.u.req.canMega ? bestBst(ctx, q.u) : 0) - (p.u.req.canMega ? bestBst(ctx, p.u) : 0) || q.teraValue - p.teraValue);
+            .sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.teraValue - p.teraValue);
         order.forEach(({ u, c }) => {
             let d;
             if (c.kind === 'forced') d = { kind: 'forced' };
@@ -2189,7 +2242,6 @@
         });
         return decisions;
     }
-    const bestBst = (ctx, u) => { const f = u.req.megaForme && ctx.data.species(u.req.megaForme); return f ? ['HP', 'Attack', 'Defense', 'Sp.Atk', 'Sp.Def', 'Speed'].reduce((s, k) => s + (+f[k] || 0), 0) : 0; };
     function teraCloserValue(mon) {
         if (!mon.teraType || mon.fainted || mon.terastallized || mon.mega) return 0;
         const attacks = mon.moves.filter((m) => isDamaging(m.rec));
@@ -2201,8 +2253,8 @@
     }
     function teraAssessment(ctx, u, c) {
         const mon = u.evalMon || u.mon;
-        if (!c || !c.rec || !mon.teraType || mon.terastallized || ['protect', 'wideguard', 'quickguard', 'noop', 'struggle', 'allyTrigger'].includes(c.tag)) return 0;
-        const key = 'teraValue|' + mon.uid + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
+        if (!c || !c.rec || !mon.teraType || mon.terastallized || ['noop', 'struggle', 'allyTrigger'].includes(c.tag)) return 0;
+        const key = 'teraValue|' + mon.uid + '|' + c.tag + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         // Preserve original types for STAB. The simulator derives defensive
         // typing from the Terastallized flag.
@@ -2219,6 +2271,7 @@
         const priorities = active.map((m, i) => i === slot ? prioOf(ctx, mon, c.rec) : 0);
         const beforeMove = forecastIncoming(ctx, lineup, null, priorities)[slot];
         const afterMove = forecastIncoming(ctx, after, null, priorities)[slot];
+        const allBefore = forecastIncoming(ctx, lineup, null, null)[slot];
         const allAfter = forecastIncoming(ctx, after, null, null)[slot];
         let offense = 0, koBack = 0;
         if (c.tag === 'attack') c.hits.forEach((h) => {
@@ -2231,16 +2284,18 @@
             offense += land * (Math.max(0, Math.min(1, boosted.mean) - oldDmg) + 0.65 * Math.max(0, boosted.ko - oldKo));
             koBack = Math.max(koBack, land * boosted.ko);
         });
-        const defensiveFlip = beforeMove.ko >= 0.85 && afterMove.ko <= 0.35;
-        const emergency = defensiveFlip && (koBack >= 0.5 || (allAfter.ko < 0.5 && !['protect', 'wideguard', 'quickguard'].includes(c.tag)));
-        const defensive = defensiveFlip ? (beforeMove.ko - afterMove.ko) * (0.7 + 0.5 * koBack) : 0;
+        const defensiveFlip = c.tag === 'protect'
+            ? allBefore.ko >= 0.5 && allAfter.ko <= 0.35
+            : beforeMove.ko >= 0.85 && afterMove.ko <= 0.35;
+        const emergency = defensiveFlip && (koBack >= 0.5 || allAfter.ko < 0.5);
+        const defensive = defensiveFlip ? (c.tag === 'protect' ? allBefore.ko - allAfter.ko : beforeMove.ko - afterMove.ko) * (0.7 + 0.5 * koBack) : 0;
         const side = ctx.battle.sides[ctx.me];
         const back = side.bring.filter((m) => !side.active.includes(m) && !m.fainted);
         const bestBack = Math.max(0, ...back.map(teraCloserValue));
         const current = teraCloserValue(mon);
         const early = ctx.battle.turn <= 2 ? 1 : 0.35;
-        const reserveCost = early * Math.max(0, bestBack - current) * 0.85;
-        const value = emergency ? defensive + offense : defensive + offense - reserveCost - 0.08;
+        const reserveCost = early * Math.max(0, bestBack - current) * 85;
+        const value = emergency ? 100 * (defensive + offense) : 100 * (defensive + offense) - reserveCost - 8;
         ctx.cache.set(key, value);
         return value;
     }
