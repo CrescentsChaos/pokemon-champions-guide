@@ -325,6 +325,20 @@
         if (!FLAGS.weather) return 0;
         const F = ctx.battle.field; return 30 * depsFor(ctx, w, null) - 10 * depsFor(ctx, w, null, 'anti') - 16 * foeDeps(ctx, w) + (F.weather && F.weather !== w ? 6 : 0);
     }
+    function weatherSwitchPenalty(payoff, exposure, increase) {
+        const lowPayoff = 1 / (1 + 3 * Math.max(0, payoff));
+        return Math.min(55, 24 * Math.max(0, exposure) * lowPayoff + 36 * Math.max(0, increase));
+    }
+    function weatherExposure(ctx, mons) {
+        return mons.reduce((sum, mon) => sum + Math.max(0, ...ctx.foes.map((f) => {
+            const t = threat(ctx, f, mon);
+            return Math.max(0, ...(t.options || []).map((o) => {
+                const r = ctx.data.move(o.name); if (!r) return 0;
+                const ty = ctx.pb.moveTypeOf(f.atk, r);
+                return eff(ctx, ty, ctx.pb.typesOf(mon)) >= 2 ? Math.min(1, o.frac) : 0;
+            }));
+        })), 0);
+    }
     /** Switching a weather setter in (as a pivot, a forced switch-in or after the weather was overridden): what the new weather is worth. */
     function setterGain(ctx, bm, outMon) {
         if (!FLAGS.weather) return 0;
@@ -332,7 +346,14 @@
         const b = ctx.battle, F = b.field, cur = ctx.pb.effectiveWeather(); if (bp.setter === cur) return 0; // re-setting the same weather fails: no reset
         let g = 40 * depsFor(ctx, bp.setter, outMon) - 10 * depsFor(ctx, bp.setter, outMon, 'anti') - 16 * foeDeps(ctx, bp.setter);
         if (cur) { g += 10 - 26 * depsFor(ctx, cur, outMon) + 10 * depsFor(ctx, cur, outMon, 'anti') + 8 * foeDeps(ctx, cur); if (F.weatherTurns <= 1) g *= 0.5; }
-        return Math.max(0, g);
+        const key = 'weatherSwitch|' + bm.uid + '|' + (outMon && outMon.uid) + '|' + bp.setter + '|' + (ctx.wx || '');
+        if (!ctx.cache.has(key)) {
+            const active = b.sides[ctx.me].active.filter((m) => m && !m.fainted && (!outMon || m.uid !== outMon.uid) && m.uid !== bm.uid).concat(bm);
+            const before = weatherExposure(ctx, active), after = inWeather(ctx, bp.setter, () => weatherExposure(ctx, active));
+            const payoff = Math.max(0, depsFor(ctx, bp.setter, outMon) + 0.6 * (bp.deps[wxKey(bp.setter)] || 0));
+            ctx.cache.set(key, weatherSwitchPenalty(payoff, after, after - before));
+        }
+        return g - ctx.cache.get(key);
     }
     function benchAlive(ctx) { const s = ctx.battle.sides[ctx.me]; return s.bring.filter((m) => !m.fainted && !s.active.includes(m)); }
     /** Expected positioning gain after a successful pivot. Damage is scored by the move itself. */
@@ -340,7 +361,9 @@
         const key = 'pivotPosition|' + u.mon.uid;
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         const base = stayPosition(ctx, u);
-        const gains = benchAlive(ctx).map((bm) => switchPosition(ctx, mine, u, bm) - base - switchMargin(ctx, u, bm));
+        const mon = u.evalMon || u.mon;
+        const gains = benchAlive(ctx).map((bm) => switchPosition(ctx, mine, u, bm) - base - switchMargin(ctx, u, bm) +
+            sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm)));
         const value = gains.length ? Math.max(0, ...gains) * 0.8 : 0;
         ctx.cache.set(key, value);
         return value;
@@ -1682,20 +1705,40 @@
         const lethal = remaining <= 0 ? 1 : Math.min(1, incoming.ko + (1 - incoming.ko) * Math.max(0, 1 - remaining / Math.max(0.001, hp)) * Math.min(1, incoming.inc));
         return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(remaining, incoming.inc * hp) + Math.min(hp, hazard), ko: lethal }) - entryConditionCost(ctx, mon);
     }
+    function priorityPressure(options) {
+        return Math.max(0, ...options.filter((o) => o.priority > 0).map((o) => {
+            const twoHit = Math.max(0, Math.min(1, (o.frac - 0.45) / 0.55));
+            return Math.min(1, Math.max(o.ko || 0, 0.45 * twoHit));
+        }));
+    }
+    function priorityRisk(ctx, mon) {
+        const key = 'priorityRisk|' + mon.uid + '|' + mon.hp + '|' + !!mon.mega;
+        if (!ctx.cache.has(key)) ctx.cache.set(key, Math.max(0, ...ctx.foes.map((f) => priorityPressure(threat(ctx, f, mon).options || []))));
+        return ctx.cache.get(key);
+    }
+    function supportToPreserve(ctx, mon) {
+        const a = archOf(ctx, mon);
+        return a.disrupt || a.tw || a.tr || a.redirect ? Math.min(1, 0.5 + a.util) : 0;
+    }
+    function sacrificeBonus(activeRisk, reserveRisk, support, activeWorth, reserveWorth) {
+        return 22 * activeRisk * support * Math.max(0, Math.min(1, activeWorth - reserveWorth)) *
+            Math.max(0, Math.min(1, 1 + activeRisk - reserveRisk));
+    }
     function stayPosition(ctx, u) {
         const mon = u.evalMon || u.mon, v = mon.volatiles || {};
         // Losing the active Pokemon to Perish Song has a real board cost.
         const perish = v.perish && v.perish.turns <= 1 ? 65 : 0;
         const sleep = v.yawn && v.yawn.turns <= 1 && !mon.status ? 12 : 0;
         const status = mon.status === 'slp' || mon.status === 'frz' ? 12 : 0;
-        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(hpFrac(mon), u.inc * hpFrac(mon)), ko: u.pKillAll == null ? u.pKill : u.pKillAll }) - perish - sleep - status;
+        const risk = priorityRisk(ctx, mon);
+        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(hpFrac(mon), u.inc * hpFrac(mon)), ko: u.pKillAll == null ? u.pKill : u.pKillAll }) - perish - sleep - status - 14 * risk * supportToPreserve(ctx, mon);
     }
     function switchPosition(ctx, mine, u, bm) {
         const key = 'switchPosition|' + u.mon.uid + '|' + bm.uid;
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         const ally = mine.find((x) => x !== u), mon = u.evalMon || u.mon;
         const incoming = forecastReplacement(ctx, mine, u, bm), hz = hazardFrac(ctx, bm);
-        const value = positionValue(ctx, bm, incoming, hz) + entrySwitchValue(ctx, bm, mon, ally && (ally.evalMon || ally.mon));
+        const value = positionValue(ctx, bm, incoming, hz) + entrySwitchValue(ctx, bm, mon, ally && (ally.evalMon || ally.mon)) - 14 * priorityRisk(ctx, bm);
         ctx.cache.set(key, value);
         return value;
     }
@@ -1743,7 +1786,8 @@
         const tempoCost = 12 + Math.min(20, 4 * boosts);
         req.bench.forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
-            const gain = switchPosition(ctx, mine, u, bm) - stay;
+            const save = sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm));
+            const gain = switchPosition(ctx, mine, u, bm) - stay + save;
             const margin = switchMargin(ctx, u, bm);
             if (!force && gain <= margin + tempoCost) return;
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: gain - margin - tempoCost, hits: [], tag: 'switch', bm });
@@ -1805,6 +1849,32 @@
         return base.reduce((v, b, i) => {
             const mon = choices[i].kind === 'switch' && choices[i].bm ? choices[i].bm : choices[i].u.evalMon || choices[i].u.mon;
             return v + boardValue({ hp: (b.inc - after[i].inc) * hpFrac(mon), ko: b.ko - after[i].ko });
+        }, 0);
+    }
+
+    function nextHitRisk(options, remaining) {
+        if (remaining <= 0) return 1;
+        return Math.max(0, ...options.map((o) => {
+            const rolls = o.rolls || [o.min || 0, o.max || 0];
+            return (o.hit == null ? 1 : o.hit) * rolls.filter((v) => v >= remaining).length / Math.max(1, rolls.length);
+        }));
+    }
+    // Estimate whether a survivor is in range next turn. A KO on a weaker foe
+    // can remove that pressure, while Protect can leave both foes on the field.
+    function followUpPressure(ctx, choices, after) {
+        return choices.reduce((score, c, i) => {
+            if (c.kind === 'switch' || !c.u || !after[i]) return score;
+            const mon = c.u.evalMon || c.u.mon, remaining = 1 - after[i].inc;
+            if (remaining <= 0) return score;
+            let risk = 0;
+            ctx.foes.forEach((f) => {
+                const ko = Math.max(0, ...choices.flatMap((a) => a.hits.filter((h) => h.f === f).map((h) => h.ko * h.p)));
+                const options = c.u.thr[f.uid].options || [];
+                risk = Math.max(risk, (1 - ko) * nextHitRisk(options, remaining));
+            });
+            const key = 'followWorth|' + mon.uid + '|' + !!mon.mega;
+            if (!ctx.cache.has(key)) ctx.cache.set(key, worth(ctx, mon));
+            return score - 12 * (1 - after[i].ko) * risk * ctx.cache.get(key);
         }, 0);
     }
 
@@ -1892,7 +1962,8 @@
                 tempo: FLAGS.targeting ? 0.3 * Math.min(1, f.threatTotal || 0) * first : 0
             });
         });
-        total += retargetedThreat(ctx, real);
+        const after = forecastIncoming(ctx, mine, real, null, true);
+        total += retargetedThreat(ctx, real, after) + followUpPressure(ctx, real, after);
         return total;
     }
 
@@ -2415,6 +2486,6 @@
         const diff = hpSum(side) - hpSum(1 - side);
         return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
     }
-    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage, leadSpreadRisk }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage, leadSpreadRisk, weatherSwitchPenalty, priorityPressure, sacrificeBonus, nextHitRisk }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });

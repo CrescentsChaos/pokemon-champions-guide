@@ -286,11 +286,32 @@ function supP(W, s, side, i, m, foe, t) { // what a targeted support move is wor
   if (m.dm) return 0.18 + 0.3 * Math.min(1, tu.pow || 0.4); // Parting Shot
   return 0;
 }
-function pickBench(W, s, side) { // who a pivot move brings in: the weather setter if the weather is missing, else the most valuable healthy Pokemon
+function priorityRisk(W, s, side, target) {
+  const hp = s.hp[side][target]; if (!(hp > 0)) return 0;
+  return Math.max(0, ...s.on[1 - side].filter((i) => i != null && s.hp[1 - side][i] > 0).flatMap((i) =>
+    W.units[1 - side][i].moves.map((m, k) => {
+      if (m.sup || m.off || !(m.pri > 0) || (m.first && s.used && s.used[1 - side][i])) return 0;
+      const ratio = hitDmg(W, s, 1 - side, i, k, target) / hp;
+      return (m.acc == null ? 1 : m.acc) * (ratio >= 1 ? 1 : 0.45 * Math.max(0, Math.min(1, (ratio - 0.45) / 0.55)));
+    })));
+}
+function pickBench(W, s, side) { // who a pivot move brings in
   let best = -1, bv = -Infinity;
   s.hp[side].forEach((h, b) => { if (!(h > 0) || s.on[side].includes(b)) return; const u = W.units[side][b]; if (!u || !u.moves || !u.moves.length) return;
-    const v = 0.3 * h + (u.worth || 1) + (u.setter && u.setter !== wxOf(s) ? 0.5 * depTeam(W, s, side, u.setter, null) : 0); if (v > bv) { bv = v; best = b; } });
+    const v = 0.3 * h + (u.worth || 1) - 0.25 * priorityRisk(W, s, side, b) + (u.setter && u.setter !== wxOf(s) ? 0.5 * depTeam(W, s, side, u.setter, null) : 0); if (v > bv) { bv = v; best = b; } });
   return best;
+}
+function weatherSwitchRisk(W, s, side, out, into, weather, payoff) {
+  if (!W.eff) return 0;
+  const foe = 1 - side, targets = s.on[side].map((i) => i === out ? into : i);
+  const exposure = (st) => targets.reduce((sum, t) => {
+    if (t == null || !(st.hp[side][t] > 0)) return sum;
+    const danger = Math.max(0, ...st.on[foe].filter((i) => i != null && st.hp[foe][i] > 0 && W.eff[foe][i] && W.eff[foe][i][t] >= 2)
+      .map((i) => Math.max(0, ...W.units[foe][i].moves.map((m, k) => m.sup ? 0 : hitDmg(W, st, foe, i, k, t) / Math.max(0.01, st.hp[side][t])))));
+    return sum + Math.min(1, danger);
+  }, 0);
+  const before = exposure(s), after = exposure({ ...s, wx: { w: weather, t: 5 } });
+  return Math.min(0.8, 0.24 * after / (1 + 3 * Math.max(0, payoff)) + 0.36 * Math.max(0, after - before));
 }
 function actions(W, s, side, k) {
   const foe = 1 - side;
@@ -299,6 +320,9 @@ function actions(W, s, side, k) {
     if (i == null || !(s.hp[foe][i] > 0)) return sum;
     return sum + Math.max(0, ...W.units[foe][i].moves.map((m, k) => m.sup || m.off ? 0 : hitDmg(W, s, foe, i, k, target) * accIn(s, m)));
   }, 0); threats.set(target, threat); return threat; };
+  const foePressure = (i) => Math.max(0, ...s.on[side].filter((t) => t != null && s.hp[side][t] > 0).map((t) =>
+    Math.max(0, ...W.units[foe][i].moves.map((m, k) => m.sup || m.off ? 0 :
+      Math.min(1, hitDmg(W, s, foe, i, k, t) / Math.max(0.01, s.hp[side][t])) * (m.pri > 0 ? 1.2 : 1)))));
   const per = s.on[side].map((i, slot) => {
     if (i == null || s.hp[side][i] <= 0) return [{ p: 0, none: true }];
     const out = [], u = W.units[side][i], taunted = s.taunt && s.taunt[side][i], enc = s.enc && s.enc[side][i];
@@ -307,7 +331,9 @@ function actions(W, s, side, k) {
       if (m.off || (m.first && s.used && s.used[side][i]) || !lastResortReady(u, mi, s, side, i)) return;
       if (enc != null && enc !== mi) return; // Encore: locked into one move
       if (taunted && m.sup) return; // Taunt: no status moves (Protect included)
-      if (m.protect) { const streak = s.streak && s.streak[side][i] || 0, threat = Math.min(s.hp[side][i], incoming(i)); return out.push({ slot, i, mi, protect: true, p: (0.1 + 0.8 * threat) / Math.pow(3, Math.min(streak, 6)) - (streak ? 0.1 : 0) }); }
+      if (m.protect) { const streak = s.streak && s.streak[side][i] || 0, threat = incoming(i), hp = s.hp[side][i];
+        const koRange = hp > 0 ? Math.min(1, threat / hp) : 1, twoHit = hp > 0 && threat * 2 >= hp ? 0.15 : 0;
+        return out.push({ slot, i, mi, protect: true, p: (0.1 + 0.55 * koRange + twoHit) / Math.pow(3, Math.min(streak, 6)) - (streak ? 0.1 : 0) }); }
       if (m.draw) return out.push({ slot, i, mi, p: s.on[side].some((j, k) => k !== slot && j != null && s.hp[side][j] > 0) ? 0.9 : -1 });
       if (m.tail) return out.push({ slot, i, mi, p: (s.tail && s.tail[side]) || (W.tw && W.tw[side]) ? -1 : 1.2 });
       if (m.room) return out.push({ slot, i, mi, p: (side ? -1 : 1) * edge(W, s) < 0 ? 1.3 : -1 });
@@ -335,12 +361,19 @@ function actions(W, s, side, k) {
         if (m.spread) { d = 0; ko = 0; ts.forEach((y) => { const e = hitDmg(W, s, side, i, mi, y.t) * accIn(s, m); d += e; if (e >= s.hp[foe][y.t]) ko += 0.5; }); } // a spread move is worth what it does to every foe
         if (m.all) { const al = allyOn(s, side, i); if (al != null) { const e = hitDmg(W, s, side, i, mi, al, true) * accIn(s, m), w = W.units[side][al].worth || 1; d -= 1.1 * Math.min(e, s.hp[side][al]) * w; if (e >= s.hp[side][al]) ko -= 0.7 * w; } } // ... minus what it does to the partner
         if (m.sd) d -= (u.worth || 1) * s.hp[side][i] * 0.9; // Explosion & co.: the user faints
-        out.push({ slot, i, mi, ts: x.ts, p: d + ko + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
+        out.push({ slot, i, mi, ts: x.ts, p: d + ko + (ko > 0 && !m.spread ? 0.2 * foePressure(x.t) : 0) + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
       });
     });
     s.hp[side].forEach((h, b) => {
       if (!(h > 0) || s.on[side].includes(b)) return; const bu = W.units[side][b]; let p = 0.1 + 0.5 * Math.max(-1, Math.min(1, incoming(i) - incoming(b))) - 0.08 * Math.min(3, s.switchStreak && s.switchStreak[side] || 0);
-      if (bu && bu.setter && wxOf(s) !== bu.setter) p += Math.min(0.9, 0.45 * depTeam(W, s, side, bu.setter, i)) + (wxOf(s) ? 0.12 : 0); // bring the weather back (or override the opponent's)
+      const uRisk = priorityRisk(W, s, side, i), bRisk = priorityRisk(W, s, side, b), u = W.units[side][i];
+      const support = u.moves.some((m) => m.taunt || m.enc || m.brn || m.para || m.tail || m.room || m.draw);
+      p += 0.22 * uRisk * Number(support) * Math.max(0, (u.worth || 1) - (bu.worth || 1)) - 0.12 * bRisk;
+      if (bu && bu.setter && wxOf(s) !== bu.setter) {
+        const payoff = depTeam(W, s, side, bu.setter, i);
+        p += Math.min(0.9, 0.45 * payoff) + (wxOf(s) ? 0.12 : 0);
+        p -= weatherSwitchRisk(W, s, side, i, b, bu.setter, payoff);
+      }
       if (bu && bu.hosp) { const al = allyOn(s, side, i); if (al != null) p += 0.6 * Math.min(0.25, 1 - s.hp[side][al]) * (W.units[side][al].worth || 1); } // Hospitality heals the partner
       out.push({ slot, i, to: b, p });
     });
