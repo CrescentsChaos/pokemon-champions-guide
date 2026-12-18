@@ -20,6 +20,7 @@ class Txt { constructor(t) { this.t = t; } get textContent() { return this.t; } 
 const walk = (e) => [e].concat(...(e.children || []).map((c) => (c.children ? walk(c) : [c])));
 const doc = { createElement: (t) => new El(t), createTextNode: (t) => new Txt(t) };
 const button = (root, text) => walk(root).find((e) => e instanceof El && e.tag === 'button' && e.textContent.includes(text));
+const labeled = (root, label) => walk(root).find((e) => e instanceof El && e.attrs['aria-label'] === label);
 const mkTeam = (k) => VM.randomLegalTeam(S.data, (n) => (k = (k * 1103515245 + 12345) & 0x7fffffff) % n, 6);
 const mkRun = (o) => new VM.BatchRun(S.env, S.data, Object.assign({ team: { name: 'Mine', slots: mkTeam(1) }, opponents: [{ name: 'A', slots: mkTeam(2) }, { name: 'B', slots: mkTeam(3) }], n: 12, seed: 'b1', ai: S.HeuristicAI }, o || {}));
 
@@ -65,6 +66,29 @@ test('batch UI: the setup screen has the card; running N matches fills the resul
     if (legal > 1) assert.ok(txt.includes('All'));
     assert.match(announce.textContent, /Batch finished: \d+ wins, \d+ losses, \d+ ties/);
     assert.equal(app.batch.run.summary().overall.played, 10);
+});
+
+test('opponent Pro Team titles provide a trainer name and batch opponents are searchable', () => {
+    const { app: searchApp, root } = mkApp();
+    assert.equal(searchApp.trainerName("treinadorzard's team (Intimidators Champions Challenge #11)"), 'treinadorzard');
+    assert.equal(searchApp.trainerName('Pasted team'), 'Opponent');
+    const query = labeled(root, 'Search opponent teams');
+    assert.ok(query, 'batch setup should provide an opponent search field');
+    query.value = 'treinadorzard';
+    query.listeners.input[0]();
+    const select = labeled(root, 'Opponent Pro Teams');
+    assert.ok(select.children.some((option) => option.value === String(searchApp.best.findIndex((team) => team.name === "treinadorzard's team (Intimidators Champions Challenge #11)"))));
+    assert.equal(select.children.filter((option) => option.tag === 'option').length, 2, 'search filters the list to its matching team plus All');
+
+    const { app } = mkApp();
+    const legalIdx = app.best.findIndex((team) => team.validation.ok);
+    assert.ok(legalIdx >= 0);
+    app.best[legalIdx].name = "treinadorzard's team (Intimidators Champions Challenge #11)";
+    app.sel[1].best = legalIdx;
+    app.sel[0].mode = 'random'; app.roll(0);
+    app.coachMode = 'off';
+    app.start();
+    assert.equal(app.session.battle.sides[1].name, 'treinadorzard');
 });
 
 test('batch UI: one chosen best team; cancel stops early; bad team and missing AI show a message instead of running', () => {

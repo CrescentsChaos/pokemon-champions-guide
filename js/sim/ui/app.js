@@ -49,7 +49,7 @@
                 matchSort: { key: 'index', dir: 1 },
                 matchFilter: 'all',
                 chartMetric: 'dealt',
-                oppQuery: '', oppPage: 0, matchPage: 0, oppSelectPage: 0
+                oppQuery: '', oppPage: 0, matchPage: 0, oppSelectQuery: ''
             }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
@@ -116,6 +116,10 @@
             if (s.mode === 'saved') { const t = this.saved[s.saved]; return t ? { slots: t.slots, validation: t.validation, warnings: t.parseWarnings } : { slots: [], validation: { ok: false, errors: ['No saved teams in the Team Builder yet'] } }; }
             if (s.mode === 'random') return s.random ? { slots: s.random, validation: require_validate(this, s.random) } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
             const r = VM.fromPaste(this.data, s.paste); return { slots: r.slots, validation: r.validation, warnings: r.parseWarnings };
+        }
+        trainerName(teamName) {
+            const match = /^(.+?)['’]s team(?:\s|$)/i.exec(String(teamName || '').trim());
+            return match ? match[1].trim() : 'Opponent';
         }
         roll(i) { this.sel[i].random = VM.randomLegalTeam(this.data, (n) => trueRandInt(n, this.win), 6); this.render(); }
         viewSetup() {
@@ -271,7 +275,7 @@
             teams.forEach((t, i) => { if (!t.validation.ok) t.validation.errors.slice(0, 8).forEach((e) => this.errors.push((i === 0 ? 'Your team: ' : 'Opponent team: ') + e)); });
             if (this.errors.length) { this.say('Teams are not ready: ' + this.errors.length + ' problems.'); this.render(); return; }
             this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
-            const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : 'Opponent', slots: teams[1].slots }] };
+            const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             if (this.coach) { this.coach.cancel(); this.coach = null; }
@@ -315,25 +319,33 @@
             const nIn = h('input', { type: 'number', class: 'sim-input', min: 1, step: 1, value: b.n, 'aria-label': 'Number of matches', disabled: b.running });
             nIn.addEventListener('input', () => { const v = Math.floor(Number(nIn.value)); b.n = v >= 1 ? v : 1; });
             const rnd = h('input', { type: 'checkbox', checked: b.randomSeeds, disabled: b.running }); rnd.addEventListener('change', () => { b.randomSeeds = rnd.checked; });
-            const oppPageSize = 50;
-            const oppOpts = [h('option', { value: 'all', text: 'All Pro Teams (matches split evenly)' })];
-            const oppSliceStart = Math.max(0, Math.min(b.oppSelectPage || 0, Math.max(0, Math.ceil(this.best.length / oppPageSize) - 1))) * oppPageSize;
-            const oppSlice = this.best.slice(oppSliceStart, oppSliceStart + oppPageSize);
-            if (b.opp !== 'all') {
-                const pickedIdx = Number(b.opp);
-                if (this.best[pickedIdx] && (pickedIdx < oppSliceStart || pickedIdx >= oppSliceStart + oppPageSize)) oppOpts.push(h('option', { value: String(pickedIdx), text: this.best[pickedIdx].name }));
-            }
-            oppSlice.forEach((t, offset) => oppOpts.push(h('option', { value: String(oppSliceStart + offset), text: t.name })));
-            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent Pro Teams', disabled: b.running }, oppOpts);
-            oppSel.value = String(b.opp); oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
-            const oppTotalPages = Math.max(1, Math.ceil(this.best.length / oppPageSize));
-            const oppCurPage = Math.max(0, Math.min(b.oppSelectPage || 0, oppTotalPages - 1));
+            const oppSearch = h('input', { type: 'search', class: 'sim-input', placeholder: 'Search opponent teams by player or event', 'aria-label': 'Search opponent teams', disabled: b.running });
+            oppSearch.value = b.oppSelectQuery || '';
+            const oppSel = h('select', { class: 'sim-input', 'aria-label': 'Opponent Pro Teams', disabled: b.running });
+            const oppCount = h('span', { class: 'sim-muted', 'aria-live': 'polite' });
+            const fillOppOptions = () => {
+                const query = String(b.oppSelectQuery || '').trim().toLowerCase();
+                const matches = this.best.map((team, idx) => ({ team, idx })).filter(({ team }) =>
+                    !query || team.name.toLowerCase().includes(query) || this.trainerName(team.name).toLowerCase().includes(query));
+                const visible = query ? matches : matches.slice(0, 50);
+                if (b.opp !== 'all' && !visible.some((x) => String(x.idx) === String(b.opp))) {
+                    const selected = this.best[Number(b.opp)];
+                    if (selected) visible.unshift({ team: selected, idx: Number(b.opp) });
+                }
+                oppSel.textContent = '';
+                oppSel.appendChild(h('option', { value: 'all', text: 'All Pro Teams (matches split evenly)' }));
+                visible.forEach(({ team, idx }) => oppSel.appendChild(h('option', { value: String(idx), text: team.name })));
+                oppSel.value = String(b.opp);
+                oppCount.textContent = query ? `${matches.length} matching Pro Teams` : `Showing ${visible.length} of ${this.best.length} Pro Teams; search to find others`;
+            };
+            oppSearch.addEventListener('input', () => { b.oppSelectQuery = oppSearch.value; fillOppOptions(); });
+            oppSel.addEventListener('change', () => { b.opp = oppSel.value; });
+            fillOppOptions();
             const oppField = h('label', { class: 'sim-field' }, [
                 'Opponents ',
+                oppSearch,
                 oppSel,
-                oppTotalPages > 1 ? this.btn('<', () => { b.oppSelectPage = Math.max(0, oppCurPage - 1); this.renderBatch(); }, { class: 'sim-btn sim-pill', disabled: b.running || oppCurPage <= 0, 'aria-label': 'Previous opponent teams' }) : null,
-                oppTotalPages > 1 ? h('span', { class: 'sim-muted', text: `${oppCurPage + 1}/${oppTotalPages}` }) : null,
-                oppTotalPages > 1 ? this.btn('>', () => { b.oppSelectPage = Math.min(oppTotalPages - 1, oppCurPage + 1); this.renderBatch(); }, { class: 'sim-btn sim-pill', disabled: b.running || oppCurPage >= oppTotalPages - 1, 'aria-label': 'Next opponent teams' }) : null
+                oppCount
             ]);
             const go = b.running ? this.btn('Stop', () => this.cancelBatch()) : this.btn('Run simulation', () => this.startBatch(), { class: 'sim-btn primary', disabled: !this.ai || !this.best.length });
             const kids = [h('h3', { text: 'Batch simulation (AI vs AI)' }),
