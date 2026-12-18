@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { shapedTarget, explorationAt, sprt } = require('../../scripts/train-hybrid.js');
+const { shapedTarget, explorationAt, sprt, teamSchedule } = require('../../scripts/train-hybrid.js');
 const SW = require('../../js/sim/ai/hybrid/searchWorker.js');
 
 test('shaped value targets stay normalized and retain terminal win/loss direction', () => {
@@ -27,6 +27,19 @@ test('SPRT evidence distinguishes progress from inconclusive results', () => {
   assert.equal(even.decision, 'inconclusive');
 });
 
+test('team schedule covers every roster in balanced, non-repeating matchups', () => {
+  const teams = Array.from({ length: 8 }, (_, i) => ({ name: `team-${i}` }));
+  const schedule = teamSchedule((s) => Array.from(s).reduce((n, c) => (Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261), teams, 28, 'round-robin');
+  const pairs = schedule.map((pair) => pair.map((team) => team.name).sort().join('|'));
+  assert.equal(new Set(pairs).size, teams.length * (teams.length - 1) / 2);
+  assert.deepEqual(new Set(schedule.slice(0, 4).flat().map((team) => team.name)), new Set(teams.map((team) => team.name)));
+  const manyTeams = Array.from({ length: 108 }, (_, i) => ({ name: `vgc-team-${i}` }));
+  const first400 = teamSchedule((s) => Array.from(s).reduce((n, c) => (Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261), manyTeams, 400, 'all-teams');
+  const appearances = new Map(manyTeams.map((team) => [team.name, 0]));
+  first400.forEach((pair) => pair.forEach((team) => appearances.set(team.name, appearances.get(team.name) + 1)));
+  assert.ok([...appearances.values()].every((count) => count >= 7), '400 games cover every one of the 108 teams at least seven times');
+});
+
 test('doubles features retain exact party HP and switch/protect history', () => {
   const unit = () => ({ spe: 100, pow: 0.5, worth: 1, moves: [{ spread: true, acc: 1, ty: 'Normal', cat: 'S' }], dep: {} });
   const W = {
@@ -45,6 +58,9 @@ test('doubles features retain exact party HP and switch/protect history', () => 
   assert.equal(x.length, SW.NFEAT);
   assert.equal(get('hpMine1'), 0.75);
   assert.equal(get('hpFoe2'), 0.25);
+  assert.equal(get('knownMine1'), 1);
+  assert.equal(get('speedMine1'), 0.25);
+  assert.equal(get('powerMine1'), 0.5);
   assert.equal(get('switchHistoryMine'), 3 / 8);
   assert.equal(get('protectHistoryFoe'), 2 / 8);
   assert.ok(get('spreadDamageMine') > 0);

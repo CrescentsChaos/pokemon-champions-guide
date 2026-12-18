@@ -1,2 +1,4 @@
 training/
 node_modules/
+runs/
+*.zip

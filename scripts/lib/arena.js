@@ -157,9 +157,10 @@ async function runMatch(o) {
     if (state.done[b]) continue;
     if ((o.timeLimit && (Date.now() - t0) / 1000 > o.timeLimit) || (o.deadline && Date.now() > o.deadline)) break;
     const [X, Y] = pairs[b % pairs.length];
-    try { const r = await playBlock(o.S, { X, Y, seed: o.seed + ':' + b, A: o.A, B: o.B, record: o.record }); state.done[b] = { score: r.score, games: r.games, turns: r.turns, illegal: r.illegal, fallbacks: r.fallbacks }; if (o.record && o.onBlock) o.onBlock(b, r); }
+    try { const r = await playBlock(o.S, { X, Y, seed: o.seed + ':' + b, A: o.A, B: o.B, record: o.record }); state.done[b] = { score: r.score, games: r.games, turns: r.turns, illegal: r.illegal, fallbacks: r.fallbacks }; }
     catch (e) { state.done[b] = { error: e.message, score: null, games: [], turns: 0, illegal: 0, fallbacks: 0 }; }
     save();
+    if (o.onBlock) await o.onBlock(b, state.done[b]);
   }
   const done = Object.values(state.done); return { complete: mine.every((b) => state.done[b]), done: mine.filter((b) => state.done[b]).length, total: mine.length, summary: summarise(done), state };
 }

@@ -10,16 +10,20 @@ from collections import Counter
 import torch
 from torch import nn
 
-ap = argparse.ArgumentParser()
-ap.add_argument("rows", nargs="?")
-ap.add_argument("out", nargs="?")
-ap.add_argument("--hidden", type=int, default=128)
-ap.add_argument("--epochs", type=int, default=60)
-ap.add_argument("--batch-size", type=int, default=4096)
-ap.add_argument("--patience", type=int, default=10)
-ap.add_argument("--cpu", action="store_true", help="fit on the CPU (for testing the script)")
-ap.add_argument("--check", action="store_true")
-ap.add_argument("--serve", action="store_true", help="serve batched CUDA inference requests over JSON lines")
+ap = argparse.ArgumentParser(
+    description="Fit the Hybrid AI value and policy networks, or serve batched neural inference.",
+    epilog="For complete self-play, league, and resume options, run: node scripts/train-hybrid.js --help",
+    formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+)
+ap.add_argument("rows", nargs="?", help="JSON file containing battle-derived training positions")
+ap.add_argument("out", nargs="?", help="path for the fitted network JSON")
+ap.add_argument("--hidden", type=int, default=128, help="hidden units in each network layer")
+ap.add_argument("--epochs", type=int, default=60, help="maximum value-network epochs; policy fitting uses at least 20 or one quarter")
+ap.add_argument("--batch-size", type=int, default=4096, help="CUDA mini-batch size; reduce if GPU memory is limited")
+ap.add_argument("--patience", type=int, default=10, help="early-stop after this many epochs without validation improvement; 0 disables")
+ap.add_argument("--cpu", action="store_true", help="fit on the CPU instead of CUDA (diagnostics only)")
+ap.add_argument("--check", action="store_true", help="verify that PyTorch can execute a CUDA operation, then exit")
+ap.add_argument("--serve", action="store_true", help="serve batched inference requests over JSON lines (used by the trainer)")
 args = ap.parse_args()
 
 if args.cpu:
@@ -27,7 +31,7 @@ if args.cpu:
 elif torch.cuda.is_available():
     dev = "cuda"
     torch.ones(8, 8, device=dev).matmul(torch.ones(8, 8, device=dev)).sum().item()  # fails here if the build does not support the card
-    print("training on", torch.cuda.get_device_name(0), file=sys.stderr if args.serve else sys.stdout, flush=True)
+    print(f"[CUDA] Using {torch.cuda.get_device_name(0)}", file=sys.stderr if args.serve else sys.stdout, flush=True)
 else:
     sys.exit("PyTorch cannot see a CUDA GPU. Install the CUDA build from pytorch.org.")
 if args.check:
@@ -35,7 +39,7 @@ if args.check:
 
 if args.serve:
     models = {}
-    print("CUDA inference service ready", file=sys.stderr, flush=True)
+    print("[CUDA] Batched inference service ready", file=sys.stderr, flush=True)
     for line in sys.stdin:
         request = json.loads(line)
         try:
@@ -103,6 +107,10 @@ def fit(net, n, loss_of, epochs, label):
         held = train
     opt = torch.optim.AdamW(net.parameters(), lr=3e-3, weight_decay=1e-2)
     best, state, best_epoch = float("inf"), None, -1
+    progress_every = max(1, (epochs + 9) // 10)
+    started = time.perf_counter()
+    tag = "VALUE NET" if label.startswith("value") else "POLICY NET"
+    print(f"\n[{tag}] Training on {dev.upper()} | {len(train)} train positions | {len(held)} validation positions | up to {epochs} epochs", flush=True)
     for epoch in range(epochs):
         for batch in train[torch.randperm(len(train), device=dev)].split(batch_size):
             opt.zero_grad()
@@ -114,14 +122,17 @@ def fit(net, n, loss_of, epochs, label):
             best, best_epoch, state = loss, epoch, {k: v.clone() for k, v in net.state_dict().items()}
         elif args.patience > 0 and epoch - best_epoch >= args.patience:
             break
+        if epoch == 0 or (epoch + 1) % progress_every == 0 or epoch + 1 == epochs:
+            print(f"[{tag}] Epoch {epoch + 1}/{epochs} | validation loss {loss:.4f} | best {best:.4f} | {time.perf_counter() - started:.1f}s", flush=True)
     net.load_state_dict(state)
-    print(label, "held-out loss", round(best, 3), "best epoch", best_epoch + 1, flush=True)
+    print(f"[{tag}] Best validation loss {best:.4f} at epoch {best_epoch + 1}", flush=True)
     return held
 
 
 x = torch.tensor([r[0] for r in rows], dtype=torch.float32, device=dev)
 y = torch.tensor([[max(-1.0, min(1.0, r[1]))] for r in rows], dtype=torch.float32, device=dev)
 row_weights = balanced_weights(rows)
+print(f"\n[GPU FIT] {len(rows)} battle decisions | {len(set(row[7] for row in rows if len(row) > 7 and isinstance(row[7], str)))} teams | device {dev} | batch {batch_size}", flush=True)
 mean, std = scale(x)
 xs = (x - mean) / std
 value = make(x.shape[1])
@@ -137,7 +148,8 @@ with torch.no_grad():
     outcomes = torch.tensor([rows[i][6] if len(rows[i]) > 6 else rows[i][1] for i in value_held.tolist()], dtype=torch.float32, device=dev)
     resolved = outcomes != 0
     win_accuracy = ((predictions[resolved] >= 0) == (outcomes[resolved] > 0)).float().mean().item() if resolved.any() else float("nan")
-print("value held-out MAE", round(held_mae, 3), "win prediction", round(100 * win_accuracy, 1) if resolved.any() else "n/a", "%", flush=True)
+win_score = f"{100 * win_accuracy:.1f}%" if resolved.any() else "n/a"
+print(f"[VALUE NET] Validation MAE {held_mae:.3f} | win/loss prediction {win_score}", flush=True)
 result = {"layers": export(value, mean, std)}
 
 pol = [r for r in rows if len(r) > 3 and r[2]]
@@ -173,8 +185,8 @@ if pol:
     held = fit(policy, len(pol), policy_loss, max(20, args.epochs // 4), "policy (search distillation + policy gradient)")
     with torch.no_grad():
         agree = (logp(held).argmax(1) == pi[held].argmax(1)).float().mean().item()
-    print("policy picks the search's top action on", round(100 * agree, 1), "% of held-out positions")
+    print(f"[POLICY NET] Matches search's top action on {100 * agree:.1f}% of held-out positions", flush=True)
     result["policy"] = {"layers": export(policy, pm, ps)}
 
 json.dump(result, open(args.out, "w"))
-print("rows", len(rows), "features", x.shape[1], "fit took", round(time.time() - t0, 1), "s")
+print(f"\n[GPU FIT COMPLETE] {len(rows)} positions | {x.shape[1]} features | {time.time() - t0:.1f}s | saved {args.out}", flush=True)
