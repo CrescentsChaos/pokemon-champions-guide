@@ -206,7 +206,7 @@
     S('teatime', 'field', (b) => {
         const eaters = b.allActive().filter((m) => m.item && !m.itemConsumed && /Berry$/.test(m.item) && !m.itemSuppressed);
         if (!eaters.length) return b._fail(b.currentActor || b.allActive()[0]);
-        eaters.forEach((m) => { const it = m.item; b.consumeItem(m, 'eaten'); b.eatBerryNow(m, it); });
+        eaters.forEach((m) => { const it = m.item; b.consumeItem(m, 'eaten'); b.eatBerryNow(m, it, true); });
         return true;
     });
     S('revivalblessing', 'self', (b, u) => {
@@ -255,12 +255,13 @@
         else if (['kingsrock', 'razorfang'].includes(f.key)) { if (!t.movedThisTurn) t.volatiles.flinch = true; }
         else if (f.key === 'mentalherb') { ['infatuation', 'taunt', 'encore', 'torment', 'disable'].forEach((x) => { delete t.volatiles[x]; }); }
         else if (f.key === 'whiteherb') { Object.keys(t.boosts).forEach((x) => { if (t.boosts[x] < 0) t.boosts[x] = 0; }); }
-        else if (/berry$/.test(f.key)) { b.addLog('item', t.name + ' ate the flung ' + f.item + '!'); b.eatBerryNow(t, f.item); }
+        else if (/berry$/.test(f.key)) { b.addLog('item', t.name + ' ate the flung ' + f.item + '!', { mon: t.uid, berry: f.item }); b.eatBerryNow(t, f.item, true); }
     };
     const stealBerry = (b, u, t, i, o) => {
         if (o.hitSub || t.fainted || !t.item || t.itemConsumed || !/Berry$/.test(t.item) || b.abilityKey(t) === 'stickyhold') return;
-        const it = t.item; t.item = ''; t.itemConsumed = false; b.addLog('item', u.name + ' stole and ate ' + t.name + "'s " + it + '!');
-        if (b.canEatBerry(u)) { u.ateBerry = true; b.eatBerryNow(u, it); }
+        const it = t.item; t.item = ''; t.itemConsumed = false; const eats = b.canEatBerry(u);
+        b.addLog('item', u.name + ' stole ' + t.name + "'s " + it + '!', { mon: u.uid, berry: eats ? it : undefined });
+        if (eats) { u.ateBerry = true; b.eatBerryNow(u, it, true); }
     };
     AFTER_HIT.bugbite = stealBerry; AFTER_HIT.pluck = stealBerry;
 

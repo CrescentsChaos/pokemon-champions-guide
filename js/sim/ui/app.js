@@ -915,7 +915,7 @@
             const hum0 = this.actingSide();
             const liveMons = new Map(this._sceneMons || []);
             this._sceneMons = liveMons;
-            const gone = {}; const shown = new Set();
+            const gone = {}; const shown = new Set(); const berryEffects = new Map();
             const refreshPlate = (uid) => {
                 const mv = liveMons.get(String(uid)); if (!mv) return;
                 const p = q('.bx-plate', uid);
@@ -995,7 +995,11 @@
                     if (mv.status !== ail) { mv.status = ail; refreshPlate(targetUid); }
                 }
                 if (e.kind === 'item' && targetUid) {
-                    revealIt(targetUid, /used up|ate|consumed|hung on|restored|vanished/i.test(e.text));
+                    // A stolen or flung Berry need not belong to the eater.
+                    const holder = e.berry && this.findBtMon(bt, targetUid);
+                    if (!e.berry || (holder && holder.itemConsumed && holder.item === e.berry)) {
+                        revealIt(targetUid, !!e.berry || /used up|ate|consumed|hung on|restored|vanished/i.test(e.text));
+                    }
                 } else if (e.kind === 'ability' && targetUid && /Illusion wore off/i.test(e.text)) {
                     const mv = liveMons.get(String(targetUid)); const btMon = this.findBtMon(bt, targetUid);
                     if (mv && btMon) {
@@ -1013,6 +1017,10 @@
                 } else if (e.kind === 'ability' && targetUid) {
                     const btMon = this.findBtMon(bt, targetUid);
                     if (btMon && btMon.ability && e.text && e.text.includes(btMon.ability)) revealAb(targetUid, btMon.ability);
+                }
+                if (e.berry && m && fx.berry) {
+                    await (berryEffects.get(e) || fx.berry(ctx, m, e.berry));
+                    continue;
                 }
                 if (e.kind === 'damage' && !shown.has(e)) setHp(e);
                 if (ail) await fx.ailment(ctx, m, ail === 'frb' ? 'frz' : ail);
@@ -1048,7 +1056,18 @@
                     // The first damage each target takes from this move lands together with the impact.
                     const first = new Map(); const lines = []; ctx.mult = 1;
                     for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
-                    ctx.onImpact = () => { first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); }); this.revealLog(bt, lines); }; // damage lines appear with the HP drop
+                    ctx.onImpact = () => {
+                        first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); });
+                        // Berries triggered by this hit start at impact, while
+                        // the move's remaining effects are still playing.
+                        if (fx.berry) for (let j = i + 1; j < entries.length && !['move', 'turn', 'switch'].includes(entries[j].kind); j++) {
+                            const x = entries[j];
+                            if (!x.berry || (!first.has(x.mon) && x.mon !== e.mon) || berryEffects.has(x)) continue;
+                            const eater = el(x.mon);
+                            if (eater) berryEffects.set(x, fx.berry(ctx, eater, x.berry).catch(() => {}));
+                        }
+                        this.revealLog(bt, lines);
+                    }; // damage lines appear with the HP drop
                     ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; }
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));

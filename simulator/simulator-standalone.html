@@ -7748,6 +7748,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
         'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
+        if (b._resolvingEntry) return;
         const a = b.allyOf(m);
         if (!a || !/^Dondozo/.test(a.baseRec.Name) || a.volatiles.commanded || m.volatiles.commanding) return;
         m.volatiles.commanding = a.uid; m.volatiles.invulnerable = 'commander'; a.volatiles.commanded = m.uid;
@@ -8323,7 +8324,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     S('teatime', 'field', (b) => {
         const eaters = b.allActive().filter((m) => m.item && !m.itemConsumed && /Berry$/.test(m.item) && !m.itemSuppressed);
         if (!eaters.length) return b._fail(b.currentActor || b.allActive()[0]);
-        eaters.forEach((m) => { const it = m.item; b.consumeItem(m, 'eaten'); b.eatBerryNow(m, it); });
+        eaters.forEach((m) => { const it = m.item; b.consumeItem(m, 'eaten'); b.eatBerryNow(m, it, true); });
         return true;
     });
     S('revivalblessing', 'self', (b, u) => {
@@ -8372,12 +8373,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         else if (['kingsrock', 'razorfang'].includes(f.key)) { if (!t.movedThisTurn) t.volatiles.flinch = true; }
         else if (f.key === 'mentalherb') { ['infatuation', 'taunt', 'encore', 'torment', 'disable'].forEach((x) => { delete t.volatiles[x]; }); }
         else if (f.key === 'whiteherb') { Object.keys(t.boosts).forEach((x) => { if (t.boosts[x] < 0) t.boosts[x] = 0; }); }
-        else if (/berry$/.test(f.key)) { b.addLog('item', t.name + ' ate the flung ' + f.item + '!'); b.eatBerryNow(t, f.item); }
+        else if (/berry$/.test(f.key)) { b.addLog('item', t.name + ' ate the flung ' + f.item + '!', { mon: t.uid, berry: f.item }); b.eatBerryNow(t, f.item, true); }
     };
     const stealBerry = (b, u, t, i, o) => {
         if (o.hitSub || t.fainted || !t.item || t.itemConsumed || !/Berry$/.test(t.item) || b.abilityKey(t) === 'stickyhold') return;
-        const it = t.item; t.item = ''; t.itemConsumed = false; b.addLog('item', u.name + ' stole and ate ' + t.name + "'s " + it + '!');
-        if (b.canEatBerry(u)) { u.ateBerry = true; b.eatBerryNow(u, it); }
+        const it = t.item; t.item = ''; t.itemConsumed = false; const eats = b.canEatBerry(u);
+        b.addLog('item', u.name + ' stole ' + t.name + "'s " + it + '!', { mon: u.uid, berry: eats ? it : undefined });
+        if (eats) { u.ateBerry = true; b.eatBerryNow(u, it, true); }
     };
     AFTER_HIT.bugbite = stealBerry; AFTER_HIT.pluck = stealBerry;
 
@@ -8855,7 +8857,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 bench: bench.map((m) => ({ teamIdx: m.teamIdx, name: m.name, hp: m.hp, maxHp: m.maxHp })) };
         }
 
+        _commanderLocked(mon) {
+            return !!(mon && mon.volatiles && (mon.volatiles.commanding || mon.volatiles.commanded));
+        }
         _isTrapped(mon) {
+            // Commander prevents either partner leaving, including Ghost types
+            // and Shed Shell holders.
+            if (this._commanderLocked(mon)) return true;
             if (this.hasType(mon, 'Ghost') || this.itemKey(mon) === 'shedshell') return false;
             if (mon.volatiles.partialTrap || mon.volatiles.trapped || mon.volatiles.ingrain || this.field.fairyLock) return true;
             if (this.abilityKey(mon) !== 'shadowtag' && this.foesOf(mon).some((f) => this.abilityKey(f) === 'shadowtag')) return true;
@@ -9086,7 +9094,18 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 if (opts && opts.pass) { Object.assign(mon.boosts, opts.pass.boosts); mon.critStage = opts.pass.critStage; mon.volatiles = Object.assign({}, opts.pass.volatiles); }
                 this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid, side: mon.side, slot: mon.slot, shown: mon.displaySpecies || '', species: mon.speciesRec.Name, name: mon.name });
             });
-            this._orderBySpeed(list, (x) => x.mon).forEach(({ mon }) => { if (!mon.fainted && mon.slot !== null) this._onEnter(mon); });
+            this._resolvingEntry = true;
+            try {
+                this._orderBySpeed(list, (x) => x.mon).forEach(({ mon }) => { if (!mon.fainted && mon.slot !== null) this._onEnter(mon); });
+            } finally { this._resolvingEntry = false; }
+            this._checkCommander();
+        }
+
+        /** Commander activates once both partners are present, after entry effects. */
+        _checkCommander() {
+            this.allActive().forEach((mon) => {
+                if (this.abilityKey(mon) === 'commander') Abilities.HOOKS.commander.onSwitchIn(this, mon);
+            });
         }
 
         _onEnter(mon, o) {
@@ -9171,9 +9190,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         }
 
         _switchOutIn(mon, to, opts) {
+            if (this._commanderLocked(mon)) {
+                this.addLog('fail', mon.name + " can't switch while Commander is active!", { mon: mon.uid });
+                return false;
+            }
             const slot = mon.slot;
             const passed = this._switchOut(mon, opts);
             this._enter([{ mon: to, slot }], 'switch', passed ? { pass: passed } : null);
+            return true;
         }
 
         _doMega(mon) {
@@ -9456,7 +9480,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             while (this.selfSwitches.length && !this.ended) {
                 const s = this.selfSwitches.shift();
                 const mon = s.mon;
-                if (mon.fainted || mon.slot === null || !this._benchOf(mon.side).length) continue;
+                if (mon.fainted || mon.slot === null || this._commanderLocked(mon) || !this._benchOf(mon.side).length) continue;
                 const got = yield { type: 'switch', sides: [mon.side], slots: { [mon.side]: [mon.slot] } };
                 const to = this.sides[mon.side].team[got[mon.side][0]];
                 this._switchOutIn(mon, to, s.pass ? { pass: true } : null);
@@ -9603,6 +9627,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         }
 
         _hitsInvulnerable(user, t, info, kind) {
+            if (kind === 'commander') return false;
             if (this.abilityKey(user) === 'noguard' || this.abilityKey(t) === 'noguard') return true;
             if (user.volatiles.lockOn && user.volatiles.lockOn.uid === t.uid) return true;
             const ok = { air: ['gust', 'twister', 'thunder', 'skyuppercut', 'hurricane', 'smackdown', 'thousandarrows', 'whirlwind'], underground: ['earthquake', 'magnitude', 'fissure', 'bulldoze'], underwater: ['surf', 'whirlpool'], vanished: [] };
@@ -9692,6 +9717,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             return original;
         }
 
+        _commanderTarget(target) {
+            if (!target || !target.volatiles.commanding) return target;
+            const d = this.allActive().find((m) => m.uid === target.volatiles.commanding);
+            if (!d) return target;
+            this.addLog('redirect', d.name + ' took the attack for ' + target.name + '.');
+            return d;
+        }
+
         _resolveTargets(user, info, ttype, spec) {
             const foes = this.foesOf(user).sort((a, b) => a.slot - b.slot);
             const ally = this.allyOf(user);
@@ -9702,12 +9735,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                     t = foes.length === 1 ? foes[0] : foes[this.random(foes.length, 'retarget')];
                     if (spec) this.addLog('retarget', user.name + ' switched targets to ' + t.name + '.');
                 }
+                // A commanding Tatsugiri directs a targeted move to its Dondozo.
+                // Spread moves retain their normal target list.
+                if (t.volatiles.commanding) return { list: [this._commanderTarget(t)] };
                 return { list: [this._redirect(user, info, t)] };
             }
-            if (ttype === 'adjacentAlly') return ally ? { list: [ally] } : { fail: 'But it failed! (no ally)' };
+            if (ttype === 'adjacentAlly') return ally ? { list: [this._commanderTarget(ally)] } : { fail: 'But it failed! (no ally)' };
             if (ttype === 'allAdjacentFoes') return foes.length ? { list: foes } : { fail: 'But there was no target...' };
             if (ttype === 'allAdjacent') { const l = foes.concat(ally ? [ally] : []); return l.length ? { list: l } : { fail: 'But there was no target...' }; }
-            if (ttype === 'randomNormal') return foes.length ? { list: [foes[this.random(foes.length, 'random foe')]] } : { fail: 'But there was no target...' };
+            if (ttype === 'randomNormal') return foes.length ? { list: [this._commanderTarget(foes[this.random(foes.length, 'random foe')])] } : { fail: 'But there was no target...' };
             return { fail: 'But it failed!' };
         }
 
@@ -9812,7 +9848,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         /** Item gets used up (Berries, Sash, seeds, gems...). Triggers Unburden. */
         consumeItem(mon, how) {
             if (!mon.item || mon.itemConsumed) return false;
-            this.addLog('item', mon.name + "'s " + mon.item + ' was ' + (how || 'used up') + '.', { mon: mon.uid });
+            this.addLog('item', mon.name + "'s " + mon.item + ' was ' + (how || 'used up') + '.',
+                { mon: mon.uid, berry: how === 'eaten' && /berry$/i.test(mon.item) ? mon.item : undefined });
             mon.itemConsumed = true; mon.lastItem = mon.item; if (how === 'eaten' || /Berry$/.test(mon.item)) mon.ateBerry = true;
             if (/Berry$/.test(mon.item) && this.abilityKey(mon) === 'cudchew') mon.cudChew = { item: mon.item, turn: this.turn };
             if (this.abilityKey(mon) === 'unburden') mon.volatiles.unburden = true;
@@ -10069,6 +10106,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         }
 
         _forceOut(t) {
+            if (this._commanderLocked(t)) {
+                this.addLog('fail', t.name + " can't switch while Commander is active!", { mon: t.uid });
+                return;
+            }
             const k = this.abilityKey(t);
             if (k === 'suctioncups' || k === 'guarddog' || t.volatiles.ingrain) { this.addLog('ability', t.name + "'s " + t.ability + ' kept it in place!'); return; }
             const bench = this._benchOf(t.side);
@@ -10464,7 +10505,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             });
         }
         /** Forced Berry eating (Teatime, Bug Bite, Pluck, Cud Chew): applies the Berry's effect. */
-        eatBerryNow(mon, itemName) {
+        eatBerryNow(mon, itemName, alreadyLogged) {
+            if (!alreadyLogged) this.addLog('item', mon.name + ' ate ' + itemName + '!', { mon: mon.uid, berry: itemName });
             return Items.berryEffect(this, mon, norm(itemName));
         }
         _useDelayed(user, rec, info, targetSpec, ttype) {
@@ -10799,7 +10841,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     const UTIL_ABILITY = { intimidate: [0.18, 1], hospitality: [0.15, 0], regenerator: [0.08, 0], friendguard: [0.06, 0], screencleaner: [0.04, 0], prankster: [0, 0] };
     const wxKey = (w) => (w === 'hail' ? 'snow' : w);
     function profileOf(b, ability, types, recs) {
-        const ab = norm(ability); const P = { setter: null, setterStrength: 0, deps: { rain: 0, sun: 0, sand: 0, snow: 0 }, anti: { rain: 0, sun: 0, sand: 0, snow: 0 }, util: 0, utilExtra: 0, swim: SWIM[ab] || null, prank: ab === 'prankster', hosp: ab === 'hospitality' };
+        const ab = norm(ability); const P = { setter: null, setterStrength: 0, deps: { rain: 0, sun: 0, sand: 0, snow: 0 }, anti: { rain: 0, sun: 0, sand: 0, snow: 0 }, util: 0, utilExtra: 0, swim: SWIM[ab] || null, prank: ab === 'prankster', hosp: ab === 'hospitality', fo: false, tw: false, tr: false, redirect: false, disrupt: false };
         if (SETTER_ABILITY[ab]) { P.setter = SETTER_ABILITY[ab]; P.setterStrength = 1; }
         const ad = WX_ABILITY[ab]; if (ad) Object.keys(ad).forEach((w) => { P.deps[w] += ad[w]; });
         let water = 0, fire = 0, util = 0, extra = 0; const seenAcc = new Set();
@@ -10807,6 +10849,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         (recs || []).forEach((r) => {
             if (!r) return; const k = norm(r.name); let inf = null; try { inf = b.moveInfo(r); } catch (e) { inf = null; }
             const e = (inf && inf.eff) || {}, h = (inf && inf.hand) || {}; const status = r.damage_class === 'Status' || r.power == null;
+            if (k === 'fakeout') P.fo = true;
+            if (k === 'tailwind') P.tw = true;
+            if (k === 'trickroom') P.tr = true;
+            if (k === 'followme' || k === 'ragepowder') P.redirect = true;
+            if (['taunt', 'encore', 'willowisp', 'thunderwave', 'spore', 'partingshot'].includes(k)) P.disrupt = true;
             if (SETTER_MOVE[k] && !P.setter) { P.setter = SETTER_MOVE[k]; P.setterStrength = 0.55; }
             const aw = h.accWeather || e.accWeather;
             if (aw) Object.keys(aw).forEach((w) => { const x = wxKey(w); if (aw[w] === 'always' && !seenAcc.has(x)) { seenAcc.add(x); P.deps[x] += 0.35; } }); // Hurricane / Thunder / Blizzard never miss in their weather
@@ -10901,12 +10948,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     /** Profile of an opposing species from PUBLIC data only: ability list (each equally likely) and move pool. Never reads its real ability or moves. */
     function speciesProfile(sp, data) {
         const list = (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean), n = Math.max(1, list.length);
-        const P = { setter: null, setterStrength: 0, deps: { rain: 0, sun: 0, sand: 0, snow: 0 }, anti: { rain: 0, sun: 0, sand: 0, snow: 0 }, util: 0, utilExtra: 0, swim: null, role: 0, fo: false, tw: false, tr: false, redirect: false };
+        const P = { setter: null, setterStrength: 0, deps: { rain: 0, sun: 0, sand: 0, snow: 0 }, anti: { rain: 0, sun: 0, sand: 0, snow: 0 }, util: 0, utilExtra: 0, swim: null, role: 0, fo: false, tw: false, tr: false, redirect: false, disrupt: false };
         const w = {}; P.entry = null; P.entryP = 0; list.forEach((a) => { const k = norm(a); const ed = entryDropOf(data, a); if (ed) { P.entry = Object.assign(P.entry || {}, ed); P.entryP = 0.85; } /* a species with an Intimidate-style ability almost always runs it */ if (SETTER_ABILITY[k]) w[SETTER_ABILITY[k]] = (w[SETTER_ABILITY[k]] || 0) + 1 / n; const d = WX_ABILITY[k]; if (d) Object.keys(d).forEach((x) => { P.deps[x] += d[x] / n; }); if (k === 'intimidate') P.role += 9 / n; if (SWIM[k]) P.swim = SWIM[k]; });
         Object.keys(w).forEach((x) => { if (w[x] > P.setterStrength) { P.setter = x; P.setterStrength = Math.max(w[x], 0.85); } }); // likewise for a weather ability
         if (!FLAGS.weather) { P.setter = null; P.setterStrength = 0; P.swim = null; WX_NAMES.forEach((x) => { P.deps[x] = 0; }); }
         const pool = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))), has = (k) => pool.has(k);
         P.fo = has('fakeout'); P.tw = has('tailwind'); P.tr = has('trickroom'); P.redirect = has('followme') || has('ragepowder');
+        P.disrupt = ['taunt', 'encore', 'willowisp', 'thunderwave', 'spore', 'partingshot'].some(has);
         P.role += 0.55 * ((P.fo ? 14 : 0) + (P.tw ? 12 : 0) + (P.tr ? 8 : 0) + (P.redirect ? 11 : 0)) + 6 * P.setterStrength;
         P.role += 0.5 * (has('electroshot') ? 3 : 0); return P;
     }
@@ -10915,7 +10963,39 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         let map = null, miss = 1; profs.forEach((pr) => { if (pr.entry) { map = Object.assign(map || {}, pr.entry); miss *= 1 - pr.entryP; } });
         return map ? { map, p: 1 - miss } : null;
     }
-    function combos(arr, k) { const res = []; (function rec(i, cur) { if (cur.length === k) { res.push(cur.slice()); return; } if (i >= arr.length) return; cur.push(arr[i]); rec(i + 1, cur); cur.pop(); rec(i + 1, cur); })(0, []); return res; }
+    const COMBINATIONS = new Map();
+    function comboIndices(n, k) {
+        if (!Number.isInteger(k) || k < 0 || k > n) return [];
+        const key = n + ',' + k;
+        if (COMBINATIONS.has(key)) return COMBINATIONS.get(key);
+        const rows = [];
+        (function visit(start, row) {
+            if (row.length === k) { rows.push(Object.freeze(row.slice())); return; }
+            for (let i = start; i <= n - (k - row.length); i++) { row.push(i); visit(i + 1, row); row.pop(); }
+        })(0, []);
+        Object.freeze(rows);
+        if (rows.length <= 4096) { if (COMBINATIONS.size >= 32) COMBINATIONS.clear(); COMBINATIONS.set(key, rows); }
+        return rows;
+    }
+    function combos(arr, k) { return comboIndices(arr.length, k).map((row) => row.map((i) => arr[i])); }
+    function leadPairTags(profs) {
+        const tags = { speed: false, redirect: false, disruption: false, weather: [], bonus: 0 };
+        profs.forEach((p) => {
+            tags.speed ||= !!(p.tw || p.tr); tags.redirect ||= !!p.redirect;
+            tags.disruption ||= !!(p.fo || p.disrupt);
+            if (p.setter && !tags.weather.includes(p.setter)) tags.weather.push(p.setter);
+        });
+        for (let i = 0; i < profs.length; i++) for (let j = 0; j < profs.length; j++) {
+            if (i === j) continue;
+            const p = profs[i], q = profs[j], off = q.off >= 105;
+            if (p.fo && off) tags.bonus += 14;
+            if ((p.tw || p.tr) && off) tags.bonus += 10;
+            if (p.redirect && off) tags.bonus += 10;
+            if (p.disrupt && off) tags.bonus += 3;
+            if (p.setter && q.deps && (q.deps[p.setter] || 0) >= 0.4) tags.bonus += 8;
+        }
+        return tags;
+    }
     // Usage priors (optional fields on foePlans infos, filled by the Hybrid preview from usage.json): pop = 0..1 how often the species is on a ladder team, lead = 0..1
     // how often it opens when brought, aff[j] = 0..1 teammate co-usage with Pokemon j. Zero when there is no usage data, so the shipped behaviour is unchanged.
     const USAGE_BRING = 30, USAGE_LEAD = 30;
@@ -10928,11 +11008,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     function foePlans(infos, k, L) {
         if (!FLAGS.counterLead) { const kk = Math.min(k, infos.length); return { plans: [], bring: infos.map(() => (infos.length ? kk / infos.length : 0)) }; } // ablated: every foe equally likely, no plans to counter
         const idx = infos.map((_, i) => i), subsets = combos(idx, Math.min(k, idx.length)), plans = [];
-        const pairBonus = (x, y) => { let v = 0; [[x, y], [y, x]].forEach(([p, q]) => { if (p.fo && q.off >= 105) v += 14; if ((p.tw || p.tr) && q.off >= 105) v += 10; if (p.redirect && q.off >= 105) v += 10; }); return v; };
+        const pairTags = new Map();
+        combos(idx, Math.min(L, k, idx.length)).forEach((pr) => {
+            pairTags.set(pr.join(','), leadPairTags(pr.map((j) => ({ ...infos[j].prof, off: infos[j].off }))));
+        });
         const bs = subsets.map((set) => set.reduce((x, j) => x + infos[j].score + USAGE_BRING * (infos[j].pop || 0), 0) + weatherSynergy(set.map((j) => infos[j].prof)) + USAGE_BRING * 0.5 * pairAffinity(set, infos));
         const bt = Math.max(...bs); const bw = bs.map((v) => Math.exp((v - bt) / 30)); const bsum = bw.reduce((a, b) => a + b, 0);
         subsets.forEach((set, si) => {
-            const pairs = combos(set, Math.min(L, set.length)); const ls = pairs.map((pr) => 0.5 * pr.reduce((x, j) => x + infos[j].score, 0) + USAGE_LEAD * pr.reduce((x, j) => x + (infos[j].lead || 0), 0) + (pr.length > 1 ? pairBonus(infos[pr[0]], infos[pr[1]]) : 0)
+            const pairs = combos(set, Math.min(L, set.length)); const ls = pairs.map((pr) => 0.5 * pr.reduce((x, j) => x + infos[j].score, 0) + USAGE_LEAD * pr.reduce((x, j) => x + (infos[j].lead || 0), 0) + pairTags.get(pr.join(',')).bonus
                 + leadSynergy(pr.map((j) => infos[j].prof), set.filter((j) => !pr.includes(j)).map((j) => infos[j].prof)));
             const lt = Math.max(...ls), lw = ls.map((v) => Math.exp((v - lt) / 16)), lsum = lw.reduce((a, b) => a + b, 0);
             pairs.forEach((pr, pi) => plans.push({ bring: set, leads: pr, w: (bw[si] / bsum) * (lw[pi] / lsum) }));
@@ -10975,11 +11058,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         return Math.max(0, g);
     }
     function benchAlive(ctx) { const s = ctx.battle.sides[ctx.me]; return s.bring.filter((m) => !m.fainted && !s.active.includes(m)); }
-    /** What a pivot move is worth: getting a threatened Pokemon out, a better matchup, or a setter in. */
+    /** Expected positioning gain after a successful pivot. Damage is scored by the move itself. */
     function pivotValue(ctx, mine, u) {
-        const bench = benchAlive(ctx).filter((m) => m.hp / m.maxHp >= 0.3); if (!bench.length) return 0;
-        let gain = 0; const cur = matchup(ctx, u.mon); bench.forEach((bm) => { gain = Math.max(gain, 8 * Math.max(0, matchup(ctx, bm) - cur) + 0.6 * setterGain(ctx, bm, u.mon)); });
-        return 5 + 26 * Math.min(1, u.inc) + 30 * u.pKill + Math.min(30, gain);
+        const key = 'pivotPosition|' + u.mon.uid;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const base = stayPosition(ctx, u);
+        const gains = benchAlive(ctx).map((bm) => switchPosition(ctx, mine, u, bm) - base - switchMargin(ctx, u, bm));
+        const value = gains.length ? Math.max(0, ...gains) * 0.8 : 0;
+        ctx.cache.set(key, value);
+        return value;
     }
     function inWeather(ctx, w, fn) {
         const pb = ctx.pb, had = Object.prototype.hasOwnProperty.call(pb, 'field'), old = pb.field, oldTag = ctx.wx;
@@ -11259,6 +11346,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         s.status = m.status; s.boosts = Object.assign({}, m.boosts); s.enteredTurn = m.enteredTurn; s.moveActions = m.moveActions; s.activeTurns = m.activeTurns;
         if (m.volatiles && m.volatiles.unburden) s.volatiles.unburden = true;
         s.hp = Math.max(1, Math.round(s.maxHp * (m.hp / m.maxHp))); // only the health-bar ratio is taken from the real Pokemon
+        s.previewView = variant;
         return s;
     }
 
@@ -11372,7 +11460,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     function poolHas(sp, keys) { const set = sp._poolKeys || (sp._poolKeys = new Set((sp.Moves || []).map(norm))); return keys.some((k) => set.has(k)); }
 
     function calc(ctx, att, def, rec, solo) {
-        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.ability || '') + '|' + (def.ability || '');
+        const key = att.uid + '|' + def.uid + '|' + rec.name + '|' + (solo ? 1 : 0) + '|' + att.hp + '|' + def.hp + '|' + (def.slot == null ? 'b' : 'a') + '|' + (ctx.wx || '') + '|' + (att.mega ? 'm' : '') + '|' + (att.ability || '') + '|' + (def.ability || '') + '|' + (att.previewView || '') + '|' + (def.previewView || '') + '|' + (att.terastallized ? att.teraType : '') + '|' + (def.terastallized ? def.teraType : '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         let out = null;
         try {
@@ -11462,7 +11550,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     /** Best predicted attack of foe f against my Pokemon d: { frac, ko, spreadFrac, prioFrac, prioKo } (fractions of d's current HP). */
     function threat(ctx, f, d) {
-        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + f.kn.moves.size;
+        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + f.kn.moves.size + '|' + (f.viewKey || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         if (f.real.volatiles && f.real.volatiles.commanding) {
             const none = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0 };
@@ -11883,7 +11971,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const finish = (hits, target, extra, allyHit) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
             let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
-            if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') selfP += Math.min(45, pivotValue(ctx, mine, u)) * 0.5;
+            if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') {
+                const land = hits.length ? Math.max(...hits.map((h) => h.p)) : 0;
+                selfP += land * pivotValue(ctx, mine, u);
+            }
             if (!hits.length || hits.every((h) => h.p === 0)) selfP -= 25;
             const drop = (inf.eff.statChanges || []).find((g) => g.target === 'target' && g.stat === 'spe' && g.stages < 0 && (g.chance == null || g.chance >= 100));
             const slots = hits.filter((h) => h.p > 0.5).map((h) => h.f.slot);
@@ -11990,7 +12081,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const key = inf.key; const e = inf.eff; const h = inf.hand; const b = ctx.battle; const F = b.field;
         const effTarget = ctx.pb.targetTypeFor(mon, inf);
         const base = { kind: 'move', moveIndex: mq.index, hits: [], rec };
-        const add = (target, self, tag, extra) => push(Object.assign({}, base, { target, self, tag }, extra || {}));
+        const add = (target, self, tag, extra) => {
+            if (FLAGS.support && e.forceSwitch && e.forceSwitch.target === 'user') {
+                const f = target && target.side === ctx.foeSide && ctx.foes.find((x) => x.slot === target.slot);
+                const block = f ? statusBlockPenalty(ctx, mon, f, rec, inf).block : 0;
+                self += pivotValue(ctx, mine, u) * s * accOf(ctx, rec) * (1 - block);
+            }
+            push(Object.assign({}, base, { target, self, tag }, extra || {}));
+        };
         const s = surv(u, rec); const myCond = b.sides[ctx.me].cond;
         const firstTurn = mon.moveActions === 0;
         const prio = prioOf(ctx, mon, rec);
@@ -12183,17 +12281,16 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 });
             }
         };
-        const piv = e.forceSwitch && e.forceSwitch.target === 'user' ? Math.min(45, pivotValue(ctx, mine, u)) * 0.5 : 0;
         const inflicts = (e.status || []).filter((g) => g.target !== 'user'); const debuffs = sc.filter((g) => g.target === 'target' && g.stages < 0);
         if (inflicts.length || debuffs.length) {
             if (buffs.length) {
                 eachFoe((f) => {
                     const sp = f.real.speciesRec; const physF = sp.Attack >= sp['Sp.Atk'];
                     const buffPen = buffs.reduce((x, g) => x + ((g.stat === 'atk' && physF) || (g.stat === 'spa' && !physF) ? 24 * g.stages : 4 * g.stages), 0);
-                    return inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0) - buffPen + piv;
+                    return inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0) - buffPen;
                 });
             } else {
-                eachFoe((f) => inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0) + piv);
+                eachFoe((f) => inflicts.reduce((x, g) => x + statusValue(ctx, f, g.status, rec), 0) + debuffs.reduce((x, g) => x + debuffValue(ctx, mon, f, g), 0));
             }
             return;
         }
@@ -12244,11 +12341,56 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         return sc + 0.3 * archOf(ctx, mon).util; // disruption / support is a reason to be on the field even with no damage
     }
     function hazardFrac(ctx, mon) {
-        if (norm(mon.item || '') === 'heavydutyboots') return 0;
+        if (norm(mon.item || '') === 'heavydutyboots' && !mon.itemConsumed) return 0;
         const c = ctx.battle.sides[ctx.me].cond; let h = 0;
-        if (c.stealthRock) h += eff(ctx, 'Rock', mon.types) / 8;
-        if (c.spikes && !mon.types.includes('Flying') && ctx.battle.abilityKey(mon) !== 'levitate') h += [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, c.spikes)];
+        if (ctx.battle.abilityKey(mon) === 'magicguard') return 0;
+        if (c.stealthRock) h += eff(ctx, 'Rock', ctx.battle.typesOf(mon)) / 8;
+        if (c.spikes && ctx.battle.isGrounded(mon)) h += [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, c.spikes)];
         return h;
+    }
+    function entryConditionCost(ctx, mon) {
+        if ((norm(mon.item || '') === 'heavydutyboots' && !mon.itemConsumed) || !ctx.battle.isGrounded(mon)) return 0;
+        const c = ctx.battle.sides[ctx.me].cond, types = ctx.battle.typesOf(mon);
+        const status = c.toxicSpikes && !mon.status && !types.some((t) => ['Poison', 'Steel'].includes(t)) && !['immunity', 'purifyingsalt', 'comatose'].includes(ctx.battle.abilityKey(mon)) ? 8 : 0;
+        return status + (c.stickyWeb ? 10 : 0);
+    }
+    // Recent withdrawals include pivots. Read only public events and stop at the
+    // previous turn so long battles do not make candidate evaluation expensive.
+    function switchMargin(ctx, u, bm) {
+        const key = 'switchHistory|' + u.slot;
+        if (!ctx.cache.has(key)) {
+            const withdrawn = new Set(); const log = ctx.battle.log;
+            for (let i = log.length - 1; i >= 0 && log[i].turn >= ctx.battle.turn - 1; i--) {
+                const e = log[i];
+                if (e.kind === 'switch' && e.side === ctx.me && e.slot === u.slot && /was withdrawn\./.test(e.text)) withdrawn.add(e.mon);
+            }
+            ctx.cache.set(key, withdrawn);
+        }
+        const recent = ctx.cache.get(key);
+        // Repeated changes in the same slot and immediate reversals cost tempo.
+        return 10 + (recent.size ? 10 : 0) + (recent.has(bm.uid) ? 8 : 0);
+    }
+    function positionValue(ctx, mon, incoming, hazard = 0) {
+        const hp = hpFrac(mon), remaining = Math.max(0, hp - hazard);
+        const lethal = remaining <= 0 ? 1 : Math.min(1, incoming.ko + (1 - incoming.ko) * Math.max(0, 1 - remaining / Math.max(0.001, hp)) * Math.min(1, incoming.inc));
+        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(remaining, incoming.inc * hp) + Math.min(hp, hazard), ko: lethal }) - entryConditionCost(ctx, mon);
+    }
+    function stayPosition(ctx, u) {
+        const mon = u.evalMon || u.mon, v = mon.volatiles || {};
+        // Losing the active Pokemon to Perish Song has a real board cost.
+        const perish = v.perish && v.perish.turns <= 1 ? 65 : 0;
+        const sleep = v.yawn && v.yawn.turns <= 1 && !mon.status ? 12 : 0;
+        const status = mon.status === 'slp' || mon.status === 'frz' ? 12 : 0;
+        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(hpFrac(mon), u.inc * hpFrac(mon)), ko: u.pKillAll == null ? u.pKill : u.pKillAll }) - perish - sleep - status;
+    }
+    function switchPosition(ctx, mine, u, bm) {
+        const key = 'switchPosition|' + u.mon.uid + '|' + bm.uid;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const ally = mine.find((x) => x !== u), mon = u.evalMon || u.mon;
+        const incoming = forecastReplacement(ctx, mine, u, bm), hz = hazardFrac(ctx, bm);
+        const value = positionValue(ctx, bm, incoming, hz) + entrySwitchValue(ctx, bm, mon, ally && (ally.evalMon || ally.mon));
+        ctx.cache.set(key, value);
+        return value;
     }
     /** Entry-effect value when switching `bm` in (replacing `outMon`, alongside `allyMon`). */
     function entrySwitchValue(ctx, bm, outMon, allyMon) {
@@ -12269,7 +12411,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (miss > 0.08) v += Math.min(0.25, miss) * 100 * worth(ctx, allyMon);
         }
         if (ab === 'commander' && allyMon && !allyMon.fainted && /^Dondozo/.test(allyMon.baseRec.Name) && !(allyMon.volatiles && allyMon.volatiles.commanded)) {
-            v += 130;
+            // Commander trades one action for boosts on the Dondozo partner.
+            const room = ['atk', 'spa', 'def', 'spd', 'spe'].reduce((n, st) => n + Math.min(2, 6 - (allyMon.boosts[st] || 0)), 0);
+            v += 4 * room * hpFrac(allyMon) * worth(ctx, allyMon);
         }
         const terr = TERRAIN_SETTER_ABILITY[ab];
         if (terr && ctx.pb.field.terrain !== terr) {
@@ -12287,35 +12431,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     function switchCandidates(ctx, mine, u, req, cands, force) {
         const a = u.req; if (!a.canSwitch) return;
         const mon = u.evalMon || u.mon;
-        const ally = mine.find((x) => x !== u);
-        const allyMon = ally ? (ally.evalMon || ally.mon) : null;
-        const stay = cands.reduce((m, c) => Math.max(m, c.self + c.hits.reduce((s, h) => s + 100 * Math.min(1, h.mean * h.p), 0)), 0);
-        const myMatch = matchup(ctx, mon);
-        const perishUrgent = !!(mon.volatiles && mon.volatiles.perish && mon.volatiles.perish.turns <= 1);
-        const yawnUrgent = !!(mon.volatiles && mon.volatiles.yawn && mon.volatiles.yawn.turns <= 1 && !mon.status);
-        const encoreBad = !!(mon.volatiles && mon.volatiles.encore && ['fakeout', 'firstimpression', 'protect', 'detect'].includes(norm(mon.volatiles.encore.move)));
-        const lockedImmune = stay <= -15;
-        const trouble = perishUrgent || yawnUrgent || encoreBad || lockedImmune || u.pKill >= 0.45 || u.inc >= 0.65 || myMatch < -0.5 || mon.status === 'slp' || mon.status === 'frz' || (mon.boosts.atk <= -2 && bestPower(mon, 'Physical') > bestPower(mon, 'Special')) || (mon.boosts.spa <= -2 && bestPower(mon, 'Special') > bestPower(mon, 'Physical')) || (stay < 18 && myMatch < 0);
-        const minHp = (force || perishUrgent || lockedImmune) ? 0 : 0.3;
-        const wxBest = Math.max(0, ...req.bench.filter((b) => b.hp / b.maxHp >= minHp).map((bq) => entrySwitchValue(ctx, ctx.battle.sides[ctx.me].team[bq.teamIdx], mon, allyMon)));
-        if (!trouble && !force && wxBest < 22) return;
-        const posBoost = Object.values(mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
-        req.bench.filter((b) => b.hp / b.maxHp >= minHp).forEach((bq) => {
+        const stay = stayPosition(ctx, u);
+        const boosts = Object.values(mon.boosts).reduce((s, v) => s + Math.max(0, v), 0);
+        const tempoCost = 12 + Math.min(20, 4 * boosts);
+        req.bench.forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
-            const hz = hazardFrac(ctx, bm), incoming = forecastReplacement(ctx, mine, u, bm);
-            const bInc = incoming.inc, bKo = incoming.ko;
-            const absorb = Math.max(0, u.inc - bInc) * 80;
-            let v = absorb + 32 * (matchup(ctx, bm) - myMatch) + 30 * u.pKill - 100 * hz - 30 - 0.3 * stay - 12 * posBoost - (mon.activeTurns <= 0 ? 14 : 0);
-            if (mon.moveActions === 0 && mon.activeTurns <= 0) v -= 6;
-            if (perishUrgent) v += 220;
-            if (yawnUrgent) v += 45;
-            if (encoreBad) v += 80;
-            if (lockedImmune) v += 65;
-            v += boardValue({ ko: u.pKill * worth(ctx, mon), hp: 0.15 * u.pKill * hpFrac(mon) });
-            v += entrySwitchValue(ctx, bm, mon, allyMon);
-            v -= 70 * bKo;
-            v -= 35 * Math.max(0, Math.min(1, bInc * (mine.length > 1 ? 2 : 1.2)) - 0.7 * hpFrac(bm));
-            cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: v, hits: [], tag: 'switch', bm });
+            const gain = switchPosition(ctx, mine, u, bm) - stay;
+            const margin = switchMargin(ctx, u, bm);
+            if (!force && gain <= margin + tempoCost) return;
+            cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: gain - margin - tempoCost, hits: [], tag: 'switch', bm });
         });
     }
 
@@ -12523,7 +12647,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const chosen = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal ? inWeather(ctx, megaWx, evalFn) : evalFn();
         // Mega / Tera
         const decisions = [null, null]; let megaDone = false, teraDone = false;
-        const order = mine.map((u, k) => ({ u, c: chosen[k] })).sort((p, q) => (q.u.req.canMega ? bestBst(ctx, q.u) : 0) - (p.u.req.canMega ? bestBst(ctx, p.u) : 0));
+        const order = mine.map((u, k) => ({ u, c: chosen[k], teraValue: u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, chosen[k]) : 0 }))
+            .sort((p, q) => (q.u.req.canMega ? bestBst(ctx, q.u) : 0) - (p.u.req.canMega ? bestBst(ctx, p.u) : 0) || q.teraValue - p.teraValue);
         order.forEach(({ u, c }) => {
             let d;
             if (c.kind === 'forced') d = { kind: 'forced' };
@@ -12538,39 +12663,79 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         return decisions;
     }
     const bestBst = (ctx, u) => { const f = u.req.megaForme && ctx.data.species(u.req.megaForme); return f ? ['HP', 'Attack', 'Defense', 'Sp.Atk', 'Sp.Def', 'Speed'].reduce((s, k) => s + (+f[k] || 0), 0) : 0; };
-    function wantTera(ctx, u, c) {
-        const mon = u.evalMon || u.mon; const tt = mon.teraType; if (!tt || !c.rec) return false;
-        if (['protect', 'wideguard', 'quickguard', 'noop', 'struggle', 'allyTrigger'].includes(c.tag)) return false;
-        if (c.tag === 'attack' && c.rec.type === tt) {
-            const stabBoost = ctx.battle.typesOf(mon).includes(tt) ? 2 / 1.5 : 1.5;
-            if (c.hits.some((h) => h.p > 0.35 && h.ko < 0.9 && h.mean * stabBoost >= 1.0)) return true;
-            if ((c.exp || 0) >= 0.45 && hpFrac(mon) >= 0.4) return true;
-        }
-        if (u.pKill >= 0.45 || u.inc >= 0.8) {
-            const orig = mon.types, origTera = mon.terastallized, origTT = mon.teraType;
-            mon.types = [tt]; mon.terastallized = true; mon.teraType = tt;
-            const lineup = ctx.battle.sides[ctx.me].active.filter(Boolean).map((m) => ({
-                mon: m, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, m)]))
-            }));
-            const slot = lineup.findIndex((v) => v.mon === mon);
-            const afterInc = slot < 0 ? u.inc : forecastIncoming(ctx, lineup, null, null)[slot].inc;
-            mon.types = orig; mon.terastallized = origTera; mon.teraType = origTT;
-            if (afterInc <= u.inc * 0.6 && afterInc < 0.65) return true;
-        }
-        return false;
+    function teraCloserValue(mon) {
+        if (!mon.teraType || mon.fainted || mon.terastallized || mon.mega) return 0;
+        const attacks = mon.moves.filter((m) => isDamaging(m.rec));
+        const matching = attacks.some((m) => m.rec.type === mon.teraType);
+        const setup = mon.moves.some((m) => ['swordsdance', 'nastyplot', 'dragondance', 'quiverdance', 'calmmind', 'bulkup', 'shellsmash'].includes(norm(m.name)));
+        const power = Math.min(1, Math.max(mon.stats.atk, mon.stats.spa) / 180);
+        const speed = Math.min(1, mon.stats.spe / 150);
+        return hpFrac(mon) * (0.35 * power + 0.2 * speed + 0.25 * Number(matching) + 0.2 * Number(setup));
     }
+    function teraAssessment(ctx, u, c) {
+        const mon = u.evalMon || u.mon;
+        if (!c || !c.rec || !mon.teraType || mon.terastallized || ['protect', 'wideguard', 'quickguard', 'noop', 'struggle', 'allyTrigger'].includes(c.tag)) return 0;
+        const key = 'teraValue|' + mon.uid + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        // Preserve original types for STAB. The simulator derives defensive
+        // typing from the Terastallized flag.
+        const tera = Object.assign({}, mon, { terastallized: true });
+        const active = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+        const lineup = active.map((m) => ({
+            mon: m, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, m)]))
+        }));
+        const slot = active.findIndex((m) => m.uid === mon.uid);
+        if (slot < 0) return 0;
+        const after = lineup.map((v, i) => i === slot ? {
+            mon: tera, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, tera)]))
+        } : v);
+        const priorities = active.map((m, i) => i === slot ? prioOf(ctx, mon, c.rec) : 0);
+        const beforeMove = forecastIncoming(ctx, lineup, null, priorities)[slot];
+        const afterMove = forecastIncoming(ctx, after, null, priorities)[slot];
+        const allAfter = forecastIncoming(ctx, after, null, null)[slot];
+        let offense = 0, koBack = 0;
+        if (c.tag === 'attack') c.hits.forEach((h) => {
+            const normal = calc(ctx, mon, h.f.def, c.rec, !c.spread);
+            const boosted = calc(ctx, tera, h.f.def, c.rec, !c.spread);
+            if (!boosted) return;
+            const land = h.land == null ? h.p : h.land;
+            const oldDmg = normal ? Math.min(1, normal.mean) : 0;
+            const oldKo = normal ? normal.ko : 0;
+            offense += land * (Math.max(0, Math.min(1, boosted.mean) - oldDmg) + 0.65 * Math.max(0, boosted.ko - oldKo));
+            koBack = Math.max(koBack, land * boosted.ko);
+        });
+        const defensiveFlip = beforeMove.ko >= 0.85 && afterMove.ko <= 0.35;
+        const emergency = defensiveFlip && (koBack >= 0.5 || (allAfter.ko < 0.5 && !['protect', 'wideguard', 'quickguard'].includes(c.tag)));
+        const defensive = defensiveFlip ? (beforeMove.ko - afterMove.ko) * (0.7 + 0.5 * koBack) : 0;
+        const side = ctx.battle.sides[ctx.me];
+        const back = side.bring.filter((m) => !side.active.includes(m) && !m.fainted);
+        const bestBack = Math.max(0, ...back.map(teraCloserValue));
+        const current = teraCloserValue(mon);
+        const early = ctx.battle.turn <= 2 ? 1 : 0.35;
+        const reserveCost = early * Math.max(0, bestBack - current) * 0.85;
+        const value = emergency ? defensive + offense : defensive + offense - reserveCost - 0.08;
+        ctx.cache.set(key, value);
+        return value;
+    }
+    function wantTera(ctx, u, c) { return teraAssessment(ctx, u, c) > 0; }
 
     // ================================================================== forced switch-in
     function chooseSwitch(ctx, req) {
         const out = req.slots.map(() => null); const used = new Set();
         const pool = req.bench.slice();
         const activeAllies = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+        const lineup = activeAllies.map((mon) => ({ mon, slot: mon.slot,
+            thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, mon)])) }));
         for (let k = 0; k < req.count; k++) {
             let best = null, bv = -Infinity;
             pool.forEach((bq) => {
                 if (used.has(bq.teamIdx)) return; const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
+                // During a pivot request the outgoing Pokemon is still active.
+                const outgoing = lineup.find((u) => u.slot === req.slots[k]);
                 const v = ctx.foes.length ? matchup(ctx, bm) * 42 : 0;
-                const val = v + 25 * (bq.hp / bq.maxHp) - 100 * hazardFrac(ctx, bm) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null) + 0.001 * (100 - bq.teamIdx);
+                const hz = hazardFrac(ctx, bm);
+                const val = (outgoing ? switchPosition(ctx, lineup, outgoing, bm) - switchMargin(ctx, outgoing, bm) :
+                    v + 25 * (bq.hp / bq.maxHp) - 100 * hz - entryConditionCost(ctx, bm) - (hz >= hpFrac(bm) ? 65 : 0) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null)) + 0.001 * (100 - bq.teamIdx);
                 if (val > bv) { bv = val; best = bq; }
             });
             used.add(best.teamIdx); out[k] = best.teamIdx;
@@ -12579,7 +12744,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
 
     // ================================================================== team preview
-    function chooseSubset(arr, k) { const res = []; (function rec(i, cur) { if (cur.length === k) { res.push(cur.slice()); return; } if (i >= arr.length) return; cur.push(arr[i]); rec(i + 1, cur); cur.pop(); rec(i + 1, cur); })(0, []); return res; }
+    const chooseSubset = combos;
     function analyseOwn(ctx, mon) {
         const keys = new Set(mon.moves.map((m) => norm(m.name))); const dmg = mon.moves.filter((m) => isDamaging(m.rec));
         const types = new Set(); ALL_TYPES.forEach((t) => { if (dmg.some((m) => eff(ctx, m.rec.type, [t]) >= 2)) types.add(t); });
@@ -12667,19 +12832,57 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
     /** How each of my Pokemon fares against each previewed species (optionally with weather w up). Only species are read from the opponent. */
     function matchTable(ctx, own, w) {
-        const foes = ctx.battle.sides[ctx.foeSide].team.map((m) => {
-            const f = { real: m, uid: m.uid, kn: foeInfo(ctx.K, m.uid) }; f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk');
-            if (w) { const list = (Array.isArray(m.speciesRec.Ability) ? m.speciesRec.Ability : [m.speciesRec.Ability]).filter(Boolean); const sw = list.find((a) => SWIM[norm(a)] === w); if (sw && list.length <= 2) f.atk.ability = sw; }
+        if (!ctx.previewFoes) ctx.previewFoes = ctx.battle.sides[ctx.foeSide].team.map((m) => {
+            const f = { real: m, uid: m.uid, kn: foeInfo(ctx.K, m.uid) };
+            f.def = standIn(ctx, f, 'def'); f.atk = standIn(ctx, f, 'atk');
             return f;
         });
+        const foes = ctx.previewFoes.map((f) => {
+            if (!w) return f;
+            const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean);
+            const sw = list.find((a) => SWIM[norm(a)] === w);
+            return sw && list.length <= 2 ? { ...f, atk: Object.assign({}, f.atk, { ability: sw }) } : f;
+        });
         const mySpe = (o) => speedOf(ctx, o.evalMon) * (w && o.arch.swim === w && SWIM[norm(o.evalMon.ability)] !== w ? 2 : 1);
-        const t = own.map((o) => foes.map((f) => {
+        const scoreView = (o, f) => {
             let off = 0;
-            o.evalMon.moves.forEach((mv) => { if (!isDamaging(mv.rec) || info(ctx, mv.rec).hand.noop) return; const c = calc(ctx, o.evalMon, f.def, mv.rec, true); if (c) off = Math.max(off, c.mean * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
+            o.evalMon.moves.forEach((mv) => { if (!isDamaging(mv.rec) || info(ctx, mv.rec).hand.noop) return; const c = calc(ctx, o.evalMon, f.def, mv.rec, true); if (c) off = Math.max(off, (c.mean + 0.2 * c.ko) * accOf(ctx, mv.rec) * (1 - abilityImmunity(f, mv.rec.type))); });
             const first = outspeeds(ctx, mySpe(o), speedOf(ctx, f.atk));
-            return Math.min(1, off) - 0.85 * Math.min(1, threat(ctx, f, o.evalMon).frac) + 0.3 * (first - 0.5);
+            const incoming = threat(ctx, f, o.evalMon);
+            return Math.min(1, off) - 0.85 * Math.min(1, incoming.frac + 0.2 * incoming.ko) + 0.3 * (first - 0.5);
+        };
+        // Compare balanced, offensive and bulky assumptions for each species.
+        // A small downside term keeps a fragile answer from looking reliable.
+        const t = own.map((o) => foes.map((f) => {
+            const balanced = scoreView(o, { ...f, viewKey: 'balanced' });
+            const offense = scoreView(o, { ...f, def: f.atk, viewKey: 'offense' });
+            const bulky = scoreView(o, { ...f, atk: f.def, viewKey: 'bulky' });
+            return 0.5 * balanced + 0.25 * offense + 0.25 * bulky - 0.1 * (Math.max(balanced, offense, bulky) - Math.min(balanced, offense, bulky));
         }));
         t.foes = foes; return t;
+    }
+    // Reward coverage by different team members so one answer cannot cover
+    // both opposing reserves at once.
+    function answerCoverage(table, ours, theirs) {
+        if (!ours.length || !theirs.length) return 0;
+        const best = theirs.map((j) => Math.max(...ours.map((i) => table[i][j])));
+        const independent = best.reduce((a, b) => a + b, 0) / best.length;
+        let distinct;
+        if (theirs.length === 2 && ours.length >= 2) {
+            distinct = -Infinity;
+            ours.forEach((a) => ours.forEach((b) => {
+                if (a !== b) distinct = Math.max(distinct, (table[a][theirs[0]] + table[b][theirs[1]]) / 2);
+            }));
+        } else {
+            const edges = ours.flatMap((i) => theirs.map((j) => ({ i, j, v: table[i][j] }))).sort((a, b) => b.v - a.v);
+            const used = new Set(), covered = new Set(); let sum = 0;
+            edges.forEach(({ i, j, v }) => {
+                if (!used.has(i) && !covered.has(j)) { used.add(i); covered.add(j); sum += v; }
+            });
+            distinct = (sum + (theirs.length - covered.size) * -0.5) / theirs.length;
+        }
+        const weak = best.reduce((a, v) => a + Math.min(0, v), 0) / best.length;
+        return 0.45 * independent + 0.55 * distinct + 0.25 * weak;
     }
     function choosePreview(ctx, req) {
         const team = ctx.battle.sides[ctx.me].team; ctx.trMode = trMode(team); const all = team.map((m) => analyseOwn(ctx, m));
@@ -12694,6 +12897,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const tabs = {}; const tabFor = (w) => (w ? tabs[w] || (tabs[w] = inWeather(ctx, w, () => matchTable(ctx, all, w))) : table);
         const wxs = [...new Set(all.filter((o) => o.arch.setter && o.arch.setterStrength >= 1).map((o) => o.arch.setter))];
         const options = [], PW = Object.assign({ team: 0.45, cover: 260, syn: 1, lead: 0.7, counter: 110, lsyn: 1 }, ctx.opts && ctx.opts.w);
+        const ownLeadCache = new Map();
+        const matchupLeadCache = new Map();
+        chooseSubset(all, L).forEach((leads) => {
+            const tags = leadPairTags(leads.map((o) => ({ ...o.arch, off: o.off })));
+            const disruption = leads.reduce((v, o) => v + (o.arch.disrupt ? 1 : 0), 0);
+            ownLeadCache.set(leads.map((o) => idx.get(o)).join(','), {
+                tags, score: leadScore(ctx, leads) + (tags.disruption ? 2 * disruption : 0)
+            });
+        });
         chooseSubset(all, k).forEach((set) => {
             const profs = set.map((o) => o.arch); let syn = 0, wset = null;
             wxs.forEach((w) => { const x = weatherSynergy(profs, w); if (x > syn) { syn = x; wset = w; } });
@@ -12711,16 +12923,24 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 const li = leads.map((o) => idx.get(o)), si = set.map((o) => idx.get(o));
                 let counter = 0;
                 model.plans.forEach((pl) => {
-                    const war = weatherWar(leads.map((o) => ({ prof: o.arch, spe: o.spe })), pl.leads.map((j) => ({ prof: infos[j].prof, spe: infos[j].spe })), !!ctx.battle.field.trickRoom);
-                    const Tw = tabFor(war.w);
-                    const hitTheirs = pl.leads.reduce((x, j) => x + Math.max(...li.map((i) => Tw[i][j])), 0);
-                    const hitMine = li.reduce((x, i) => x + Math.max(...pl.leads.map((j) => Tw[i][j])), 0);
-                    const backs = pl.bring.filter((j) => !pl.leads.includes(j)); const back = backs.reduce((x, j) => x + Math.max(...si.map((i) => table[i][j])), 0) / Math.max(1, backs.length);
-                    const ent = entryOf(pl.leads.map((j) => infos[j].prof)); let drop = 0;
-                    if (ent) drop = ent.p * leads.reduce((x, o) => x + dropOutcome(o.react, o.phys, ent.map), 0);
-                    counter += pl.w * (0.6 * hitTheirs + 0.4 * hitMine + 0.4 * back + 1.5 * drop);
+                    const key = li.join(',') + '|' + pl.leads.join(',');
+                    if (!matchupLeadCache.has(key)) {
+                        const war = weatherWar(leads.map((o) => ({ prof: o.arch, spe: o.spe })), pl.leads.map((j) => ({ prof: infos[j].prof, spe: infos[j].spe })), !!ctx.battle.field.trickRoom);
+                        const Tw = tabFor(war.w);
+                        const hitTheirs = pl.leads.reduce((x, j) => x + Math.max(...li.map((i) => Tw[i][j])), 0);
+                        const hitMine = li.reduce((x, i) => x + Math.max(...pl.leads.map((j) => Tw[i][j])), 0);
+                        const ent = entryOf(pl.leads.map((j) => infos[j].prof));
+                        const drop = ent ? ent.p * leads.reduce((x, o) => x + dropOutcome(o.react, o.phys, ent.map), 0) : 0;
+                        matchupLeadCache.set(key, 0.6 * hitTheirs + 0.4 * hitMine + 1.5 * drop);
+                    }
+                    const backs = pl.bring.filter((j) => !pl.leads.includes(j));
+                    const myBack = si.filter((i) => !li.includes(i));
+                    const back = 0.5 * answerCoverage(table, si, backs) +
+                        0.3 * answerCoverage(table, myBack.length ? myBack : si, pl.bring) +
+                        0.2 * answerCoverage(table, li, backs);
+                    counter += pl.w * (matchupLeadCache.get(key) + 0.65 * back);
                 });
-                options.push({ set, leads, v: bring + room + PW.lead * leadScore(ctx, leads) + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
+                options.push({ set, leads, v: bring + room + PW.lead * ownLeadCache.get(li.join(',')).score + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
             });
         });
         options.sort((a, b) => b.v - a.v);
@@ -12868,7 +13088,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const diff = hpSum(side) - hpSum(1 - side);
         return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
     }
-    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });
 
@@ -14486,6 +14706,11 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
 
     return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, revealed, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });
+
+</script>
+<script>
+/* Generated by scripts/build-berry-sprites.js. */
+(function(root){ const sprites = {"aguavberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTFz1kpSlEKM70q91lLm72tKY0prvUqRU4s4AAAAAXRSTlMAQObYZgAAAKxJREFUeNqt0LEKgzAQBmB9A2ModD5L6GpDbOdy0LmEE2crR1eF4gNIi4/dJRd1bv/tu59/ueSPUVummK2lNlZ5kReL1QFPQ7mwYhzOfdxW3OFoY6+ZEW9jv9SAiNciC65bMB0CBOsaDAOYY/COgBmMeYibD7fAxot9xa3htzj1xDM/3T2J9pY8iRNNk6OJSrFy1tGFMvF+tOSdj9bzq7G2XP1GaVuGWk7C3/IFb8MlUI5UPPUAAAAASUVORK5CYII=","apicotberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAKlBMVEX///8xMTHv73vOzmNrhL06SoSUrebF1u97Yxm93muMtUpahCFznDFSa6XuEOpEAAAAAXRSTlMAQObYZgAAAI1JREFUGNNjYKAHYBQUQOELKRuiCIiGBmkIIilPK0817kSoECsvSwnuXAiXFgfyI1ZOhPPTy9OA/FkwDSJpQL7rzjUIflpKiusuBN/Nzc0FmZ+SkuLiehrOZ3QBAtfTZ1D4vtFwPoOIi6/vXSQ+o+yVK3evHkTywN27d69uRPKg4N27gSg+FhQUpEvIAwCEYy0r5KezOgAAAABJRU5ErkJggg==","aspearberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH35lL//2uEc0LOtUqtxbW13s7m1lqElIRsW6RjAAAAAXRSTlMAQObYZgAAAKdJREFUeNq10EEKwjAQBdDmBk1RwaU/OLhuhK4VPEChA2ZpFjmBxb1Q6AWyyG2NMG31AP279/mbmWKlaF3+EdffQht7q9qZyjRPrsI8qMzr3C1WsE2vQY/FOcBBvAvG2josJm9rgj+WMg+gQN4Pk4FAuWTxG/AEnKL4DpAHBhZzHmQmcbGP4zgyp262y4o8HaQynIt8KSTbGF3itpysNomFUujvv9bIB6mfKBdDaRC5AAAAAElFTkSuQmCC","babiriberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFrrTGl5krO95xaezpCUilKaymlhDHv1nsQF4vaAAAAAXRSTlMAQObYZgAAAJ1JREFUeNq90LEKAjEMBuC7N0gFwdWc4nyk0FkacJajtyvc7bZD8BEc3Xxc69DUewDN1C+0f5s2/6jWLL2yxkAL1TtP/eZZ3Z1E7g8oxwUTk3sVr0kSe7o1aofM6nYaHFr2CdQUO2b1GCii/TYeEClp/jxHQWHQwHAlifZYjNk5oi/eh3yFw60+aJzC4AzU+XPj/FnVHRdY/lDmL+oN6N8h799Yue0AAAAASUVORK5CYII=","belueberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTExcyFSnDGc3nNSOpyce+bOrf97WsWtnGu9tXvv5q0GXEDnAAAAAXRSTlMAQObYZgAAALlJREFUeNq10MENgjAUBmDqBC2gUW8VHADKAigLcDEuYO0E9Oyh5OkGMoAxesfELmdNaMsA+t++/u+lyQt+kwkhGGHviLE89qas2NDSGbGiWtcscz0JV7tDyvwCmnKIt7nr5wAQVpmllBz2NC2H4aOxUAkZPJOy4VwlmFobcojwMM6/EYI4A3DeArZ/i+ujNb3z+an7cX95NVoI52DZC93CKbBZ3JUGqJ1Rp9+gRtch3U0RT/NADP+SD/IeMvT2xpAdAAAAAElFTkSuQmCC","blukberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTF7zkK1c+9zUr06QnuEWs7mlP9CnEJCc0I6QmPlW7c1AAAAAXRSTlMAQObYZgAAALNJREFUeNq10bEKwjAQgGHzBona0tVunS/iLLlD6BbIdXATaQbXDp27de3oKPigFuzVumu2j8AfLrf621H62+vd4s5os3QCdcy6mSaF2vdGqFqKWdGlEty0e58XQ7xM3gL5vO8+RuKsHyovdQzo72ld6XfO8akhvkZxaw+N5bgwgOXq9pieB3KAfH4epU8BKZQO9dRnRnYlihUSM2IgscUwKvEyTxgD7I2e5zUJiuSDfrSFF4sNKQdMbHgwAAAAAElFTkSuQmCC","chartiberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAFVBMVEX///8xMTGtnDHWvQjOrSH/7yn//714WiYlAAAAAXRSTlMAQObYZgAAAHpJREFUeNrFz9ENwzAIBNB4g9hRB4jJAuXUCVovEPmyQbz/CHE/Cp6g4e8hccB0V8UYZ1eIeYM7pI18uxPbh9UccLSz7OaUSzure2EtVP05CFmJ1cbzq6cPRm+IOxECxRDXpTqs+/pp1z12gejshiBH47RAVqO9/p+6AO+1FTFqcFZlAAAAAElFTkSuQmCC","cheriberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJ1BMVEX///8pawjW93ul5nN7vUoxMTGEQjHOWkLvY1L/nIz/3r3ea1K9SjG4vlwkAAAAAXRSTlMAQObYZgAAAL1JREFUGNNjYKACYBQUReELKZkEIEsrGxu7IkubhAYhKxByBSpB5YMxTj5QM5gvADPfUVTIVYCBURWmwNhFyNVQAKaHLTRUUDnE2TQYakd4R6OSSWiIswqEz9o5sxHoPtYQKD991soOYUcGuHGRq1Z2NAI9yGgK48/o2H6UAW585MyOjvKjjIpBUOMjOjq6y4+yGsO8lL6ju7zmGEOoMZTPWl5efgbIDoGaxxBz5sxRkLhLANy9CSA6lApRAwDkky6ojWSXKAAAAABJRU5ErkJggg==","chestoberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTHOlP+Uc+Z7Wkrv1ms6QntjWq2EWs7FtWutrWsxIshiAAAAAXRSTlMAQObYZgAAAJhJREFUeNq90CEOwzAMBdD1BonU9gAOGI+lpXRgZLygZUskB08DPkJvMFBWKRrIKRfSJD3A9tnTlyzbp/9FHiWVKGokXlAUOg2GRGavQSFn9wYAixsHWuHAz902tWiyWwvn2p1V6HEp9qkl5sfuN9FrIMqeY3CGy/x5nPxS+TauH+ayXzfFQETZ7RruMW7VtYlXcfiGTPxBvvETKCH75nO8AAAAAElFTkSuQmCC","chilanberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTGl5krWrUL/77WtjELv1ntaezprrTGSntoWAAAAAXRSTlMAQObYZgAAAItJREFUeNq1zTsOwjAQBNDkBhs+Ci1HiFb2DUhvmT1B8PSpqOk4Nh7ExuIAme55ZuVuv/Ty78O1VYPQG8+YpLu83EcAqX+vXscZZuNT3A+Y6rhu87moahL3CVn54PM7HRHkZ3AOLG6ex+rkzqxRpuZYHZpZL9nvb99rC81k+79EhEpxm1kmPQND7pAPaOclqfzT0BAAAAAASUVORK5CYII=","chopleberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTGtMTHeQkL/UlL/vaX/jHu9eyHvrTr33lJJzFdpAAAAAXRSTlMAQObYZgAAAJZJREFUeNq1kLEZwiAQhZMNAim0xXMBeUzgnRv4uYHprYJtKjNBZFux4EgGyHU//4P7Hs1OY7otklsftCRwK7QysK8BS7cHo6vp8/POcMoIgwD6omWRzFQC/VWE4XFRDn+NsqH3QNaCwifKOijbT6SsufBhfk8E0fvHNH4JgGuKX0aC18rtnBI5U+vFNG3qm/hS1N/aZ34OOh8EuZYTwQAAAABJRU5ErkJggg==","cobaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAGFBMVEX///8xMTExWnsxc60pzt6E9/9SpdZzve8S3wowAAAAAXRSTlMAQObYZgAAAIVJREFUeNq90NENwjAMBFCyQVImiDoBOYsFfExA3QlougGsT/pRewLw35Psk+3Lv6qUkkOpzEANThDqzT2BtsKdBq2/3Fd5WO/L6TSP7s8WFto+XM804bq/7ZnPcfLeN9OwotvSsscBYow4BUitYQiJ7D6osS0w2HJYiFbi2ON0p7/mN/UFGf8eV8l+ctcAAAAASUVORK5CYII=","colburberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAElBMVEX///8xMTH/vff3a+bFKbX/lO+OXoeZAAAAAXRSTlMAQObYZgAAAItJREFUeNq1ztsNgzAMBdBkAzuFAQplAOTLAE3iAarU+69SpEISBuD+Hfnp7gk7R70D+fXidchMzSMkTZ0HTVtp9hoheFc/NBbkdDQwZy3S6uFlm5mAzmlTMTS7AYssST91HSbEpOcD/os5ITMfDpYhUq/7RfJepmpmw39ZPbiOz94z+Yt3cG9yd+UHXlMWUtaJJDAAAAAASUVORK5CYII=","cornnberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJ1BMVEX///8xMTGclGOcc1J71lJjtVLmpea9jNZjUoRSQmt7a6UxlFIxY1Kra+pqAAAAAXRSTlMAQObYZgAAAMNJREFUeNq1zzsSgjAQBuBwgyw+0AmN5AR4gzA5ghewAVsbHiWNprVBsLNRobOwig21HkpGSHy0jn+13/7bLPpL4JPG5MsUAwKsbVLw4TDXteNafhxq9+kwjsR6qWqPWrEIRKrN8tUiygLcnXNWhIHIAgDlMoqKPO65Tw84q7aJn2ymbU8aF4Wf7B3c+sJHu/J4MjsbUo6rCoBPkHYKnHus803WhDdRD5FrLWdvNu5ENguGVGxbSnnG2qQGgBeRoebf8wBwvzbuPbONkgAAAABJRU5ErkJggg==","custapberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTH31mulhDHFQkLvUkLWezH3rXP/xaX/e3P/3s47F1G6AAAAAXRSTlMAQObYZgAAAKVJREFUeNq10NENAiEMBmDYAHKnA7ABuQkuQVzAhvBogriATUdQBzA5bgLdUmKA4ADXt6/906Rlm5WU/1RKdORKTbrLykFL3YhAs+CTKNljNsxsKB7hme7uJniJ7/z6XnKgkB/8+kkI5+qLX1JCF0XxFR7pRWTbeiIAwuaIBI6MqQ7gkGxoc2PRnWys+9kYTTTWNu+DCbkjqvnPsvtFnha2+9k29QWXxCrj49GvbgAAAABJRU5ErkJggg==","durinberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTHF95xztUKl5mM6cxBKnDExWhn3zpTFrVqMaym8JU8BAAAAAXRSTlMAQObYZgAAAMxJREFUeNqtj7GOAiEURZ0/gNGdxFZX+9kH2su+bI3A2DvA1MYg2+5v2Fnsf+4mgGOvLyHh5J4beJPXDRmv9P9UP3eslrQi37eR8VjLKxmZWTV/iN/YgNeaFq7V2uPvEkqhQREx9Ciz/hUOZhNWbEESG6G52wstElNlGOA7x1PyZ1sfNgou/UfKpzxCd4loIPc7DRbtojtnZoe4QwDdlu243+NnsCLnoPkQB+dt8YX2qnOUFn/KjTNOjgs2bS/za+kLsmmTnRukSvj0/AHuHSv8x4OafgAAAABJRU5ErkJggg==","enigmaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///9KSkoxMTH39+bm3sXOvaWEhIS1tbW1pYxvC87eAAAAAXRSTlMAQObYZgAAAKFJREFUeNq1zzsOgzAMBuCmJ6iR0hmF0gvYOQCCZOdVdaUipSeAnYljNwxxuADevvyOZV9OKqHUkdes6tODMyqpOcT4GtHGBqmXEYsPO9eLwzrh4VM/tzTALXyfZocGIA3+OqRC1sF3hz7uTPCzJTNI8w7OSwsggRd6+Nn+YeVt7U5uF93gtSlu19BvK1No+m0qjcdRl/gwumr2MFbieVb9AaxWHN5Ml5QhAAAAAElFTkSuQmCC","figyberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTHW5nuMlEr374ycezrvlDG9a0L//9bm1pTOvXsmgmY7AAAAAXRSTlMAQObYZgAAAJ5JREFUeNqt0D0KwkAQBeDdG+xIBEmnnkCv4JJgmcYThCnSCSEPtg6yZ0iXQhbmlGKR/enzuo/Hm2LUftGm9OFc1veLKfy4Fq6WW1HPYnKePl8TQVR5XjfSsfd+Hrqtff3ZDGYz9362jURPbJveJju2bJ8unq8nZttmDjy2rWTGiCVZBwDiumQB4FaVDQLkHa1rCUCy0gRB8Q0iUnvkB90ILQ97T6WjAAAAAElFTkSuQmCC","ganlonberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTGclM7Fvffe1oSllFpKQnPW1q1za6XBhbqFAAAAAXRSTlMAQObYZgAAAKpJREFUeNq1kDEOgkAQReUG7GIMrYPFtuw01mhBbRwOgGHDAYjYAnGdY4txF/YC/O79/yf5md02EkLEIQJiHhgSNUC+xjUoHhJfiLKnqVHLwTP2NCFMnmWGLwT1ODreX3T5YxX/6/dOlRp4YezHa802WfhTvCvT3M6OtS2AiCoOGMBS6wYdzImYuRF+bzoSGW7meDGAWl45Sg2Zee5qsCUXuwt2sS/M/9pCX+jQJ/dcXJGyAAAAAElFTkSuQmCC","goldennanabberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACIUlEQVR4nO2XIZPiMBiGn96cQC4OZM4trjhOgkTWreYnrAO56/gJ2F2HRIKtIw4ckVvHSVxPpAlpaKGU3WPu5t4ZhqbN8Lx5v69pCYQQ3FPf7kr/b+ALDaTZ5y4G0uX8kd36yRj54wYAUEpWmvclBuR6D+CmUJpE8En7gAEEZrycPyJEaCf86L7jzQFuTyAF0um4xXTcyo3lep8rw2795M6x+n4LfDpuEXabCBGilGQ5b9qLcr1nEG2ZjveE3aYti69rS2Ddz3ofAPzq65iNEdANOIi2oOP2658rwbkEThrHQF09rHTMkhCzFiFClnMYRNvUB/oqM5DOeh90hoeTC5tFwx6b6+acUtKWQ4iQ6XjP82ty1kRpAj7cB7d6+jiJ9ffDSqJWIPu61kLoskBShgDO90DqRu5CjZJYG/OTAN0bYbfp9kKhSkuwWyoQcz1S0QnYAPsvB3vONbmaSCQhl1S6DyRxBs7gSXz8mJX2Xw5Hk6Dh2bgzPPD8mkDNJswgxX2QA6vIJuKaqaoyA8Eobqcz8redv2ID3ywa9N/e7LnPMFAOPQfPlMTwcyLgQvwXDRTCHTCQh7vlqKizBlaTBp1h5HR2AyhuQDf6qqu/ZMD2wWZBMdSDu8lU1aUeCEZxOwX9HEhiaPn7lhP7ZtFgFLeh4uqrGLA/drwrotyOeAscajyOi56IGfhqeB0DUPx+dzXYqM4bUW1Ykf7Zf0Z/j4HfkRP6wzhhr5MAAAAASUVORK5CYII=","goldenpinapberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACBklEQVR4nO2Xr3OjQBzFP7k5ESQulSsvLnHYyNadvPwJkcmfATKutpJzjbvI1nFuK1e2DrlxnNgfAUIIkM51ptM3szMLLLy3732/s8NICMFH4tuHsn8J+EwCCjvq8/8ioJjdR/y4FX4+u486C3nXCCwxh99vlEW1vfN9IJf/6K8/EX+TN0/cF30dKIBCpiBT3A49ZusJAOOfEy+mFMdVAgzxSiNTe2eviXPJi6qSQ9WJS650EVDIFB4jDcsQbsZmLIITAhfFbD3xgl526ioBhUwxhACvh+OTmzFiExDn0hDVnPBibGGew+jCYVTIJ0v+dAClAVAZiCQ09x9yVAabcFrJPs4ld8+B5xkioHiM9JGoDEsqktC7omJdWSLmMN0GreQwtA2XIYK8SrgJYK9NbShAaeRKM90GRZuIcwJM9nvgwRBVbHco1wT4wnRRdUF7ES4CU/nLEDEHtc4rz+q2G/LO3EBbBM7O14PpgrLtdudi0yxCzK2W7AoBKgOxoEJ4MrcizAt465NdwPpWuy5oLcLWCFSsm20+WchJ7skuaF5bQ2sbypX2NrqdqlibeQNpGV1aEDq0oZjbLPf6eN2SO3TL3qEtgpHdRSNZfTjLVUan7LsI8CK8Cxcw3Qa9yOHyWeBQgD0RLcqWl5zqTNxXQEVI03f6Ejv0PQsGE53Dp/kv+BIwGP8AAMfX1X5yawEAAAAASUVORK5CYII=","goldenrazzberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB5klEQVR4nO2WL3PbMBiHn+wGJDjmQMGFeWyGoYOBhoWlg4H+CoGDgv0KhiqLWWANa1YYMQ/IkpUsf+S2t157fe9yURSfnt/7/l5LmimleMv48qb0TwEfXUD/vwX08edmq5JEfH0GJI6Znx+AAOjbffKCUwT0OyMAEK3Fmj2LjewBPLyu4fFuz3wlqevXFdDvjEBkawAsFQLQpgVgXTsBj3dj5tG4Z6zUswW4rKnGsXGAdbkMwHIjgdGCm62irqH93Z4VkSzAmj0iGsdxDPfjAc45OMAs8SzoH/QhWBQyiPmlFiyXDj5fySDK3ncX4akCgv+2q0A/Qflt7Idh7sdWMV/J4H0KHBIt8P677xP/F5I/5h50NJlD2aiLDZgswPvvLTjVkHmRhecb05EXGZr2qoi0ChQywBvTkZMdNKQH+r7IycIczeW1rwnoHzTws0KwdpluvoesG9M5YASfGlfPAqsEtqtcBYbms0ogCnlQ9vB89KZ4gZfiugX6yVnAofdxeFuOwWWj4KVN6Bc/5b2PvMj+yTYFDon7gM7bADnV7fHvAZwEh8S3wDeZr0Q8H0dq1nEkX0h8yY8z9rFw+/8kOEw4C3a34z4AxKUOa02FTxEA529DL4opN6JXAR7Hh76Wfwp4HwL+Amqn/otfjb8gAAAAAElFTkSuQmCC","grepaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFapSGM1iHvxUr/5jrevUr//3OcjEoxY1KqCddwAAAAAXRSTlMAQObYZgAAAIlJREFUGNNjYKAdEETlMhoimIKCggxCAnCuaGhohKCyIUxANLS8vNlSURiqgTE0HMg3EmSEyouA+JVKmgjlQH75zClQPmNqKFB/aWhoIoIPBmj8EBi/BcIPg/IZxFzB0mlwfporiAvnS6RBAMx+RnR+G5ibCPeeSxuyNDBgBCXSMlBCBxggtIkDAOsQK/o2BpB3AAAAAElFTkSuQmCC","habanberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTHvQkL/e3v/nJzWISGlKSljMTFSMUprOmP++lWeAAAAAXRSTlMAQObYZgAAAKRJREFUeNq1kEEKwjAQRc0NJhG7zxSj646Ie3MBCyndGugFLOIBRCQ3aG5rKk4C7vtX83gfZpjVchESypjmtQVGRaQlStaK7Jm0zu36YC01wLypZ99cch0pBTXXW48JcQs/NrNNYR7pROSLp3140q3wI8Tp6NAxDzHGt3Md8P7w5by/6mN8De7KLLCf2ruDcp/xaJJm1lWHO8gsQUil/56V9BL5AIsAIT1/K5hJAAAAAElFTkSuQmCC","hondewberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTHF/0pzxUr/70pSnEqU3kpKY0rOxUqMFHUUAAAAAXRSTlMAQObYZgAAAKNJREFUeNq10MEKwjAMBuD1DSwong1M7xt9gwa8Ope6B7DZeUiNLzC2x1bQdvYs5vaRn8Cf4l+jcypY5a52WVpLpb+I3N9qncIWQfq6jic2toEgYj5WjgAO936IceSygb2P8TVyi0Am2XmLpaV0jr11PlmdvSP2x+TxisyGTkV0i2y6MVm6iWgeU8GthJdl8RxIZFi6z+HyXse64THp/B2Rv84TtKwoNGxjoJIAAAAASUVORK5CYII=","hopoberry":"data:image/png;base64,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","iapapaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTFzezH/73vvzpTvlDHOc0KtczHWtXvVSlWUAAAAAXRSTlMAQObYZgAAAK5JREFUeNqt0EEOgjAQBVB6A0qka8OicavTBVuhMexJDwDGHy7gARTSzLHFpK241tm9/zOZZLL/TS7yLcVx9+WiMVvLU9ucI4SUCx3oEbuSGNe62of23tMFRHXYL52jeiGi5J4sJ4ubc5W1M3XBcBVZ23YcPcxkrOXkoiUD5incV2oxjCcjefITfywUAB6Zg7O3vWYfLVZDe+TRGhiA5ExiVGu0+YbUGEIdk8Df5gXjCDEoQScUlwAAAABJRU5ErkJggg==","jabocaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTH372t7ezHOvSn//9alhDFjYymlnDHzzYdhAAAAAXRSTlMAQObYZgAAAJ9JREFUeNq1kDEOwjAMRckNEoQqZjdcIEmlrJAvtXOkHIClzAWGrhWV6LHJkKjpwlZvT/5+ln3Yr8QWGfG/XPUFM8H6e9E8UvUYCrWi9in5qnJOk7xmPl1k41XB0I13mHJcu1DjuwxZHkyA1Ro82YIBXuTmxDc5dloRbOK5dR9fA3n+/IYhaTqe/ZGBMa7LAVh0gq/XLdMybV7FY3eX+gE2aB3XWPUxWQAAAABJRU5ErkJggg==","kasibberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTHmQr3/a861MZT//72tezH/peZrOmPnmMGZAAAAAXRSTlMAQObYZgAAAKtJREFUeNqtkD0OwjAMRtMbJOFHXXE9ZLaROrf1kLVHYIALdGCPItRjEwkTygzeXt7n2LL5YzX2mw/zRzlnmutc0fPZHW817/uF5HGpuruTcNhoxo7BVr3A1FNlz4TlAxyUdwTTnQFPGgeM3UIwKntc175oUG5XSUyQYNC8xDIsAFj1EgsmQOX9kCjk8R03zvqQ80vrS5asWlviuNGmyRGc2bC0uouy01P+Xk+VVh77qjEV1wAAAABJRU5ErkJggg==","kebiaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTEpnCkxxTpS72MpaymErTG195yUxTqEc2NrWlLW/8VaRG+cAAAAAXRSTlMAQObYZgAAAKFJREFUeNq9z7ENwjAQBdB4A9uZIDFSavtA1IFbALECckOXApPUKYyYICwQ45oBQZbOYQH43bvvO8nFnyIEF/yLCvVRL1wh4iabKbT2tD+QJVjvR+S5NtdbGFGToeljuL9aem5cnMI5u9z2MXrEltabYZoviBWtu0d0Cuk+M+45d7DeLf7UALrIdh0AVOQ6EfL3yhpSTZGJPJtJIg2ESPxB3qYyKOUcXYuHAAAAAElFTkSuQmCC","keeberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAKlBMVEX///8xMTGc3nNzvVJSnDHOY0L/3r3/rXvmjFqUe2O9hGsxcyHmvaW9nISJ6+hVAAAAAXRSTlMAQObYZgAAANVJREFUGNNjYKAGYBQUROEKKSkBBQQF4FxjIyUBRiUoH8hVUnZxZFSByYsYGwpKOwoZIoyTKF8obS0A4wuGl6/qCNwIlw4vn9Ve3roFJi+alrmivLwiWhEqHZbW2ZYO5EPNZ0wvn5WWVl4eaAThi6VXzChPSy8PdHKE8Mszp5eXAfnOEANk2jKXpZenwfmMbSeXpZWnVQQKQ/kzZ64B8ksFoHwGibRZxyvOtAoIQR0kcSxzas/RQEYnmP8iOlbOnCjAqAj3T+jdQAEGRrj/GAQFBRhoAwDKIzheaJvp9gAAAABJRU5ErkJggg==","kelpsyberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAGFBMVEX///8xMTFzY+aM1v9aUmNjUpxzrf/FxXuWhs/6AAAAAXRSTlMAQObYZgAAAJRJREFUeNqt0DEOwjAMBdDmBjFVxdygcoEvMUNEwgxK2Cmtd6RKXJ8w4JgZ/vYs2fpy88eQhiFyVnmFMCgbICTtO1K0ld2VmW/iDtgqG+A9OIs3YJ57K9sXZh73H7aAK7b1GDCx1GkxRew8SdXJJ+ZDLRNccV/thxy1c85xtGI65uRIaJZnoELJenk0Oif6tpFP/p4XaqwdqNOggAwAAAAASUVORK5CYII=","lansatberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTGl5r2MzqWEOiH3xa33vaXejGsxc0pjpXvFa0o0DOPRAAAAAXRSTlMAQObYZgAAAK5JREFUGNNjYKAGYETjCwmg8oXR+Ypo+ieJsDgKwhU5Skgat4alQ/ksgmGVE5VnpFdB+Yyh6UubjC3bF8KUi5WHNltaTodrF68KbZ48c8YSuHFLQzNnzpwBV+++LCwDmS9WlpbWORNhnvjy9LSMjnI4X2R5WVlZefkqB5hrq8rT08urVsEsZCxfVQ6UroJpcC9fCJQVWQXjiy8RFC8vZHAUhPIFHYBa0EJEkIE2AADqgjLNs9ZTfgAAAABJRU5ErkJggg==","leppaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTFa1lJCnEIxc0L/lDHv5mPmczHOSjG1pWP/3jGcUjpF8pr2AAAAAXRSTlMAQObYZgAAAI1JREFUeNq10LENwkAMhWHfBnZIkFLGsADxBCcmSGGxwSkMgERLdxKbZMpccUQv1PB3X2Nbpj8miCByQTZq6LaQwY0pMpw0EnoceGfjIAyOZcGwSUI82Khc2XkbTfUzslums8lV64HBl8mERIir3Qu2ju63/AI//LlzLoH7Oc8Zb0tpfoOpT/fvV9GvWgHfeBfWGGegYQAAAABJRU5ErkJggg==","liechiberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTHWzpT378X///elnIStUhD/rUrWczH/5qUsLaAFAAAAAXRSTlMAQObYZgAAAK9JREFUeNq90D0SgjAQBWC5Afg31ET3AFmgFzI5QNAcQDDBksKQlsbhBDreVgsSuYBu9yUvmTe7+MsEURTNuSSsnB2sK8YbFvprrE7a7A7Oq/zG+EUULrDRzbGke+hcXDFeI8phcpal3CBCGzrXhSL02k2ucpNSkWj7NSIoOU5WqGuE1939Z4g+Izyta7wlIBLoR99HUDhL6x1IBY82/jz3hVVvh9A7iMfYp/1+fjJvij0oKgfPQ4gAAAAASUVORK5CYII=","lumberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAFVBMVEX///8xMTFSpUqU3kql/0pKY0pzxUoKzJbwAAAAAXRSTlMAQObYZgAAAH1JREFUeNrFz9ENgzAMBFDYIKZiAB9igRxlAbIAQTAA7L9DTaXETNBa+Xmxz5Kb/5RIkCcJTaGyJRjpfsUpEeLtISVSq629cF9LoIvTwvcwV2fSItTijbQR92Emz+p8cZuBtezPgD0E9wi3Bb7Wwqa/rY97+j3f9A8R4y/qAyy9FO3FeN8jAAAAAElFTkSuQmCC","magoberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH/96Xe1nOtWkL/vZz/5pzme3P/lITFrWOl0cbVAAAAAXRSTlMAQObYZgAAAI5JREFUeNq90DEOwjAMBVBygwSK2OkJkJFQ9lTiAmm5QLNXApmegBll8m1xB/LTA8DfnvxlS978JU5T0bShH52Fz31K44TCPqkHu3YsNg/txzgVP6OyMt+VNzgsHnCgCeoXfOi0zrC5Kis3zJwZ93fzZaZsC4V89qfveHtsfSayMBGJw3YRebv1e7T8k3wASmMlzC6kRh8AAAAASUVORK5CYII=","magostberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFjzlLmhGP/vZz/5pwxnFIxY1L/pYytWkJZBvotAAAAAXRSTlMAQObYZgAAAIJJREFUGNNjYKAbEETlMSoJIHEZy8SR+IyCQorihQiuSKiYkrggXF7ENTSwvEg8ESbtEhoa6iKkWIjCF1OEqRd2cQ0NcXEURvDBwBnObwHzmw1hfAsQ18MYzjcGCjQbw/mMxhAwEY0Pd58wmGsJ5zNORlYO8jxQYCKy9wUFBQVoEugAC0EccHd4IjYAAAAASUVORK5CYII=","marangaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTG9tTGUjDH394y9tXt7azFjUimUhGONweKfAAAAAXRSTlMAQObYZgAAAKRJREFUeNqtjrEKgzAURZOp60u12tUEuusDdyFp50IDXYto5lKIP9DBz24sySMf4NkO5w6X7QeH3ADKIWu8bawG0mOh1GTJa5RSXu6Ux04G8rzRJC/w39s073EbKAWpj10YIHWPiB2qEaI7jxuvqNXDfILOcV9qrW99IM3r9Wv8PC/057Rq79yb7tqn9osHcnM2rhIsUYrDVXBGCMYHlkNOANuJH9TqHWITQP3hAAAAAElFTkSuQmCC","micleberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAElBMVEX///8xMTFKe0I6rTpCzkKM74wWxZvaAAAAAXRSTlMAQObYZgAAAGdJREFUeNq90NENwCAIBNC6gdoJjC6gdAPPDcr+qzQ0KeACvb+X0xA4/kpKaWOlER0bMIsyNPCNrs5gsdWLGbNbvRjOJyRU9LlwUvx8CW1+JiHZd3pTdo+o1trst8lCt22oSrvFT3kA0NcWpZyylbgAAAAASUVORK5CYII=","nanabberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH/74TWxVr/tYR7WkKlnEr/3oTOa2vvlGuOaPAeAAAAAXRSTlMAQObYZgAAAKVJREFUeNqt0EEKwjAQBdDmBglW7dYE3DdCTjBqu68HaCs9gZB1oKXxBh7XRDJJ61aHbB78zzDJ/jZsTcLZlzld5+VhKZZtJE3kginVxnInZF/u0CQfOn5sCQ3caxgULzGda/2ATiiKvnqrE8bPswtc7j260eACEA3V7G1CvZgazzq6AajcQ29HsCOAxXXE3hzr5OlDk457wsuaxW8UNhAbjCF/nTemHSjobXDwbwAAAABJRU5ErkJggg==","nomelberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAGFBMVEX///8xMTH392NjYxDm5kqlpQj///fFxSnVkHa4AAAAAXRSTlMAQObYZgAAAHxJREFUeNq1zz0KgDAMBlCLF2h6hBA6+3cCKXQWB3cH9w4l17dFSCrOZsojHyHpfiwzvAiLfdnt2vcAMyWlw7gfoFG8KM9C40/EuImnC5Eau7M6ybYaD2rj8WMKvKnrmK24MHAW92tJc2quK8xWXQlCQ3GEQjE/0N+7/+oGxGEYW/8MpzwAAAAASUVORK5CYII=","occaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTHvczG9YyH/lGPee0L/vZR71pwxa0o6pWODVbXPAAAAAXRSTlMAQObYZgAAAH1JREFUeNrFz7ENw0AIBdDcBnd2kdofLwCXCSzY4JQJLM+QNVJm26AU4CyQUPH0v5C4/G/aeW+1PGpyNb6+wuVmY+NnxLPed+1Zn+zYDVnHOHSAw6Rqmp7cY6MlLKvHZ0MA4TQBlPfnT0xpj7ufDwt1LDVcuoDr17fN+ZN5A45CE8GhjORzAAAAAElFTkSuQmCC","oranberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFSUoTm7/9ra71Spfda1v+cpb29xf9Se87riGYFAAAAAXRSTlMAQObYZgAAAJRJREFUeNq9z0EKwkAMBdDODTLFXmCooEvpCSzBvWX+QLdCcwBX3aoL3Sr2vo4yYewF+ncvnxBSLBVLM5bN7k/Gnm8NZVbddXPProKMzl2UxoucxseW1EFkcG56Jq+ChAHAUddxEGDtQalHCmkPeAB97jvEvJPNhB9rNb+Annlf6EH+JtvUzC23lJ8v48DOHraRC+QDsO0jsl0rIfMAAAAASUVORK5CYII=","pamtreberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAALVBMVEX///8xMTGc1oxza0rv3rUxczHOvZSMe721peZSSilaSoxzY6VztWOllGtCMXO3RJk2AAAAAXRSTlMAQObYZgAAALhJREFUGNNjYKAaYDQQQOU7onJFRQyQuIJCqoEI9YyCSkpnkLji5aExhxB88Y72rWdi4HzGio6O0lA4n9G8oqO9fDecLzK9vL28fPtWOH9WeXl1dfUuKJ/RbbKx+fbtu+H8NDOX2dXVu9fB+ddyZ+3evWshzPi0tFxjY6tVD2HWi6VddnGZtQ7uHNm7l9Ny58GlgfxruZeNLRG+uXv3rlnuRThf7CJQ4CLCN7kCgoKCSGEnSL04YQAA6cQ6h0ZqCX0AAAAASUVORK5CYII=","passhoberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTExY6XOpTrv5mspa9ZChO97rf+Ec0KC0+6lAAAAAXRSTlMAQObYZgAAAJRJREFUeNq90EEKgzAQBVC9QdIiuLZJ9zJduI35QtaBeACh4w10XdKDt4sYcwL/7jF8mJnqmkgpStYPGFGw4Q796du6LbAij5/7rkrzur07yoWGmReF0zOzQnatw8y+8BT+UbaXyaP2wTsaSCRPKijEePg1QgNDHA4Do4ORqV/dLeC+Jq/fEiz1p+uW6CPKe9M7LsgPbp4e2HYpp1wAAAAASUVORK5CYII=","payapaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTG172tzrSFKYymMKXPFKZz3Qt5jY2P/hOb/re97OmspJ+zHAAAAAXRSTlMAQObYZgAAAJtJREFUeNqtj70NwjAQheMNbJDTUHkEwBOwAUUQbYq8K9L7RMkUiBVoYUAuwhc7tPC6T34/5+ZfMnbJq/DF0dmFPx5qx3Xz2lVsOoyx8ntiPLdWX13LnMZ9yOgBEl6H2cxg9Pkkc+I7J+Coabo8bgyctfvDg7a3JH6GawqLYGeGYCrsQVzi0o9JvaLsA3ldA1C73j/kNf2f4s96A4t2LD7tJAliAAAAAElFTkSuQmCC","pechaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH/xZz/5pzvlHP/tXNjzlKtWkIxc0JavUI+qcfLAAAAAXRSTlMAQObYZgAAAIpJREFUGNNjYKANYBQUROYKChkrCSBxlZSNjRQRipWUlIyVEHygYhCAaWAEKlY2QucrGzlC+SJKIPXIfDBQdYFqEAkC80PgfFeINJTPmO7iAubC+IkuJS5gAFUvJgjhw8yXyBQE8wsRfgUJCCI8KCnRKCg4QwApNDpmzpwpgBwgnTNRAogBNbyoBgAOZRwUFboypQAAAABJRU5ErkJggg==","persimberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTFz3lJKrUIxY0L/zpz/76Vja0LmnHP/vYS9c1IBcm6GAAAAAXRSTlMAQObYZgAAAJ9JREFUeNq1kDEOwjAMRckNMFI7MLa9AA0Sc4ErmDbs8Y7aqqwMICsHQVFPSRac9AD19qz/v+y/WWcULHlXbJdcNpBulD5eDqm9P1cNCGftUBdXyVA32+qqLoWJ7NTr059zIsJpEH+Ogc0rxnUfwo7lgP2XrHEJhzwfWb3J3tmJXyEGtRfO0LBnL/LRsGMHImfmmSE+9+T5kfYDELpYaX6i4CjO73RvXAAAAABJRU5ErkJggg==","petayaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTGMSjHWvZSljGNjMRDFe1L3pXv/1sXF74yEvWtrpVIqxpeOAAAAAXRSTlMAQObYZgAAAMRJREFUeNq1z7EOgjAQBmBq4t4KwTjSirpTElYIFUcF0VmG4ioOdRdjn8HZzcnZl9PhBN31tu/+f7gz/jUIkS/3sgh/pnzJWmPTjChvjByTMT92YEE6wqJHEXlgyxTcLUXGwTYTNV9XNAajmV/UKROhAQ5Oo4r5YgMea00DTxQU+n2t9bFOJ17rvdptz+++fVBK2VJi8KpMlKpo8193cH0VvOZ+dLknSk7jEDy49aayyHPcxAvpDl8p+IGNBSFk/jYxfjdPAFQqqve9uEUAAAAASUVORK5CYII=","pinapberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTFSvVpKa0J73lqUjFr35krOtVK9tWP/95TezlJra0INnLHDAAAAAXRSTlMAQObYZgAAAMJJREFUeNqt0D0OgkAQBWD3BqyJaIucQJYbrBcgZiHUhhHtKDZTUEP0AoQ5gbZUXs9NnPWn1um+vJlXzOxfIwL55flmLb+cxHHw3pZaqbdFuNdpoiLPFXTxVqkNOyypUjrVkuNjTsPOLURsunXUJSrjvgXRWIIxzexlukB9wmcuDueSeoCDN1BHFcDVuz+OgzsvLDuHGlzccp8wufMJ24n7lwbyKyIG3hatMWi9hUU394zpFgrn6eMbC4MNk98jmb/OA7XOOPTpObScAAAAAElFTkSuQmCC","pomegberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTFatVL/lDH/3lLOSjHmczExY1KEOjG/SWI1AAAAAXRSTlMAQObYZgAAAIVJREFUeNq10EEKAjEMBdDmBs1IYbae4Y/1APYCRTLMVsTZ6w1czL0thUmIa/27Rz4hJPwxFD0H7+Hopvx6mpgTztE4lbxCTSjlku/qA6YCrOYmIO+mazeqGt7zl6XzpE698FBvMjfKvj/JJi1qYlkaq50vvEiN6pFvwsZA4ztF/zkOv8kHGb8cAas3L7oAAAAASUVORK5CYII=","qualotberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTHe1nPv93u9tWP/1oT/94ScjErvnHP3vXs9rGHoAAAAAXRSTlMAQObYZgAAAJlJREFUeNq90DEOwjAMBdDmBkmgYsatlL3mApQglR0jZqRmbxdYmcgBGDgurhQ3vQD87fnLHlz8KcrowmQai3uDeiYB4ghidQkVImylLkO4ITbDXLNTL+6hAdkv2UQ+m0JPdK7r5DVNufoueXWc/IlR7D07xme6vznsuM5W1endxYVH3z7YWuxaYL/Ehb07tlk8wzqhTJi/yBd31Cj/vW4/8gAAAABJRU5ErkJggg==","rabutaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///9SUiExMTH3787FvYSUjFIxYxmM1nNCjClzvVqt74x+yxWsAAAAAXRSTlMAQObYZgAAAMJJREFUeNqtyjEOgjAUxvFHTyAU91IgOgPhAIDsgCSukoCuToTRQVJOAD0Biae0ClQOwH/7ve/BBmmAAIy/TWJSxaHSyMHYDB1pxcNh6BGQYRxG+dqCVSGpYje+s1Y+ZLp34ZwtVmzD7/gwFHS6IP8h5o5ds8lmXHdc7OVJ+5nexrrhXXsOYOrwrnsxuxGZfBybZii9KN3Nrnv+ylx3JiDGGXuqOZEWtaW6GOiX+xRktCr1hMI/W08CWGVZxFgbIdimD60sMflA/34bAAAAAElFTkSuQmCC","rawstberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFa1lJCnEIxa0KElK1jWnuU1taU5uaMtdYOPb1dAAAAAXRSTlMAQObYZgAAAKZJREFUeNq1z8ENgzAMBdBkAzsRba8NE6BkASoW4GDUK0IMwKFyJ2joAIiOWyolIR2Af3v298HikCD+05T5QBrTlAjJqmyMuV2za7W5hlgHqYxrbBxIUQwOtXVVPDgPBaF1Nhbuw8VPmZ+v2fe2tlXye9uDTv7MrF3yiWfPGlsZXDA/JqReQvDKzAu1UgSPKy8dAUTTL+3+L3VEPeweiTAwPIzioHwB8xskJcOD4QAAAAAASUVORK5CYII=","razzberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH/rSneWjGE70IpWjpCrUL3jCn/5kKcQinlJ+niAAAAAXRSTlMAQObYZgAAAK1JREFUeNq10L0KgzAQB/DmDeIHtF0jRdd4SLjdPkGr0LFDfAAzhKx2cZVMvm0tXGxewCPLj/zv4O50WCU8AktY+46YFvm9S3ZfPpDr4clDazXJoe9aMitE2ehuH5DOyjR60Hy3qedePyT5LMw4317KUCCzZhRuDWY11MriCkCeXFWgt576mXCidGBxISvc4gAY5l+9h98LZgAr4AI8Nsj/ehlucR5fg37jYx1TX+DNKNYtoevGAAAAAElFTkSuQmCC","rindoberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTH/9zEhrTFS3mM6c0p7czHWzhC9/6XCE9nbAAAAAXRSTlMAQObYZgAAAHhJREFUGNNjYKAZEETlMioJoMgKKaLIugQVoupOEkFRz1gm7IjCL2REsUA0ENU2F2e4dhBDpMPFECZliMY3BhokGuoM55sYCwK1ByP4Ji5A5aYCcL5HiytCO4TvguAzCLu4uLo4o/ANjY0RvmEEcgSRHS8oSLNIAACbLxMqZX125QAAAABJRU5ErkJggg==","roseliberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTHFOkKMKUJje7UpOko6WozeUlLvnIR5QEG+AAAAAXRSTlMAQObYZgAAAJlJREFUeNq9zzEOwjAMBdD4BjFCgRVHVeZmYe5ADxCanKDxTpd2hYVrU6S4UQ8Af3v60petfhbAPQ+t3tH6thJX2qve6Mk7O4vhy5efihEaosW6R6mPOASaaRZDn0Jzd8tF5gyHISxvMSbO/WotdWbO5CYxmJw4BhIriJHHm62mGHOo55+mmBj15vPT5LFSgYbOdAXyA6p/5AP3BB0YQAhvdwAAAABJRU5ErkJggg==","rowapberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTHe1oS1nEIprbU63uacezHOnDoQlJwpWmMxc3vmNcqMAAAAAXRSTlMAQObYZgAAAMtJREFUeNq1zrEOAUEQBuDbN9gVEXRWI8rTaCVzydl6J6EUCd5AjSNDKUeWTje5pyTMegExze6Xf2Z2kz+U0u/DmOiOet3Veq3FaR1BN5bRSa2b+VFj9u0/pHvvFjFNmle79+PKRNenAYEhj+tKRO/Qw0biAJAzThYj8Z2ouuBhsNKfdcfqditxx0PxHdCVsCt64kAZMmytuB2OnLkit9KvwrlfOAKS95LW3DIw0UOs0pSLB590tD0zafP9f61F9A6ljGrH2ThhJP65nh09OKOt+LFkAAAAAElFTkSuQmCC","salacberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTExcyml1oTW97V7vXNKjErO3mvm93sibU4JAAAAAXRSTlMAQObYZgAAAK1JREFUeNqtz7ETgiAYBXBpaAY63cFkN8Ldk9wVP3e9pNamWvvP80rgcvZtP7438KItgtDqAa/u5b/T2YyE0qHD9HUfgjV52uHtvVel1bW/E2Jq3RUP55izq66CKUDamZszAoBWygQ7GwUw9dAQtPgCkhM4V9j1WxDMGEW+PiqwcxLZLL9TprB2xG4Am0yd9bz1ay0XWZHl3iPnQoS5OypMTqMQRuKTx6+Co43yASF+ISFfZc/JAAAAAElFTkSuQmCC","shucaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTGt72Pe97VjvSHexRn/72MpYymljCH///9SjCFJwExPAAAAAXRSTlMAQObYZgAAAI1JREFUGNNjYKAVEBRA4TIqG6LynVSQFTAKurg4IvGF1JcsQfAFBUuUykvgfMGw1HYnJZWFML1tmdNSS1xcYOYxps2cmRbu4gXji4L4EVUw5QxiaZnT0kIb4crb0oAgNBDulDA0fiiQm4rMByoIDW2E81tDQQDhG1EQNwLBZwRxBZE8J4HKBXpekFaxAAB3nyUl/7jt/AAAAABJRU5ErkJggg==","silvernanabberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACGUlEQVR4nO2Xr3PiQBzFP9zcP4ADueeQG1l5OCpxOVnZk3VBFhdJZW1d5OGoROYr44g8XP6EnAi7bEICIbRlrtM3wwz7Y+a9fe+b/SY9pRTXxLersn8JeEcB+e53FQH5KhqxiX0j5MMFAJCm0mrfuwiQOANwXWh0ovdG94Ah6JnxKhqhlLYbfngvVPYAlzuQA3kYDAiDQWkscVaKYRP77h6L75eQh8EA7fVRSpOmwirq20WJM8bThDDI0F7fxlLFuRFY9ZPJIwA/9QLACoGiAMfTBAq7q/mXIjjmwEHhGFIXr/J792+BOYtSmlUE42mSVwmraBKQTyaPaK0PFkT2uZp1M5emYuNQShMGGQ/z7VERjQ5UyavE3s0IgHidAIUTr7KPRKkiFtg2UQDHayB3LXdJDeJ1gogcOAGFEO313VqoRWME0Z8Nw522v2l50ZxaRLi79+2cK/L5CWDRxHtSAPE6wWNUGhuYU9/d+wzVXqB3M7JjrTUP8y10LMKSndU5QwwFmRE37HCpNgnoLZezHMqPnUvskosIs9C3c28hoJH0GLlBvE6Yz2/hhP0nBdSRu8RAidyNoy2OCnh+eqlUtu1otXEYtD39KQG2DuqKz4Uhd51pizbNKIeiD2ituf1Vvoxc20WE5XIGLU8P7dpxD8B9Ktwb8RJy6NCO6zrijvhs8i4CoP797mxigy5vRJ3J6vBpv4z+HwH/AMK6ARjJ5y57AAAAAElFTkSuQmCC","silverpinapberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACJElEQVR4nO2XIZCbQBiFv3QqIpGJTBw4JEhk6ypjwRUX2ZM9Gcc5YivrUlfkIs+BIzLnLhK3FZvdgTQhwHV6Mzf3ZphhFpb3/e/fDWGyWCx4TX14Vfd3gLcEIE/H+fl/AZBu6mF/WphzN/V6g/zTFpyMqX8+0YTqmvNxpJd56Oq3x+PmyRgP1dAEJCCFqBCi0hUauesZANMvMwPTaMeLACQg01QZAxQFuPOEct82h3YSt1LpAyCFqFiFO3y/xrLU4Th/G+hWuOuZASp/7V8EIIWosKwagONxai5YVk0c2rjzRBmdJWFgTgvzmiY3XkayKAoA9vsph4MazPKSu7WaJ8SULC95PMTt3s8Tfmw/G58xAHIV7oxRU9r0br0wqSTbsnVP4NlE0bLTHEZuQ9+vARuozVgc2hQFOA48P8PhAGlaEUVL2QVxDUAKUVEUIIQaaMau1VwTgFmYulV91LkIHUdV6/s1gWfzfbNvXTuPHVT1Q3S1BTrO43GKZdWt2HXlcWhfhAg8G1CpjQbI8hLHUQ9qRn0eexyqe3TfAe4fNnz7uta7oHMRdrYg2ZYXKzxX01zr/mFzcx7c2IZpWpkYdaXJtiQO7YumTfXZgtBjGwaeTZaXnH6PCLzuvkO/3vcBmETRUqZp1Wmmpfue5WWv3vcBaEFkeXnRuKlT7L3N+wAYCHW6M4NNmDHGZsLAL6NrfywGG2sNfReMNrqmN/Nd8A4wWn8Ab4j8c8vv8WEAAAAASUVORK5CYII=","silverrazzberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB1klEQVR4nO2WIVPDMBSAv3GIzoGcrKwsjsnKIeeYrJwEBz+DOSqHq50jcnOr2xyVw4Fjroj2paF0Wzo4OLi9u92StJfvS97LNS3XdfnNOPpV+kHgvwtkPy2Qmb9w7lpJHO8BMaMl4wUQgPHwzXrCJgJZ/PgEwMvrmmSSMIoGGYDAlYJV/Ean30ap7xXI4scn3I50HfyeTzANC3BOW8Xlyo12RrlTewvw8roGHN1OJgkAaVjCB6M2UKYgnLsoBel1ulHCWiCZJPg9X7fNqMKlXcDZBAdoWX4Lsvt48QFsyky8W4Igh3f6bS21nj1vhdsK6PynK1APM4LLc10PMhYtruj02zr3NnCwTIHkP///HH7Ppzu9gAj0cjxQy2hrAVoLSP4lBXUF6XUD/f5yqnR/l4SVgAlfTpUeEzkBypgpoZbR1rl3CWT38YIzzwFyieHdjV61yFThTWLnDpyeOKSrfKVl8TkaKBIS5kmpPttLQD3MNMzMvRlVkPSL7f9aEcpkdbmX8LrBJwkbuI1Aq6jiWohZ7fLcKLqdcBsBPXldzs2jB/arNsP6QiJbXj3vEqNo0BgODb4Fw3D8AVpzvhvDmwjA5tvQl6LJjehbgNX419fyg8DfEHgHb44GP/eh7dYAAAAASUVORK5CYII=","sitrusberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTFr1lpShEr/72vmtUKMczrWtUrv1lqtczGIbhkpAAAAAXRSTlMAQObYZgAAAJNJREFUeNq1zrENwjAUBFB7AzuBUCMmACaIdJYzgD0ATVIjIU70kVKnQtmW3+Q7DJD71dOdZJvdYt0/6+uWvrpd3IZo63uxRUZ1LmzErVc3EZK30zVeSKA6JACd+iCOiLo/AgGxHx5rD+QETE/dI8txLr0sOq69HSGZiocxCL/6/xPJhfKeDvhZ6I2aPYUlXmJ2yQ/3HCWdbKPR7QAAAABJRU5ErkJggg==","spelonberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///+EQjoxMTH/xXPOWlL3e3P/5pytWkr/va3ma2O+/hteAAAAAXRSTlMAQObYZgAAAJ5JREFUGNNjYKAGYFRA5TMZoUoLO6HwlV1dhJSQpE0iWo2TEHwh146p4QgTmZJNO5NdkGxQd400KSlCsk0ltLwE2QZ1l8iZLkJICkI8Z4YCrYSZwaToEmYSaZwCN5PJZLJLx1SEEUwl4SUdLQJI/FBjjxAkJ6h4mrm6I/GVXdxckF0gFu6CzGc0dSovd0XyUrqCkFIxEh8UGkIKDNQHAK+eHhUEZi5gAAAAAElFTkSuQmCC","starfberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAJFBMVEX///8xMTGl5mt7vUK975xSlDrvWkLW/8VCayljlNberTrv3kL7Kd4tAAAAAXRSTlMAQObYZgAAAJ9JREFUGNNjYKAdEETlMhqi8oVQ+IyCyqoCSDwhJSQ+o5CSi4sRgg/iOqvD+YxGQK55uSmML2qk4mJUXh4M44sFuTiXlxch+KFA1eWqxlA+h1hqsDpQGqZfuC1j92alUGOo+xhnzujevTQ02DgQql1iVuuK1mBjY7j13YsjgFy49Ry7hZRbjeHKGRh3CSq3hgYifLOQQUJQEMmzArSLAwD5OCI8hjlSBwAAAABJRU5ErkJggg==","tamatoberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTH/lDGEOjExY1Jz3lIxpVLOSjHmczH/1jFHMYBAAAAAAXRSTlMAQObYZgAAAKtJREFUeNq10DEOgzAMBdDmBnFUoLMzQEfSoSfoAZDgAEi0e8jgHQaYWSpuW1rZQOeqf3vKl6348KdopXcCVcSwUdlj8Yj05jQqm/vO7eJqNRiMmlspVv48xVDVHsTz00NtXMYNM89oE3S9+DwhpmhzHnDCT1LPTjpqFw+rAxJiFqQPAS0O5LzYYSAKndXcN/118TiyFdA7OWz/T4g8v3LlItNlqf823+/XvAB0wiSyuj3HSgAAAABJRU5ErkJggg==","tangaberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTExjDE6rTpKe0L37zrFtSk6UjFCzkKM74ytpSFA07ywAAAAAXRSTlMAQObYZgAAALFJREFUeNq10bEKwjAQBuDkDXoVO3TzOvQBLpCuUsHZIRXcXBScbAr2AbLkEdqxg/qaptAL+AC96b7jPzgSsV5BElsJIMCcIlNSYEzDgcDD0VyzxbJQtXevJJrqahx0dKrIj4OD2+KNJu+920+83s2mnk0dVd6RfS7WBc1lEzbOVMgu+xDAsuTz8sYiot3x+dnljthjy96+z4ExLmTzDYSJLSANzD/w9x4ye/AGD1f4hB/R8iZCUmTs4gAAAABJRU5ErkJggg==","wacanberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAG1BMVEX///8xMTH/9zHWzhCU94w6c0pS3ntCrWP///+3Ze6sAAAAAXRSTlMAQObYZgAAAI9JREFUeNq1z8sJwzAMBmBrAysO+O5M0IhsoHSB4vhcaNJzoY1WyNg1oZbb3vMfBB96gMxhAfx109k/nyoQDDTVMLbWAOlCe2ZE/DKzX2c13OU2LstFLTFxnB56LtLw5FQMLhBNnMq4C6GjNL8+hn7breNh92rVIe8nuRb3mYOg9inHS/3WESH4akDMRX1o3j80GeCsCM9IAAAAAElFTkSuQmCC","watmelberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAIVBMVEX///8xMTGc1lpzrTH/xa2174SMxUr3rZT/3s5alDrelHuQofBqAAAAAXRSTlMAQObYZgAAAM9JREFUeNqt0L8KwjAQBvD2DYwKgmMC2fWKWkcbUNdKfYNG62YHQ3wA6SpCJaOL0jylgRz+m/223/FxBxf8J4SQL9JIkE9ma4DXIKRMrikft9AdmJwo5dc9uruoKoCROWNdVHwrRC2LljdU+UrMdI1us1PGBFU6vnnzPGVz5Xz2pilQY64aBt5DlnApC228O0mUSOdj493XYmlMHduLd6jKjVKX2ALefyh12L0d9ErFrbM75xeUG9sAmBs6bIq7s6tjiL1PDf4DB9aS33/+JU+nfz4TiaPfjgAAAABJRU5ErkJggg==","wepearberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAFVBMVEX///8xMTG192NKY0qU3kpapUpzxUonfR5QAAAAAXRSTlMAQObYZgAAAIhJREFUeNqtz8ENwjAMQNFkA1tVGMBKB0CFARqZ3qvW3EGQ/UegbhUHhNRT/+3ZF9sdGP7SE+zYY9N/M/BlrMRTameoJE5RHsZEzHEo9jNRZM7F4anOeSxO2x42emEiXjIr/n0zv1b3rviuHOzcIML8FnMja2C+Kidz6HRwrr9LJxOCs3DJHdMHLE4g7c0K7PkAAAAASUVORK5CYII=","wikiberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTGUc+Y6QntjWq3Opf9CnEJa1lJKY0KEWs7VDCU8AAAAAXRSTlMAQObYZgAAAKtJREFUeNqtkDESgkAMReUGLOABzIaC0t1Va8i3sMXZE3gHLmDjATywMGZBxpbMpHhJ5iWT3UZh8hVmdFhzEPNDpiDrl8Ke63gejrOi4Bgvr8esqK5rLuoY78OT87SMEMm7hbnviOitXBLTxKJcgTBi41rt9464axASk6OThW/zr876GzkrfFS9AJAgSPeWgMeYiTMIB2Cy6UJBwGRLA5WHqE0fYkL799At4gNPjB7UTD0ISgAAAABJRU5ErkJggg==","yacheberry":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeBAMAAADJHrORAAAAA3NCSVQFBQUYJt5DAAAAHlBMVEX///8xMTEh3lI6rVopWjF73uYhpcUZhK1Cxd7F9/+/4xWpAAAAAXRSTlMAQObYZgAAAJxJREFUeNq10DEOwjAMBdDmBvWAutMToPYEpVdwVMYO/GRlqU9ACAfo0NsSIeKoAxPC25O//+DqX0N7mpbqvYfTdxuivu1J2cCN7XDMDYfIVsau+9jwc2WRM+X1dNms4FaV+BZ8mHMb4p0RH07PpxiSRc0B8MUpfWXr1IhgZqf9zZI8YVYLAEGdbcSn9hQvB/HdpoEFQrvnkfLHeQElty0Ruo6ZYQAAAABJRU5ErkJggg=="}; if (typeof module === "object" && module.exports) module.exports = sprites; else root.BerrySprites = sprites; })(typeof globalThis !== "undefined" ? globalThis : this);
 
 </script>
 <script>
@@ -17629,6 +17854,48 @@ async function hit(ctx, el) {
  tint(ctx, el, [off, red, off, red, off], 420, ['0 0', `${d * 16}px ${-d * 6}px`, `${d * 9}px 0`, `${-d * 3}px 0`, '0 0']);
  await F.wait(430); F.layer.remove();
 }
+
+/** A berry hops toward the sprite's mouth, then disappears in three bites. */
+async function berry(ctx, el, name) {
+ const sprites = root.BerrySprites || {}, key = customKey(name);
+ const src = sprites[key] || sprites.oranberry;
+ if (!src || !el) return;
+ const F = make(ctx), p = spot(ctx, el), z = p.z;
+ const dir = p.own ? 1 : -1, size = 66 * z;
+ const img = document.createElement('img');
+ img.src = src; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+ img.style.cssText = `position:absolute;left:${p.x + dir * 42 * z - size / 2}px;top:${p.y + 12 * z - size / 2}px;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 3px 3px #17203399);opacity:0`;
+ F.layer.appendChild(img);
+ const tr = (x, y, s, r, opacity, clipPath) => ({ transform: `translate(${dir * x * z}px,${y * z}px) rotate(${dir * r}deg) scale(${s})`, opacity, clipPath: clipPath || 'inset(0)' });
+ const bite1 = 'polygon(0 0,100% 0,100% 35%,78% 35%,70% 46%,82% 58%,100% 60%,100% 100%,0 100%)';
+ const bite2 = 'polygon(0 0,72% 0,62% 24%,72% 42%,57% 58%,72% 76%,60% 100%,0 100%)';
+ F.anim(img, [
+  { ...tr(0, 8, .45, -24, 0), offset: 0 },
+  { ...tr(1, -12, 1.08, 12, 1), offset: .18 },
+  { ...tr(0, -7, 1, 0, 1), offset: .32 },
+  { ...tr(-12, -10, .88, -12, 1, bite1), offset: .48 },
+  { ...tr(-19, -12, .74, 10, 1, bite1), offset: .61 },
+  { ...tr(-25, -13, .58, -12, 1, bite2), offset: .74 },
+  { ...tr(-31, -14, .32, 8, 1, bite2), offset: .85 },
+  { ...tr(-35, -14, .08, 0, 0, bite2), offset: 1 }
+ ], 820);
+ [.43, .7, .84].forEach((at, n) => {
+  for (let j = 0; j < 4; j++) {
+   const a = j * 1.7 + n * .8, crumb = F.part('dot', n % 2 ? '#fbbf24' : '#a3e635', '#fff7c2',
+    p.x + dir * (34 - n * 9) * z, p.y + (4 - n * 2) * z, (4 + j % 2 * 2) * z);
+   F.anim(crumb, [F.at(0, 0, .5, 0, 0), F.at(0, 0, 1), F.at(Math.cos(a) * 21 * z, (Math.sin(a) * 16 + 9) * z, .2, 80, 0)], 260, at * 820);
+  }
+ });
+ // A tiny squash sells the chewing without obscuring the sprite.
+ const body = el.querySelector('.bx-sprite');
+ if (body && body.animate) body.animate([
+  { scale: '1', offset: 0 }, { scale: '1', offset: .32 },
+  { scale: '1.035 .96', offset: .46 }, { scale: '1', offset: .55 },
+  { scale: '1.035 .96', offset: .71 }, { scale: '1', offset: .81 },
+  { scale: '1.02 .98', offset: .89 }, { scale: '1', offset: 1 }
+ ], { duration: 820 * ctx.k(), easing: 'ease-in-out' });
+ await F.wait(950); F.layer.remove();
+}
 async function crit(ctx, el) {
  const F = make(ctx), p = spot(ctx, el);
  F.anim(F.part('star', '#ffb300', '#fff', p.x, p.y, 130 * p.z), [F.at(0, 0, .1), F.at(0, 0, 1.3, 25), F.at(0, 0, 1.7, 45, 0)], 500);
@@ -17789,7 +18056,7 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, AIL };
+root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, berry, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -18711,7 +18978,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
             const hum0 = this.actingSide();
             const liveMons = new Map(this._sceneMons || []);
             this._sceneMons = liveMons;
-            const gone = {}; const shown = new Set();
+            const gone = {}; const shown = new Set(); const berryEffects = new Map();
             const refreshPlate = (uid) => {
                 const mv = liveMons.get(String(uid)); if (!mv) return;
                 const p = q('.bx-plate', uid);
@@ -18791,7 +19058,11 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                     if (mv.status !== ail) { mv.status = ail; refreshPlate(targetUid); }
                 }
                 if (e.kind === 'item' && targetUid) {
-                    revealIt(targetUid, /used up|ate|consumed|hung on|restored|vanished/i.test(e.text));
+                    // A stolen or flung Berry need not belong to the eater.
+                    const holder = e.berry && this.findBtMon(bt, targetUid);
+                    if (!e.berry || (holder && holder.itemConsumed && holder.item === e.berry)) {
+                        revealIt(targetUid, !!e.berry || /used up|ate|consumed|hung on|restored|vanished/i.test(e.text));
+                    }
                 } else if (e.kind === 'ability' && targetUid && /Illusion wore off/i.test(e.text)) {
                     const mv = liveMons.get(String(targetUid)); const btMon = this.findBtMon(bt, targetUid);
                     if (mv && btMon) {
@@ -18809,6 +19080,10 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                 } else if (e.kind === 'ability' && targetUid) {
                     const btMon = this.findBtMon(bt, targetUid);
                     if (btMon && btMon.ability && e.text && e.text.includes(btMon.ability)) revealAb(targetUid, btMon.ability);
+                }
+                if (e.berry && m && fx.berry) {
+                    await (berryEffects.get(e) || fx.berry(ctx, m, e.berry));
+                    continue;
                 }
                 if (e.kind === 'damage' && !shown.has(e)) setHp(e);
                 if (ail) await fx.ailment(ctx, m, ail === 'frb' ? 'frz' : ail);
@@ -18844,7 +19119,18 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                     // The first damage each target takes from this move lands together with the impact.
                     const first = new Map(); const lines = []; ctx.mult = 1;
                     for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
-                    ctx.onImpact = () => { first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); }); this.revealLog(bt, lines); }; // damage lines appear with the HP drop
+                    ctx.onImpact = () => {
+                        first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); });
+                        // Berries triggered by this hit start at impact, while
+                        // the move's remaining effects are still playing.
+                        if (fx.berry) for (let j = i + 1; j < entries.length && !['move', 'turn', 'switch'].includes(entries[j].kind); j++) {
+                            const x = entries[j];
+                            if (!x.berry || (!first.has(x.mon) && x.mon !== e.mon) || berryEffects.has(x)) continue;
+                            const eater = el(x.mon);
+                            if (eater) berryEffects.set(x, fx.berry(ctx, eater, x.berry).catch(() => {}));
+                        }
+                        this.revealLog(bt, lines);
+                    }; // damage lines appear with the HP drop
                     ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; }
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));

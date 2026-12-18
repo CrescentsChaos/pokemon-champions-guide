@@ -3138,6 +3138,48 @@ async function hit(ctx, el) {
  tint(ctx, el, [off, red, off, red, off], 420, ['0 0', `${d * 16}px ${-d * 6}px`, `${d * 9}px 0`, `${-d * 3}px 0`, '0 0']);
  await F.wait(430); F.layer.remove();
 }
+
+/** A berry hops toward the sprite's mouth, then disappears in three bites. */
+async function berry(ctx, el, name) {
+ const sprites = root.BerrySprites || {}, key = customKey(name);
+ const src = sprites[key] || sprites.oranberry;
+ if (!src || !el) return;
+ const F = make(ctx), p = spot(ctx, el), z = p.z;
+ const dir = p.own ? 1 : -1, size = 66 * z;
+ const img = document.createElement('img');
+ img.src = src; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+ img.style.cssText = `position:absolute;left:${p.x + dir * 42 * z - size / 2}px;top:${p.y + 12 * z - size / 2}px;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 3px 3px #17203399);opacity:0`;
+ F.layer.appendChild(img);
+ const tr = (x, y, s, r, opacity, clipPath) => ({ transform: `translate(${dir * x * z}px,${y * z}px) rotate(${dir * r}deg) scale(${s})`, opacity, clipPath: clipPath || 'inset(0)' });
+ const bite1 = 'polygon(0 0,100% 0,100% 35%,78% 35%,70% 46%,82% 58%,100% 60%,100% 100%,0 100%)';
+ const bite2 = 'polygon(0 0,72% 0,62% 24%,72% 42%,57% 58%,72% 76%,60% 100%,0 100%)';
+ F.anim(img, [
+  { ...tr(0, 8, .45, -24, 0), offset: 0 },
+  { ...tr(1, -12, 1.08, 12, 1), offset: .18 },
+  { ...tr(0, -7, 1, 0, 1), offset: .32 },
+  { ...tr(-12, -10, .88, -12, 1, bite1), offset: .48 },
+  { ...tr(-19, -12, .74, 10, 1, bite1), offset: .61 },
+  { ...tr(-25, -13, .58, -12, 1, bite2), offset: .74 },
+  { ...tr(-31, -14, .32, 8, 1, bite2), offset: .85 },
+  { ...tr(-35, -14, .08, 0, 0, bite2), offset: 1 }
+ ], 820);
+ [.43, .7, .84].forEach((at, n) => {
+  for (let j = 0; j < 4; j++) {
+   const a = j * 1.7 + n * .8, crumb = F.part('dot', n % 2 ? '#fbbf24' : '#a3e635', '#fff7c2',
+    p.x + dir * (34 - n * 9) * z, p.y + (4 - n * 2) * z, (4 + j % 2 * 2) * z);
+   F.anim(crumb, [F.at(0, 0, .5, 0, 0), F.at(0, 0, 1), F.at(Math.cos(a) * 21 * z, (Math.sin(a) * 16 + 9) * z, .2, 80, 0)], 260, at * 820);
+  }
+ });
+ // A tiny squash sells the chewing without obscuring the sprite.
+ const body = el.querySelector('.bx-sprite');
+ if (body && body.animate) body.animate([
+  { scale: '1', offset: 0 }, { scale: '1', offset: .32 },
+  { scale: '1.035 .96', offset: .46 }, { scale: '1', offset: .55 },
+  { scale: '1.035 .96', offset: .71 }, { scale: '1', offset: .81 },
+  { scale: '1.02 .98', offset: .89 }, { scale: '1', offset: 1 }
+ ], { duration: 820 * ctx.k(), easing: 'ease-in-out' });
+ await F.wait(950); F.layer.remove();
+}
 async function crit(ctx, el) {
  const F = make(ctx), p = spot(ctx, el);
  F.anim(F.part('star', '#ffb300', '#fff', p.x, p.y, 130 * p.z), [F.at(0, 0, .1), F.at(0, 0, 1.3, 25), F.at(0, 0, 1.7, 45, 0)], 500);
@@ -3298,5 +3340,5 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, AIL };
+root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, berry, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);

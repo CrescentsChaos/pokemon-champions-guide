@@ -312,7 +312,13 @@
                 bench: bench.map((m) => ({ teamIdx: m.teamIdx, name: m.name, hp: m.hp, maxHp: m.maxHp })) };
         }
 
+        _commanderLocked(mon) {
+            return !!(mon && mon.volatiles && (mon.volatiles.commanding || mon.volatiles.commanded));
+        }
         _isTrapped(mon) {
+            // Commander prevents either partner leaving, including Ghost types
+            // and Shed Shell holders.
+            if (this._commanderLocked(mon)) return true;
             if (this.hasType(mon, 'Ghost') || this.itemKey(mon) === 'shedshell') return false;
             if (mon.volatiles.partialTrap || mon.volatiles.trapped || mon.volatiles.ingrain || this.field.fairyLock) return true;
             if (this.abilityKey(mon) !== 'shadowtag' && this.foesOf(mon).some((f) => this.abilityKey(f) === 'shadowtag')) return true;
@@ -543,7 +549,18 @@
                 if (opts && opts.pass) { Object.assign(mon.boosts, opts.pass.boosts); mon.critStage = opts.pass.critStage; mon.volatiles = Object.assign({}, opts.pass.volatiles); }
                 this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid, side: mon.side, slot: mon.slot, shown: mon.displaySpecies || '', species: mon.speciesRec.Name, name: mon.name });
             });
-            this._orderBySpeed(list, (x) => x.mon).forEach(({ mon }) => { if (!mon.fainted && mon.slot !== null) this._onEnter(mon); });
+            this._resolvingEntry = true;
+            try {
+                this._orderBySpeed(list, (x) => x.mon).forEach(({ mon }) => { if (!mon.fainted && mon.slot !== null) this._onEnter(mon); });
+            } finally { this._resolvingEntry = false; }
+            this._checkCommander();
+        }
+
+        /** Commander activates once both partners are present, after entry effects. */
+        _checkCommander() {
+            this.allActive().forEach((mon) => {
+                if (this.abilityKey(mon) === 'commander') Abilities.HOOKS.commander.onSwitchIn(this, mon);
+            });
         }
 
         _onEnter(mon, o) {
@@ -628,9 +645,14 @@
         }
 
         _switchOutIn(mon, to, opts) {
+            if (this._commanderLocked(mon)) {
+                this.addLog('fail', mon.name + " can't switch while Commander is active!", { mon: mon.uid });
+                return false;
+            }
             const slot = mon.slot;
             const passed = this._switchOut(mon, opts);
             this._enter([{ mon: to, slot }], 'switch', passed ? { pass: passed } : null);
+            return true;
         }
 
         _doMega(mon) {
@@ -913,7 +935,7 @@
             while (this.selfSwitches.length && !this.ended) {
                 const s = this.selfSwitches.shift();
                 const mon = s.mon;
-                if (mon.fainted || mon.slot === null || !this._benchOf(mon.side).length) continue;
+                if (mon.fainted || mon.slot === null || this._commanderLocked(mon) || !this._benchOf(mon.side).length) continue;
                 const got = yield { type: 'switch', sides: [mon.side], slots: { [mon.side]: [mon.slot] } };
                 const to = this.sides[mon.side].team[got[mon.side][0]];
                 this._switchOutIn(mon, to, s.pass ? { pass: true } : null);
@@ -1060,6 +1082,7 @@
         }
 
         _hitsInvulnerable(user, t, info, kind) {
+            if (kind === 'commander') return false;
             if (this.abilityKey(user) === 'noguard' || this.abilityKey(t) === 'noguard') return true;
             if (user.volatiles.lockOn && user.volatiles.lockOn.uid === t.uid) return true;
             const ok = { air: ['gust', 'twister', 'thunder', 'skyuppercut', 'hurricane', 'smackdown', 'thousandarrows', 'whirlwind'], underground: ['earthquake', 'magnitude', 'fissure', 'bulldoze'], underwater: ['surf', 'whirlpool'], vanished: [] };
@@ -1149,6 +1172,14 @@
             return original;
         }
 
+        _commanderTarget(target) {
+            if (!target || !target.volatiles.commanding) return target;
+            const d = this.allActive().find((m) => m.uid === target.volatiles.commanding);
+            if (!d) return target;
+            this.addLog('redirect', d.name + ' took the attack for ' + target.name + '.');
+            return d;
+        }
+
         _resolveTargets(user, info, ttype, spec) {
             const foes = this.foesOf(user).sort((a, b) => a.slot - b.slot);
             const ally = this.allyOf(user);
@@ -1159,12 +1190,15 @@
                     t = foes.length === 1 ? foes[0] : foes[this.random(foes.length, 'retarget')];
                     if (spec) this.addLog('retarget', user.name + ' switched targets to ' + t.name + '.');
                 }
+                // A commanding Tatsugiri directs a targeted move to its Dondozo.
+                // Spread moves retain their normal target list.
+                if (t.volatiles.commanding) return { list: [this._commanderTarget(t)] };
                 return { list: [this._redirect(user, info, t)] };
             }
-            if (ttype === 'adjacentAlly') return ally ? { list: [ally] } : { fail: 'But it failed! (no ally)' };
+            if (ttype === 'adjacentAlly') return ally ? { list: [this._commanderTarget(ally)] } : { fail: 'But it failed! (no ally)' };
             if (ttype === 'allAdjacentFoes') return foes.length ? { list: foes } : { fail: 'But there was no target...' };
             if (ttype === 'allAdjacent') { const l = foes.concat(ally ? [ally] : []); return l.length ? { list: l } : { fail: 'But there was no target...' }; }
-            if (ttype === 'randomNormal') return foes.length ? { list: [foes[this.random(foes.length, 'random foe')]] } : { fail: 'But there was no target...' };
+            if (ttype === 'randomNormal') return foes.length ? { list: [this._commanderTarget(foes[this.random(foes.length, 'random foe')])] } : { fail: 'But there was no target...' };
             return { fail: 'But it failed!' };
         }
 
@@ -1269,7 +1303,8 @@
         /** Item gets used up (Berries, Sash, seeds, gems...). Triggers Unburden. */
         consumeItem(mon, how) {
             if (!mon.item || mon.itemConsumed) return false;
-            this.addLog('item', mon.name + "'s " + mon.item + ' was ' + (how || 'used up') + '.', { mon: mon.uid });
+            this.addLog('item', mon.name + "'s " + mon.item + ' was ' + (how || 'used up') + '.',
+                { mon: mon.uid, berry: how === 'eaten' && /berry$/i.test(mon.item) ? mon.item : undefined });
             mon.itemConsumed = true; mon.lastItem = mon.item; if (how === 'eaten' || /Berry$/.test(mon.item)) mon.ateBerry = true;
             if (/Berry$/.test(mon.item) && this.abilityKey(mon) === 'cudchew') mon.cudChew = { item: mon.item, turn: this.turn };
             if (this.abilityKey(mon) === 'unburden') mon.volatiles.unburden = true;
@@ -1526,6 +1561,10 @@
         }
 
         _forceOut(t) {
+            if (this._commanderLocked(t)) {
+                this.addLog('fail', t.name + " can't switch while Commander is active!", { mon: t.uid });
+                return;
+            }
             const k = this.abilityKey(t);
             if (k === 'suctioncups' || k === 'guarddog' || t.volatiles.ingrain) { this.addLog('ability', t.name + "'s " + t.ability + ' kept it in place!'); return; }
             const bench = this._benchOf(t.side);
@@ -1921,7 +1960,8 @@
             });
         }
         /** Forced Berry eating (Teatime, Bug Bite, Pluck, Cud Chew): applies the Berry's effect. */
-        eatBerryNow(mon, itemName) {
+        eatBerryNow(mon, itemName, alreadyLogged) {
+            if (!alreadyLogged) this.addLog('item', mon.name + ' ate ' + itemName + '!', { mon: mon.uid, berry: itemName });
             return Items.berryEffect(this, mon, norm(itemName));
         }
         _useDelayed(user, rec, info, targetSpec, ttype) {

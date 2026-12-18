@@ -262,6 +262,7 @@
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
         'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
+        if (b._resolvingEntry) return;
         const a = b.allyOf(m);
         if (!a || !/^Dondozo/.test(a.baseRec.Name) || a.volatiles.commanded || m.volatiles.commanding) return;
         m.volatiles.commanding = a.uid; m.volatiles.invulnerable = 'commander'; a.volatiles.commanded = m.uid;
