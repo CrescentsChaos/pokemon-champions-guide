@@ -304,7 +304,7 @@ function actions(W, s, side, k) {
     const out = [], u = W.units[side][i], taunted = s.taunt && s.taunt[side][i], enc = s.enc && s.enc[side][i];
     const ts = s.on[foe].map((t, ts) => ({ t, ts })).filter((x) => x.t != null && s.hp[foe][x.t] > 0);
     u.moves.forEach((m, mi) => {
-      if (m.off || (m.first && s.used && s.used[side][i])) return; // Fake Out and friends only work on the first turn out
+      if (m.off || (m.first && s.used && s.used[side][i]) || !lastResortReady(u, mi, s, side, i)) return;
       if (enc != null && enc !== mi) return; // Encore: locked into one move
       if (taunted && m.sup) return; // Taunt: no status moves (Protect included)
       if (m.protect) { const streak = s.streak && s.streak[side][i] || 0, threat = Math.min(s.hp[side][i], incoming(i)); return out.push({ slot, i, mi, protect: true, p: (0.1 + 0.8 * threat) / Math.pow(3, Math.min(streak, 6)) - (streak ? 0.1 : 0) }); }
@@ -324,8 +324,9 @@ function actions(W, s, side, k) {
       }
       if (m.heal) { // Recover / Life Dew / Heal Pulse: health restored x worth of whoever gets it
         const al = allyOn(s, side, i); let gain = 0;
+        if (m.heal.who === 'ally' && !liveThreat(W, s, side, al)) return;
         if (m.heal.who !== 'ally') gain += Math.min(m.heal.f, 1 - s.hp[side][i]) * (u.worth || 1);
-        if (m.heal.who !== 'self' && al != null) gain += Math.min(m.heal.f, 1 - s.hp[side][al]) * (W.units[side][al].worth || 1);
+        if (m.heal.who !== 'self' && al != null && liveThreat(W, s, side, al)) gain += Math.min(m.heal.f, 1 - s.hp[side][al]) * (W.units[side][al].worth || 1);
         return out.push({ slot, i, mi, ally: m.heal.who === 'ally', p: gain > 0.08 ? gain * 1.1 : -0.5 });
       }
       (m.spread ? ts.slice(0, 1) : ts).forEach((x) => {
@@ -350,22 +351,34 @@ function actions(W, s, side, k) {
   return joint.sort((x, y) => y.p - x.p).slice(0, k);
 }
 function setWx(s, w, turns) { if (s.wx.w === w) return false; s.wx = { w, t: turns }; return true; } // re-setting the same weather fails: no refresh
+function lastResortReady(u, mi, s, side, i) {
+  if (!u.moves[mi].lr) return true;
+  const others = u.moves.map((_, k) => k).filter((k) => k !== mi), mask = s.usedMoves && s.usedMoves[side][i] || 0;
+  return others.length > 0 && others.every((k) => (mask & (1 << k)) !== 0);
+}
+function liveThreat(W, s, side, i) {
+  if (i == null || !(s.hp[side][i] > 0)) return false;
+  const u = W.units[side][i];
+  return u.moves.some((m, k) => !m.sup && !m.off && !(m.first && s.used && s.used[side][i]) &&
+    lastResortReady(u, k, s, side, i) && s.on[1 - side].some((t) => t != null && s.hp[1 - side][t] > 0 && hitDmg(W, s, side, i, k, t) > 0));
+}
 function switchIn(W, s, side, slot, b) {
   const out = s.on[side][slot];
   if (out != null) { s.switches[side][out] = (s.switches[side][out] || 0) + 1; s.switchLast[side]++; delete s.streak[side][out]; ['taunt', 'enc', 'dm', 'last'].forEach((k) => { delete s[k][side][out]; }); delete s.used[side][out]; } // volatile effects end when the Pokemon leaves
+  if (s.usedMoves) { if (out != null) delete s.usedMoves[side][out]; delete s.usedMoves[side][b]; }
   s.on[side][slot] = b; const u = W.units[side][b]; if (!u) return;
   if (u.setter) setWx(s, u.setter, 5); // Drizzle & co. on switch-in
   if (u.hosp) { const al = allyOn(s, side, b); if (al != null) s.hp[side][al] = Math.min(1, s.hp[side][al] + 0.25); }
 }
 function step(W, s0, mine, theirs) {
   const cp = (a) => [0, 1].map((k) => ({ ...(a && a[k]) }));
-  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], streak: cp(s0.streak), switchLast: [0, 0], switches: (s0.switches || [[], []]).map((x) => x.slice()), protects: (s0.protects || [[], []]).map((x) => x.slice()), tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
+  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), usedMoves: cp(s0.usedMoves), guard: [{}, {}], streak: cp(s0.streak), switchLast: [0, 0], switches: (s0.switches || [[], []]).map((x) => x.slice()), protects: (s0.protects || [[], []]).map((x) => x.slice()), tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
     terr: s0.terr, tera: s0.tera, wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
   const previousStreak = cp(s0.streak); s.streak = [{}, {}];
   all.forEach(({ a, side }) => {
     if (a.to !== undefined) switchIn(W, s, side, a.slot, a.to);
-    if (a.protect) { const n = previousStreak[side][a.i] || 0; s.protects[side][a.i] = (s.protects[side][a.i] || 0) + 1; s.streak[side][a.i] = n + 1; s.guard[side][a.i] = Math.pow(1 / 3, Math.min(n, 6)); }
+    if (a.protect) { const n = previousStreak[side][a.i] || 0; s.protects[side][a.i] = (s.protects[side][a.i] || 0) + 1; s.streak[side][a.i] = n + 1; s.guard[side][a.i] = Math.pow(1 / 3, Math.min(n, 6)); s.used[side][a.i] = true; s.last[side][a.i] = a.mi; s.usedMoves[side][a.i] = (s.usedMoves[side][a.i] || 0) | (1 << a.mi); }
   });
   const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
   const pri = ({ a, side }) => { if (s.q[side + ':' + a.i]) return -99; const u = W.units[side][a.i], m = u.moves[a.mi]; return m.pri + (m.sup && u.prank ? 1 : 0); }; // Prankster: +1 on status moves
@@ -379,9 +392,10 @@ function step(W, s0, mine, theirs) {
     if (s.hp[side][a.i] <= 0 || s.flinch[side][a.i]) continue;
     if (s.enc[side][a.i] != null && s.enc[side][a.i] !== a.mi) a = Object.assign({}, a, { mi: s.enc[side][a.i] }); // Encore replaces the chosen move
     const m = u.moves[a.mi]; if (!m) continue;
-    if (m.off || (m.first && s.used[side][a.i])) { s.used[side][a.i] = true; continue; } // Fake Out fails after the first turn
+    if (m.off || (m.first && s.used[side][a.i]) || !lastResortReady(u, a.mi, s, side, a.i)) continue;
     if (s.taunt[side][a.i] && m.sup) continue;
     s.moved[side + ':' + a.i] = true; s.used[side][a.i] = true; s.last[side][a.i] = a.mi;
+    s.usedMoves[side][a.i] = (s.usedMoves[side][a.i] || 0) | (1 << a.mi);
     const act = s0.par && s0.par[side][a.i] ? 0.75 : 1; // full paralysis, as expected value
     if (m.draw) { draw[side] = { i: a.i, powder: m.draw === 'powder' }; continue; }
     if (m.tail) { s.tail[side] = true; s.twAt[side] = s.ply; continue; }
@@ -512,7 +526,7 @@ async function searchBatched(worlds, state, ms, nodes, scoreBatch) {
 const jointKey = (j) => j.a.map((a) => [a.slot, a.i, a.mi, a.ts, a.to, !!a.none].join(':')).join('|');
 function publicKey(s, depth) {
   return JSON.stringify([depth, s.hp, s.on, s.tr, s.tail, s.mul, s.par, s.brn, s.scr,
-    s.wx, s.terr, s.tera, s.streak, s.taunt, s.enc, s.used, s.last, s.dm]);
+    s.wx, s.terr, s.tera, s.streak, s.taunt, s.enc, s.used, s.usedMoves, s.last, s.dm]);
 }
 function sampledTree(worlds, state, nodes) {
   if (!worlds.length) throw new Error('search requires at least one sampled world');

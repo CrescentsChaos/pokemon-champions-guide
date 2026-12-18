@@ -1063,13 +1063,20 @@
     function moveCandidates(ctx, mine, u) {
         const a = u.req, out = []; const mon = u.evalMon || u.mon; const ally = mine.find((x) => x !== u);
         const allyReal = ally ? (ally.evalMon || ally.mon) : null;
-        const push = (c) => { c.u = u; out.push(c); };
+        const push = (c) => {
+            const mv = c.moveIndex >= 0 && u.mon.moves[c.moveIndex];
+            const last = u.mon.moveHistory && u.mon.moveHistory.slice(-1)[0];
+            if (mv && last && last.outcome === 'failed' && last.turn === ctx.battle.turn - 1 && last.move === mv.name &&
+                (!last.target || !c.target || (last.target.side === c.target.side && last.target.slot === c.target.slot))) c.self -= 22;
+            c.u = u; out.push(c);
+        };
         const moves = a.moves.filter((m) => !m.disabledReason);
         if (!moves.length && a.struggle) { push({ kind: 'move', moveIndex: -1, target: null, self: -20, hits: [], tag: 'struggle' }); }
         moves.forEach((mq) => {
             const mv = mon.moves[mq.index]; const rec = mv.rec; const inf = info(ctx, rec);
             if (inf.hand.noop) { push({ kind: 'move', moveIndex: mq.index, target: mq.needsTarget ? mq.targets[0] || null : null, self: -30, hits: [], tag: 'noop' }); return; }
             if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly) || ['fakeout', 'firstimpression'].includes(inf.key)) && u.mon.moveActions > 0) return; // would fail
+            if (inf.key === 'lastresort' && !lastResortReady(u.mon)) return;
             if (!inf.described && inf.isStatus) return; // engine would log "unimplemented" and fail
             const targets = mq.needsTarget ? mq.targets : [null];
             if (isDamaging(rec)) {
@@ -1077,6 +1084,26 @@
             } else statusCandidates(ctx, mine, u, mon, mq, rec, inf, targets, ally, allyReal, push);
         });
         return out;
+    }
+
+    function lastResortReady(mon) {
+        const others = mon.moves.filter((m) => norm(m.name) !== 'lastresort');
+        return others.length > 0 && others.every((m) => mon.usedMoves && mon.usedMoves.has(m.name));
+    }
+
+    function allyHasThreat(ctx, ally) {
+        if (!ally || ally.mon.fainted) return false;
+        const mon = ally.evalMon || ally.mon;
+        return ally.mon.moves.some((mv) => {
+            if (!isDamaging(mv.rec) || mv.pp <= 0 || ctx.battle._moveRestriction(ally.mon, mv)) return false;
+            const inf = info(ctx, mv.rec);
+            if ((inf.hand.firstTurnOnly || ['fakeout', 'firstimpression'].includes(inf.key)) && ally.mon.moveActions > 0) return false;
+            if (inf.key === 'lastresort' && !lastResortReady(ally.mon)) return false;
+            return ctx.foes.some((f) => {
+                const c = calc(ctx, mon, f.def, mv.rec, false);
+                return c && c.mean > 0 && abilityImmunity(f, ctx.pb.moveTypeOf(mon, mv.rec)) < 1;
+            }) && surv(ally, mv.rec) > 0.05;
+        });
     }
 
     /** Utility score of an ability on `holder` (for Skill Swap / Entrainment / etc., no species hardcoding). */
@@ -1101,7 +1128,7 @@
         // 1) Ally-healing damaging move (e.g. Pollen Puff)
         if (inf.eff.heal && inf.eff.heal.target === 'ally') {
             const miss = 1 - hpFrac(allyReal);
-            if (miss > 0.15) {
+            if (miss > 0.15 && allyHasThreat(ctx, ally)) {
                 const hv = Math.min(frac(inf.eff.heal.fraction) || 0.5, miss) * 100 * worth(ctx, allyReal) * 0.95 * s;
                 push({ kind: 'move', moveIndex: mq.index, target: { side: tAlly.side, slot: tAlly.slot }, self: hv, hits: [], tag: 'heal', prio, rec });
             }
@@ -1248,6 +1275,9 @@
         const finish = (hits, target, extra, allyHit) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
             let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
+            // Even a failed Fake Out attempt unlocks Last Resort after the user moves.
+            if (mon.moves.length === 2 && mon.moves.some((m) => norm(m.name) === 'lastresort') && !lastResortReady(u.mon) &&
+                !(mon.usedMoves && mon.usedMoves.has(rec.name))) selfP += 45 * surv(u, rec);
             if (FLAGS.support && inf.eff.forceSwitch && inf.eff.forceSwitch.target === 'user') {
                 const land = hits.length ? Math.max(...hits.map((h) => h.p)) : 0;
                 selfP += land * pivotValue(ctx, mine, u);
@@ -1513,10 +1543,10 @@
         if (e.heal && (e.heal.target === 'user' || e.heal.target === 'replacement' || e.heal.target === 'user_and_allies') && !e.status) {
             const miss = 1 - hpFrac(mon); const f = frac(e.heal.fraction) || 0.5; const gain = Math.min(f, miss);
             const al = e.heal.target === 'user_and_allies' && allyReal ? Math.min(f, 1 - hpFrac(allyReal)) : 0;
-            const own = gain * 100 * (u.inc > hpFrac(mon) + gain ? 0.5 : 1) * (miss > 0.12 ? 1 : 0), part = al > 0.1 ? al * 100 * worth(ctx, allyReal) * 0.9 : 0;
+            const own = gain * 100 * (u.inc > hpFrac(mon) + gain ? 0.5 : 1) * (miss > 0.12 ? 1 : 0), part = al > 0.1 && allyHasThreat(ctx, ally) ? al * 100 * worth(ctx, allyReal) * 0.9 : 0;
             add(null, own + part, 'heal'); return;
         }
-        if (key === 'healpulse' && allyReal) { const m2 = 1 - hpFrac(allyReal); add({ side: ctx.me, slot: allyReal.slot }, m2 > 0.15 ? Math.min(0.5, m2) * 100 * worth(ctx, allyReal) * 0.9 : -5, 'heal'); return; }
+        if (key === 'healpulse' && allyReal) { const m2 = 1 - hpFrac(allyReal); if (m2 > 0.15 && allyHasThreat(ctx, ally)) add({ side: ctx.me, slot: allyReal.slot }, Math.min(0.5, m2) * 100 * worth(ctx, allyReal) * 0.9, 'heal'); return; }
         if (key === 'haze') {
             const foePos = ctx.foes.reduce((x, f) => x + Object.values(f.real.boosts).reduce((p, q) => p + Math.max(0, q), 0), 0);
             const myNet = mine.reduce((x, w) => x + Object.values((w.evalMon || w.mon).boosts).reduce((p, q) => p + q, 0), 0);
@@ -2161,6 +2191,11 @@
         const weak = best.reduce((a, v) => a + Math.min(0, v), 0) / best.length;
         return 0.45 * independent + 0.55 * distinct + 0.25 * weak;
     }
+    function leadSpreadRisk(risks, ours, theirs) {
+        if (ours.length < 2) return 0;
+        return Math.max(0, ...theirs.flatMap((j) => risks[j].map((r) =>
+            r.weight * Math.max(0, Math.min(1, (Math.min(...ours.map((i) => r.hits[i])) - 0.25) / 0.65)))));
+    }
     function choosePreview(ctx, req) {
         const team = ctx.battle.sides[ctx.me].team; ctx.trMode = trMode(team); const all = team.map((m) => analyseOwn(ctx, m));
         const k = Math.min(req.bring, all.length); const L = Math.min(req.leads, k);
@@ -2176,6 +2211,19 @@
         const options = [], PW = Object.assign({ team: 0.45, cover: 260, syn: 1, lead: 0.7, counter: 110, lsyn: 1 }, ctx.opts && ctx.opts.w);
         const ownLeadCache = new Map();
         const matchupLeadCache = new Map();
+        // Estimate the same opposing spread attack against both leads. Species
+        // learnsets provide possibilities, so discount unrevealed moves.
+        const spreadRisks = table.foes.map((f) => {
+            const stab = ctx.pb.typesOf(f.atk);
+            const names = [...f.kn.moves];
+            const guesses = (f.real.speciesRec.Moves || []).map((n) => ctx.data.move(n)).filter((r) =>
+                r && isDamaging(r) && r.power >= 75 && ctx.BC.MoveIndex.isSpread(r.name));
+            guesses.sort((a, b) => (Number(stab.includes(b.type)) * 100 + b.power) - (Number(stab.includes(a.type)) * 100 + a.power));
+            const rs = [...new Set(names.concat(guesses.slice(0, 3).map((r) => r.name)))].map((n) => ctx.data.move(n))
+                .filter((r) => r && isDamaging(r) && ctx.BC.MoveIndex.isSpread(r.name));
+            return rs.map((r) => ({ weight: f.kn.moves.has(r.name) ? 1 : 0.65,
+                hits: all.map((o) => { const c = calc(ctx, f.atk, o.evalMon, r, false); return c ? Math.min(1, c.mean * accOf(ctx, r)) : 0; }) }));
+        });
         chooseSubset(all, L).forEach((leads) => {
             const tags = leadPairTags(leads.map((o) => ({ ...o.arch, off: o.off })));
             const disruption = leads.reduce((v, o) => v + (o.arch.disrupt ? 1 : 0), 0);
@@ -2208,7 +2256,9 @@
                         const hitMine = li.reduce((x, i) => x + Math.max(...pl.leads.map((j) => Tw[i][j])), 0);
                         const ent = entryOf(pl.leads.map((j) => infos[j].prof));
                         const drop = ent ? ent.p * leads.reduce((x, o) => x + dropOutcome(o.react, o.phys, ent.map), 0) : 0;
-                        matchupLeadCache.set(key, 0.6 * hitTheirs + 0.4 * hitMine + 1.5 * drop);
+                        const spreadRisk = leadSpreadRisk(spreadRisks, li, pl.leads);
+                        const guard = leads.some((o) => o.has('wideguard')) ? 0.35 : 1;
+                        matchupLeadCache.set(key, 0.6 * hitTheirs + 0.4 * hitMine + 1.5 * drop - 0.45 * spreadRisk * guard);
                     }
                     const backs = pl.bring.filter((j) => !pl.leads.includes(j));
                     const myBack = si.filter((i) => !li.includes(i));
@@ -2365,6 +2415,6 @@
         const diff = hpSum(side) - hpSum(1 - side);
         return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
     }
-    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage, leadSpreadRisk }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });

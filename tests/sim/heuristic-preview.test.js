@@ -5,6 +5,13 @@ const H = require('./helpers.js');
 const AI = H.loadSim().HeuristicAI;
 const { comboIndices, leadPairTags, answerCoverage } = AI.Tactics;
 
+test('lead spread risk requires the same attack to threaten both slots', () => {
+  const risk = AI.Tactics.leadSpreadRisk;
+  const attacks = [[{ weight: 1, hits: [0.8, 0.7, 0.1] }, { weight: 1, hits: [0.1, 0.2, 0.9] }]];
+  assert.ok(risk(attacks, [0, 1], [0]) > 0.5);
+  assert.equal(risk(attacks, [0, 2], [0]), 0);
+});
+
 test('combination indices are reused by size and cannot be mutated', () => {
   const rows = comboIndices(6, 4);
   assert.equal(rows.length, 15);
@@ -39,3 +46,4 @@ test('opponent plans remain normalized with a different bring and lead count', (
   assert.ok(Math.abs(plans.reduce((s, p) => s + p.w, 0) - 1) < 1e-9);
   assert.ok(Math.abs(bring.reduce((a, b) => a + b, 0) - 3) < 1e-9);
 });
+'use strict';

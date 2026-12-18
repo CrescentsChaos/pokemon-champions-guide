@@ -115,7 +115,7 @@
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && slot.tera ? cap(slot.tera.toLowerCase()) : null,
-                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, protectCount: 0, protectActions: 0, timesHit: 0
+                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, moveHistory: [], usedMoves: new Set(), protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
             return mon;
@@ -915,7 +915,10 @@
 
         * _runAction(a) {
             const mon = a.mon;
-            if (mon.fainted || mon.slot === null) return;
+            if (mon.fainted || mon.slot === null) {
+                if (a.type === 'move' && a.rec) mon.moveHistory.push({ turn: this.turn, move: a.rec.name, outcome: 'skipped', reason: mon.fainted ? 'fainted' : 'left-field' });
+                return;
+            }
             if (a.type === 'switch') {
                 if (a.to.fainted || a.to.slot !== null) return;
                 this.queue.filter((x) => x.type === 'move' && x.rec && x.rec.name === 'Pursuit' && x.mon.side !== mon.side && !x.mon.fainted && x.mon.slot !== null).forEach((x) => {
@@ -960,7 +963,9 @@
                 const m2 = mon.moves.find((m) => m.name === mon.volatiles.encore.move);
                 if (m2 && m2.pp > 0) { mv = m2; rec = m2.rec; target = null; }
             }
-            if (!this._beforeMove(mon, rec)) { if (locked) { delete mon.volatiles.forced; delete mon.volatiles.invulnerable; } return; }
+            const history = { turn: this.turn, move: rec.name, target: target ? { ...target } : null, outcome: 'pending' };
+            mon.moveHistory.push(history);
+            if (!this._beforeMove(mon, rec)) { history.outcome = 'blocked'; if (locked) { delete mon.volatiles.forced; delete mon.volatiles.invulnerable; } return; }
             if (mv && !locked && !a.instructed) mv.pp = Math.max(0, mv.pp - 1);
             mon.moveActions++; mon.lastMove = rec.name; this.lastMoveUsed = rec.name;
             (mon.usedMoves = mon.usedMoves || new Set()).add(rec.name);
@@ -969,8 +974,9 @@
             if (chargedNow) { delete mon.volatiles.forced; delete mon.volatiles.invulnerable; }
             this._itemUpdate(mon);
             const prevFailed = mon.lastMoveFailed;
-            if (mon.volatiles.powder && this.moveTypeOf(mon, rec) === 'Fire') { this.addLog('move', 'The powder exploded on ' + mon.name + '!'); this.damage(mon, Math.max(1, Math.floor(mon.maxHp / 4)), mon.name + ' was hurt by the explosion', { indirect: true }); return; } mon.prevMoveFailed = !!prevFailed;
+            if (mon.volatiles.powder && this.moveTypeOf(mon, rec) === 'Fire') { history.outcome = 'failed'; history.reason = 'powder'; mon.lastMoveFailed = true; this.addLog('move', 'The powder exploded on ' + mon.name + '!'); this.damage(mon, Math.max(1, Math.floor(mon.maxHp / 4)), mon.name + ' was hurt by the explosion', { indirect: true }); return; } mon.prevMoveFailed = !!prevFailed;
             const okMove = this._useMove(mon, rec, target, { struggle, mv, charged: chargedNow });
+            history.outcome = okMove ? 'success' : 'failed';
             mon.lastMoveFailed = !okMove; delete mon.volatiles.beakBlast;
             if (!mon.metronome || mon.metronome.move !== rec.name) mon.metronome = { move: rec.name, count: 1 }; else mon.metronome.count++;
             return okMove;

@@ -39,7 +39,7 @@
   }
   const unit = (bt, m, recs, last) => {
     const A = AK(), types = bt.typesOf(m), prof = A.profileOf(bt, A.formAbility(bt.data, m), types, recs), ab = norm(m.ability), wxNow = bt.effectiveWeather(), speNow = bt.effectiveSpeed(m);
-    const moves = recs.map((r) => Object.assign({ off: m.moveActions > 0 && firstTurnOnly(bt, r), draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
+    const moves = recs.map((r) => Object.assign({ lr: norm(r.name) === 'lastresort', draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
     const sp = m.speciesRec;
     return { ignoreDraw: /^(stalwart|propellertail)$/.test(ab), noPowder: types.includes('Grass') || ab === 'overcoat' || norm(m.item) === 'safetygoggles', noPar: !!m.status || types.some((t) => t === 'Electric' || t === 'Ground'),
       // spe is the speed WITHOUT a weather doubling; the search re-applies it from the weather it is simulating (Swift Swim etc.)
@@ -61,6 +61,20 @@
   function rate(units, rows) { units.forEach((u, i) => { if (!u.moves || !u.moves.length) return; u.pow = Math.min(1, Math.max(0, ...rows[i].flat())); u.worth = 0.55 + 0.5 * u.pow + 0.9 * Math.min(0.8, u.util); }); }
   function build(bt, me, T, fast, random) {
     const mine = bt.sides[me].bring, foe = bt.sides[1 - me], shown = foe.active.filter((m) => m && !m.fainted);
+    // Search the first eligible active Pokemon in its Mega forme, including
+    // its new Speed and ability, just as the turn queue does before moves.
+    const megaCandidate = mine.filter((m) => m.slot != null && !m.mega && !bt.sides[me].megaUsed && bt.itemActive(m) &&
+      bt.data.megaFormeFor(m.baseRec.Name, m.item)).sort((a, b) => a.slot - b.slot)[0];
+    const evalMine = mine.map((m) => {
+      if (m !== megaCandidate) return m;
+      const forme = bt.data.megaFormeFor(m.baseRec.Name, m.item);
+      if (!forme) return m;
+      const v = { ...m, stats: { ...m.stats }, speciesRec: forme, mega: true, abilitySuppressed: false,
+        types: [forme.Type_1, forme.Type_2].filter((t) => t && t !== 'None'),
+        ability: Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability };
+      bt._recalcStats(v, false);
+      return v;
+    });
     const theirs = shown.slice(), hidden = Math.max(0, bt.rules.bring - bt.faintedCount(1 - me) - shown.length);
     // unseen reserves count as healthy unknowns so the value function does not think the game is nearly won
     const slotOf = (side, list) => [0, 1].map((k) => { const i = list.indexOf(bt.sides[side].active[k]); return i >= 0 && list[i].hp > 0 ? i : null; });
@@ -93,18 +107,23 @@
           .slice(0, Math.max(4, seen.length)).map((n) => bt.data.move(n)).filter(Boolean);
       });
       const blank = { spe: 0, boost: 0, moves: [] };
-      const mu = mine.map((m, i) => unit(bt, m, mr[i], m.lastMove)), tu = hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i], T.get(theirs[i]).last));
-      const d0 = mine.map((m, i) => mr[i].map((r) => hs.map((h) => dmg(bt, m, h, r)).concat(Array(hidden).fill(0)))), d1 = hs.map((h, i) => fr[i].map((r) => mine.map((m) => dmg(bt, h, m, r))));
+      const mu = evalMine.map((m, i) => unit(bt, m, mr[i], m.lastMove)), tu = hs.map((s, i) => unit(bt, Object.assign(s, { moveActions: theirs[i].moveActions }), fr[i], T.get(theirs[i]).last));
+      const d0 = evalMine.map((m, i) => mr[i].map((r) => hs.map((h) => dmg(bt, m, h, r)).concat(Array(hidden).fill(0)))), d1 = hs.map((h, i) => fr[i].map((r) => evalMine.map((m) => dmg(bt, h, m, r))));
       rate(mu, d0); rate(tu, d1);
       // damage to the user's own partner from moves that hit every Pokemon (Earthquake & co.): [side][attacker][move][partner]
       const allTbl = (units, recs, atk, tgt) => atk.map((a, i) => recs[i].map((r, k) => (units[i].moves[k] && units[i].moves[k].all ? tgt.map((o, j) => (j === i ? 0 : dmg(bt, a, o, r))) : null)));
-      const dA0 = allTbl(mu, mr, mine, mine), dA1 = allTbl(tu, fr, hs, hs);
+      const dA0 = allTbl(mu, mr, evalMine, evalMine), dA1 = allTbl(tu, fr, hs, hs);
       const effOf = (atk, recs, tgt) => atk.map((a, i) => tgt.map((o) => { const v = recs[i].filter((r) => r.damage_class !== 'Status').map((r) => bt.env.BC.getTypeModifier(r.type, bt.typesOf(o))).filter((n) => n != null); return v.length ? Math.max(...v) : 1; }));
       return { refHp: [mine.map((m) => m.hp / m.maxHp), hs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], eff: [effOf(mine, mr, hs), effOf(hs, fr, mine)], dmgA: [dA0, dA1], tw: [bt.sides[me].cond.tailwind || 0, foe.cond.tailwind || 0], wx0: FL().weather ? wxNow : null, scr0: [scr(cond(me)), scr(cond(1 - me))], scrT: [me, 1 - me].map((k) => ({ P: Math.max(Number(cond(k).reflect) || 0, Number(cond(k).auroraVeil) || 0), S: Math.max(Number(cond(k).lightScreen) || 0, Number(cond(k).auroraVeil) || 0) })), units: [mu, tu.concat(Array(hidden).fill(blank))], dmg: [d0, d1] };
     });
     // what each Pokemon used last (for Encore) as indices into its move list
     mine.forEach((m, i) => { const l = worlds[0].units[0][i].lastMove; if (l >= 0) state.last[0][i] = l; });
     theirs.forEach((m, i) => { const l = worlds[0].units[1][i].lastMove; if (l >= 0) state.last[1][i] = l; });
+    state.used = [mine, theirs].map((list) => Object.fromEntries(list.map((m, i) => [i, m.moveActions > 0])));
+    state.usedMoves = [
+      Object.fromEntries(mine.map((m, i) => [i, m.moves.reduce((mask, v, k) => mask | (m.usedMoves && m.usedMoves.has(v.name) ? 1 << k : 0), 0)])),
+      Object.fromEntries(theirs.map((m, i) => [i, state.last[1][i] == null ? 0 : 1 << state.last[1][i]]))
+    ];
     return { worlds, state, mine };
   }
   function preview(bt, side, req, T, rand) {
