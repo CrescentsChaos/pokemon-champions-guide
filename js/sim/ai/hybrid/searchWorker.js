@@ -10,6 +10,7 @@
  *   healing      Recover-style moves, Life Dew, Heal Pulse, valued by how much health they restore times how much the healed Pokemon is worth.
  */
 let net = null; // { layers:[{w:[[..]],b:[..]}] } distilled value net over features(); null = heuristic only
+const VALUE_SCALE = 2.5;
 const alive = (s, side) => s.hp[side].filter((h) => h > 0).length;
 const WXM = { rain: { Water: 1.5, Fire: 0.5 }, sun: { Fire: 1.5, Water: 0.5 } };
 const wxm = (ty, w) => (w && WXM[w] && WXM[w][ty]) || 1;
@@ -56,7 +57,14 @@ const FEATURE_NAMES = ['hp', 'alive', 'speedEdge', 'boosts', 'bestDamage', 'tail
   // appended (older, smaller nets read the leading features only, so never reorder)
   'twMine', 'twFoe', 'reflectMine', 'lightScreenMine', 'reflectFoe', 'lightScreenFoe', 'terrElectric', 'terrGrassy', 'terrMisty', 'terrPsychic',
   'parMine', 'brnMine', 'slpMine', 'parFoe', 'brnFoe', 'slpFoe', 'teraReadyMine', 'teraReadyFoe', 'teraActiveMine', 'teraActiveFoe',
-  'fastestIsMine', 'spd00', 'spd01', 'spd10', 'spd11', 'superEffMine', 'superEffFoe', 'resistedMine', 'resistedFoe', 'koThreatMine', 'koThreatFoe'];
+  'fastestIsMine', 'spd00', 'spd01', 'spd10', 'spd11', 'superEffMine', 'superEffFoe', 'resistedMine', 'resistedFoe', 'koThreatMine', 'koThreatFoe',
+  'spreadDamageMine', 'spreadDamageFoe', 'winConMine', 'winConFoe', 'switchHistoryMine', 'switchHistoryFoe', 'protectHistoryMine', 'protectHistoryFoe',
+  ...Array.from({ length: 6 }, (_, i) => `hpMine${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `hpFoe${i + 1}`),
+  ...[0, 1].flatMap((side) => Array.from({ length: 6 }, (_, i) => {
+    const perspective = side ? 'Foe' : 'Mine';
+    return ['known', 'active', 'speed', 'power', 'worth', 'utility', 'physical', 'boost', 'weatherDep', 'spreadMoves', 'supportMoves', 'switches', 'protects']
+      .map((name) => `${name}${perspective}${i + 1}`);
+  }).flat())];
 const NFEAT = FEATURE_NAMES.length;
 function features(W, s) {
   const sum = (side, f) => s.on[side].reduce((a, i) => a + (s.hp[side][i] > 0 ? f(W.units[side][i], i) : 0), 0);
@@ -100,6 +108,41 @@ function extraFeatures(W, s, x) {
   const eff = (side, i, t) => (W.eff && W.eff[side][i] && W.eff[side][i][t] != null ? W.eff[side][i][t] : 1);
   x.push(count(0, (i, t) => eff(0, i, t) > 1), count(1, (i, t) => eff(1, i, t) > 1), count(0, (i, t) => eff(0, i, t) < 1), count(1, (i, t) => eff(1, i, t) < 1));
   [0, 1].forEach((side) => x.push(count(side, (i, t) => W.units[side][i].moves.some((m, k) => hitDmg(W, s, side, i, k, t) >= s.hp[1 - side][t]))));
+  const spreadThreat = (side) => s.on[side].reduce((total, i) => total + (s.hp[side][i] > 0
+    ? Math.max(0, ...W.units[side][i].moves.filter((m) => m.spread).map((m) => s.on[1 - side].reduce((damage, t) => damage + (s.hp[1 - side][t] > 0 ? Math.min(s.hp[1 - side][t], hitDmg(W, s, side, i, W.units[side][i].moves.indexOf(m), t)) : 0), 0)))
+    : 0), 0);
+  x.push(Math.min(1, spreadThreat(0) / 2), Math.min(1, spreadThreat(1) / 2));
+  const winCon = (side) => s.hp[side].reduce((best, hp, i) => hp > 0 ? Math.max(best, (W.units[side][i].pow || 0) * hp) : best, 0);
+  x.push(winCon(0), winCon(1));
+  [0, 1].forEach((side) => {
+    const history = s.switches && s.switches[side] || [];
+    x.push(Math.min(1, history.reduce((a, n) => a + n, 0) / 8));
+  });
+  [0, 1].forEach((side) => {
+    const history = s.protects && s.protects[side] || [];
+    x.push(Math.min(1, history.reduce((a, n) => a + n, 0) / 8));
+  });
+  [0, 1].forEach((side) => {
+    for (let i = 0; i < 6; i++) x.push(Math.max(0, Math.min(1, s.hp[side][i] || 0)));
+  });
+  const weather = wxOf(s);
+  [0, 1].forEach((side) => {
+    for (let i = 0; i < 6; i++) {
+      const u = W.units[side][i], known = !!(u && u.moves && u.moves.length);
+      x.push(known ? 1 : 0, known && s.on[side].includes(i) ? 1 : 0,
+        known ? Math.max(0, Math.min(1, speed(W, s, side, i) / 400)) : 0,
+        known ? Math.max(0, Math.min(1, u.pow || 0)) : 0,
+        known ? Math.max(0, Math.min(1, (u.worth || 0) / 2)) : 0,
+        known ? Math.max(0, Math.min(1, (u.util || 0) / 2)) : 0,
+        known ? Math.max(0, Math.min(1, u.phys || 0)) : 0,
+        known ? Math.max(-1, Math.min(1, (u.boost || 0) / 6)) : 0,
+        known ? Math.max(0, Math.min(1, depOf(u, weather) / 2)) : 0,
+        known ? Math.min(1, u.moves.filter((m) => m.spread).length / 4) : 0,
+        known ? Math.min(1, (u.supN || 0) / 4) : 0,
+        known ? Math.min(1, (s.switches && s.switches[side][i] || 0) / 4) : 0,
+        known ? Math.min(1, (s.protects && s.protects[side][i] || 0) / 4) : 0);
+    }
+  });
 }
 const mlp = (layers, v) => layers.reduce((u, l, n) => l.w.map((row, i) => { let z = l.b[i]; for (let j = 0; j < row.length; j++) z += row[j] * u[j]; return n < layers.length - 1 ? Math.max(0, z) : z; }), v)[0];
 /** What the policy net knows about one joint action of side 0: 15 numbers per slot. */
@@ -124,11 +167,18 @@ function policyOnly(worlds, state) {
   const z = mine.map((j) => mlp(net.policy.layers, x.concat(actionFeatures(W, state, j)))), top = Math.max(...z), e = z.map((v) => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0);
   return { mine, p: e.map((v) => v / sum), u: null };
 }
+async function policyOnlyBatched(worlds, state, scoreBatch) {
+  const W = worlds[0], mine = actions(W, state, 0, 10), x = features(W, state);
+  const z = await scoreBatch(net.policy.layers, mine.map((a) => networkInput(x.concat(actionFeatures(W, state, a)), net.policy.layers)));
+  const top = Math.max(...z), e = z.map((v) => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0);
+  return { mine, p: e.map((v) => v / sum), u: null };
+}
 /** Damage of one attack in the state s: the world's table is for the weather that was up when it was built, so correct for the weather now,
  *  a burn on the attacker, Atk/SpA drops, screens put up during the search, and the charge turn of two-turn moves. */
 function hitDmg(W, s, side, i, mi, t, ally) { // ally: the target is the user's own partner (table W.dmgA)
   const u = W.units[side][i], m = u.moves[mi], foe = ally ? side : 1 - side;
   let d = ally ? (W.dmgA && W.dmgA[side][i][mi] ? W.dmgA[side][i][mi][t] : 0) : W.dmg[side][i][mi][t]; if (!(d > 0)) return 0;
+  if (!ally && m.spread && s.on[foe].filter((target) => target != null && s.hp[foe][target] > 0).length < 2) d *= 4 / 3;
   const w = wxOf(s);
   if (m.ty) d *= wxm(m.ty, w) / wxm(m.ty, W.wx0);
   if (s.brn && s.brn[side][i] && m.cat === 'P' && !u.guts) d *= 1 - 0.5 * s.brn[side][i];
@@ -165,15 +215,36 @@ function leafExtra(W, s) {
   e += 0.35 * ((bestAdj(0) - bestAdj(1)) - (bestRaw(0) - bestRaw(1)));
   return Math.max(-2.5, Math.min(2.5, e));
 }
-function value(W, s) {
+function valueContext(W, s) {
   if (!alive(s, 1)) return alive(s, 0) ? 10 : 0; if (!alive(s, 0)) return -10;
   const x = features(W, s);
   const h = x[0] + 1.2 * x[1] + 0.8 * x[2] + 0.1 * x[3] + 0.35 * x[4]; // x[1] doubles as switch preservation
-  const x2 = leafExtra(W, s);
-  if (!net) return h + x2;
-  const nin = net.layers[0].w[0].length, xin = nin === x.length ? x : nin < x.length ? x.slice(0, nin) : x.concat(Array(nin - x.length).fill(0)); // an older, smaller net reads the leading features only
-  const out = net.layers.reduce((v, l, n) => l.w.map((row, i) => { const z = row.reduce((a, w, j) => a + w * v[j], l.b[i]); return n < net.layers.length - 1 ? Math.max(0, z) : z; }), xin);
-  return 0.5 * h + 0.5 * out[0] + x2;
+  return { x, h, x2: leafExtra(W, s) };
+}
+function networkInput(x, layers) {
+  const nin = layers[0].w[0].length;
+  return nin === x.length ? x : nin < x.length ? x.slice(0, nin) : x.concat(Array(nin - x.length).fill(0));
+}
+function value(W, s) {
+  const c = valueContext(W, s);
+  if (typeof c === 'number') return c;
+  if (!net) return c.h + c.x2;
+  const learned = Math.max(-1, Math.min(1, mlp(net.layers, networkInput(c.x, net.layers))));
+  return 0.5 * c.h + VALUE_SCALE * learned + c.x2;
+}
+async function valuesBatched(entries, scoreBatch) {
+  const out = Array(entries.length), pending = [];
+  entries.forEach(({ W, s }, i) => {
+    const c = valueContext(W, s);
+    if (typeof c === 'number') out[i] = c;
+    else if (!net) out[i] = c.h + c.x2;
+    else pending.push({ i, c });
+  });
+  if (pending.length) {
+    const layers = net.layers, scores = await scoreBatch(layers, pending.map(({ c }) => networkInput(c.x, layers)));
+    pending.forEach(({ i, c }, j) => { out[i] = 0.5 * c.h + VALUE_SCALE * Math.max(-1, Math.min(1, scores[j])) + c.x2; });
+  }
+  return out;
 }
 const allyOn = (s, side, i) => { const j = s.on[side].find((k) => k != null && k !== i && s.hp[side][k] > 0); return j == null ? null : j; };
 function supP(W, s, side, i, m, foe, t) { // what a targeted support move is worth, on the same scale as damage dealt
@@ -251,17 +322,20 @@ function actions(W, s, side, k) {
 function setWx(s, w, turns) { if (s.wx.w === w) return false; s.wx = { w, t: turns }; return true; } // re-setting the same weather fails: no refresh
 function switchIn(W, s, side, slot, b) {
   const out = s.on[side][slot];
-  if (out != null) { ['taunt', 'enc', 'dm', 'last'].forEach((k) => { delete s[k][side][out]; }); delete s.used[side][out]; } // volatile effects end when the Pokemon leaves
+  if (out != null) { s.switches[side][out] = (s.switches[side][out] || 0) + 1; ['taunt', 'enc', 'dm', 'last'].forEach((k) => { delete s[k][side][out]; }); delete s.used[side][out]; } // volatile effects end when the Pokemon leaves
   s.on[side][slot] = b; const u = W.units[side][b]; if (!u) return;
   if (u.setter) setWx(s, u.setter, 5); // Drizzle & co. on switch-in
   if (u.hosp) { const al = allyOn(s, side, b); if (al != null) s.hp[side][al] = Math.min(1, s.hp[side][al] + 0.25); }
 }
 function step(W, s0, mine, theirs) {
   const cp = (a) => [0, 1].map((k) => ({ ...(a && a[k]) }));
-  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
+  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), guard: [{}, {}], switches: (s0.switches || [[], []]).map((x) => x.slice()), protects: (s0.protects || [[], []]).map((x) => x.slice()), tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
     terr: s0.terr, tera: s0.tera, wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
-  all.forEach(({ a, side }) => { if (a.to !== undefined) switchIn(W, s, side, a.slot, a.to); if (a.protect && !s0.guard[side][a.i]) s.guard[side][a.i] = true; });
+  all.forEach(({ a, side }) => {
+    if (a.to !== undefined) switchIn(W, s, side, a.slot, a.to);
+    if (a.protect) { s.protects[side][a.i] = (s.protects[side][a.i] || 0) + 1; if (!s0.guard[side][a.i]) s.guard[side][a.i] = true; }
+  });
   const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
   const pri = ({ a, side }) => { if (s.q[side + ':' + a.i]) return -99; const u = W.units[side][a.i], m = u.moves[a.mi]; return m.pri + (m.sup && u.prank ? 1 : 0); }; // Prankster: +1 on status moves
   // re-pick the next mover each time, so speed drops and weather set earlier this turn apply to everyone after it
@@ -348,6 +422,51 @@ function search(worlds, state, ms, nodes) { // nodes (optional): deepen at most 
   }
   return fin(mine, M);
 }
+async function searchBatched(worlds, state, ms, nodes, scoreBatch) {
+  let cells = 0; const t0 = Date.now(), mine = actions(worlds[0], state, 0, 10);
+  const theirs = worlds.map((W) => actions(W, state, 1, 8)), M = mine.map(() => Array(theirs[0].length).fill(0));
+  const rootEntries = [], rootSlots = [];
+  mine.forEach((a, i) => theirs[0].forEach((_, j) => worlds.forEach((W, w) => {
+    rootSlots.push([i, j]); rootEntries.push({ W, s: step(W, state, a, theirs[w][j] || theirs[w][0]) });
+  })));
+  const rootValues = await valuesBatched(rootEntries, scoreBatch);
+  const rootSums = mine.map(() => Array(theirs[0].length).fill(0)), rootCounts = mine.map(() => Array(theirs[0].length).fill(0));
+  rootValues.forEach((v, k) => { const [i, j] = rootSlots[k]; rootSums[i][j] += v; rootCounts[i][j]++; });
+  mine.forEach((_, i) => theirs[0].forEach((__, j) => { M[i][j] = rootSums[i][j] / rootCounts[i][j]; }));
+
+  const first = solve(M, 100).p, order = mine.map((_, i) => i).sort((a, b) => first[b] - first[a]), jobs = [], entries = [];
+  searchCells: for (const i of order) for (let j = 0; j < M[i].length; j++) {
+    if (nodes != null ? cells++ >= nodes : Date.now() - t0 > ms) break searchCells;
+    const worldsPlan = [];
+    worlds.forEach((W, w) => {
+      const s = step(W, state, mine[i], theirs[w][j] || theirs[w][0]);
+      if (!alive(s, 0) || !alive(s, 1)) worldsPlan.push({ terminal: s, W });
+      else {
+        const A = actions(W, s, 0, 4), B = actions(W, s, 1, 4), indexes = [];
+        A.forEach((a) => B.forEach((b) => {
+          indexes.push(entries.length);
+          entries.push({ W, s: step(W, s, a, b) });
+        }));
+        worldsPlan.push({ W, A, B, indexes });
+      }
+    });
+    jobs.push({ i, j, worldsPlan });
+  }
+  const values = await valuesBatched(entries, scoreBatch);
+  jobs.forEach(({ i, j, worldsPlan }) => {
+    M[i][j] = worldsPlan.reduce((total, plan) => {
+      if (plan.terminal) return total + value(plan.W, plan.terminal);
+      let n = 0;
+      const matrix = plan.A.map(() => plan.B.map(() => values[plan.indexes[n++]]));
+      return total + solve(matrix, 40).v;
+    }, 0) / worlds.length;
+  });
+  return fin(mine, M);
+}
 if (typeof self !== 'undefined') self.onmessage = (e) => { const d = e.data; net = d.net || null; self.postMessage({ id: d.id, result: run(d) }); };
 function run(d) { return d.mode === 'policy' && net && net.policy ? policyOnly(d.worlds, d.state) : search(d.worlds, d.state, d.ms, d.nodes); }
-if (typeof module !== 'undefined') module.exports = { run, policyOnly, actionFeatures, search, features, FEATURE_NAMES, NFEAT, leafExtra, step, actions, value, setNet: (n) => (net = n) };
+async function runBatched(d, scoreBatch) {
+  if (d.mode === 'policy' && net && net.policy) return policyOnlyBatched(d.worlds, d.state, scoreBatch);
+  return searchBatched(d.worlds, d.state, d.ms, d.nodes, scoreBatch);
+}
+if (typeof module !== 'undefined') module.exports = { run, runBatched, policyOnly, policyOnlyBatched, actionFeatures, search, searchBatched, features, FEATURE_NAMES, NFEAT, leafExtra, step, actions, value, setNet: (n) => (net = n) };

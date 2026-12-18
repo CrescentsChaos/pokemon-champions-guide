@@ -29,6 +29,9 @@ function fitNet(rows, o) {
   }
   ({ W1, b1, W2, b2 } = best.w);
   const layers = [{ w: W1.map((row) => row.map((w, j) => w / std[j])), b: W1.map((row, k) => b1[k] - row.reduce((a, w, j) => a + (w * mean[j]) / std[j], 0)) }, { w: [W2], b: [b2] }];
-  return { net: { layers }, heldMse: best.err, baselineMse: base, bestEpoch: best.at, n: rows.length, nIn };
+  const net = { layers }, metrics = held.map((i) => ({ prediction: forward(net, rows[i][0]), target: Y[i], outcome: rows[i][6] == null ? Y[i] : rows[i][6] }));
+  const scored = metrics.filter((x) => x.outcome !== 0), heldMae = metrics.reduce((s, x) => s + Math.abs(x.prediction - x.target), 0) / Math.max(1, metrics.length);
+  const winAccuracy = scored.length ? scored.filter((x) => (x.prediction >= 0) === (x.outcome > 0)).length / scored.length : NaN;
+  return { net, heldMse: best.err, baselineMse: base, heldMae, winAccuracy, bestEpoch: best.at, n: rows.length, nIn };
 }
 module.exports = { fitNet, forward, rng32 };

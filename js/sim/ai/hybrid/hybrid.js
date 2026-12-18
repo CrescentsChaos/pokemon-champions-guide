@@ -45,7 +45,7 @@
       spe: prof.swim && prof.swim === wxNow ? speNow / 2 : speNow, swm: prof.swim, setter: FL().weather ? A.SETTER_ABILITY[ab] || null : null, prank: prof.prank, hosp: prof.hosp, // setter: sets weather when it switches in (a Mega-granted ability only counts for dependence, not for this)
       dark: types.includes('Dark'), noBrn: !!m.status || types.includes('Fire') || BURN_IMMUNE.test(ab), guts: ab === 'guts', phys: sp.Attack >= sp['Sp.Atk'] ? 1 : 0,
       dep: prof.deps, anti: prof.anti, util: prof.util, supN: moves.filter((v) => v.sup && (v.protect || v.tail || v.room || v.draw || v.scr || v.wx || v.heal || v.taunt || v.enc || v.quash || v.brn)).length,
-      lastMove: last == null ? -1 : recs.findIndex((r) => norm(r.name) === norm(last)), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), moves };
+      lastMove: last == null ? -1 : recs.findIndex((r) => norm(r.name) === norm(last)), boost: Object.values(m.boosts).reduce((a, b) => a + b, 0), switches: m.switchCount || 0, protects: m.protectCount || 0, moves };
   };
   function foeMoves(bt, m, seen, T) {
     const um = T && T.usage && T.likelyMoves(m, 4); // real ladder move usage: what they showed, then what the species most often runs
@@ -66,6 +66,7 @@
     const wxNow = bt.effectiveWeather(), cond = (side) => bt.sides[side].cond, scr = (c) => ({ P: !!(c.reflect || c.auroraVeil), S: !!(c.lightScreen || c.auroraVeil) });
     const state = { hp: [mine.map((m) => m.hp / m.maxHp), theirs.map((m) => m.hp / m.maxHp).concat(Array(hidden).fill(1))], on: [slotOf(me, mine), slotOf(1 - me, theirs)], tr: !!bt.field.trickRoom, tail: [false, false], mul: [{}, {}], par: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status === 'par']))), ply: 0, guard: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.protectCount > 0]))),
       wx: FL().weather ? { w: wxNow, t: wxNow ? bt.field.weatherTurns || 1 : 0 } : { w: null, t: 0 }, brn: [{}, {}], scr: [{}, {}], taunt: [{}, {}], enc: [{}, {}], used: [{}, {}], dm: [{}, {}], last: [{}, {}],
+      switches: [mine, theirs].map((l) => l.map((m) => m.switchCount || 0)), protects: [mine, theirs].map((l) => l.map((m) => m.protectCount || 0)),
       // read by the value features only (searchWorker.features): public status conditions and the turns left on Trick Room
       stat: [mine, theirs].map((l) => Object.fromEntries(l.map((m, i) => [i, m.status]).filter(([, v]) => v))), trT: Number(bt.field.trickRoom) || 0, trAt: null, twAt: [null, null],
       terr: bt.field.terrain ? { w: bt.field.terrain, t: bt.field.terrainTurns || 1 } : null,
@@ -195,6 +196,15 @@
           list.forEach((x) => { const key = x.cs.slice().sort((p, q) => p.slot - q.slot).map((c) => (c.kind === 'switch' ? 's' + c.teamIdx : 'm' + c.moveIndex + ':' + (c.target ? c.target.side + '.' + c.target.slot : '-'))).join('|'); prior.by.set(key, x.v); }); } }
         const keyOf = (c) => req.active.map((a, k) => { if (!a) return null; const x = c.a[k]; if (!x || x.none) return 'x'; if (x.to !== undefined) return 's' + mine[x.to].teamIdx; const mv = a.moves[x.mi]; if (!mv) return 'x'; const t = targetOf(a, k, x, mv); return 'm' + x.mi + ':' + (t ? t.side + '.' + t.slot : '-'); }).filter((x) => x !== null).join('|');
         pending.set(id, (res) => {
+          const legal = res.mine.map((c) => !toSlots(req, side, mine, c, targetOf, true).includes(undefined));
+          if (!legal.some(Boolean)) return done(fallback());
+          if (legal.some((ok) => !ok)) {
+            res.mine = res.mine.filter((_, i) => legal[i]);
+            res.p = res.p.filter((_, i) => legal[i]);
+            const sum = res.p.reduce((a, p) => a + p, 0) || 1;
+            res.p = res.p.map((p) => p / sum);
+            if (res.u) res.u = res.u.filter((_, i) => legal[i]);
+          }
           let r = roll, pi = res.p.findIndex((p) => (r -= p) <= 0);
           const scores = res.mine.map((c, i) => {
             const rawU = res.u ? res.u[i] : 0;
@@ -207,7 +217,7 @@
           if (!wantAnalysis && g.HYBRID_RECORD) {
             const W0 = worlds[0], SW = g.HYBRID_SEARCH;
             if (SW && res.u) { const top = Math.max(...scores.map((s) => s.v)), e = scores.map((s) => Math.exp((s.v - top) / 0.25)), sum = e.reduce((a, b) => a + b, 0);
-              g.HYBRID_RECORD({ x: SW.features(W0, state), acts: res.mine.map((c) => SW.actionFeatures(W0, state, c)), pi: res.p.map((p, i) => 0.5 * p + (0.5 * e[i]) / sum) }); }
+              g.HYBRID_RECORD({ x: SW.features(W0, state), acts: res.mine.map((c) => SW.actionFeatures(W0, state, c)), pi: res.p.map((p, i) => 0.5 * p + (0.5 * e[i]) / sum), chosen: pi, mask: res.mine.map(() => 1) }); }
           }
           const slots = toSlots(req, side, mine, pick, targetOf, true);
           if (slots.includes(undefined)) return done(fallback());

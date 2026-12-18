@@ -13,7 +13,7 @@
  *    A null choice counts as a `fallback`. Both counters are reported; the expected value of each is 0.
  */
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), cp = require('child_process'), readline = require('readline');
 const stats = require('./ab-stats.js');
 const root = path.join(__dirname, '..', '..');
 const LIVE_AI = path.join(root, 'js/sim/ai'), FROZEN_AI = path.join(root, 'scripts/frozen/v0/ai');
@@ -22,6 +22,44 @@ const jsonCache = new Map(); const cached = (f) => { if (!jsonCache.has(f)) json
 
 function aiRootOf(source) { return source === 'current' || !source ? LIVE_AI : source === 'frozen' || source === 'v0' ? FROZEN_AI : path.resolve(source, fs.existsSync(path.join(source, 'ai')) ? 'ai' : '.'); }
 const loadModule = (file) => { const m = { exports: {} }; new Function('module', 'exports', fs.readFileSync(file, 'utf8'))(m, m.exports); return m.exports; };
+
+function createGpuScorer(python) {
+  const script = path.join(root, 'scripts', 'train_gpu.py'), child = cp.spawn(python.cmd, [...python.pre, script, '--serve'], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+  const lines = readline.createInterface({ input: child.stdout }), waiting = new Map(), modelIds = new WeakMap(), sentModels = new Set(); let seq = 0, modelSeq = 0, closed = false, exited = false, failure = null;
+  const fail = (error) => { failure = error; waiting.forEach(({ reject }) => reject(error)); waiting.clear(); };
+  lines.on('line', (line) => {
+    let response;
+    try { response = JSON.parse(line); } catch (error) { fail(new Error(`invalid CUDA inference response: ${error.message}`)); return; }
+    const request = waiting.get(response.id); if (!request) return;
+    waiting.delete(response.id);
+    if (response.error) request.reject(new Error(`CUDA inference failed: ${response.error}`));
+    else request.resolve(response.values);
+  });
+  child.on('error', fail);
+  child.on('exit', (code) => { exited = true; if (!closed && code !== 0) fail(new Error(`CUDA inference process exited with code ${code}`)); });
+  return {
+    scoreBatch(layers, features) {
+      if (failure) return Promise.reject(failure);
+      if (closed) return Promise.reject(new Error('CUDA inference service is closed'));
+      const id = ++seq;
+      if (!modelIds.has(layers)) modelIds.set(layers, `model-${++modelSeq}`);
+      const modelId = modelIds.get(layers), isNew = !sentModels.has(modelId);
+      if (isNew) sentModels.add(modelId);
+      return new Promise((resolve, reject) => {
+        waiting.set(id, { resolve, reject });
+        child.stdin.write(JSON.stringify({ id, modelId, layers: isNew ? layers : undefined, features }) + '\n', (error) => {
+          if (error && waiting.delete(id)) reject(error);
+        });
+      });
+    },
+    close() {
+      if (closed) return Promise.resolve();
+      closed = true; lines.close(); child.stdin.end();
+      if (exited) return Promise.resolve();
+      return new Promise((resolve) => child.once('exit', resolve));
+    }
+  };
+}
 
 /** One isolated copy of the AI. opts: { nodes, ms, weights (undefined = the copy's own weights.json | null = none | path | object), usage (false = off), params (heuristic parameters) } */
 async function loadAI(source, opts) {
@@ -34,7 +72,17 @@ async function loadAI(source, opts) {
   const files = { 'priors.json': () => cached(own('priors.json')), 'usage.json': () => { if (opts.usage === false) throw new Error('usage off'); return cached(own('usage.json')); }, 'weights.json': () => { if (!weights) throw new Error('no weights'); return weights; } };
   const fetch = async (u) => { const f = files[path.basename(u.pathname)]; if (!f) throw new Error('unknown file ' + u.pathname); const v = f(); return { json: async () => v }; };
   const inst = { Heur, W, G, record: null, source, weights };
-  class Worker { postMessage(d) { W.setNet(d.net || null); this.onmessage({ data: { id: d.id, result: W.run ? W.run(d) : W.search(d.worlds, d.state, d.ms, d.nodes) } }); } }
+  class Worker {
+    postMessage(d) {
+      W.setNet(d.net || null);
+      if (opts.scoreBatch && W.runBatched) {
+        W.runBatched(d, opts.scoreBatch).then((result) => this.onmessage({ data: { id: d.id, result } })).catch((error) => {
+          console.error('CUDA search inference failed:', error.message || error);
+          if (this.onerror) this.onerror(error);
+        });
+      } else this.onmessage({ data: { id: d.id, result: W.run ? W.run(d) : W.search(d.worlds, d.state, d.ms, d.nodes) } });
+    }
+  }
   G.HYBRID_RECORD = (row) => { if (inst.record) inst.record.push(row); };
   const doc = { currentScript: { src: 'file:///hybrid/hybrid.js' } };
   ['usage.js', 'beliefTracker.js', 'hybrid.js'].forEach((f) => new Function('globalThis', 'document', 'fetch', 'Worker', fs.readFileSync(path.join(hyb, f), 'utf8'))(G, doc, fetch, Worker));
@@ -120,10 +168,11 @@ function mergeStates(files) { const all = []; files.forEach((f) => { if (fs.exis
 function summarise(blocks) {
   const ok = blocks.filter((b) => b.score != null), games = ok.flatMap((b) => b.games), W = games.filter((x) => x === 1).length, T = games.filter((x) => x === 0.5).length;
   const s = stats.summarise(ok.map((b) => b.score), 0.5);
-  return { blocks: ok.length, failedBlocks: blocks.length - ok.length, games: games.length, W, L: games.length - W - T, T, score: s.mean, lo: s.lo, hi: s.hi, p: s.p, elo: stats.elo(Math.min(0.999, Math.max(0.001, s.mean))), illegal: blocks.reduce((a, b) => a + (b.illegal || 0), 0), fallbacks: blocks.reduce((a, b) => a + (b.fallbacks || 0), 0), turns: stats.mean(ok.map((b) => b.turns / 4)) };
+  const blockW = ok.filter((b) => b.score > 0.5).length, blockT = ok.filter((b) => b.score === 0.5).length;
+  return { blocks: ok.length, failedBlocks: blocks.length - ok.length, games: games.length, W, L: games.length - W - T, T, blockW, blockL: ok.length - blockW - blockT, blockT, score: s.mean, lo: s.lo, hi: s.hi, p: s.p, elo: stats.elo(Math.min(0.999, Math.max(0.001, s.mean))), illegal: blocks.reduce((a, b) => a + (b.illegal || 0), 0), fallbacks: blocks.reduce((a, b) => a + (b.fallbacks || 0), 0), turns: stats.mean(ok.map((b) => b.turns / 4)) };
 }
 const pc = (x) => (Number.isFinite(x) ? (100 * x).toFixed(1) + '%' : '-');
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 function describe(sm) { return `${pc(sm.score)} [${pc(clamp01(sm.lo))}, ${pc(clamp01(sm.hi))}] over ${sm.games} games (${sm.blocks} blocks; W-L-T ${sm.W}-${sm.L}-${sm.T}); illegal choices ${sm.illegal}, fallbacks ${sm.fallbacks}`; }
 
-module.exports = { loadAI, agentOf, loadTeams, splitTeams, poolOf, playGame, playBlock, pairsOf, runMatch, mergeStates, summarise, describe, pc, aiRootOf, hash, rnd, root };
+module.exports = { loadAI, agentOf, loadTeams, splitTeams, poolOf, playGame, playBlock, pairsOf, runMatch, mergeStates, summarise, describe, pc, aiRootOf, hash, rnd, root, createGpuScorer };

@@ -9,6 +9,14 @@ const dmgOf = (bt, uid) => bt.log.filter((e) => e.kind === 'damage' && e.mon ===
 const rec = (n) => S.data.move(n);
 
 // ----------------------------------------------------------------- entry abilities
+test('Screen Cleaner logs readable screen names', () => {
+    const bt = rig(battle([tank('Blastoise', ['Tackle'], { ability: 'Screen Cleaner' }), tank('Snorlax', ['Tackle']), ...filler()], [tank('Blastoise', ['Tackle']), tank('Venusaur', ['Tackle']), ...filler()]));
+    bt.sides.forEach((s) => { s.cond.reflect = 5; s.cond.lightScreen = 5; s.cond.auroraVeil = 5; });
+    bt._onEnter(bt.sides[0].active[0], { skipHazards: true });
+    assert.ok(lines(bt).includes('Screen Cleaner removed Light Screen.'));
+    assert.ok(lines(bt).includes('Screen Cleaner removed Aurora Veil.'));
+});
+
 test('Intimidate lowers both foes; blocked by Clear Body/Inner Focus; Guard Dog and Defiant/Competitive/Rattled react', () => {
     const lead = (b1, b2, extra) => rig(battle([fast(['Tackle'], { ability: 'Intimidate' }), tank('Snorlax', ['Tackle']), ...filler()], [b1, b2, ...filler()]));
     const bt = lead(tank('Blastoise', ['Tackle'], { ability: 'Torrent' }), tank('Venusaur', ['Tackle'], { ability: 'Overgrow' }));

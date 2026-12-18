@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadSim, slot, battle, mv, sw, T, turn, rig, has, fast, tank, filler, duel } = require('./helpers.js');
+const { loadSim, slot, battle, mv, sw, T, turn, rig, has, lines, fast, tank, filler, duel } = require('./helpers.js');
 const S = loadSim(); const rec = (n) => S.data.move(n);
 const A = (i, tgt) => [mv(i, tgt || T(1, 0)), mv(0)];
 const IDLE = () => [mv(0), mv(0)];
@@ -75,7 +75,9 @@ test('Lock-On, Destiny Bond, After You / Quash, Instruct, Ally Switch, Copycat, 
 test('Knock Off, Thief, Brick Break, Rapid Spin, Smack Down, Throat Chop, Clear Smog, Burn Up', () => {
     let bt = duel(['Knock Off'], null, { b1: tank('Blastoise', ['Splash'], { item: 'Leftovers' }) }); turn(bt, A(0), IDLE()); assert.equal(bt.sides[1].active[0].item, '');
     bt = duel(['Thief'], null, { b1: tank('Blastoise', ['Splash'], { item: 'Leftovers' }), a1: fast(['Thief'], {}) }); turn(bt, A(0), IDLE()); assert.equal(bt.sides[0].active[0].item, 'Leftovers');
-    bt = duel(['Brick Break'], null, {}); bt.sides[1].cond.reflect = 5; turn(bt, A(0), IDLE()); assert.equal(bt.sides[1].cond.reflect, undefined);
+    bt = duel(['Brick Break'], null, {}); bt.sides[1].cond.reflect = 5; bt.sides[1].cond.lightScreen = 5; bt.sides[1].cond.auroraVeil = 5;
+    turn(bt, A(0), IDLE()); assert.equal(bt.sides[1].cond.reflect, undefined);
+    assert.ok(lines(bt).includes("Light Screen was shattered on B's side!")); assert.ok(lines(bt).includes("Aurora Veil was shattered on B's side!"));
     bt = duel(['Rapid Spin'], null, {}); bt.sides[0].cond.stealthRock = true; bt.sides[0].active[0].volatiles.leechSeed = { side: 1, slot: 0 }; turn(bt, A(0), IDLE());
     assert.equal(bt.sides[0].cond.stealthRock, undefined); assert.ok(!bt.sides[0].active[0].volatiles.leechSeed);
     bt = duel(['Smack Down', 'Tackle'], null, { b1: tank('Charizard', ['Splash']) }); turn(bt, A(0), IDLE()); assert.equal(bt.isGrounded(bt.sides[1].active[0]), true);

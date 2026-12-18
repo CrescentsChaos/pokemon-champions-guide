@@ -17,6 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const HOOKS = {}; const STATUS = {};
+    const SCREEN_NAMES = { reflect: 'Reflect', lightScreen: 'Light Screen', auroraVeil: 'Aurora Veil' };
     const def = (key, state, hooks, note) => { if (hooks) HOOKS[key] = hooks; STATUS[key] = { state, note: note || '' }; };
     const calc = (keys, note) => keys.split(',').forEach((k) => def(k.trim(), 'calc', null, note));
     const passive = (keys, note) => keys.split(',').forEach((k) => def(k.trim(), 'passive', null, note));
@@ -67,7 +68,7 @@
     weatherSetter('drizzle', 'rain'); weatherSetter('drought', 'sun'); weatherSetter('sandstream', 'sand'); weatherSetter('snowwarning', 'snow');
     const terrainSetter = (key, t) => def(key, 'engine', { onSwitchIn(b, m) { b.setTerrain(t, 5, m); } });
     terrainSetter('electricsurge', 'electric'); terrainSetter('grassysurge', 'grassy'); terrainSetter('psychicsurge', 'psychic');
-    def('screencleaner', 'engine', { onSwitchIn(b, m) { b.sides.forEach((s) => { ['reflect', 'lightScreen', 'auroraVeil'].forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', 'Screen Cleaner removed ' + k + '.'); } }); }); } });
+    def('screencleaner', 'engine', { onSwitchIn(b, m) { b.sides.forEach((s) => { Object.keys(SCREEN_NAMES).forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', 'Screen Cleaner removed ' + SCREEN_NAMES[k] + '.'); } }); }); } });
     def('frisk', 'engine', { onSwitchIn(b, m) { b.foesOf(m).forEach((f) => { if (f.item && !f.itemConsumed) b.addLog('ability', m.name + ' frisked ' + f.name + ' and found its ' + f.item + '!'); }); } });
     def('anticipation', 'engine', { onSwitchIn(b, m) {
         const danger = b.foesOf(m).some((f) => f.moves.some((mv) => { const r = mv.rec; if (r.damage_class === 'Status') return false; const eff = r.effects || {}; if (eff.fixedDamage && eff.fixedDamage.kind === 'ohko') return true; if (['Self Destruct', 'Explosion'].includes(r.name)) return true; return b.env.BC.getTypeModifier(r.type, b.typesOf(m)) > 1; }));

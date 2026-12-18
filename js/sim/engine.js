@@ -115,7 +115,7 @@
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && slot.tera ? cap(slot.tera.toLowerCase()) : null,
-                moveActions: 0, movedThisTurn: false, activeTurns: 0, lastMove: null, protectCount: 0, timesHit: 0
+                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, protectCount: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
             return mon;
@@ -607,6 +607,7 @@
         _switchOut(mon, opts) {
             const side = this.sides[mon.side];
             const slot = mon.slot;
+            mon.switchCount++;
             const sh = Abilities.HOOKS[this.abilityKey(mon)]; if (sh && sh.onSwitchOut) sh.onSwitchOut(this, mon);
             this._leaveFieldCleanup(mon, 'switch');
             this.addLog('switch', mon.name + ' was withdrawn.', { mon: mon.uid, side: mon.side, slot });

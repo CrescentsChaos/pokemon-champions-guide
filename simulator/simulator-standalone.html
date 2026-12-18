@@ -7503,6 +7503,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const HOOKS = {}; const STATUS = {};
+    const SCREEN_NAMES = { reflect: 'Reflect', lightScreen: 'Light Screen', auroraVeil: 'Aurora Veil' };
     const def = (key, state, hooks, note) => { if (hooks) HOOKS[key] = hooks; STATUS[key] = { state, note: note || '' }; };
     const calc = (keys, note) => keys.split(',').forEach((k) => def(k.trim(), 'calc', null, note));
     const passive = (keys, note) => keys.split(',').forEach((k) => def(k.trim(), 'passive', null, note));
@@ -7553,7 +7554,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     weatherSetter('drizzle', 'rain'); weatherSetter('drought', 'sun'); weatherSetter('sandstream', 'sand'); weatherSetter('snowwarning', 'snow');
     const terrainSetter = (key, t) => def(key, 'engine', { onSwitchIn(b, m) { b.setTerrain(t, 5, m); } });
     terrainSetter('electricsurge', 'electric'); terrainSetter('grassysurge', 'grassy'); terrainSetter('psychicsurge', 'psychic');
-    def('screencleaner', 'engine', { onSwitchIn(b, m) { b.sides.forEach((s) => { ['reflect', 'lightScreen', 'auroraVeil'].forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', 'Screen Cleaner removed ' + k + '.'); } }); }); } });
+    def('screencleaner', 'engine', { onSwitchIn(b, m) { b.sides.forEach((s) => { Object.keys(SCREEN_NAMES).forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', 'Screen Cleaner removed ' + SCREEN_NAMES[k] + '.'); } }); }); } });
     def('frisk', 'engine', { onSwitchIn(b, m) { b.foesOf(m).forEach((f) => { if (f.item && !f.itemConsumed) b.addLog('ability', m.name + ' frisked ' + f.name + ' and found its ' + f.item + '!'); }); } });
     def('anticipation', 'engine', { onSwitchIn(b, m) {
         const danger = b.foesOf(m).some((f) => f.moves.some((mv) => { const r = mv.rec; if (r.damage_class === 'Status') return false; const eff = r.effects || {}; if (eff.fixedDamage && eff.fixedDamage.kind === 'ohko') return true; if (['Self Destruct', 'Explosion'].includes(r.name)) return true; return b.env.BC.getTypeModifier(r.type, b.typesOf(m)) > 1; }));
@@ -8131,6 +8132,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     const IMPL = {}, AFTER_HIT = {}, BEFORE = {}, POST = {}, UNIMPL = {}, POWER = {}, HITS = {}, DELAYED = {};
     const S = (key, target, run) => { IMPL[key] = { target, run }; };
     const SCREENS = ['reflect', 'lightScreen', 'auroraVeil'];
+    const SCREEN_NAMES = { reflect: 'Reflect', lightScreen: 'Light Screen', auroraVeil: 'Aurora Veil' };
     const stage = (b, m, ks) => ks.reduce((o, k) => { o[k] = m.boosts[k]; return o; }, {});
 
     // Damaging moves whose special rule lives in BattleCalc (verified one by one in tests/sim/moves.test.js)
@@ -8223,7 +8225,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     S('magneticflux', 'allySide', (b, u) => { const list = [u, b.allyOf(u)].filter((m) => m && ['plus', 'minus'].includes(b.abilityKey(m))); if (!list.length) return b._fail(u); list.forEach((m) => b.boost(m, { def: 1, spd: 1 }, u, 'Magnetic Flux')); return true; });
 
     // ------------------------------------------------------------------ damaging moves: after a hit
-    const removeScreens = (b, user, t) => { const c = b.sides[t.side].cond; SCREENS.forEach((k) => { if (c[k]) { delete c[k]; b.addLog('field', k + ' was shattered on ' + b.sides[t.side].name + "'s side!"); } }); };
+    const removeScreens = (b, user, t) => { const c = b.sides[t.side].cond; SCREENS.forEach((k) => { if (c[k]) { delete c[k]; b.addLog('field', SCREEN_NAMES[k] + ' was shattered on ' + b.sides[t.side].name + "'s side!"); } }); };
     AFTER_HIT.brickbreak = (b, u, t, i, o) => { if (!o.hitSub) removeScreens(b, u, t); };
     AFTER_HIT.psychicfangs = AFTER_HIT.brickbreak;
     AFTER_HIT.ragingbull = AFTER_HIT.brickbreak;
@@ -8656,7 +8658,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && slot.tera ? cap(slot.tera.toLowerCase()) : null,
-                moveActions: 0, movedThisTurn: false, activeTurns: 0, lastMove: null, protectCount: 0, timesHit: 0
+                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, protectCount: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
             return mon;
@@ -9148,6 +9150,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         _switchOut(mon, opts) {
             const side = this.sides[mon.side];
             const slot = mon.slot;
+            mon.switchCount++;
             const sh = Abilities.HOOKS[this.abilityKey(mon)]; if (sh && sh.onSwitchOut) sh.onSwitchOut(this, mon);
             this._leaveFieldCleanup(mon, 'switch');
             this.addLog('switch', mon.name + ' was withdrawn.', { mon: mon.uid, side: mon.side, slot });

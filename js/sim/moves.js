@@ -15,6 +15,7 @@
     const IMPL = {}, AFTER_HIT = {}, BEFORE = {}, POST = {}, UNIMPL = {}, POWER = {}, HITS = {}, DELAYED = {};
     const S = (key, target, run) => { IMPL[key] = { target, run }; };
     const SCREENS = ['reflect', 'lightScreen', 'auroraVeil'];
+    const SCREEN_NAMES = { reflect: 'Reflect', lightScreen: 'Light Screen', auroraVeil: 'Aurora Veil' };
     const stage = (b, m, ks) => ks.reduce((o, k) => { o[k] = m.boosts[k]; return o; }, {});
 
     // Damaging moves whose special rule lives in BattleCalc (verified one by one in tests/sim/moves.test.js)
@@ -107,7 +108,7 @@
     S('magneticflux', 'allySide', (b, u) => { const list = [u, b.allyOf(u)].filter((m) => m && ['plus', 'minus'].includes(b.abilityKey(m))); if (!list.length) return b._fail(u); list.forEach((m) => b.boost(m, { def: 1, spd: 1 }, u, 'Magnetic Flux')); return true; });
 
     // ------------------------------------------------------------------ damaging moves: after a hit
-    const removeScreens = (b, user, t) => { const c = b.sides[t.side].cond; SCREENS.forEach((k) => { if (c[k]) { delete c[k]; b.addLog('field', k + ' was shattered on ' + b.sides[t.side].name + "'s side!"); } }); };
+    const removeScreens = (b, user, t) => { const c = b.sides[t.side].cond; SCREENS.forEach((k) => { if (c[k]) { delete c[k]; b.addLog('field', SCREEN_NAMES[k] + ' was shattered on ' + b.sides[t.side].name + "'s side!"); } }); };
     AFTER_HIT.brickbreak = (b, u, t, i, o) => { if (!o.hitSub) removeScreens(b, u, t); };
     AFTER_HIT.psychicfangs = AFTER_HIT.brickbreak;
     AFTER_HIT.ragingbull = AFTER_HIT.brickbreak;
