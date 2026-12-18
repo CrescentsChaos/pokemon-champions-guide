@@ -2967,7 +2967,7 @@
             if ((a.tailwind && b.off >= 100) || (b.tailwind && a.off >= 100)) s += 6;
             if ((a.tr && b.spe <= TR_SLOW && b.off >= 85) || (b.tr && a.spe <= TR_SLOW && a.off >= 85)) s += 7;
             if (a.mega && b.mega) s += 2; // alternate Mega options add preview flexibility
-            const shared = a.cover.filter((t) => b.cover.includes(t)).length;
+            let shared = 0; a.cover.forEach((t) => { if (b.cover.has(t)) shared++; });
             if (shared >= 4) s -= Math.min(5, shared - 3); // penalize excessive overlap, not useful role redundancy
         }
         if (set.filter((o) => o.off >= 110).length < 2) s -= 10;
@@ -3251,6 +3251,11 @@
             return sanitize(req, choice, ctx);
         } catch (err) {
             if (HeuristicAI.debug) throw err;
+            if (req.type === 'preview') {
+                const ids = req.team.map((t) => t.teamIdx);
+                for (let i = ids.length - 1; i > 0; i--) { const j = rand(i + 1); const tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp; }
+                return ids.slice(0, req.bring);
+            }
             return sanitize(req, null, null);
         }
     }
