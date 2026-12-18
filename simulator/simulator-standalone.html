@@ -11089,10 +11089,69 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         return ctx.foes.reduce((x, f) => { const list = (Array.isArray(f.real.speciesRec.Ability) ? f.real.speciesRec.Ability : [f.real.speciesRec.Ability]).filter(Boolean); const ab = f.kn.ability ? [f.kn.ability] : list;
             return x + (ab.length ? ab.reduce((y, a) => y + ((WX_ABILITY[norm(a)] || {})[wxKey(w)] || 0), 0) / ab.length : 0); }, 0);
     }
+    function fieldCombatScore(ctx, field, value) {
+        const pb = ctx.pb, oldField = pb.field, oldWx = ctx.wx;
+        pb.field = Object.assign({}, ctx.battle.field, { [field]: value, [field === 'weather' ? 'weatherTurns' : 'terrainTurns']: value ? 5 : 0 });
+        if (field === 'weather') ctx.wx = value;
+        try {
+            let own = 0, theirs = 0;
+            const active = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+            active.forEach((m) => ctx.foes.forEach((f) => {
+                const best = Math.max(0, ...(m.moves || []).filter((mv) => isDamaging(mv.rec)).map((mv) => {
+                    const c = calc(ctx, m, f.def, mv.rec, true); return c ? c.mean * accOf(ctx, mv.rec) + 0.65 * c.ko * accOf(ctx, mv.rec) : 0;
+                }));
+                own += best;
+                const threatValue = Math.max(0, ...((threat(ctx, f, m).options || []).map((o) => o.hit * (o.frac + 0.65 * o.ko))));
+                theirs += threatValue;
+            }));
+            active.forEach((m) => { own += (residualOutcome(pb, m, m.hp, false) - m.hp) / Math.max(1, m.maxHp); });
+            ctx.foes.forEach((f) => { theirs += (residualOutcome(pb, f.def, f.def.hp, false) - f.def.hp) / Math.max(1, f.def.maxHp); });
+            if (field === 'weather' && value === 'rain') {
+                own += active.reduce((n, m) => n + (m.status && pb.abilityKey(m) === 'hydration' ? 0.18 * worth(ctx, m) : 0), 0);
+                theirs += ctx.foes.reduce((n, f) => n + (f.real.status ? 0.18 * abilityChance(f, ['hydration']) * (f.share || 0.5) : 0), 0);
+            }
+            return own - theirs;
+        } finally { pb.field = oldField; ctx.wx = oldWx; }
+    }
     /** Value (score points) of weather w being up for my team and not theirs. */
     function weatherGain(ctx, w) {
         if (!FLAGS.weather) return 0;
-        const F = ctx.battle.field; return 30 * depsFor(ctx, w, null) - 10 * depsFor(ctx, w, null, 'anti') - 16 * foeDeps(ctx, w) + (F.weather && F.weather !== w ? 6 : 0);
+        const F = ctx.battle.field;
+        if (F.primal) return -35;
+        const key = 'weatherUtility|' + w + '|' + (F.weather || 'none') + '|' + F.weatherTurns;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const oldScore = fieldCombatScore(ctx, 'weather', F.weather || null) * (F.primal || F.weatherTurns > 1 ? 1 : 0.2);
+        const newScore = fieldCombatScore(ctx, 'weather', w);
+        const own = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+        const exposureBefore = weatherExposure(ctx, own);
+        const exposureAfter = inWeather(ctx, w, () => weatherExposure(ctx, own));
+        const payoff = Math.max(0, depsFor(ctx, w, null) + 0.6 * ownRoster(ctx).reduce((n, r) => n + ((r.p.deps[wxKey(w)] || 0) * (r.on ? 1 : 0.4)), 0));
+        const base = 30 * depsFor(ctx, w, null) - 10 * depsFor(ctx, w, null, 'anti') - 16 * foeDeps(ctx, w) + (F.weather && F.weather !== w ? 6 : 0);
+        const value = base + 54 * (newScore - oldScore) - weatherSwitchPenalty(payoff, exposureAfter, exposureAfter - exposureBefore);
+        ctx.cache.set(key, value); return value;
+    }
+    function terrainGain(ctx, terrain) {
+        const b = ctx.battle, F = b.field;
+        if (F.terrain === terrain) return 0;
+        const key = 'terrainUtility|' + terrain + '|' + (F.terrain || 'none') + '|' + F.terrainTurns;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const oldScore = fieldCombatScore(ctx, 'terrain', F.terrain || null) * (F.terrainTurns > 1 ? 1 : 0.2);
+        const newScore = fieldCombatScore(ctx, 'terrain', terrain);
+        let support = 0;
+        const expectedTurns = 3; // The current end-of-turn effect is already included in fieldCombatScore.
+        const grounded = (m) => ctx.pb.isGrounded(m);
+        if (terrain === 'grassy') {
+            const ownHeal = b.sides[ctx.me].active.filter((m) => m && !m.fainted && grounded(m)).reduce((n, m) => n + Math.min(1 - hpFrac(m), 1 / 16) * worth(ctx, m), 0);
+            const foeHeal = ctx.foes.reduce((n, f) => n + (grounded(f.def) ? Math.min(1 - hpFrac(f.real), 1 / 16) * (f.share || 0.5) : 0), 0);
+            support += 100 * expectedTurns * (ownHeal - foeHeal);
+        }
+        if (terrain === 'electric' || terrain === 'misty') {
+            const sleep = ctx.foes.reduce((n, f) => n + (hasRevealed(f, ['spore', 'sleeppowder', 'hypnosis']) ? 1 : poolHas(f.real.speciesRec, ['spore', 'sleeppowder', 'hypnosis']) ? 0.3 : 0), 0);
+            const ownGrounded = b.sides[ctx.me].active.filter((m) => m && !m.fainted && grounded(m)).length;
+            support += (terrain === 'electric' ? 14 : 8) * sleep * ownGrounded;
+        }
+        const value = 54 * (newScore - oldScore) + support;
+        ctx.cache.set(key, value); return value;
     }
     function weatherSwitchPenalty(payoff, exposure, increase) {
         const lowPayoff = 1 / (1 + 3 * Math.max(0, payoff));
@@ -11810,7 +11869,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     /** Best predicted attack of foe f against my Pokemon d: { frac, ko, spreadFrac, prioFrac, prioKo } (fractions of d's current HP). */
     function threat(ctx, f, d) {
-        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + f.kn.moves.size + '|' + (f.viewKey || '');
+        const key = 'thr|' + f.uid + '|' + d.uid + '|' + d.hp + '|' + (ctx.wx || '') + '|' + (ctx.pb.field.terrain || '') + '|' + (d.terastallized ? d.teraType : '') + '|' + f.kn.moves.size + '|' + (f.viewKey || '');
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         if (f.real.volatiles && f.real.volatiles.commanding) {
             const none = { frac: 0, ko: 0, spreadFrac: 0, prioFrac: 0, prioKo: 0 };
@@ -12585,19 +12644,29 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         // ---- screens, weather, terrain, hazards
         if (h.side && ['reflect', 'lightScreen', 'auroraVeil'].includes(h.side)) {
             if (myCond[h.side]) return; if (h.requires && !['snow', 'hail'].includes(F.weather)) return;
-            const phys = ctx.foes.reduce((x, f) => x + (f.real.speciesRec.Attack >= f.real.speciesRec['Sp.Atk'] ? 1 : 0), 0); const nf = ctx.foes.length || 1;
-            const share = h.side === 'reflect' ? phys / nf : h.side === 'lightScreen' ? 1 - phys / nf : 1;
-            add(null, ((8 + 26 * share) * (1 + 0.5 * Math.min(1, mine.reduce((x, w) => x + w.inc, 0))) + (isPrank(mon, rec) ? 4 : 0)) * (1 - u.pKill * 0.6), 'screen'); return;
+            let physical = 0, special = 0;
+            ctx.foes.forEach((f) => mine.forEach((ally) => {
+                const options = threat(ctx, f, ally.evalMon || ally.mon).options || [];
+                physical += Math.max(0, ...options.filter((o) => o.physical).map((o) => o.hit * (o.frac + 0.65 * o.ko)));
+                special += Math.max(0, ...options.filter((o) => !o.physical).map((o) => o.hit * (o.frac + 0.65 * o.ko)));
+            }));
+            const totalThreat = physical + special, physShare = totalThreat ? physical / totalThreat : 0.5;
+            const share = h.side === 'reflect' ? physShare : h.side === 'lightScreen' ? 1 - physShare : 1;
+            const durationValue = 1 + 0.4 * Math.min(1.5, totalThreat);
+            add(null, ((8 + 26 * share) * durationValue + (isPrank(mon, rec) ? 4 : 0)) * (1 - u.pKill * 0.6), 'screen'); return;
         }
         if (h.weather || h.terrain) {
             const cur = h.weather ? F.weather : F.terrain; const want = h.weather || h.terrain; if (cur === want) return;
-            let v = 7; const types = mine.map((x) => x.mon.moves.filter((m) => isDamaging(m.rec)).map((m) => m.rec.type));
-            const boost = { sun: 'Fire', rain: 'Water', electric: 'Electric', grassy: 'Grass', psychic: 'Psychic' }[want];
-            if (boost) mine.forEach((x, i) => { if (types[i].includes(boost)) v += 8; }); if (want === 'sand' || want === 'snow') v += 3;
-            if (h.weather) v = 4 + Math.max(0, weatherGain(ctx, want)) + (isPrank(mon, rec) ? 2 : 0);
+            if (h.weather && F.primal) { add(null, -30, 'misc'); return; }
+            let v = 5 + terrainGain(ctx, want);
+            if (h.weather) v = 3 + weatherGain(ctx, want) + (isPrank(mon, rec) ? 2 : 0);
             add(null, v * (1 - u.pKill * 0.6), 'field'); return;
         }
-        if (h.hazard) { const fc = b.sides[1 - ctx.me].cond; if ((h.hazard !== 'spikes' && fc[h.hazard]) || (h.hazard === 'spikes' && (fc.spikes || 0) >= 3)) return; add(null, 5 + 5 * ctx.reserve, 'hazard'); return; }
+        if (h.hazard) {
+            const fc = b.sides[1 - ctx.me].cond;
+            if ((h.hazard !== 'spikes' && h.hazard !== 'toxicSpikes' && fc[h.hazard]) || (h.hazard === 'spikes' && (fc.spikes || 0) >= 3) || (h.hazard === 'toxicSpikes' && (fc.toxicSpikes || 0) >= 2)) return;
+            add(null, hazardSetupValue(ctx, h.hazard, fc), 'hazard'); return;
+        }
         if (key === 'perishsong') {
             const myAlive = b.sides[ctx.me].bring.filter((m) => !m.fainted).length;
             const foeAlive = ctx.foes.length + ctx.reserve;
@@ -12734,6 +12803,35 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         if (c.spikes && ctx.battle.isGrounded(mon)) h += [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, c.spikes)];
         return h;
     }
+    function hazardSetupValue(ctx, hazard, foeCond) {
+        const bench = ctx.foeBench || [];
+        if (!bench.length && !ctx.reserve) return -8;
+        const observedSwitchRate = ctx.K.opponent.switches / Math.max(1, ctx.K.opponent.switches + ctx.K.opponent.moves);
+        const entries = Math.min(2.4, 0.35 + 0.48 * bench.length + 0.55 * observedSwitchRate);
+        const profiles = bench.length ? bench : ctx.foes.map((f) => ({ speciesRec: f.real.speciesRec, types: ctx.pb.typesOf(f.real) }));
+        let effect = 0;
+        profiles.forEach((p) => {
+            const sp = p.speciesRec, types = p.types || [sp.Type_1, sp.Type_2].filter((t) => t && t !== 'None');
+            const items = FLAGS.usage && USAGE_MODEL ? USAGE_MODEL.list(sp.Name, 'items') : [];
+            const boots = items.reduce((n, [name, chance]) => n + (norm(name) === 'heavydutyboots' ? chance : 0), 0);
+            const abilities = (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
+            const abilityUsage = FLAGS.usage && USAGE_MODEL ? USAGE_MODEL.list(sp.Name, 'abilities') : [];
+            const chance = (name) => abilityUsage.length ? abilityUsage.reduce((n, [a, p]) => n + (norm(a) === name ? p : 0), 0) : abilities.filter((a) => norm(a) === name).length / Math.max(1, abilities.length);
+            const levitate = chance('levitate');
+            const grounded = !types.includes('Flying') && levitate < 0.5;
+            const magicGuard = chance('magicguard');
+            if (hazard === 'stealthRock') effect += (1 - boots) * (1 - magicGuard) * eff(ctx, 'Rock', types) / 8;
+            else if (hazard === 'spikes' && grounded) effect += (1 - boots) * (1 - magicGuard) * [1 / 8, 1 / 6, 1 / 4][Math.min(2, foeCond.spikes || 0)];
+            else if (hazard === 'toxicSpikes' && grounded && !types.some((t) => t === 'Poison' || t === 'Steel') && !(chance('immunity') + chance('pastelveil') + chance('purifyingsalt'))) effect += (1 - boots) * (foeCond.toxicSpikes >= 1 ? 0.24 : 0.16);
+            else if (hazard === 'stickyWeb' && grounded) effect += 0.16;
+        });
+        effect /= Math.max(1, profiles.length);
+        const switches = entries * (0.65 + 0.7 * observedSwitchRate);
+        const scale = hazard === 'stickyWeb' ? 82 : hazard === 'toxicSpikes' ? 105 : 92;
+        const existing = hazard === 'spikes' ? foeCond.spikes || 0 : hazard === 'toxicSpikes' ? foeCond.toxicSpikes || 0 : 0;
+        const value = 5 + Math.min(34, scale * effect * switches);
+        return value * (existing ? 0.8 : 1);
+    }
     function entryConditionCost(ctx, mon) {
         if ((norm(mon.item || '') === 'heavydutyboots' && !mon.itemConsumed) || !ctx.battle.isGrounded(mon)) return 0;
         const c = ctx.battle.sides[ctx.me].cond, types = ctx.battle.typesOf(mon);
@@ -12787,31 +12885,52 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     // healing that would occur later in the turn. HP is in actual hit points.
     function residualOutcome(b, mon, hp, switching) {
         const max = mon.maxHp, ab = b.abilityKey(mon), item = b.itemKey(mon), types = b.typesOf(mon), v = switching ? {} : (mon.volatiles || {});
+        let status = mon.status;
         let weather = b.effectiveWeather(), turns = b.field.weatherTurns;
         if (switching) { const setter = SETTER_ABILITY[ab]; if (setter && setter !== weather) { weather = setter; turns = 5; } }
+        if (weather && !b.field.primal) { turns--; if (turns <= 0) weather = null; }
         const indirect = ab !== 'magicguard', amount = (n) => Math.max(1, Math.floor(max * n));
         const hurt = (n) => { if (hp > 0 && indirect) hp = Math.max(0, hp - n); };
         const heal = (n) => { if (hp > 0) hp = Math.min(max, hp + n); };
-        if (turns > 1 || b.field.primal) {
+        if (weather) {
             if (weather === 'sand' && !types.some((t) => ['Rock', 'Ground', 'Steel'].includes(t)) &&
                 !['sandforce', 'sandrush', 'sandveil', 'overcoat'].includes(ab) && item !== 'safetygoggles') hurt(amount(1 / 16));
             if (weather === 'hail' && !types.includes('Ice') && !['icebody', 'snowcloak', 'slushrush', 'overcoat'].includes(ab) && item !== 'safetygoggles') hurt(amount(1 / 16));
         }
         if (v.nightmare && (mon.status === 'slp' || ab === 'comatose')) hurt(amount(0.25));
         if (b.sides[mon.side].cond.seaOfFire && !types.includes('Fire')) hurt(amount(0.125));
+        const wish = b.sides[mon.side].cond.wish;
+        if (wish && wish.turns <= 1 && wish.slot === mon.slot) heal(wish.amount);
         if (b.field.terrain === 'grassy' && b.isGrounded(mon)) heal(amount(1 / 16));
+        // Match Items.update's residual timing: berries trigger after terrain healing, before Leech Seed/status damage.
+        if (b.itemActive(mon) && b.canEatBerry(mon)) {
+            const berry = item, ripen = ab === 'ripen' ? 2 : 1;
+            let berryHeal = 0;
+            let berryEaten = false;
+            if (berry === 'sitrusberry' && hp <= max / 2) berryHeal = Math.floor(max / 4) * ripen;
+            else if (berry === 'oranberry' && hp <= max / 2) berryHeal = 10 * ripen;
+            else if (['figyberry', 'wikiberry', 'magoberry', 'aguavberry', 'iapapaberry'].includes(berry) && hp <= max / (ab === 'gluttony' ? 2 : 4)) berryHeal = Math.floor(max / 3) * ripen;
+            const cure = { chestoberry: ['slp'], cheriberry: ['par'], pechaberry: ['psn', 'tox'], rawstberry: ['brn'], aspearberry: ['frb'] };
+            if (berryHeal) { heal(berryHeal); berryEaten = true; }
+            if ((berry === 'lumberry' && (status || v.confusion)) || (cure[berry] && cure[berry].includes(status))) { status = null; berryEaten = true; }
+            if (berryEaten && ab === 'cheekpouch') heal(Math.floor(max / 3));
+        }
         if (item === 'leftovers' || (item === 'blacksludge' && types.includes('Poison'))) heal(amount(1 / 16));
         else if (item === 'blacksludge') hurt(amount(1 / 8));
         if (v.aquaRing || v.ingrain) heal(amount(1 / 16));
         if (v.leechSeed) { const src = b.sides[v.leechSeed.side].active[v.leechSeed.slot]; if (src && !src.fainted) hurt(amount(1 / 8)); }
         if (v.cursed) hurt(amount(0.25));
-        if (mon.status === 'psn' || mon.status === 'tox') {
+        if (status === 'psn' || status === 'tox') {
             if (ab === 'poisonheal') heal(amount(1 / 8));
-            else hurt(amount(mon.status === 'psn' ? 1 / 8 : (switching ? 1 : mon.toxicN || 1) / 16));
+            else hurt(amount(status === 'psn' ? 1 / 8 : (switching ? 1 : mon.toxicN || 1) / 16));
         }
-        if (mon.status === 'brn') hurt(amount(ab === 'heatproof' ? 1 / 32 : 1 / 16));
-        if (mon.status === 'frb') hurt(amount(1 / 16));
+        if (status === 'brn') hurt(amount(ab === 'heatproof' ? 1 / 32 : 1 / 16));
+        if (status === 'frb') hurt(amount(1 / 16));
         if (v.saltCure) hurt(amount(types.some((t) => t === 'Steel' || t === 'Water') ? 1 / 4 : 1 / 8));
+        const weatherNow = weather;
+        if (weatherNow === 'rain' && ['raindish', 'dryskin'].includes(ab)) heal(amount(ab === 'dryskin' ? 1 / 8 : 1 / 16));
+        if (['snow', 'hail'].includes(weatherNow) && ab === 'icebody') heal(amount(1 / 16));
+        if (weatherNow === 'sun' && ['dryskin', 'solarpower'].includes(ab)) hurt(amount(1 / 8));
         return hp;
     }
     function residualScore(ctx, mon, hp, switching) {
