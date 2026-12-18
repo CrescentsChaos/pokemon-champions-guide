@@ -488,7 +488,7 @@ function step(W, s0, mine, theirs) {
     if (a.protect) { const n = previousStreak[side][a.i] || 0; s.protects[side][a.i] = (s.protects[side][a.i] || 0) + 1; s.streak[side][a.i] = n + 1; s.guard[side][a.i] = Math.pow(1 / 3, Math.min(n, 6)); s.used[side][a.i] = true; s.last[side][a.i] = a.mi; s.usedMoves[side][a.i] = (s.usedMoves[side][a.i] || 0) | (1 << a.mi); }
   });
   const queue = all.filter((x) => x.a.mi !== undefined && !x.a.protect);
-  const pri = ({ a, side }) => { if (s.q[side + ':' + a.i]) return -99; const u = W.units[side][a.i], m = u.moves[a.mi]; return m.pri + (m.sup && u.prank ? 1 : 0); }; // Prankster: +1 on status moves
+  const pri = ({ a, side }) => { if (s.q[side + ':' + a.i]) return -99; const u = W.units[side][a.i], m = u.moves[a.mi]; return m.pri + (m.key === 'grassyglide' && s.terr && s.terr.w === 'grassy' && s.terr.t > 0 ? 1 : 0) + (m.sup && u.prank ? 1 : 0); }; // Terrain and Prankster priority modifiers
   // re-pick the next mover each time, so speed drops and weather set earlier this turn apply to everyone after it
   const first = (x, y) => pri(x) > pri(y) || (pri(x) === pri(y) && quicker(s0, speed(W, s, x.side, x.a.i), speed(W, s, y.side, y.a.i)));
   const draw = [null, null]; // who is pulling single-target attacks this turn
@@ -504,7 +504,7 @@ function step(W, s0, mine, theirs) {
     s.moved[side + ':' + a.i] = true; s.used[side][a.i] = true; s.last[side][a.i] = a.mi;
     if (m.tell) delete s.disguised[side][a.i];
     s.usedMoves[side][a.i] = (s.usedMoves[side][a.i] || 0) | (1 << a.mi);
-    const act = s0.par && s0.par[side][a.i] ? 0.75 : 1; // full paralysis, as expected value
+    const act = s0.par && s0.par[side][a.i] ? 0.875 : 1; // 12.5% full paralysis, as expected value
     if (m.draw) { draw[side] = { i: a.i, powder: m.draw === 'powder' }; continue; }
     if (m.tail) { s.tail[side] = true; s.twAt[side] = s.ply; continue; }
     if (m.room) { s.tr = !s0.tr; s.trAt = s.tr ? s.ply : null; continue; }

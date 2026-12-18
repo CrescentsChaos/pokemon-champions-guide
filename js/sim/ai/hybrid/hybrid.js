@@ -45,7 +45,7 @@
   }
   const unit = (bt, m, recs, last) => {
     const A = AK(), types = bt.typesOf(m), prof = A.profileOf(bt, A.formAbility(bt.data, m), types, recs), ab = norm(m.ability), wxNow = bt.effectiveWeather(), speNow = bt.effectiveSpeed(m);
-    const moves = recs.map((r) => Object.assign({ lr: norm(r.name) === 'lastresort', draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
+    const moves = recs.map((r) => Object.assign({ key: norm(r.name), lr: norm(r.name) === 'lastresort', draw: norm(r.name) === 'followme' ? 'all' : norm(r.name) === 'ragepowder' ? 'powder' : null, protect: /^(protect|detect)$/.test(norm(r.name)), tail: norm(r.name) === 'tailwind', room: norm(r.name) === 'trickroom', slow: /^(icywind|electroweb|bulldoze)$/.test(norm(r.name)), para: /^(thunderwave|nuzzle|glare|stunspore)$/.test(norm(r.name)), pri: r.priority || 0, acc: Math.min(100, r.accuracy || 100) / 100, spread: (r.tags || []).some((t) => SPREAD.test(t)) }, moveFlags(bt, m, r)));
     const sp = m.speciesRec;
     const item = bt.itemKey(m);
     const res = { indirect: ab !== 'magicguard', sand: types.some((t) => ['Rock', 'Ground', 'Steel'].includes(t)) || ['sandforce', 'sandrush', 'sandveil', 'overcoat'].includes(ab) || item === 'safetygoggles',

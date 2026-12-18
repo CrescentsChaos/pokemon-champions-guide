@@ -600,7 +600,7 @@
             this._setupIllusion(mon);
             const hw = this.sides[mon.side].cond;
             this._refreshGas();
-            if (hw.healingWish && !mon.fainted) { if (hw.healingWish === 'lunar') mon.moves.forEach((m) => { m.pp = m.maxPp; }); delete hw.healingWish; mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; mon.hp = mon.maxHp; this.addLog('heal', mon.name + ' was fully restored by the healing wish!'); }
+            if (hw.healingWish && !mon.fainted) { if (hw.healingWish === 'lunar') mon.moves.forEach((m) => { m.pp = m.maxPp; }); delete hw.healingWish; mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn; mon.hp = mon.maxHp; this.addLog('heal', mon.name + ' was fully restored by the healing wish!'); }
             if (!o.skipHazards) this._applyHazards(mon);
             if (mon.fainted) return;
             const ab = this.abilityKey(mon);
@@ -722,7 +722,7 @@
                 if (o.volatiles.partialTrap && o.volatiles.partialTrap.source === mon) delete o.volatiles.partialTrap;
                 if (o.volatiles.trapped && o.volatiles.trapped.source === mon) delete o.volatiles.trapped;
             });
-            mon.slot = null; mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.status = null; mon.statusTurns = 0; mon.toxicN = 0;
+            mon.slot = null; mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn;
             this._refreshGas(); this._checkPrimal();
             if (mon.mega) { // forme reverts on faint (the side keeps its used Mega Evolution)
                 mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.ability = mon.baseAbility;
@@ -855,7 +855,8 @@
             const why = this.statusBlocker(mon, status, source);
             if (why) { if (!(opts && opts.quiet)) this.addLog('fail', "It doesn't affect " + mon.name + ' (' + why + ').'); return false; }
             mon.status = status; mon.toxicN = status === 'tox' ? 1 : 0;
-            if (status === 'slp') mon.statusTurns = (opts && opts.turns) ? opts.turns + 1 : 1 + this.random(3, 'sleep duration (1-3 turns)') + 1; // time = 2..4 (Showdown); counts down on each move attempt
+            if (status === 'slp' || status === 'frz') mon.statusStartedTurn = this.turn;
+            if (status === 'slp') mon.statusTurns = 0;
             this.addLog('status', mon.name + ' ' + STATUS_TEXT[status] + '!', { mon: mon.uid, status });
             if (source && source !== mon && this.abilityKey(mon) === 'synchronize' && ['brn', 'par', 'psn', 'tox'].includes(status) && !(opts && opts.noSync)) {
                 this.addLog('ability', mon.name + "'s Synchronize passed the status back!");
@@ -868,6 +869,7 @@
         cureStatus(mon, text) {
             if (!mon.status) return;
             mon.status = null; mon.statusTurns = 0; mon.toxicN = 0;
+            delete mon.statusStartedTurn;
             this.addLog('status', text || (mon.name + ' was cured of its status condition.'), { mon: mon.uid, cured: true });
         }
 
@@ -911,6 +913,8 @@
         _movePriority(a) {
             const info = this.moveInfo(a.rec);
             let pri = info.priority;
+            // Grassy Glide gains +1 priority while Grassy Terrain is active.
+            if (info.key === 'grassyglide' && this.field.terrain === 'grassy') pri++;
             const h = Abilities.HOOKS[this.abilityKey(a.mon)];
             if (h && h.onModifyPriority) pri = h.onModifyPriority(this, a.mon, info, pri);
             const ih = Items.HOOKS[this.itemKey(a.mon)];
@@ -1017,12 +1021,14 @@
         _beforeMove(mon, rec) {
             const v = mon.volatiles; const info = this.moveInfo(rec);
             if (mon.status === 'slp') {
-                mon.statusTurns -= this.abilityKey(mon) === 'earlybird' ? 2 : 1;
-                if (mon.statusTurns <= 0) { this.cureStatus(mon, mon.name + ' woke up!'); }
+                const asleepTurn = mon.statusStartedTurn == null ? this.turn : mon.statusStartedTurn;
+                const turnAge = this.turn - asleepTurn;
+                if (turnAge >= 2 || (turnAge >= 1 && this.randomChance(1, 3, mon.name + ' wakes from sleep'))) this.cureStatus(mon, mon.name + ' woke up!');
                 else if (!['sleeptalk', 'snore'].includes(info.key)) { this.addLog('cant', mon.name + ' is fast asleep.'); return false; }
             }
             if (mon.status === 'frz') {
-                if (this.randomChance(1, 5, mon.name + ' thaws out')) this.cureStatus(mon, mon.name + ' thawed out!');
+                const frozenTurn = mon.statusStartedTurn == null ? this.turn : mon.statusStartedTurn;
+                if (this.turn - frozenTurn >= 3 || this.randomChance(1, 4, mon.name + ' thaws out')) this.cureStatus(mon, mon.name + ' thawed out!');
                 else { this.addLog('cant', mon.name + ' is frozen solid!'); return false; }
             }
             if (this.abilityKey(mon) === 'truant') { v.truant = !v.truant; if (!v.truant) { this.addLog('cant', mon.name + ' is loafing around!'); return false; } }
@@ -1139,7 +1145,9 @@
 
         _doProtect(user, info) {
             const p = info.eff.protection;
-            if (!this._stallCheck(user)) return this._fail(user);
+            // This format does not apply the consecutive Protect failure roll to Wide Guard.
+            const wideGuard = p.scope === 'team' && p.class === 'multi_target_only';
+            if (!wideGuard && !this._stallCheck(user)) return this._fail(user);
             if (p.class === 'survive') { user.volatiles.endure = true; this.addLog('protect', user.name + ' braced itself!'); return true; }
             if (p.scope === 'team') {
                 const c = this.sides[user.side].cond; c.guards = c.guards || [];
@@ -1672,6 +1680,14 @@
             if (info.eff.fixedDamage) return this._fixedHit(user, t, info, ctx);
             const mtype = ctx.struggle ? '???' : this.moveTypeOf(user, rec);
             const tk = this.defAbilityKey(t, user);
+            if (mtype !== '???' && !info.ignoreImmunity && this.itemKey(t) !== 'ringtarget' && info.key !== 'thousandarrows' && BC.getTypeModifier(mtype, this.typesOf(t)) === 0) {
+                this.addLog('fail', t.name + ' is immune to ' + mtype + '-type attacks!', { mon: t.uid, immune: true });
+                return { immune: true, dealt: 0, silent: true };
+            }
+            if (mtype === 'Ground' && ['levitate', 'eelevate'].includes(tk)) {
+                this.addLog('ability', t.name + "'s " + t.ability + ' made the Ground-type attack miss!', { mon: t.uid, immune: true });
+                return { immune: true, dealt: 0, silent: true };
+            }
             let crit = false;
             const forced = BC.MoveIndex.createMoveState(rec.name).crit || (this.abilityKey(user) === 'merciless' && (t.status === 'psn' || t.status === 'tox'));
             if (tk === 'battlearmor' || tk === 'shellarmor' || this.sides[t.side].cond.luckyChant) crit = false;
