@@ -217,6 +217,7 @@ function leafExtra(W, s) {
       const u = W.units[side][i]; if (!u || !(h > 0) || !u.moves) return;
       v += 0.5 * ((u.worth == null ? 1 : u.worth) - 1) * h; // health on a Pokemon that is worth more than its damage output counts for more
       if (s.on[side].includes(i)) {
+        if (s.disguised && s.disguised[side][i]) v += 0.1;
         const d = depOf(u, w); if (d) v += 0.45 * d * (0.4 + 0.6 * tf); // Swift Swim sweeper / Electro Shot / Hurricane under its weather
         if (w && u.anti && u.anti[w]) v -= 0.3 * u.anti[w]; // moves the weather halves
         if (s.brn && s.brn[side][i]) v -= 0.35 * s.brn[side][i] * (u.phys || 0) * (u.guts ? 0 : 1);
@@ -301,6 +302,33 @@ function pickBench(W, s, side) { // who a pivot move brings in
     const v = 0.3 * h + (u.worth || 1) - 0.25 * priorityRisk(W, s, side, b) + (u.setter && u.setter !== wxOf(s) ? 0.5 * depTeam(W, s, side, u.setter, null) : 0); if (v > bv) { bv = v; best = b; } });
   return best;
 }
+function residualHP(W, s, side, i, hp, switching, weather) {
+  if (!(hp > 0)) return 0;
+  const r = W.units[side][i].res || {}, stat = s.stat && s.stat[side][i];
+  const w = weather === undefined ? (s.wx && s.wx.t > 1 ? wxOf(s) : null) : weather;
+  const hurt = (d) => { if (r.indirect !== false) hp = Math.max(0, hp - d); };
+  const heal = (d) => { if (hp > 0) hp = Math.min(1, hp + d); };
+  if (w === 'sand' && !r.sand || w === 'hail' && !r.hail) hurt(1 / 16);
+  if (!hp) return 0;
+  if (s.terr && s.terr.w === 'grassy' && s.terr.t > 1 && r.grounded) heal(1 / 16);
+  if (r.heal) heal(1 / 16); else if (r.sludge) hurt(1 / 8);
+  const volatile = !switching && !(s.gone && s.gone[side][i]);
+  if (volatile && r.seed) hurt(1 / 8);
+  if (volatile && r.curse) hurt(1 / 4);
+  if (stat === 'psn' || stat === 'tox') {
+    if (r.poisonHeal) heal(1 / 8);
+    else hurt(stat === 'psn' ? 1 / 8 : (switching ? 1 : (s.toxic && s.toxic[side][i]) || r.toxic || 1) / 16);
+  }
+  if (stat === 'brn' || s.brn && s.brn[side][i]) hurt((r.heatproof ? 1 / 32 : 1 / 16) * (stat === 'brn' ? 1 : s.brn[side][i]));
+  if (stat === 'frb') hurt(1 / 16);
+  if (volatile && r.salt) hurt(r.salt);
+  return hp;
+}
+function residualValue(W, s, side, i, hp, switching, weather) {
+  if (!(hp > 0)) return 0;
+  const end = residualHP(W, s, side, i, hp, switching, weather);
+  return end - hp - (end <= 0 ? 0.65 : 0);
+}
 function weatherSwitchRisk(W, s, side, out, into, weather, payoff) {
   if (!W.eff) return 0;
   const foe = 1 - side, targets = s.on[side].map((i) => i === out ? into : i);
@@ -312,6 +340,32 @@ function weatherSwitchRisk(W, s, side, out, into, weather, payoff) {
   }, 0);
   const before = exposure(s), after = exposure({ ...s, wx: { w: weather, t: 5 } });
   return Math.min(0.8, 0.24 * after / (1 + 3 * Math.max(0, payoff)) + 0.36 * Math.max(0, after - before));
+}
+function guardChance(W, s, side, i) {
+  const u = W.units[side][i];
+  if (!u || !u.moves.some((m) => m.protect)) return 0;
+  return s.streak && s.streak[side][i] ? 0.03 : 0.35 + 0.15 * (1 - s.hp[side][i]);
+}
+function advantage(W, s, side) {
+  const aliveDiff = alive(s, side) - alive(s, 1 - side);
+  if (aliveDiff) return aliveDiff > 0 ? 1 : 0;
+  const activeHp = (k) => s.on[k].reduce((n, i) => n + (i == null ? 0 : s.hp[k][i]), 0);
+  return Math.max(0, Math.min(1, (activeHp(side) - activeHp(1 - side) - 0.1) / 0.6));
+}
+function targetGuardCost(W, s, side, i, mi, target) {
+  const foe = 1 - side, u = W.units[side][i], m = u.moves[mi], guard = guardChance(W, s, foe, target);
+  if (m.spread || guard < 0.3) return 0;
+  const value = (k, t) => Math.min(1, hitDmg(W, s, side, i, k, t) / Math.max(0.01, s.hp[foe][t])) * (1 - guardChance(W, s, foe, t));
+  const targets = s.on[foe].filter((t) => t != null && s.hp[foe][t] > 0);
+  let alt = Math.max(0, ...targets.filter((t) => t !== target && guardChance(W, s, foe, t) < guard - 0.1).map((t) => value(mi, t)));
+  u.moves.forEach((v, k) => { if (v.spread && !v.off && !(v.first && s.used && s.used[side][i]) && lastResortReady(u, k, s, side, i))
+    alt = Math.max(alt, targets.reduce((n, t) => n + value(k, t), 0) - (v.all ? 0.3 : 0)); });
+  return 0.18 * guard * Math.min(1, alt / Math.max(0.1, value(mi, target)));
+}
+function perceivedDamage(W, s, side, i, mi, target) {
+  if (side !== 1 || !W.decoyDmg || !s.disguised || !s.disguised[0][target]) return hitDmg(W, s, side, i, mi, target);
+  const d = W.decoyDmg[i] && W.decoyDmg[i][mi] && W.decoyDmg[i][mi][target] || 0, m = W.units[side][i].moves[mi];
+  return m.ty ? d * wxm(m.ty, wxOf(s)) / wxm(m.ty, W.wx0) : d;
 }
 function actions(W, s, side, k) {
   const foe = 1 - side;
@@ -357,15 +411,19 @@ function actions(W, s, side, k) {
       }
       (m.spread ? ts.slice(0, 1) : ts).forEach((x) => {
         if (m.sup) return out.push({ slot, i, mi, ts: x.ts, p: supP(W, s, side, i, m, foe, x.t) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) + (m.slow ? 0.4 : 0) });
-        let d = hitDmg(W, s, side, i, mi, x.t) * accIn(s, m), ko = d >= s.hp[foe][x.t] ? 0.5 : 0;
+        let d = perceivedDamage(W, s, side, i, mi, x.t) * accIn(s, m), ko = d >= s.hp[foe][x.t] ? 0.5 : 0;
         if (m.spread) { d = 0; ko = 0; ts.forEach((y) => { const e = hitDmg(W, s, side, i, mi, y.t) * accIn(s, m); d += e; if (e >= s.hp[foe][y.t]) ko += 0.5; }); } // a spread move is worth what it does to every foe
         if (m.all) { const al = allyOn(s, side, i); if (al != null) { const e = hitDmg(W, s, side, i, mi, al, true) * accIn(s, m), w = W.units[side][al].worth || 1; d -= 1.1 * Math.min(e, s.hp[side][al]) * w; if (e >= s.hp[side][al]) ko -= 0.7 * w; } } // ... minus what it does to the partner
         if (m.sd) d -= (u.worth || 1) * s.hp[side][i] * 0.9; // Explosion & co.: the user faints
-        out.push({ slot, i, mi, ts: x.ts, p: d + ko + (ko > 0 && !m.spread ? 0.2 * foePressure(x.t) : 0) + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
+        out.push({ slot, i, mi, ts: x.ts, p: d + ko - targetGuardCost(W, s, side, i, mi, x.t) - (m.tell && s.disguised && s.disguised[side][i] && ko === 0 ? 0.1 : 0) + (ko > 0 && !m.spread ? 0.2 * foePressure(x.t) : 0) + (m.slow ? 0.4 : 0) + (m.pivot ? 0.1 : 0) + (m.fo ? 0.15 : 0) + (m.para && !W.units[foe][x.t].noPar && !(s.par && s.par[foe][x.t]) ? 0.6 : 0) });
       });
     });
     s.hp[side].forEach((h, b) => {
       if (!(h > 0) || s.on[side].includes(b)) return; const bu = W.units[side][b]; let p = 0.1 + 0.5 * Math.max(-1, Math.min(1, incoming(i) - incoming(b))) - 0.08 * Math.min(3, s.switchStreak && s.switchStreak[side] || 0);
+      const stayHp = Math.max(0, s.hp[side][i] - incoming(i)), entry = bu.res && bu.res.entry || 0;
+      const switchHp = Math.max(0, h - entry - incoming(b));
+      const wx = bu.setter && bu.setter !== wxOf(s) ? bu.setter : undefined;
+      p += residualValue(W, s, side, b, switchHp, true, wx) - residualValue(W, s, side, i, stayHp, false) - entry;
       const uRisk = priorityRisk(W, s, side, i), bRisk = priorityRisk(W, s, side, b), u = W.units[side][i];
       const support = u.moves.some((m) => m.taunt || m.enc || m.brn || m.para || m.tail || m.room || m.draw);
       p += 0.22 * uRisk * Number(support) * Math.max(0, (u.worth || 1) - (bu.worth || 1)) - 0.12 * bRisk;
@@ -380,7 +438,18 @@ function actions(W, s, side, k) {
     return out.length ? out : [{ p: 0, none: true }];
   });
   const joint = [];
-  for (const a of per[0]) for (const b of per[1] || [{ p: 0, none: true }]) if (a.to === undefined || a.to !== b.to) joint.push({ a: [a, b], p: a.p + b.p });
+  const lead = advantage(W, s, side);
+  for (const a of per[0]) for (const b of per[1] || [{ p: 0, none: true }]) if (a.to === undefined || a.to !== b.to) {
+    let p = a.p + b.p;
+    if (a.protect && b.protect) {
+      const win = [a, b].some((x) => (W.units[side][x.i].worth || 1) > 1.35 && incoming(x.i) >= s.hp[side][x.i]);
+      p -= lead * (win ? 0.08 : 0.2);
+    }
+    [a, b].forEach((x) => { if (x.mi !== undefined && !x.protect && !W.units[side][x.i].moves[x.mi].sup && x.ts != null) {
+      const t = s.on[foe][x.ts]; if (t != null && guardChance(W, s, foe, t) < 0.5) p += 0.12 * lead * Math.min(1, hitDmg(W, s, side, x.i, x.mi, t));
+    } });
+    joint.push({ a: [a, b], p });
+  }
   return joint.sort((x, y) => y.p - x.p).slice(0, k);
 }
 function setWx(s, w, turns) { if (s.wx.w === w) return false; s.wx = { w, t: turns }; return true; } // re-setting the same weather fails: no refresh
@@ -397,15 +466,20 @@ function liveThreat(W, s, side, i) {
 }
 function switchIn(W, s, side, slot, b) {
   const out = s.on[side][slot];
-  if (out != null) { s.switches[side][out] = (s.switches[side][out] || 0) + 1; s.switchLast[side]++; delete s.streak[side][out]; ['taunt', 'enc', 'dm', 'last'].forEach((k) => { delete s[k][side][out]; }); delete s.used[side][out]; } // volatile effects end when the Pokemon leaves
+  if (out != null) { if (s.hp[side][out] > 0) { s.switches[side][out] = (s.switches[side][out] || 0) + 1; s.switchLast[side]++; } delete s.streak[side][out]; ['taunt', 'enc', 'dm', 'last'].forEach((k) => { delete s[k][side][out]; }); delete s.used[side][out]; } // volatile effects end when the Pokemon leaves
   if (s.usedMoves) { if (out != null) delete s.usedMoves[side][out]; delete s.usedMoves[side][b]; }
+  if (s.gone && out != null) s.gone[side][out] = true;
+  if (s.toxic) s.toxic[side][b] = 1;
   s.on[side][slot] = b; const u = W.units[side][b]; if (!u) return;
+  if (s.disguised) { if (out != null) delete s.disguised[side][out]; s.disguised[side][b] = !!u.mask; }
+  s.hp[side][b] = Math.max(0, s.hp[side][b] - (u.res && u.res.entry || 0));
+  if (s.hp[side][b] <= 0) return;
   if (u.setter) setWx(s, u.setter, 5); // Drizzle & co. on switch-in
   if (u.hosp) { const al = allyOn(s, side, b); if (al != null) s.hp[side][al] = Math.min(1, s.hp[side][al] + 0.25); }
 }
 function step(W, s0, mine, theirs) {
   const cp = (a) => [0, 1].map((k) => ({ ...(a && a[k]) }));
-  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), usedMoves: cp(s0.usedMoves), guard: [{}, {}], streak: cp(s0.streak), switchLast: [0, 0], switches: (s0.switches || [[], []]).map((x) => x.slice()), protects: (s0.protects || [[], []]).map((x) => x.slice()), tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
+  const s = { hp: s0.hp.map((x) => x.slice()), on: s0.on.map((x) => x.slice()), usedMoves: cp(s0.usedMoves), disguised: cp(s0.disguised), gone: cp(s0.gone), toxic: cp(s0.toxic), guard: [{}, {}], streak: cp(s0.streak), switchLast: [0, 0], switches: (s0.switches || [[], []]).map((x) => x.slice()), protects: (s0.protects || [[], []]).map((x) => x.slice()), tr: !!s0.tr, tail: (s0.tail || [false, false]).slice(), mul: [0, 1].map((k) => ({ ...(s0.mul && s0.mul[k]) })), par: [0, 1].map((k) => ({ ...(s0.par && s0.par[k]) })), ply: (s0.ply || 0) + 1,
     terr: s0.terr, tera: s0.tera, wx: s0.wx ? { w: s0.wx.w || null, t: s0.wx.t || 0 } : { w: null, t: 0 }, stat: s0.stat, trT: s0.trT, trAt: s0.trAt == null ? null : s0.trAt, twAt: (s0.twAt || [null, null]).slice(), brn: cp(s0.brn), scr: cp(s0.scr), taunt: cp(s0.taunt), enc: cp(s0.enc), used: cp(s0.used), dm: cp(s0.dm), last: cp(s0.last), flinch: [{}, {}], q: {}, moved: {} };
   const all = [mine, theirs].flatMap((j, side) => j.a.filter((a) => !a.none).map((a) => ({ a, side })));
   const previousStreak = cp(s0.streak); s.streak = [{}, {}];
@@ -428,6 +502,7 @@ function step(W, s0, mine, theirs) {
     if (m.off || (m.first && s.used[side][a.i]) || !lastResortReady(u, a.mi, s, side, a.i)) continue;
     if (s.taunt[side][a.i] && m.sup) continue;
     s.moved[side + ':' + a.i] = true; s.used[side][a.i] = true; s.last[side][a.i] = a.mi;
+    if (m.tell) delete s.disguised[side][a.i];
     s.usedMoves[side][a.i] = (s.usedMoves[side][a.i] || 0) | (1 << a.mi);
     const act = s0.par && s0.par[side][a.i] ? 0.75 : 1; // full paralysis, as expected value
     if (m.draw) { draw[side] = { i: a.i, powder: m.draw === 'powder' }; continue; }
@@ -448,7 +523,8 @@ function step(W, s0, mine, theirs) {
       if (t == null || !(s.hp[foe][t] > 0) || s.guard[foe][t] === 1) return;
       const tu = W.units[foe][t]; if (m.sup && u.prank && tu && tu.dark) return; // Prankster vs Dark: no effect
       landed = true;
-      if (!m.sup) s.hp[foe][t] = Math.max(0, s.hp[foe][t] - hitDmg(W, s, side, a.i, a.mi, t) * accIn(s, m) * act * (1 - (s.guard[foe][t] || 0)));
+      if (!m.sup) { const damage = hitDmg(W, s, side, a.i, a.mi, t) * accIn(s, m) * act * (1 - (s.guard[foe][t] || 0));
+        s.hp[foe][t] = Math.max(0, s.hp[foe][t] - damage); if (damage > 0) delete s.disguised[foe][t]; }
       if (s.hp[foe][t] > 0) {
         if (m.slow) s.mul[foe][t] = (s.mul[foe][t] || 1) * (1 - m.acc / 3);
         if (m.para && !tu.noPar && !s.par[foe][t]) { s.par[foe][t] = true; s.mul[foe][t] = (s.mul[foe][t] || 1) / 2; }
@@ -464,10 +540,20 @@ function step(W, s0, mine, theirs) {
     if (m.sd) { s.hp[side][a.i] = 0; continue; } // Explosion & co.: the user faints
     if (m.pivot && landed && s.hp[side][a.i] > 0) { const slot = s.on[side].indexOf(a.i), b = pickBench(W, s, side); if (slot >= 0 && b >= 0) switchIn(W, s, side, slot, b); } // U-turn & co.
   }
-  [0, 1].forEach((side) => s.on[side].forEach((i) => { if (i != null && s.hp[side][i] > 0 && s.brn[side][i]) s.hp[side][i] = Math.max(0, s.hp[side][i] - s.brn[side][i] / 16); })); // burn chip
+  [0, 1].forEach((side) => s.on[side].forEach((i) => {
+    if (i == null || !(s.hp[side][i] > 0)) return;
+    s.hp[side][i] = residualHP(W, s, side, i, s.hp[side][i], false);
+    if (s.stat && s.stat[side][i] === 'tox') s.toxic[side][i] = Math.min(15, (s.toxic[side][i] || W.units[side][i].res && W.units[side][i].res.toxic || 1) + 1);
+  }));
   if (s.tr && trLeft(s) <= 0) { s.tr = false; s.trAt = null; } // Trick Room runs out at the end of its last turn
   if (s.wx.w) { s.wx.t--; if (s.wx.t <= 0) s.wx = { w: null, t: 0 }; } // weather counts down at the end of the turn
-  s.on.forEach((on, side) => on.forEach((i, slot) => { if (i != null && s.hp[side][i] <= 0) { const b = s.hp[side].findIndex((h, j) => h > 0 && !on.includes(j)); if (b >= 0) on[slot] = b; } }));
+  s.on.forEach((on, side) => on.forEach((i, slot) => {
+    while (on[slot] != null && s.hp[side][on[slot]] <= 0) {
+      const b = s.hp[side].findIndex((h, j) => h > 0 && !on.includes(j));
+      if (b < 0) break;
+      switchIn(W, s, side, slot, b);
+    }
+  }));
   s.switchStreak = s.switchLast.map((n, side) => n ? ((s0.switchStreak && s0.switchStreak[side]) || 0) + 1 : 0);
   return s;
 }
@@ -559,7 +645,7 @@ async function searchBatched(worlds, state, ms, nodes, scoreBatch) {
 const jointKey = (j) => j.a.map((a) => [a.slot, a.i, a.mi, a.ts, a.to, !!a.none].join(':')).join('|');
 function publicKey(s, depth) {
   return JSON.stringify([depth, s.hp, s.on, s.tr, s.tail, s.mul, s.par, s.brn, s.scr,
-    s.wx, s.terr, s.tera, s.streak, s.taunt, s.enc, s.used, s.usedMoves, s.last, s.dm]);
+    s.wx, s.terr, s.tera, s.streak, s.taunt, s.enc, s.used, s.usedMoves, s.disguised, s.toxic, s.gone, s.last, s.dm]);
 }
 function sampledTree(worlds, state, nodes) {
   if (!worlds.length) throw new Error('search requires at least one sampled world');

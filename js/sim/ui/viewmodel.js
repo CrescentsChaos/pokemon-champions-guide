@@ -153,9 +153,9 @@
         const itName = rv.item ? m.item : null;
         const abRec = abName && bt.data && bt.data.ability ? bt.data.ability(abName) : null;
         const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
-        const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter(Boolean) : bt.typesOf(m).slice();
+        const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter((t) => t && t !== 'None') : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega,
             level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
@@ -170,7 +170,7 @@
             stats: own ? Object.assign({ hp: m.maxHp }, m.stats) : null,
             baseStats: visRec ? { hp: visRec.HP, atk: visRec.Attack, def: visRec.Defense, spa: visRec['Sp.Atk'], spd: visRec['Sp.Def'], spe: visRec.Speed } : null,
             volatiles: Object.keys(m.volatiles).filter((k) => !['forced', 'choiceLock', 'abilityActive', 'stockpileBoosts', 'flingItem', '_fickle'].includes(k)),
-            moveCount: m.moves ? m.moves.length : 4,
+            moveCount: !own && m.illusion ? 4 : m.moves ? m.moves.length : 4,
             moves: own ? m.moves.map((x) => ({
                 name: x.name, pp: x.pp, maxPp: x.maxPp,
                 type: x.rec ? x.rec.type : null, category: x.rec ? (x.rec.damage_class || x.rec.category) : null,

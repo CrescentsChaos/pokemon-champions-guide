@@ -24,17 +24,28 @@
       this.usage = usage || null;
       this.pool = pool && pool.species || {};
       this.mons = new Map();
+      this.appearances = new Map();
+      this.inferred = new Map();
+      this.revealedIllusions = new Set();
       this.cursor = 0;
       this.taken = [new Set(), new Set()];
       this.bt = null;
     }
     get(m) {
-      let b = this.mons.get(m.uid); if (b) return b;
+      let b = this.mons.get(m.uid);
+      if (b && b.species === (m.speciesRec && m.speciesRec.Name)) return b;
+      const prior = b && this.revealedIllusions.has(m.uid) ? b : null;
       const sp = m.speciesRec, abil = [].concat((sp && sp.Ability) || []).filter(Boolean);
       const hyps = this.fromPool(m) || this.fromUsage(m, abil) || this.fromPriors(m, abil);
-      b = { hyps, moves: new Set(), since: new Set() }; this.mons.set(m.uid, b);
+      b = { hyps, species: sp && sp.Name, moves: new Set(), since: new Set() }; this.mons.set(m.uid, b);
       const taken = this.taken[m.side]; if (taken && taken.size) b.hyps.forEach((h) => { if (h.item && taken.has(norm(h.item))) h.w *= 0.02; }); // item clause: a teammate already showed it
-      this.normalise(b); return b;
+      this.normalise(b);
+      if (prior) {
+        b.moves = new Set(prior.moves); b.since = new Set(prior.since); b.last = prior.last;
+        b.moves.forEach((move) => this.condition(b, (h) => !h.moves || h.moves.some((v) => norm(v) === norm(move)) ? 1 : 0.02));
+        this.revealedIllusions.delete(m.uid);
+      }
+      return b;
     }
     fromPool(m) {
       const entry = m.speciesRec && this.pool[norm(m.speciesRec.Name)];
@@ -165,7 +176,13 @@
       const all = bt.sides.flatMap((s) => s.team), by = (id) => all.find((m) => m.uid === id);
       let last = null, order = [];
       for (; this.cursor < bt.log.length; this.cursor++) {
-        const e = bt.log[this.cursor], m = (e.mon && by(e.mon)) || (e.pop && all.find((x) => x.side === e.pop.side && x.name === e.pop.name)); if (!m) continue;
+        const e = bt.log[this.cursor], raw = (e.mon && by(e.mon)) || (e.pop && all.find((x) => x.side === e.pop.side && x.name === e.pop.name)); if (!raw) continue;
+        if (raw.side !== me && e.kind === 'switch' && e.species) { this.appearances.set(raw.uid, { species: e.species, name: e.name }); this.inferred.delete(raw.uid); }
+        if (raw.side !== me && e.illusionReveal) { this.appearances.set(raw.uid, { species: e.species, name: e.name }); this.inferred.delete(raw.uid); this.revealedIllusions.add(raw.uid); }
+        const appearance = this.inferred.get(raw.uid) || this.appearances.get(raw.uid);
+        const m = raw.side !== me && bt.visibleMon && (raw.illusion || appearance && appearance.species !== raw.speciesRec.Name)
+          ? bt.visibleMon(raw, me, appearance) : raw;
+        if (e.illusionReveal && raw.side !== me) this.get(m);
         const foe = m.side !== me;
         if (e.kind === 'switch' && foe) { this.get(m).since = new Set(); continue; }
         if (e.kind === 'move' && e.move) {
@@ -204,8 +221,17 @@
           }
         }
       }
+      (bt.visibleMon && bt.inferIllusion ? bt.sides[1 - me].active || [] : []).filter((m) => m && !m.fainted && !this.inferred.has(m.uid)).forEach((m) => {
+        const view = bt.visibleMon(m, me), b = this.get(view);
+        const guess = bt.inferIllusion(view, b.moves, 1 - me);
+        if (guess) {
+          this.inferred.set(m.uid, guess); this.revealedIllusions.add(m.uid);
+          this.get(bt.visibleMon(m, me, guess));
+        }
+      });
     }
     sample(m, rand) { const b = this.get(m); let r = rand(); return b.hyps.find((h) => (r -= h.w) <= 0) || b.hyps[0]; }
+    view(bt, m, me) { return bt.visibleMon(m, me, this.inferred.get(m.uid)); }
   }
   g.Sim = g.Sim || {}; g.Sim.BeliefTracker = BeliefTracker;
 })(globalThis);

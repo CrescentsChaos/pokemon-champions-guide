@@ -165,6 +165,32 @@
 
         // ---------------------------------------------------------------- helpers
         allActive() { return [].concat(this.sides[0].active, this.sides[1].active).filter((m) => m && !m.fainted); }
+        /** Public appearance for an opposing viewer. Never expose the true set through a disguise. */
+        visibleMon(mon, viewer, appearance) {
+            if (!mon || mon.side === viewer || (!mon.illusion && !appearance)) return mon;
+            const sp = this.data.species(appearance ? appearance.species : mon.displaySpecies) || mon.speciesRec;
+            const volatiles = {};
+            ['substitute', 'taunt', 'encore', 'perish', 'yawn', 'leechSeed', 'cursed', 'saltCure', 'commanding', 'commanded', 'invulnerable', 'followMe', 'ragePowder'].forEach((k) => {
+                if (mon.volatiles[k]) volatiles[k] = mon.volatiles[k];
+            });
+            return { uid: mon.uid, side: mon.side, teamIdx: mon.teamIdx, slot: mon.slot, name: appearance && appearance.name || mon.name,
+                speciesRec: sp, baseRec: sp, types: [sp.Type_1, sp.Type_2].filter((t) => t && t !== 'None'),
+                hp: Math.max(1, Math.round(100 * mon.hp / mon.maxHp)), maxHp: 100, level: mon.level,
+                fainted: mon.fainted, status: mon.status, boosts: { ...mon.boosts }, volatiles,
+                mega: mon.mega, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
+                moveActions: mon.moveActions, activeTurns: mon.activeTurns, protectCount: mon.protectCount,
+                ability: '', item: '', moves: [], once: {} };
+        }
+        /** Infer a possible disguise using only the preview roster and observed moves. */
+        inferIllusion(view, moves, side) {
+            if (!view || !view.speciesRec || !moves || !moves.size) return null;
+            const knows = (sp, move) => (sp.Moves || []).some((m) => norm(m) === norm(move));
+            if ([...moves].every((m) => knows(view.speciesRec, m))) return null;
+            const candidates = this.sides[side].team.map((m) => m.speciesRec).filter((sp) =>
+                sp.Name !== view.speciesRec.Name && [].concat(sp.Ability || []).some((a) => norm(a) === 'illusion') && [...moves].every((m) => knows(sp, m)));
+            const names = [...new Set(candidates.map((sp) => sp.Name))];
+            return names.length === 1 ? { species: names[0], name: names[0] } : null;
+        }
         foesOf(mon) { return this.sides[1 - mon.side].active.filter((m) => m && !m.fainted); }
         allyOf(mon) { const o = this.sides[mon.side].active[1 - mon.slot]; return o && !o.fainted ? o : null; }
         faintedCount(sideIdx) { return this.sides[sideIdx].bring.filter((m) => m.fainted).length; }
@@ -470,7 +496,8 @@
             [0, 1].forEach((i) => {
                 const side = this.sides[i];
                 side.bring = pv[i].map((t) => side.team[t]);
-                this.addLog('preview', side.name + ' brings: ' + side.bring.map((m) => m.name).join(', ') + ' (leads: ' + side.bring.slice(0, this.rules.leads).map((m) => m.name).join(', ') + ')');
+                side.partyOrder = side.bring.slice();
+                this.addLog('preview', side.name + ' locked in their team.');
             });
             const entering = [];
             for (let slot = 0; slot < this.rules.leads; slot++) [0, 1].forEach((i) => { const m = this.sides[i].bring[slot]; if (m) entering.push({ mon: m, slot }); });
@@ -544,10 +571,14 @@
         _enter(list, mode, opts) {
             list.forEach(({ mon, slot }) => {
                 const side = this.sides[mon.side];
+                const pos = side.partyOrder.indexOf(mon);
+                if (pos >= 0 && pos !== slot) [side.partyOrder[pos], side.partyOrder[slot]] = [side.partyOrder[slot], mon];
                 mon.slot = slot; side.active[slot] = mon;
                 mon.activeTurns = 0; mon.moveActions = 0; mon.movedThisTurn = false;
                 if (opts && opts.pass) { Object.assign(mon.boosts, opts.pass.boosts); mon.critStage = opts.pass.critStage; mon.volatiles = Object.assign({}, opts.pass.volatiles); }
-                this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + mon.hp + '/' + mon.maxHp + ' HP)', { mon: mon.uid, side: mon.side, slot: mon.slot, shown: mon.displaySpecies || '', species: mon.speciesRec.Name, name: mon.name });
+                this._setupIllusion(mon);
+                const hp = mon.illusion ? Math.max(1, Math.round(100 * mon.hp / mon.maxHp)) : mon.hp, maxHp = mon.illusion ? 100 : mon.maxHp;
+                this.addLog('switch', (mode === 'lead' ? side.name + ' sent out ' : side.name + ' sent in ') + mon.name + '! (' + hp + '/' + maxHp + ' HP)', { mon: mon.uid, side: mon.side, slot: mon.slot, shown: mon.displaySpecies || '', species: mon.displaySpecies || mon.speciesRec.Name, name: mon.name });
             });
             this._resolvingEntry = true;
             try {
@@ -1935,16 +1966,23 @@
                 }
             }));
         }
+        illusionDecoy(mon, slot) {
+            const side = this.sides[mon.side], order = (side.partyOrder || side.bring).slice();
+            const pos = order.indexOf(mon);
+            if (slot != null && pos >= 0 && pos !== slot) [order[pos], order[slot]] = [order[slot], mon];
+            const i = order.indexOf(mon);
+            return order.slice(i + 1).reverse().find((x) => !x.fainted) || null;
+        }
         _setupIllusion(mon) {
             if (this.abilityKey(mon) !== 'illusion' || mon.illusion) return;
-            const last = this.sides[mon.side].bring.slice().reverse().find((x) => !x.fainted);
+            const last = this.illusionDecoy(mon);
             if (!last || last === mon) return;
             mon.illusion = { realName: mon.name, as: last.name, species: last.baseRec.Name };
             mon.displaySpecies = last.baseRec.Name; mon.name = last.name;
         }
         _breakIllusion(mon) {
             if (!mon.illusion) return;
-            const real = mon.illusion.realName; this.addLog('ability', mon.name + "'s Illusion wore off! It was " + real + '!', { mon: mon.uid, name: real, species: mon.speciesRec.Name, types: mon.types.slice(), ability: mon.ability });
+            const real = mon.illusion.realName; this.addLog('ability', mon.name + "'s Illusion wore off! It was " + real + '!', { mon: mon.uid, illusionReveal: true, name: real, species: mon.speciesRec.Name, types: mon.types.slice(), ability: mon.ability });
             mon.name = real; mon.illusion = null; mon.displaySpecies = null;
         }
         _receiver(mon) {

@@ -528,6 +528,10 @@
                 continue;
             }
             if (e.kind === 'ability' || e.kind === 'item' || e.kind === 'heal' || e.kind === 'damage') {
+                if (e.illusionReveal && String(e.mon).split(':')[0] === foeSideStr) {
+                    const f = foeInfo(K, e.mon); f.ruledOutAbilities.clear(); f.ability = e.ability || null;
+                    K.names.set(e.mon, e.name); K.pendingEntry = K.pendingEntry.filter((p) => p.uid !== e.mon);
+                }
                 if (e.kind === 'ability' && /neutralizing gas/i.test(e.text || '')) K.gasSeen = true;
                 const uid = matchFoeUid(e);
                 if (!uid) continue;
@@ -602,7 +606,11 @@
         const K = knowledge(battle, me); const foeSide = 1 - me; const real = battle.sides[foeSide];
         const ctx = { battle, me, foeSide, rand, K, data: battle.data, BC: battle.bridge.BC, cache: new Map() };
         const fainted = battle.faintedCount(foeSide);
-        const realFoes = real.active.filter((m) => m && !m.fainted);
+        const realFoes = real.active.filter((m) => m && !m.fainted).map((m) => {
+            const view = battle.visibleMon(m, me), seen = foeInfo(K, m.uid).moves;
+            const inferred = battle.inferIllusion(view, seen, foeSide);
+            return inferred ? battle.visibleMon(m, me, inferred) : view;
+        });
         ctx.foes = realFoes.map((m) => ({ real: m, def: null, atk: null, uid: m.uid, slot: m.slot, kn: foeInfo(K, m.uid) }));
         const fake = { idx: foeSide, name: real.name, team: [], bring: Array.from({ length: fainted }, () => ({ fainted: true, slot: null })), active: [null, null], cond: real.cond, megaUsed: real.megaUsed, teraUsed: real.teraUsed };
         const pb = Object.create(battle);
@@ -842,9 +850,9 @@
         if (f.real.volatiles && f.real.volatiles.taunt) return 0;
         if (f.real.volatiles && f.real.volatiles.encore && !prot(f.real.volatiles.encore.move)) return 0;
         if ((k.lastMove && prot(k.lastMove)) || k.lastProtectedTurn === ctx.battle.turn - 1 || f.real.protectCount > 0) return 0.03;
-        if ([...k.moves].some(prot)) return 0.3;
+        if ([...k.moves].some(prot)) return 0.42 + 0.15 * (1 - hpFrac(f.real));
         if (k.moves.size >= 4) return 0;
-        return poolHas(f.real.speciesRec, ['protect', 'detect', 'kingsshield', 'spikyshield', 'banefulbunker']) ? 0.18 : 0;
+        return poolHas(f.real.speciesRec, ['protect', 'detect', 'kingsshield', 'spikyshield', 'banefulbunker']) ? 0.18 + 0.1 * (1 - hpFrac(f.real)) : 0;
     }
     const hasRevealed = (f, keys) => [...f.kn.moves].some((m) => keys.includes(norm(m)));
 
@@ -937,13 +945,29 @@
         if (ctx.cache) ctx.cache.set(key, order);
         return order;
     }
+    function illusionTarget(ctx, mon) {
+        if (!mon.illusion) return mon;
+        const key = 'illusionTarget|' + mon.uid;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const sp = ctx.data.species(mon.illusion.species); if (!sp) return mon;
+        const ab = Array.isArray(sp.Ability) ? sp.Ability[0] : sp.Ability;
+        const fake = ctx.battle._makeMon({ species: sp.Name, ability: ab || '', level: mon.level, nature: 'Hardy', moves: [] }, mon.side, mon.teamIdx);
+        fake.uid = mon.uid + '|appearance'; fake.slot = mon.slot; fake.status = mon.status;
+        fake.hp = Math.max(1, Math.round(fake.maxHp * hpFrac(mon))); fake.boosts = { ...mon.boosts };
+        ctx.cache.set(key, fake); return fake;
+    }
     function incomingPlan(ctx, f, mons, mine, choices) {
         const key = 'incomingPlan|' + f.uid + '|' + (ctx.wx || '') + '|' + mons.map((m) => [m.uid, !!m.mega, m.hp, !!m.terastallized, m.teraType].join(':')).join('|');
         if (ctx.cache && ctx.cache.has(key)) return ctx.cache.get(key);
-        const opts = mons.map((m, i) => (choices && choices[i] && choices[i].kind === 'switch'
+        const actual = mons.map((m, i) => (choices && choices[i] && choices[i].kind === 'switch'
             ? threat(ctx, f, m) : mine[i].thr && mine[i].thr[f.uid] || threat(ctx, f, m)).options || []);
-        const quality = (o, i) => Math.min(1, o.frac) + 0.85 * o.ko *
-            (0.7 + 0.3 * beforeAction(ctx, f, mons[i], o.priority, 0));
+        const perceived = mons.map((m, i) => illusionTarget(ctx, m) === m ? actual[i] : (threat(ctx, f, illusionTarget(ctx, m)).options || []));
+        const opts = actual.map((list, i) => list.concat(perceived[i].filter((o) => !list.some((v) => v.name === o.name))
+            .map((o) => ({ ...o, frac: 0, ko: 0, min: 0, max: 0, rolls: [0] }))));
+        const quality = (o, i) => {
+            const v = perceived[i].find((x) => x.name === o.name) || (illusionTarget(ctx, mons[i]) === mons[i] ? o : { frac: 0, ko: 0 });
+            return Math.min(1, v.frac) + 0.85 * v.ko * (0.7 + 0.3 * beforeAction(ctx, f, illusionTarget(ctx, mons[i]), o.priority, 0));
+        };
         const single = opts.map((list, i) => list.filter((o) => !o.spread)
             .reduce((best, o) => !best || quality(o, i) > quality(best, i) ? o : best, null));
         const spreadNames = [...new Set(opts.flatMap((list) => list.filter((o) => o.spread).map((o) => o.name)))];
@@ -1091,6 +1115,12 @@
             const last = u.mon.moveHistory && u.mon.moveHistory.slice(-1)[0];
             if (mv && last && last.outcome === 'failed' && last.turn === ctx.battle.turn - 1 && last.move === mv.name &&
                 (!last.target || !c.target || (last.target.side === c.target.side && last.target.slot === c.target.slot))) c.self -= 22;
+            if (mv && u.mon.illusion) {
+                const decoy = ctx.data.species(u.mon.illusion.species);
+                const plausible = decoy && (decoy.Moves || []).some((n) => norm(n) === norm(mv.name));
+                const ko = Math.max(0, ...(c.hits || []).map((h) => h.ko * h.p));
+                if (!plausible) c.self -= 12 * (1 - ko);
+            }
             c.u = u; out.push(c);
         };
         const moves = a.moves.filter((m) => !m.disabledReason);
@@ -1118,7 +1148,7 @@
         if (!ally || ally.mon.fainted) return false;
         const mon = ally.evalMon || ally.mon;
         return ally.mon.moves.some((mv) => {
-            if (!isDamaging(mv.rec) || mv.pp <= 0 || ctx.battle._moveRestriction(ally.mon, mv)) return false;
+            if (!isDamaging(mv.rec) || mv.pp <= 0 || ctx.pb._moveRestriction(ally.mon, mv)) return false;
             const inf = info(ctx, mv.rec);
             if ((inf.hand.firstTurnOnly || ['fakeout', 'firstimpression'].includes(inf.key)) && ally.mon.moveActions > 0) return false;
             if (inf.key === 'lastresort' && !lastResortReady(ally.mon)) return false;
@@ -1127,6 +1157,29 @@
                 return c && c.mean > 0 && abilityImmunity(f, ctx.pb.moveTypeOf(mon, mv.rec)) < 1;
             }) && surv(ally, mv.rec) > 0.05;
         });
+    }
+    function guardedTargetPenalty(ctx, mon, rec, hits) {
+        if (hits.length !== 1 || ctx.foes.length < 2) return 0;
+        const h = hits[0], guard = pProtect(ctx, h.f);
+        if (guard < 0.3 || h.mean <= 0) return 0;
+        const key = 'guardTarget|' + mon.uid + '|' + !!mon.mega + '|' + rec.name + '|' + h.f.uid;
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const value = (r, f, spread) => {
+            const c = calc(ctx, mon, f.def, r, !spread); if (!c) return 0;
+            return (Math.min(1, c.mean) + 0.4 * c.ko) * accOf(ctx, r) *
+                (1 - abilityImmunity(f, ctx.pb.moveTypeOf(mon, r))) * (1 - pProtect(ctx, f)) *
+                (1 - priorityBlockProb(ctx, mon, f, prioOf(ctx, mon, r)));
+        };
+        let alternative = Math.max(0, ...ctx.foes.filter((f) => f !== h.f && pProtect(ctx, f) < guard - 0.1).map((f) => value(rec, f, false)));
+        mon.moves.forEach((mv) => {
+            if (mv.pp <= 0 || !isDamaging(mv.rec)) return;
+            const inf = info(ctx, mv.rec), tt = ctx.pb.targetTypeFor(mon, inf);
+            if (tt !== 'allAdjacentFoes' && tt !== 'allAdjacent') return;
+            if (ctx.pb._moveRestriction(mon, mv)) return;
+            alternative = Math.max(alternative, ctx.foes.reduce((s, f) => s + value(mv.rec, f, true), 0) - (tt === 'allAdjacent' ? 0.3 : 0));
+        });
+        const penalty = 18 * guard * Math.min(1, Math.max(0, alternative) / Math.max(0.1, h.mean * h.p));
+        ctx.cache.set(key, penalty); return penalty;
     }
 
     /** Utility score of an ability on `holder` (for Skill Swap / Entrainment / etc., no species hardcoding). */
@@ -1298,6 +1351,7 @@
         const finish = (hits, target, extra, allyHit) => {
             const exp = hits.reduce((s, h) => s + h.mean * h.p, 0);
             let selfP = selfPart + hits.reduce((s, h) => s + h.sec, 0) + (extra || 0);
+            if (!spread && !bypassProt && inf.key !== 'feint') selfP -= guardedTargetPenalty(ctx, mon, rec, hits);
             // Even a failed Fake Out attempt unlocks Last Resort after the user moves.
             if (mon.moves.length === 2 && mon.moves.some((m) => norm(m.name) === 'lastresort') && !lastResortReady(u.mon) &&
                 !(mon.usedMoves && mon.usedMoves.has(rec.name))) selfP += 45 * surv(u, rec);
@@ -1724,6 +1778,42 @@
         return 22 * activeRisk * support * Math.max(0, Math.min(1, activeWorth - reserveWorth)) *
             Math.max(0, Math.min(1, 1 + activeRisk - reserveRisk));
     }
+    // Match the engine's residual order so a weather KO cannot be rescued by
+    // healing that would occur later in the turn. HP is in actual hit points.
+    function residualOutcome(b, mon, hp, switching) {
+        const max = mon.maxHp, ab = b.abilityKey(mon), item = b.itemKey(mon), types = b.typesOf(mon), v = switching ? {} : (mon.volatiles || {});
+        let weather = b.effectiveWeather(), turns = b.field.weatherTurns;
+        if (switching) { const setter = SETTER_ABILITY[ab]; if (setter && setter !== weather) { weather = setter; turns = 5; } }
+        const indirect = ab !== 'magicguard', amount = (n) => Math.max(1, Math.floor(max * n));
+        const hurt = (n) => { if (hp > 0 && indirect) hp = Math.max(0, hp - n); };
+        const heal = (n) => { if (hp > 0) hp = Math.min(max, hp + n); };
+        if (turns > 1 || b.field.primal) {
+            if (weather === 'sand' && !types.some((t) => ['Rock', 'Ground', 'Steel'].includes(t)) &&
+                !['sandforce', 'sandrush', 'sandveil', 'overcoat'].includes(ab) && item !== 'safetygoggles') hurt(amount(1 / 16));
+            if (weather === 'hail' && !types.includes('Ice') && !['icebody', 'snowcloak', 'slushrush', 'overcoat'].includes(ab) && item !== 'safetygoggles') hurt(amount(1 / 16));
+        }
+        if (v.nightmare && (mon.status === 'slp' || ab === 'comatose')) hurt(amount(0.25));
+        if (b.sides[mon.side].cond.seaOfFire && !types.includes('Fire')) hurt(amount(0.125));
+        if (b.field.terrain === 'grassy' && b.isGrounded(mon)) heal(amount(1 / 16));
+        if (item === 'leftovers' || (item === 'blacksludge' && types.includes('Poison'))) heal(amount(1 / 16));
+        else if (item === 'blacksludge') hurt(amount(1 / 8));
+        if (v.aquaRing || v.ingrain) heal(amount(1 / 16));
+        if (v.leechSeed) { const src = b.sides[v.leechSeed.side].active[v.leechSeed.slot]; if (src && !src.fainted) hurt(amount(1 / 8)); }
+        if (v.cursed) hurt(amount(0.25));
+        if (mon.status === 'psn' || mon.status === 'tox') {
+            if (ab === 'poisonheal') heal(amount(1 / 8));
+            else hurt(amount(mon.status === 'psn' ? 1 / 8 : (switching ? 1 : mon.toxicN || 1) / 16));
+        }
+        if (mon.status === 'brn') hurt(amount(ab === 'heatproof' ? 1 / 32 : 1 / 16));
+        if (mon.status === 'frb') hurt(amount(1 / 16));
+        if (v.saltCure) hurt(amount(types.some((t) => t === 'Steel' || t === 'Water') ? 1 / 4 : 1 / 8));
+        return hp;
+    }
+    function residualScore(ctx, mon, hp, switching) {
+        if (hp <= 0) return 0;
+        const end = residualOutcome(ctx.pb, mon, hp, switching);
+        return boardValue({ hp: (end - hp) / mon.maxHp, ko: end <= 0 ? -1 : 0 });
+    }
     function stayPosition(ctx, u) {
         const mon = u.evalMon || u.mon, v = mon.volatiles || {};
         // Losing the active Pokemon to Perish Song has a real board cost.
@@ -1731,14 +1821,16 @@
         const sleep = v.yawn && v.yawn.turns <= 1 && !mon.status ? 12 : 0;
         const status = mon.status === 'slp' || mon.status === 'frz' ? 12 : 0;
         const risk = priorityRisk(ctx, mon);
-        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(hpFrac(mon), u.inc * hpFrac(mon)), ko: u.pKillAll == null ? u.pKill : u.pKillAll }) - perish - sleep - status - 14 * risk * supportToPreserve(ctx, mon);
+        const hpAfter = Math.max(0, mon.hp * (1 - u.inc));
+        return 24 * matchup(ctx, mon) - boardValue({ hp: Math.min(hpFrac(mon), u.inc * hpFrac(mon)), ko: u.pKillAll == null ? u.pKill : u.pKillAll }) - perish - sleep - status - 14 * risk * supportToPreserve(ctx, mon) + residualScore(ctx, mon, hpAfter, false) * (1 - (u.pKillAll || 0));
     }
     function switchPosition(ctx, mine, u, bm) {
         const key = 'switchPosition|' + u.mon.uid + '|' + bm.uid;
         if (ctx.cache.has(key)) return ctx.cache.get(key);
         const ally = mine.find((x) => x !== u), mon = u.evalMon || u.mon;
         const incoming = forecastReplacement(ctx, mine, u, bm), hz = hazardFrac(ctx, bm);
-        const value = positionValue(ctx, bm, incoming, hz) + entrySwitchValue(ctx, bm, mon, ally && (ally.evalMon || ally.mon)) - 14 * priorityRisk(ctx, bm);
+        const hpAfter = Math.max(0, bm.hp * (1 - incoming.inc) - hz * bm.maxHp);
+        const value = positionValue(ctx, bm, incoming, hz) + entrySwitchValue(ctx, bm, mon, ally && (ally.evalMon || ally.mon)) - 14 * priorityRisk(ctx, bm) + residualScore(ctx, bm, hpAfter, true) * (1 - incoming.ko);
         ctx.cache.set(key, value);
         return value;
     }
@@ -1746,6 +1838,20 @@
     function entrySwitchValue(ctx, bm, outMon, allyMon) {
         let v = setterGain(ctx, bm, outMon);
         const ab = norm(bm.ability || '');
+        if (ab === 'illusion') {
+            const decoy = ctx.battle.illusionDecoy(bm, outMon && outMon.slot != null ? outMon.slot : null);
+            if (decoy) {
+                const lure = ctx.foes.reduce((sum, f) => {
+                    const stab = ctx.pb.typesOf(f.atk);
+                    const real = Math.max(0, ...stab.map((t) => Math.min(4, eff(ctx, t, ctx.pb.typesOf(bm)))));
+                    const shown = Math.max(0, ...stab.map((t) => Math.min(4, eff(ctx, t, ctx.pb.typesOf(decoy)))));
+                    return sum + Math.max(-1, Math.min(1, (shown - real) / 2));
+                }, 0) / Math.max(1, ctx.foes.length);
+                v += 12 * lure;
+                if (decoy !== outMon && ctx.battle.sides[ctx.me].active.includes(decoy)) v -= 10;
+                if (archOf(ctx, decoy).setter || norm(decoy.ability) === 'intimidate') v -= 5;
+            }
+        }
         if (ab === 'intimidate' && FLAGS.counterLead) {
             ctx.foes.forEach((f) => {
                 if (f.real.volatiles && f.real.volatiles.substitute) return;
@@ -1877,6 +1983,20 @@
             return score - 12 * (1 - after[i].ko) * risk * ctx.cache.get(key);
         }, 0);
     }
+    function boardAdvantage(ctx) {
+        if (ctx.cache.has('boardAdvantage')) return ctx.cache.get('boardAdvantage');
+        const b = ctx.battle, own = b.sides[ctx.me].bring.filter((m) => !m.fainted).length;
+        const foe = Math.min(b.rules.bring || 4, b.sides[ctx.foeSide].team.length) - b.faintedCount(ctx.foeSide);
+        const hp = (ms) => ms.filter((m) => m && !m.fainted).reduce((s, m) => s + hpFrac(m), 0);
+        const v = own > foe ? 1 : own < foe ? 0 : Math.max(0, Math.min(1, (hp(b.sides[ctx.me].active) - hp(b.sides[ctx.foeSide].active) - 0.1) / 0.6));
+        ctx.cache.set('boardAdvantage', v); return v;
+    }
+    function protectWinCondition(ctx, c) {
+        const mon = c.u.evalMon || c.u.mon;
+        if ((c.u.pKillAll || 0) < 0.4) return false;
+        const alive = ctx.battle.sides[ctx.me].bring.filter((m) => !m.fainted && m.uid !== mon.uid);
+        return !alive.length || worth(ctx, mon) > Math.max(...alive.map((m) => worth(ctx, m))) + 0.15;
+    }
 
     function pairScore(ctx, cs) {
         let total = 0; const choices = cs.filter(Boolean);
@@ -1928,7 +2048,16 @@
         });
         if (real.length === 2) {
             const [x, y] = real;
-            if (x.tag === 'protect' && y.tag === 'protect') total -= 65;
+            const advantage = boardAdvantage(ctx);
+            if (x.tag === 'protect' && y.tag === 'protect') {
+                const win = protectWinCondition(ctx, x) || protectWinCondition(ctx, y);
+                total -= 65 + 15 * advantage - (win ? 30 : 0);
+            }
+            real.forEach((c) => {
+                if (c.tag !== 'attack') return;
+                const pressure = Math.max(0, ...c.hits.map((h) => h.p * Math.min(1, h.mean + 0.4 * h.ko)));
+                total += 12 * advantage * pressure;
+            });
             if ((x.tag === 'wideguard' && y.tag === 'wideguard') || (x.tag === 'quickguard' && y.tag === 'quickguard')) total -= 85;
             if (x.tag === 'switch' && y.tag === 'switch') total -= 18;
             if (x.tag === 'speed' && y.tag === 'speed') total -= 55;
@@ -2113,7 +2242,8 @@
                 const v = ctx.foes.length ? matchup(ctx, bm) * 42 : 0;
                 const hz = hazardFrac(ctx, bm);
                 const val = (outgoing ? switchPosition(ctx, lineup, outgoing, bm) - switchMargin(ctx, outgoing, bm) :
-                    v + 25 * (bq.hp / bq.maxHp) - 100 * hz - entryConditionCost(ctx, bm) - (hz >= hpFrac(bm) ? 65 : 0) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null)) + 0.001 * (100 - bq.teamIdx);
+                    v + 25 * (bq.hp / bq.maxHp) - 100 * hz - entryConditionCost(ctx, bm) - (hz >= hpFrac(bm) ? 65 : 0) - (bm.status ? 8 : 0) + entrySwitchValue(ctx, bm, null, activeAllies[0] || null) +
+                    residualScore(ctx, bm, Math.max(0, bm.hp - hz * bm.maxHp), true)) + 0.001 * (100 - bq.teamIdx);
                 if (val > bv) { bv = val; best = bq; }
             });
             used.add(best.teamIdx); out[k] = best.teamIdx;
@@ -2282,6 +2412,25 @@
         const options = [], PW = Object.assign({ team: 0.45, cover: 260, syn: 1, lead: 0.7, counter: 110, lsyn: 1 }, ctx.opts && ctx.opts.w);
         const ownLeadCache = new Map();
         const matchupLeadCache = new Map();
+        const disguiseFit = (z, d) => {
+            const key = 'disguiseFit|' + z.mon.uid + '|' + d.mon.uid;
+            if (ctx.cache.has(key)) return ctx.cache.get(key);
+            const realTypes = ctx.pb.typesOf(z.mon), shownTypes = ctx.pb.typesOf(d.mon);
+            const v = table.foes.reduce((sum, f, j) => {
+                const stab = ctx.pb.typesOf(f.atk);
+                const real = Math.max(0, ...stab.map((t) => Math.min(4, eff(ctx, t, realTypes))));
+                const shown = Math.max(0, ...stab.map((t) => Math.min(4, eff(ctx, t, shownTypes))));
+                return sum + pB[j] * Math.max(-1, Math.min(1, (shown - real) / 2));
+            }, 0) / pSum;
+            const entryTell = d.arch.setter || d.intimidate ? 0.2 : 0;
+            const fit = v - entryTell; ctx.cache.set(key, fit); return fit;
+        };
+        const disguiseBack = (set, leads) => {
+            const z = set.find((o) => norm(o.mon.ability) === 'illusion');
+            if (!z) return null;
+            const backs = set.filter((o) => !leads.includes(o) && o !== z);
+            return backs.sort((a, b) => disguiseFit(z, b) - disguiseFit(z, a))[0] || null;
+        };
         // Estimate the same opposing spread attack against both leads. Species
         // learnsets provide possibilities, so discount unrevealed moves.
         const spreadRisks = table.foes.map((f) => {
@@ -2338,7 +2487,9 @@
                         0.2 * answerCoverage(table, li, backs);
                     counter += pl.w * (matchupLeadCache.get(key) + 0.65 * back);
                 });
-                options.push({ set, leads, v: bring + room + PW.lead * ownLeadCache.get(li.join(',')).score + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) });
+                const z = set.find((o) => norm(o.mon.ability) === 'illusion'), decoy = disguiseBack(set, leads);
+                const disguise = z && decoy ? 14 * disguiseFit(z, decoy) : 0;
+                options.push({ set, leads, v: bring + room + PW.lead * ownLeadCache.get(li.join(',')).score + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) + disguise });
             });
         });
         options.sort((a, b) => b.v - a.v);
@@ -2348,7 +2499,11 @@
         let pick = near[0];
         for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
         const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
-        const toOrder = (o) => o.leads.slice().sort(byPower).concat(o.set.filter((x) => !o.leads.includes(x)).sort(byPower)).map((x) => x.mon.teamIdx);
+        const toOrder = (o) => {
+            const decoy = disguiseBack(o.set, o.leads);
+            const back = o.set.filter((x) => !o.leads.includes(x) && x !== decoy).sort(byPower);
+            return o.leads.slice().sort(byPower).concat(back, decoy ? [decoy] : []).map((x) => x.mon.teamIdx);
+        };
         if (ctx.opts && Array.isArray(ctx.opts.collect)) {
             options.slice(0, 12).forEach((o) => ctx.opts.collect.push({ order: toOrder(o), v: o.v, leads: o.leads.map((x) => x.mon.teamIdx) }));
         }
@@ -2486,6 +2641,6 @@
         const diff = hpSum(side) - hpSum(1 - side);
         return Math.max(0.04, Math.min(0.96, 1 / (1 + Math.exp(-3.4 * diff))));
     }
-    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage, leadSpreadRisk, weatherSwitchPenalty, priorityPressure, sacrificeBonus, nextHitRisk }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
+    const HeuristicAI = { choose, previewWith, moveScores, analyze, name: 'Heuristic AI', debug: false, flags: FLAGS, FLAG_DEFAULTS, withFlags, setFlags, Tactics: { pruneCandidates, retargetedThreat, forecastIncoming, damageDistribution, addDamage, damageSummary, boardValue, switchMargin, hazardFrac, entryConditionCost, positionValue, comboIndices, leadPairTags, answerCoverage, leadSpreadRisk, weatherSwitchPenalty, priorityPressure, sacrificeBonus, nextHitRisk, residualOutcome }, Archetype: { entryOf, entryDropOf, dropReactionOf, dropOutcome, offenseSplit, profileOf, speciesProfile, formAbility, foePlans, weatherWar, weatherSynergy, leadSynergy, WX_NAMES, SWIM, SETTER_ABILITY } };
     return HeuristicAI;
 });
