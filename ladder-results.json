@@ -1,0 +1,274 @@
+{
+  "seed": "ladder1",
+  "nodes": 60,
+  "blocks": 30,
+  "teams": "held",
+  "result": {
+    "RandomBot": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 119,
+      "L": 1,
+      "T": 0,
+      "blockW": 30,
+      "blockL": 0,
+      "blockT": 0,
+      "score": 0.9916666666666667,
+      "lo": 0.9746250000000001,
+      "hi": 1.0087083333333333,
+      "p": 0,
+      "elo": 830,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.45,
+      "eloCI": [
+        634,
+        "+inf"
+      ]
+    },
+    "HeuristicAI": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 104,
+      "L": 16,
+      "T": 0,
+      "blockW": 27,
+      "blockL": 0,
+      "blockT": 3,
+      "score": 0.8666666666666667,
+      "lo": 0.8030598369742122,
+      "hi": 0.9302734963591212,
+      "p": 0,
+      "elo": 325,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.916666666666667,
+      "eloCI": [
+        244,
+        450
+      ]
+    },
+    "Policy only": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 62,
+      "L": 57,
+      "T": 1,
+      "blockW": 9,
+      "blockL": 8,
+      "blockT": 13,
+      "score": 0.5208333333333334,
+      "lo": 0.4451977477050187,
+      "hi": 0.596468918961648,
+      "p": 0.5732426348195792,
+      "elo": 14,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.666666666666667,
+      "eloCI": [
+        -38,
+        68
+      ]
+    },
+    "Mirror checkpoint": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 60,
+      "L": 60,
+      "T": 0,
+      "blockW": 0,
+      "blockL": 0,
+      "blockT": 30,
+      "score": 0.5,
+      "lo": 0.5,
+      "hi": 0.5,
+      "p": null,
+      "elo": 0,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.7,
+      "eloCI": [
+        0,
+        0
+      ]
+    },
+    "Trick Room": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 60,
+      "L": 60,
+      "T": 0,
+      "blockW": 0,
+      "blockL": 0,
+      "blockT": 30,
+      "score": 0.5,
+      "lo": 0.5,
+      "hi": 0.5,
+      "p": null,
+      "elo": 0,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.266666666666667,
+      "eloCI": [
+        0,
+        0
+      ],
+      "archetype": {
+        "candidate": {
+          "n": 30,
+          "mean": 0.43333333333333335,
+          "sd": 0.409653624363343,
+          "se": 0.07479217694251696,
+          "lo": 0.2803833314858862,
+          "hi": 0.5862833351807806,
+          "p": 0.37273654966327063,
+          "elo": -47,
+          "eloCI": [
+            -164,
+            61
+          ]
+        },
+        "checkpoint": {
+          "n": 30,
+          "mean": 0.43333333333333335,
+          "sd": 0.409653624363343,
+          "se": 0.07479217694251696,
+          "lo": 0.2803833314858862,
+          "hi": 0.5862833351807806,
+          "p": 0.37273654966327063
+        },
+        "pairedDelta": {
+          "n": 30,
+          "mean": 0,
+          "sd": 0,
+          "se": 0,
+          "lo": 0,
+          "hi": 0,
+          "p": null
+        }
+      }
+    },
+    "Tailwind": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 60,
+      "L": 60,
+      "T": 0,
+      "blockW": 0,
+      "blockL": 0,
+      "blockT": 30,
+      "score": 0.5,
+      "lo": 0.5,
+      "hi": 0.5,
+      "p": null,
+      "elo": 0,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.166666666666667,
+      "eloCI": [
+        0,
+        0
+      ],
+      "archetype": {
+        "candidate": {
+          "n": 30,
+          "mean": 0.45,
+          "sd": 0.4015057864486192,
+          "se": 0.07330459206892025,
+          "lo": 0.3000921092190581,
+          "hi": 0.5999078907809419,
+          "p": 0.4951846248936367,
+          "elo": -35,
+          "eloCI": [
+            -147,
+            70
+          ]
+        },
+        "checkpoint": {
+          "n": 30,
+          "mean": 0.45,
+          "sd": 0.4015057864486192,
+          "se": 0.07330459206892025,
+          "lo": 0.3000921092190581,
+          "hi": 0.5999078907809419,
+          "p": 0.4951846248936367
+        },
+        "pairedDelta": {
+          "n": 30,
+          "mean": 0,
+          "sd": 0,
+          "se": 0,
+          "lo": 0,
+          "hi": 0,
+          "p": null
+        }
+      }
+    },
+    "Hyper Offense": {
+      "blocks": 30,
+      "failedBlocks": 0,
+      "games": 120,
+      "W": 60,
+      "L": 60,
+      "T": 0,
+      "blockW": 0,
+      "blockL": 0,
+      "blockT": 30,
+      "score": 0.5,
+      "lo": 0.5,
+      "hi": 0.5,
+      "p": null,
+      "elo": 0,
+      "illegal": 0,
+      "fallbacks": 0,
+      "turns": 6.4,
+      "eloCI": [
+        0,
+        0
+      ],
+      "archetype": {
+        "candidate": {
+          "n": 30,
+          "mean": 0.6,
+          "sd": 0.30512857662936466,
+          "se": 0.055708601453115555,
+          "lo": 0.4860759100283787,
+          "hi": 0.7139240899716213,
+          "p": 0.07264483166750169,
+          "elo": 70,
+          "eloCI": [
+            -10,
+            159
+          ]
+        },
+        "checkpoint": {
+          "n": 30,
+          "mean": 0.6,
+          "sd": 0.30512857662936466,
+          "se": 0.055708601453115555,
+          "lo": 0.4860759100283787,
+          "hi": 0.7139240899716213,
+          "p": 0.07264483166750169
+        },
+        "pairedDelta": {
+          "n": 30,
+          "mean": 0,
+          "sd": 0,
+          "se": 0,
+          "lo": 0,
+          "hi": 0,
+          "p": null
+        }
+      }
+    },
+    "Bulky Balance": {
+      "skipped": true
+    }
+  }
+}

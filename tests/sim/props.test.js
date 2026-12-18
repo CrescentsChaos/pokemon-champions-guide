@@ -63,7 +63,8 @@ test('configure(): override file/position, disable, add a new prop, change base,
 test('every default prop has a placeholder file in assets/props and sane geometry', () => {
     Props.reset();
     Props.definitions().forEach((d) => {
-        assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'props', d.file || d.key + '.svg')), 'missing placeholder for ' + d.key);
+        const files = [d.file].concat(['png', 'webp', 'gif', 'jpg', 'svg'].map((ext) => d.key + '.' + ext)).filter(Boolean);
+        assert.ok(files.some((f) => fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'props', f))), 'missing artwork for ' + d.key);
         assert.ok(Props.LAYERS.includes(d.layer), d.key + ' layer'); assert.ok(Props.ANIMS.includes(d.anim), d.key + ' anim');
     });
     Props.resolve(view({ weather: 'sun', terrain: 'psychic', rooms: Props.ROOMS }, [{ conds: Object.fromEntries(Props.SIDE_CONDS.map((c) => [c, 1])) }, { conds: Object.fromEntries(Props.SIDE_CONDS.map((c) => [c, 1])) }]), 0)
@@ -98,11 +99,13 @@ function arenaFor(field, sides, scene) {
 }
 const cls = (root, c) => walk(root).filter((e) => e instanceof El && (e.className || '').split(' ').includes(c));
 
-test('arena: weather + terrain + two rooms each get their own layer element and scene classes', () => {
+test('arena: weather, terrain and rooms share the appropriate canvas layers and scene classes', () => {
     const a = arenaFor({ weather: 'hail', terrain: 'electric', rooms: ['trickRoom', 'wonderRoom'] });
     const c = a.className.split(' ');
     ['w-hail', 't-electric', 'r-trickRoom', 'r-wonderRoom', 'sc-snow'].forEach((x) => assert.ok(c.includes(x), x));
-    assert.equal(cls(a, 'wx-hail').length, 1); assert.equal(cls(a, 'tr-electric').length, 1); assert.equal(cls(a, 'rm-trickRoom').length + cls(a, 'rm-wonderRoom').length, 2);
+    const ground = cls(a, 'ground').find((e) => e.tag === 'canvas'), air = cls(a, 'air').find((e) => e.tag === 'canvas');
+    assert.equal(ground.__fx.terrain, 'electric'); assert.equal(air.__fx.weather, 'hail');
+    assert.deepEqual(air.__fx.rooms, ['trickRoom', 'wonderRoom']);
 });
 
 test('arena: backdrop follows weather in AUTO, manual choice wins, sun gets the day sky', () => {
@@ -113,13 +116,9 @@ test('arena: backdrop follows weather in AUTO, manual choice wins, sun gets the 
     assert.ok(arenaFor({}).className.includes('sc-meadow'));
 });
 
-test('arena: props render into their layers and a failed image flips to the labelled placeholder', () => {
+test('arena: side conditions are passed to the field effects renderer', () => {
     const a = arenaFor({ weather: 'rain' }, [{ reflect: 2 }, { spikes: 3 }]);
-    assert.equal(cls(a, 'pl-sky')[0].children.length, 1); // rain cloud
-    const refl = walk(a).find((e) => e instanceof El && e.attrs['data-prop'] === 'side-reflect'); assert.ok(refl);
-    const spikes = walk(a).find((e) => e instanceof El && e.attrs['data-prop'] === 'side-spikes'); assert.ok(spikes.className.includes('flip') && spikes.textContent.includes('3'));
-    const img = refl.children[0]; assert.ok(/props\/side-reflect\.png$/.test(img.attrs.src), 'png is tried first');
-    for (let i = 0; i < 4; i++) { img.listeners.error[0](); assert.ok(!refl.className.includes('missing')); } // webp, gif, jpg, svg
-    assert.ok(/side-reflect\.svg$/.test(img.attrs.src), 'svg placeholder is the last candidate');
-    img.listeners.error[0](); assert.ok(refl.className.includes('missing') && img.className.includes('bad'));
+    const ground = cls(a, 'ground').find((e) => e.tag === 'canvas'), air = cls(a, 'air').find((e) => e.tag === 'canvas');
+    assert.equal(air.__fx.weather, 'rain'); assert.equal(air.__fx.own.reflect, 2);
+    assert.equal(ground.__fx.foe.spikes, 3);
 });

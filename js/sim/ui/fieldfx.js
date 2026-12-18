@@ -278,8 +278,9 @@ function paint(cv, t) {
   sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
 }
 function mount(cv, state, still) {
+  cv.__fx = state;
   if (!cv.getContext || !cv.getContext('2d')) return;
-  cv.width = W; cv.height = H; cv.__fx = state;
+  cv.width = W; cv.height = H;
   if (still || !root.requestAnimationFrame) { paint(cv, 2); return; }
   paint(cv, Date.now() / 1000 % 3600);
   const tick = () => { if (cv.isConnected) { paint(cv, Date.now() / 1000 % 3600); root.requestAnimationFrame(tick); } };

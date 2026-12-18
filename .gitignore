@@ -2,3 +2,4 @@ training/
 node_modules/
 runs/
 *.zip
+training-v2/

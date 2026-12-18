@@ -42,7 +42,7 @@ async function child() {
   globalThis.document = { currentScript: { src: 'file:///hybrid/hybrid.js' } };
   const over = { 'usage.json': task.usage, 'weights.json': task.weights };
   globalThis.fetch = async (u) => ({ json: async () => { const b = path.basename(u.pathname); return JSON.parse(fs.readFileSync(over[b] || path.join(dir, b), 'utf8')); } });
-  globalThis.Worker = class { postMessage(d) { W.setNet(d.net || null); this.onmessage({ data: { id: d.id, result: W.search(d.worlds, d.state, d.ms) } }); } };
+  globalThis.Worker = class { postMessage(d) { W.setNet(d.net || null); this.onmessage({ data: { id: d.id, result: W.run(d) } }); } };
   ['usage.js', 'beliefTracker.js', 'hybrid.js'].forEach((f) => require(path.join(dir, f)));
   await new Promise((r) => setTimeout(r, 150)); // priors / usage / weights load
 

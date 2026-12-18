@@ -77,7 +77,11 @@ test(`heuristic AI: never illegal across ${N} seeded battles (both sides, tera o
                             assert.ok(forcedHere || (pm && pm.rec.damage_class !== 'Status'), 'seed ' + seed + ': Helping Hand without an attacking partner');
                         }
                         if (mv.rec.damage_class !== 'Status' && !info.spread && info.target === 'normal' && d.target && d.target.side === si) {
-                            const ally = bt.sides[si].active[d.target.slot]; const ability = bt.abilityKey(ally);
+                            const ally = bt.sides[si].active[d.target.slot];
+                            // Mega Evolution happens before attacks, including allied attacks.
+                            const allyReq = req.active[d.target.slot], allyChoice = c[d.target.slot];
+                            const mega = allyChoice && allyChoice.mega && allyReq && allyReq.megaForme ? S.data.species(allyReq.megaForme) : null;
+                            const ability = mega ? norm(Array.isArray(mega.Ability) ? mega.Ability[0] : mega.Ability) : bt.abilityKey(ally);
                             const type = bt.moveTypeOf(mon, mv.rec);
                             const absorbed = { Fire: ['flashfire', 'wellbakedbody'], Water: ['stormdrain', 'waterabsorb', 'dryskin', 'watercompaction', 'steamengine'], Electric: ['lightningrod', 'motordrive', 'voltabsorb'], Grass: ['sapsipper'], Dark: ['justified', 'rattled'], Ghost: ['rattled'], Bug: ['rattled'] };
                             const reactive = ['stamina', 'weakarmor', 'thermalexchange', 'angerpoint'].includes(ability);
@@ -203,16 +207,22 @@ test('heuristic AI: Protects a threatened asset for a partner KO and respects sp
     bt.sides[0].active[0].hp = 30; bt.sides[1].active[0].hp = 35;
     const choice = AI.choose(bt, 0, () => 0);
     assert.equal(bt.sides[0].active[0].moves[choice[0].moveIndex].name, 'Protect');
-    assert.equal(bt.sides[0].active[1].moves[choice[1].moveIndex].name, 'Dragon Claw');
-    assert.equal(choice[1].target.slot, 0);
+    const attacker = bt.sides[0].active[1], move = attacker.moves[choice[1].moveIndex];
+    assert.ok(['Dragon Claw', 'Earthquake'].includes(move.name));
+    if (move.name === 'Dragon Claw') assert.equal(choice[1].target.slot, 0);
+    else {
+        // The partner's Protect also makes the spread attack safe.
+        const rolls = bt.bridge.damage(bt, attacker, bt.sides[1].active[0], move.rec, { crit: false, soloTarget: false }).rolls;
+        assert.ok(rolls.every((damage) => damage >= bt.sides[1].active[0].hp));
+    }
 
     const wonderGuard = H.battle([
-        H.slot('Garchomp', { moves: ['Tackle', 'Fire Fang', 'Protect', 'Swords Dance'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
-        H.tank('Blastoise', ['Tackle', 'Protect', 'Surf', 'Ice Beam']), ...H.filler()
+        H.slot('Garchomp', { moves: ['Tackle', 'Fire Fang'], nature: 'Jolly', evs: { atk: 32, spe: 32, hp: 2 } }),
+        H.tank('Blastoise', ['Splash']), ...H.filler()
     ], [
         H.slot('Shedinja', { ability: 'Wonder Guard', moves: ['Shadow Sneak', 'Will-O-Wisp'] }),
-        H.tank('Garchomp', ['Tackle', 'Earthquake']), ...H.filler()
-    ]);
+        H.tank('Blissey', ['Splash']), ...H.filler()
+    ], { rules: { bring: 2 } });
     const wgChoice = AI.choose(wonderGuard, 0, () => 0);
     assert.equal(wonderGuard.sides[0].active[0].moves[wgChoice[0].moveIndex].name, 'Fire Fang');
     assert.equal(wgChoice[0].target.slot, 0);

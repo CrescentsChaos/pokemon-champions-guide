@@ -1826,7 +1826,8 @@
         }
         /** Gold celebration, a cold defeat, or a quiet draw. Plays once per battle. */
         showEnding(scene, bt, own, kind) {
-            scene.classList.add(kind === 'tie' ? 'bx-draw' : kind === 'loss' ? 'bx-defeat' : 'bx-victory');
+            const cls = kind === 'tie' ? 'bx-draw' : kind === 'loss' ? 'bx-defeat' : 'bx-victory';
+            if (scene.classList) scene.classList.add(cls); else scene.className += ' ' + cls;
             const key = (this.screen === 'replay' ? 'replay:' : 'live:') + bt.seed + ':' + bt.winner;
             if (this._endSting !== key) { this._endSting = key; this.blip(kind === 'tie' ? 'tie' : kind); }
             const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, kind, own);

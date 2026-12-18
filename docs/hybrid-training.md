@@ -8,6 +8,43 @@ from the full roster pool, those gate teams may also appear in training battles;
 the gate is not a guarantee of performance on never-seen teams. A candidate is
 promoted only when it passes both the score and confidence thresholds.
 
+## Sampled search and evaluation
+
+The default search uses a shared information-set tree with up to three
+simulated turns per visit. Each visit draws from the sampled opponent worlds.
+The move generator prunes legal candidates and the policy head supplies root
+priors. The value head evaluates leaves without a hand-written score bonus.
+Without a loaded value model, search uses the existing fallback evaluator.
+
+Training uses terminal win/loss/draw outcomes for value targets and root visit
+distributions for policy targets. Opponent sets are sampled from the belief
+tracker, including correlated moves, items and spreads where available.
+Older replay rows with terminal outcomes are converted when fitting.
+
+Start a separate experiment to avoid mixing old search targets into the run.
+For example
+
+```powershell
+node scripts\train-hybrid.js --rounds 8 --games 600 --gate-blocks 60 --dir training-ismcts --no-write
+```
+
+The existing weights were trained with the previous search. Retrain and
+evaluate before treating the new search as a strength improvement.
+
+Evaluate a checkpoint against the bot ladder with fixed seeds and node budgets
+
+```powershell
+node scripts\eval-ladder.js --weights training-ismcts\best.json --checkpoint js\sim\ai\hybrid\weights.json --blocks 30 --nodes 60 --seed ladder1 --out ladder-results.json
+```
+
+If no candidate has been promoted, use a saved shadow checkpoint path for
+`--weights` or omit it to evaluate the shipped weights. The ladder includes
+RandomBot, HeuristicAI, policy-only and a mirror checkpoint. It also reports
+paired results for Trick Room, Tailwind, Hyper Offense and Bulky Balance.
+Confidence intervals use paired blocks of four games and transform score
+intervals to Elo. Small samples can produce very wide or degenerate intervals.
+Use `--teams held` (default), `train` or `all` to select the team pool.
+
 ## Before you start
 
 From the repository root:
@@ -36,6 +73,40 @@ CPU and is mainly useful for diagnostics; CPU fitting trains the value net and
 retains the current policy net.
 
 ## Suggested workflows
+
+### Check opponent priors
+
+The Hybrid AI uses aggregated sets from the legal Doubles team pool for species
+with pool data. Revealed moves, items, abilities and speed evidence update the
+set weights. Species outside the pool use ladder data when available, followed
+by base-stat priors. The pool is shared across the full roster and the gate,
+so gate teams contribute to the opponent prior. No individual opponent team
+selection is supplied to the search.
+
+After changing builds or teams, regenerate and check the committed data.
+
+```powershell
+node scripts\build-pool-priors.js
+node scripts\check-usage-coverage.js
+```
+
+The report compares the ladder file with the legal pool and checks that the
+generated pool data is current. The command exits unsuccessfully if the pool
+data is stale or the ladder format differs from Doubles. The current ladder
+file contains moves and abilities for 110 of 112 pool species and lacks item,
+spread, nature, teammate and lead rows. Pool sets supply items, spreads and
+natures, including for Maushold and Vivillon.
+
+### Shadow checkpoints
+
+Each round also evaluates the candidate against the run's initial network
+using a fixed seed, equal node budgets and the same held-out match schedule.
+The highest benchmark Elo is saved under `training/shadow/<benchmark>/best.json`
+with its score and configuration in `best.json.meta`. Benchmark directories
+separate different input data, seeds and budgets. These checkpoints never
+replace shipped weights or change the promotion gate. Use `--shadow-blocks N`
+to set the benchmark size, which defaults to `--gate-blocks`. This adds a
+second league evaluation per round.
 
 ### Safe first run
 

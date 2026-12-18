@@ -1,16 +1,13 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { shapedTarget, explorationAt, sprt, teamSchedule } = require('../../scripts/train-hybrid.js');
+const { outcomeTarget, explorationAt, sprt, teamSchedule } = require('../../scripts/train-hybrid.js');
 const SW = require('../../js/sim/ai/hybrid/searchWorker.js');
 
-test('shaped value targets stay normalized and retain terminal win/loss direction', () => {
-  for (const features of [[4, 4, 1, 0, 10], [-4, -4, -1, 0, -10]]) {
-    const win = shapedTarget(features, 1), loss = shapedTarget(features, -1);
-    assert.ok(win >= 0.8 && win <= 1);
-    assert.ok(loss >= -1 && loss <= -0.8);
-  }
-  assert.ok(shapedTarget([0, 0, 0, 0, 0], 0) === 0);
+test('value targets use the terminal outcome without a heuristic bonus', () => {
+  assert.equal(outcomeTarget(1), 1);
+  assert.equal(outcomeTarget(-1), -1);
+  assert.equal(outcomeTarget(0), 0);
 });
 
 test('exploration anneals from its configured start to final rate', () => {

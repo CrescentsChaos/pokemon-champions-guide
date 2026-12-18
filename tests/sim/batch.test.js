@@ -60,10 +60,11 @@ test('batch UI: the setup screen has the card; running N matches fills the resul
     button(root, 'Run simulation').click(); assert.equal(app.batch.running, true);
     let guard = 0; while (!app.stepBatch(1e9) && guard++ < 100);
     assert.equal(app.batch.running, false);
-    const txt = app.batchEl.textContent; const legal = app.best.filter((b) => b.validation.ok).length;
+    app.batch.oppSort = { key: 'played', dir: -1 }; app.renderBatch();
+    const txt = app.batchEl.textContent; const played = app.batch.run.summary().rows.filter((r) => r.played > 0);
     assert.match(txt, /Finished: 10 \/ 10 matches/); assert.ok(txt.includes('Win rate') && txt.includes('Avg turns'));
-    app.best.filter((b) => b.validation.ok).forEach((b) => assert.ok(txt.includes(b.name), b.name + ' missing from the results'));
-    if (legal > 1) assert.ok(txt.includes('All'));
+    played.forEach((r) => assert.ok(txt.includes(r.name), r.name + ' missing from the results'));
+    assert.equal(played.reduce((n, r) => n + r.played, 0), 10);
     assert.match(announce.textContent, /Batch finished: \d+ wins, \d+ losses, \d+ ties/);
     assert.equal(app.batch.run.summary().overall.played, 10);
 });

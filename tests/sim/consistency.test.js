@@ -13,6 +13,9 @@ const { legalBuildSlots } = require('./fuzz-lib.js');
 const S = loadSim(); const BC = S.env.BC;
 const N = parseInt(process.env.CONSISTENCY_N || '400', 10);
 const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// These moves require battle history, a held item, or a specific turn event.
+// The raw damage calculator does not validate those prerequisites.
+const CONDITIONAL = new Set(['spitup', 'suckerpunch', 'focuspunch', 'lastresort', 'belch', 'doubleshock', 'burnup', 'fling', 'naturalgift', 'thunderclap', 'shelltrap', 'hyperspacefury']);
 // Effects BattleCalc has no table for; the bridge adds them (tests/sim/abilities.test.js checks each one). Cases involving them are
 // compared there, not here, because the site's own calc state builder cannot express them.
 const ADJUSTED = new Set(['assaultvest', 'lightball', 'normalgem', 'metronome', 'plus', 'minus', 'solarpower', 'stakeout', 'grasspelt', 'scrappy', 'firemane', 'rivalry', 'analytic', 'sandforce', 'fairyaura', 'auraguard', 'purifyingsalt', 'eelevate', 'slowstart', 'sheerforce',
@@ -25,7 +28,7 @@ test(`engine damage == BattleCalc.calculateDamage over ${N} random attacker/move
     for (let i = 0; i < N * 12 && checked + immune < N; i++) {
         const A = JSON.parse(JSON.stringify(slots[rng.int(slots.length)])), D = JSON.parse(JSON.stringify(slots[rng.int(slots.length)]));
         if (ADJUSTED.has(norm(A.ability)) || ADJUSTED.has(norm(D.ability)) || ADJUSTED.has(norm(A.item)) || ADJUSTED.has(norm(D.item))) { skipped++; continue; }
-        const dmgMoves = A.moves.map((m) => S.data.move(m)).filter((r) => r && r.damage_class !== 'Status' && r.power != null && !(r.battle && r.battle.multiHit) && !r.effects?.fixedDamage && !r.effects?.charge && !r.effects?.protection && r.name !== 'Expanding Force'); // Expanding Force: see dedicated test below
+        const dmgMoves = A.moves.map((m) => S.data.move(m)).filter((r) => r && r.damage_class !== 'Status' && r.power != null && !CONDITIONAL.has(norm(r.name)) && !(r.battle && r.battle.multiHit) && !r.effects?.fixedDamage && !r.effects?.charge && !r.effects?.protection && r.name !== 'Expanding Force'); // Expanding Force: see dedicated test below
         if (!dmgMoves.length) { skipped++; continue; }
         const rec = dmgMoves[rng.int(dmgMoves.length)];
         const idx = rng.int(16);

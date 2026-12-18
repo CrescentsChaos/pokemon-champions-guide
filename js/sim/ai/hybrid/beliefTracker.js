@@ -19,9 +19,10 @@
    * items and abilities, Choice-lock, the item clause across their team) then reweights it exactly as before.
    */
   class BeliefTracker {
-    constructor(priors, usage) {
+    constructor(priors, usage, pool) {
       this.priors = priors;
       this.usage = usage || null;
+      this.pool = pool && pool.species || {};
       this.mons = new Map();
       this.cursor = 0;
       this.taken = [new Set(), new Set()];
@@ -30,10 +31,16 @@
     get(m) {
       let b = this.mons.get(m.uid); if (b) return b;
       const sp = m.speciesRec, abil = [].concat((sp && sp.Ability) || []).filter(Boolean);
-      const hyps = this.fromUsage(m, abil) || this.fromPriors(m, abil);
+      const hyps = this.fromPool(m) || this.fromUsage(m, abil) || this.fromPriors(m, abil);
       b = { hyps, moves: new Set(), since: new Set() }; this.mons.set(m.uid, b);
-      const taken = this.taken[m.side]; if (taken && taken.size) b.hyps.forEach((h) => { if (h.item && taken.has(h.item)) h.w *= 0.02; }); // item clause: a teammate already showed it
+      const taken = this.taken[m.side]; if (taken && taken.size) b.hyps.forEach((h) => { if (h.item && taken.has(norm(h.item))) h.w *= 0.02; }); // item clause: a teammate already showed it
       this.normalise(b); return b;
+    }
+    fromPool(m) {
+      const entry = m.speciesRec && this.pool[norm(m.speciesRec.Name)];
+      if (!entry || !entry.sets || !entry.sets.length) return null;
+      return entry.sets.map((s) => ({ item: s.item || '', ability: s.ability || '', tera: (m.types || [])[0],
+        spread: { evs: toPoints(s.evs), nature: s.nature }, nature: s.nature || 'Hardy', moves: s.moves || [], w: s.count || 1 }));
     }
     fromPriors(m, abil) {
       const hyps = [];
@@ -60,8 +67,9 @@
     /** Real sets: item x ability x spread x nature, weighted by ladder usage; null when this species has no usage data. */
     fromUsage(m, abil) {
       const U = this.usage; if (!U) return null; const sp = m.speciesRec; if (!sp || !U.has(sp.Name)) return null;
-      let items = U.list(sp.Name, 'items', 5); if (!items.length) return null;
-      items = items.concat([['', Math.max(0.03, 1 - items.reduce((a, [, p]) => a + p, 0))]]); // everything outside the top five
+      let items = U.list(sp.Name, 'items', 5);
+      if (!items.length && !['abilities', 'moves', 'spreads', 'natures'].some((k) => (U.entry(sp.Name)[k] || []).length)) return null;
+      items = items.length ? items.concat([['', Math.max(0.03, 1 - items.reduce((a, [, p]) => a + p, 0))]]) : [['', 1]]; // unknown item
       let abs = U.list(sp.Name, 'abilities').filter(([a]) => abil.some((x) => norm(x) === norm(a)));
       if (!abs.length) abs = abil.length ? abil.map((a) => [a, 1]) : [['', 1]];
       abs = this.teamAbilityBias(m, abs);
@@ -137,14 +145,19 @@
     }
     /** Moves to expect from this foe: what it has shown, then the species' most used moves (null without usage data: the caller guesses from base stats). */
     likelyMoves(m, n) {
-      const U = this.usage; if (!U || !m.speciesRec || !U.has(m.speciesRec.Name)) return null; const seen = [...this.get(m).moves];
-      const rest = U.list(m.speciesRec.Name, 'moves').map((x) => x[0]).filter((x) => !seen.some((s) => norm(s) === norm(x)));
+      const U = this.usage, b = this.get(m), seen = [...b.moves], scores = new Map();
+      b.hyps.forEach((h) => (h.moves || []).forEach((move) => { const old = scores.get(norm(move)) || { move, w: 0 }; old.w += h.w; scores.set(norm(move), old); }));
+      if (!scores.size && (!U || !m.speciesRec || !U.has(m.speciesRec.Name))) return null;
+      const ranked = [...scores.values()].sort((a, b) => b.w - a.w).map((x) => x.move);
+      const ladder = U && m.speciesRec ? U.list(m.speciesRec.Name, 'moves').map((x) => x[0]) : [];
+      const rest = ranked.concat(ladder).filter((x, i, all) => !seen.some((s) => norm(s) === norm(x)) && all.findIndex((v) => norm(v) === norm(x)) === i);
       return seen.concat(rest).slice(0, Math.max(n || 4, seen.length));
     }
     /** Item clause: no two of their Pokemon hold the same item, so a revealed item removes it from every teammate's belief. */
     revealItem(m, item) {
-      this.taken[m.side].add(item);
-      this.mons.forEach((b, uid) => { if (uid !== m.uid && uid.split(':')[0] === String(m.side)) this.condition(b, (h) => (h.item === item ? 0.02 : 1)); });
+      const key = norm(item); if (this.taken[m.side].has(key)) return;
+      this.taken[m.side].add(key);
+      this.mons.forEach((b, uid) => { if (uid !== m.uid && uid.split(':')[0] === String(m.side)) this.condition(b, (h) => (norm(h.item) === key ? 0.02 : 1)); });
     }
     /** Reads only the public log and what is visible on the field. */
     update(bt, me) {
@@ -152,14 +165,17 @@
       const all = bt.sides.flatMap((s) => s.team), by = (id) => all.find((m) => m.uid === id);
       let last = null, order = [];
       for (; this.cursor < bt.log.length; this.cursor++) {
-        const e = bt.log[this.cursor], m = e.mon && by(e.mon); if (!m) continue;
+        const e = bt.log[this.cursor], m = (e.mon && by(e.mon)) || (e.pop && all.find((x) => x.side === e.pop.side && x.name === e.pop.name)); if (!m) continue;
         const foe = m.side !== me;
         if (e.kind === 'switch' && foe) { this.get(m).since = new Set(); continue; }
         if (e.kind === 'move' && e.move) {
           last = { user: m, move: e.move };
           if (foe) {
-            const b = this.get(m); b.moves.add(e.move); b.last = e.move; if (norm(e.move) === 'protect') this.condition(b, (h) => (CHOICE.test(h.item) ? 0.03 : 1));
-            b.since.add(norm(e.move)); if (this.usage && b.since.size >= 2) this.condition(b, (h) => (CHOICE.test(h.item) ? 0.03 : 1)); // two different moves without switching out: not Choice-locked
+            const b = this.get(m), fresh = !b.moves.has(e.move), was = b.since.size;
+            b.moves.add(e.move); b.last = e.move;
+            if (fresh) this.condition(b, (h) => !h.moves || h.moves.some((v) => norm(v) === norm(e.move)) ? 1 : 0.02);
+            if (norm(e.move) === 'protect') this.condition(b, (h) => (CHOICE.test(h.item) ? 0.03 : 1));
+            b.since.add(norm(e.move)); if (was < 2 && b.since.size >= 2) this.condition(b, (h) => (CHOICE.test(h.item) ? 0.03 : 1)); // two different moves without switching out
           }
           const rec = bt.data.move(e.move), prev = order[order.length - 1];
           if (rec && prev && prev.turn === e.turn && prev.pri === (rec.priority || 0) && prev.m.side !== m.side && !bt.field.trickRoom) {
@@ -176,8 +192,16 @@
             return seen >= lo * 0.92 && seen <= hi * 1.08 ? 1 : 0.2;
           });
         } else if ((e.kind === 'item' || e.kind === 'ability') && foe) {
-          const hit = this.get(m).hyps.map((h) => h[e.kind]).find((x) => x && e.text.includes(x));
-          if (hit) { this.condition(this.get(m), (h) => (h[e.kind] === hit ? 1 : 0.01)); if (e.kind === 'item') this.revealItem(m, hit); }
+          const b = this.get(m), key = e.kind;
+          const rows = key === 'item' ? bt.data.items : bt.data.abilities;
+          const hit = (key === 'ability' && e.pop && e.pop.ability) ||
+            (rows || []).map((r) => r.name).filter((n) => n && String(e.text || '').includes(n)).sort((a, b) => b.length - a.length)[0] ||
+            b.hyps.map((h) => h[key]).find((x) => x && String(e.text || '').includes(x));
+          if (hit) {
+            if (b.hyps.some((h) => norm(h[key]) === norm(hit))) this.condition(b, (h) => norm(h[key]) === norm(hit) ? 1 : 0.01);
+            else b.hyps.forEach((h) => { h[key] = hit; }); // a revealed value outside the pool
+            if (key === 'item') this.revealItem(m, hit);
+          }
         }
       }
     }

@@ -429,7 +429,7 @@
                         if (overridesByStep && overridesByStep.has(coachStep)) {
                             ch = cloneJson(overridesByStep.get(coachStep));
                         } else {
-                            ch = normalizeDecision(HeuristicAI.choose(bt, s, (n) => coachRng.int(n)));
+                            ch = normalizeDecision(await this.coachEngine.choose(bt, s, (n) => coachRng.int(n)));
                         }
                         if (req) decisionLog.push({ step: coachStep, turn: bt.turn, reqType: req.type, history: snapHist, choice: cloneJson(ch), overrides: new Map(overridesByStep || []) });
                         coachStep++;

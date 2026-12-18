@@ -107,10 +107,10 @@ test('heuristic AI: does not fire a move that Lightning Rod / Storm Drain would 
 test('heuristic AI: aims a single-target move at the foe it hurts most and finishes a nearly dead foe with the other attacker', () => {
     const ev = { hp: 2, atk: 32, spa: 32, def: 0, spd: 0, spe: 32 }; const mk = (sp, moves) => H.slot(sp, { moves, nature: 'Hardy', evs: ev });
     const fill = () => [mk('Blissey', ['Tackle']), mk('Chansey', ['Tackle'])];
-    const aim = (foes, hp) => { const bt = H.battle([mk('Blastoise', ['Hydro Pump', 'Protect']), mk('Snorlax', ['Splash']), ...fill()], [...foes, ...fill()], { seed: 3 }); if (hp) bt.sides[1].active[0].hp = hp; return S.HeuristicAI.choose(bt, 0, () => 0)[0].target.slot; };
+    const aim = (foes, hp) => { const bt = H.battle([mk('Blastoise', ['Hydro Pump']), mk('Snorlax', ['Splash']), ...fill()], [...foes, ...fill()], { seed: 3, rules: { bring: 2 } }); if (hp) bt.sides[1].active[0].hp = hp; return S.HeuristicAI.choose(bt, 0, () => 0)[0].target.slot; };
     assert.equal(aim([mk('Charizard', ['Tackle']), mk('Venusaur', ['Tackle'])]), 0, 'Water into the Fire type in slot 0');
     assert.equal(aim([mk('Venusaur', ['Tackle']), mk('Charizard', ['Tackle'])]), 1, 'Water into the Fire type in slot 1');
-    const bt = H.battle([mk('Garchomp', ['Dragon Claw', 'Protect']), mk('Salamence', ['Dragon Claw', 'Protect']), ...fill()], [mk('Dragonite', ['Tackle']), mk('Dragonite', ['Tackle']), ...fill()], { seed: 3 });
+    const bt = H.battle([mk('Garchomp', ['Dragon Claw']), mk('Salamence', ['Dragon Claw']), ...fill()], [mk('Dragonite', ['Tackle']), mk('Dragonite', ['Tackle']), ...fill()], { seed: 3, rules: { bring: 2 } });
     bt.sides[1].active[0].hp = 10; const d = S.HeuristicAI.choose(bt, 0, () => 0);
     assert.deepEqual(d.map((x) => x.target.slot).sort(), [0, 1], 'one attacker finishes the weak foe, the other hits the healthy one');
 });

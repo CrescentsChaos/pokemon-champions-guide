@@ -115,7 +115,7 @@
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && slot.tera ? cap(slot.tera.toLowerCase()) : null,
-                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, protectCount: 0, timesHit: 0
+                moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
             return mon;
@@ -1069,6 +1069,7 @@
         _stallCheck(mon) {
             const pending = this.queue.some((a) => a.type === 'move' || a.type === 'switch');
             if (!pending) return false;
+            mon.protectActions++;
             const n = mon.protectCount;
             const ok = n === 0 ? true : this.randomChance(1, Math.pow(3, Math.min(n, 6)), mon.name + ' consecutive protection');
             mon.stallUsedTurn = this.turn;

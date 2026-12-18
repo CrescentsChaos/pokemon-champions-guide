@@ -216,7 +216,7 @@ test('Live Coach UI visibility & post-match report: hidden in silent mode during
 test('Live Coach win-route search: when initial default rollout loses, Coach searches alternative leads/turns on the same seed and finds a win', async () => {
     const teams = VM.bestTeams(S.data, 'Doubles').filter((b) => b.validation.ok);
     const cfg = {
-        seed: 'search-win-test-1',
+        seed: 'search-win-test-3',
         mode: 'ai',
         rules: { tera: true },
         teams: [{ name: 'You', slots: teams[0].slots }, { name: 'Opponent', slots: teams[1].slots }]

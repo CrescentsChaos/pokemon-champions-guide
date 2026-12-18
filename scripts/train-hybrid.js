@@ -51,6 +51,7 @@ Training options (defaults)
   --rounds N             Number of rounds to complete (3).
   --games N              Self-play games per round, balanced across legal teams (400).
   --gate-blocks N        Held-out paired match blocks per round; 4 games per block (60).
+  --shadow-blocks N      Fixed-seed benchmark blocks against generation 0 (same as gate blocks).
   --jobs N               Parallel battle workers (up to 4 with CUDA; max(1, CPU cores - 1) with --cpu).
   --nodes N              Search nodes per move during self-play and league tests (60).
   --hidden N             Hidden units in each value/policy network layer (128; CPU: 16).
@@ -98,7 +99,7 @@ function printBanner(cfg, py, generation, round) {
   console.log(rule);
 }
 
-function printStage(number, title, detail, total = 3) {
+function printStage(number, title, detail, total = 4) {
   console.log(`\n${color('1;36', `[ ${number}/${total} ${title} ]`)} ${detail}`);
 }
 
@@ -141,9 +142,11 @@ function pickOpponent(hash, seed, i, mix, haveOld) {
 }
 /** The promotion rule: the candidate must CLEARLY win on the held-out teams. */
 function shouldPromote(sm, cfg) { return !!sm && sm.blocks >= (cfg.minBlocks || 10) && sm.lo > cfg.minLo && sm.score >= cfg.minScore; }
-function shapedTarget(features, outcome) {
-  const potential = Math.tanh(0.8 * (features[0] || 0) / 4 + 0.6 * (features[1] || 0) / 4 + 0.25 * (features[2] || 0) + 0.15 * (features[4] || 0) / 2);
-  return Math.max(-1, Math.min(1, 0.9 * outcome + 0.1 * potential));
+function betterShadow(sm, previous) {
+  return !!sm && Number.isFinite(sm.elo) && !sm.failedBlocks && !sm.illegal && !sm.fallbacks && (!previous || sm.elo > previous.elo);
+}
+function outcomeTarget(outcome) {
+  return Math.max(-1, Math.min(1, outcome));
 }
 function explorationAt(cfg, round) {
   const progress = cfg.rounds <= 1 ? 0 : (round - 1) / (cfg.rounds - 1);
@@ -238,7 +241,7 @@ async function childMain(job) {
           else progress.losses++;
           [0, 1].forEach((side) => r.rows[side].forEach((x) => {
             const outcome = r.winner === 'tie' ? 0 : r.winner === side ? 1 : -1;
-            rows.push([x.x, shapedTarget(x.x, outcome), x.acts, x.pi, x.chosen, x.mask, outcome, [t0, t1][side].name, kind]);
+            rows.push([x.x, outcomeTarget(outcome), x.acts, x.pi, x.chosen, x.mask, outcome, [t0, t1][side].name, kind]);
           }));
           res[kind][0]++; res[kind][1] += r.winner === 'tie' ? 0.5 : r.winner === lSide ? 1 : 0;
         } catch (e) { errors++; progress.errors++; }
@@ -315,9 +318,10 @@ function findGpuPython() {
 async function main() {
   const A = require('./lib/arena.js'), { fitNet } = require('./lib/fit-net.js'), nf = require('../js/sim/ai/hybrid/searchWorker.js').NFEAT;
   const cpuJobs = Math.max(1, os.cpus().length - 1), cfg = { rounds: +opt('rounds', 3), games: +opt('games', 400), perShard: 10, nodes: +opt('nodes', 60), jobs: Math.max(1, +opt('jobs', has('cpu') ? cpuJobs : Math.min(4, cpuJobs))), hidden: +opt('hidden', has('cpu') ? 16 : 128), epochs: +opt('epochs', has('cpu') ? 80 : 60), batchSize: +opt('batch-size', 4096), patience: +opt('patience', 10), tera: has('tera'),
-    replay: +opt('replay', 3), mix: opt('mix', '0.75,0.15,0.10').split(',').map(Number), explore: +opt('explore', 0.1), exploreFinal: +opt('explore-final', 0.02), gateBlocks: +opt('gate-blocks', 60), minScore: +opt('min-score', 0.52), minLo: +opt('min-lo', 0.5), minBlocks: +opt('min-blocks', 10),
+    replay: +opt('replay', 3), mix: opt('mix', '0.75,0.15,0.10').split(',').map(Number), explore: +opt('explore', 0.1), exploreFinal: +opt('explore-final', 0.02), gateBlocks: +opt('gate-blocks', 60), shadowBlocks: +opt('shadow-blocks', opt('gate-blocks', 60)), minScore: +opt('min-score', 0.52), minLo: +opt('min-lo', 0.5), minBlocks: +opt('min-blocks', 10),
     seed: opt('seed', 'train1'), minPositions: +opt('min-positions', 300), dir: path.resolve(opt('dir', 'training')), timeLimit: +opt('time-limit', 0), gpu: !has('cpu'), write: !has('no-write') };
   const retestPath = opt('retest-candidate', null);
+  if (!Number.isInteger(cfg.shadowBlocks) || cfg.shadowBlocks < 1) throw new Error('--shadow-blocks must be a positive integer');
   const py = cfg.gpu ? findGpuPython() : null; // checked BEFORE collecting games, so a broken GPU setup costs seconds, not a whole round
   if (cfg.gpu && !py) throw new Error('No Python with a CUDA build of PyTorch found. Check: python scripts/train_gpu.py --check\nSet PYTHON=<path to python.exe> if it is elsewhere, or pass --cpu to fit on the CPU on purpose.');
   if (retestPath && has('fresh')) throw new Error('--fresh cannot be combined with --retest-candidate; retests preserve the training checkpoint.');
@@ -372,6 +376,16 @@ async function main() {
       for (let q = Math.max(1, r - cfg.replay + 1); q < r; q++) { const d = path.join(cfg.dir, 'r' + q); if (fs.existsSync(d)) fs.readdirSync(d).filter((f) => /^games-\d+\.json$/.test(f)).forEach((f) => rows.push(...readJson(path.join(d, f)).rows)); }
       const before = rows.length;
       rows = rows.filter((x) => x[0].length === nf);
+      // Existing replay shards also store the terminal result at index 6.
+      // Use it for older records collected with shaped value targets.
+      rows = rows.map((x) => {
+        const row = Number.isFinite(x[6]) ? [x[0], outcomeTarget(x[6]), ...x.slice(2)] : x.slice();
+        // Older policy records included the generator score at these offsets.
+        if (Array.isArray(row[2])) row[2] = row[2].map((a) => {
+          const v = a.slice(); if (v.length === 30) { v[13] = 0; v[28] = 0; } return v;
+        });
+        return row;
+      });
       if (rows.length < before) console.log(`  skipped ${before - rows.length} positions recorded with an older feature set`);
       if (rows.length < cfg.minPositions) throw new Error(`only ${rows.length} positions: play more games (--games) before fitting`);
       printStage(2, cfg.gpu ? 'GPU TRAINING' : 'MODEL FIT', `Fit ${rows.length} positions from the last ${Math.min(cfg.replay, r)} round(s) on ${cfg.gpu ? 'CUDA' : 'CPU'}; early-stop patience ${cfg.patience}.`);
@@ -398,11 +412,33 @@ async function main() {
     console.log(`  League score: ${A.pc(sm.score)} | 95% CI ${A.pc(sm.lo)} to ${A.pc(sm.hi)} | ${sm.games} games in ${sm.blocks} blocks`);
     console.log(`  Match record: ${sm.W}-${sm.L}-${sm.T} | illegal ${sm.illegal} | fallbacks ${sm.fallbacks}`);
     console.log(`  Strength check: Elo ${sm.elo.toFixed(1)} | p vs 50% ${Number.isFinite(sm.p) ? sm.p.toFixed(3) : 'n/a'} | SPRT ${evidence.decision} (LLR ${evidence.llr.toFixed(3)})`);
+    // Compare every candidate against the same initial model, seed and compute budget.
+    // This independent benchmark never changes the promotion baseline.
+    const reference = path.join(cfg.dir, 'archive', 'gen-0.json');
+    const inputs = ['assets/best_teams.json', 'assets/builds.json', 'js/sim/ai/hybrid/pool-priors.json', 'js/sim/ai/hybrid/usage.json', 'js/sim/ai/hybrid/searchWorker.js', 'js/sim/ai/hybrid/beliefTracker.js', 'js/sim/ai/hybrid/hybrid.js', 'js/sim/engine.js'];
+    const inputHash = crypto.createHash('sha256'); inputs.forEach((f) => inputHash.update(fs.readFileSync(path.join(root, f))));
+    const shadowConfig = { seed: cfg.seed, blocks: cfg.shadowBlocks, nodes: cfg.nodes, tera: cfg.tera, inputsHash: inputHash.digest('hex'),
+      referenceHash: crypto.createHash('sha256').update(fs.readFileSync(reference)).digest('hex') };
+    const benchmark = crypto.createHash('sha256').update(JSON.stringify(shadowConfig)).digest('hex').slice(0, 12);
+    const shadowDir = path.join(cfg.dir, 'shadow', benchmark, 'r' + r); fs.mkdirSync(shadowDir, { recursive: true });
+    const sn = Math.min(cfg.jobs, cfg.shadowBlocks), shadowFiles = Array.from({ length: sn }, (_, j) => path.join(shadowDir, `gate.${signature}.${j}.json`));
+    printStage(4, 'SHADOW BENCHMARK', 'Fixed-seed candidate comparison against generation 0.');
+    await runChildren({ kind: 'gate', round: 'shadow', rdir: shadowDir, nodes: cfg.nodes, tera: cfg.tera, cand: candFile, best: reference, blocks: cfg.shadowBlocks, seed: cfg.seed + ':shadow', deadline, gpu: cfg.gpu, python: py }, sn);
+    const shadow = A.mergeStates(shadowFiles);
+    if (shadow.summary.failedBlocks || shadow.summary.illegal || shadow.summary.fallbacks) throw new Error('shadow benchmark failed integrity checks');
+    if (shadow.blocks < cfg.shadowBlocks) stop(`time limit reached in shadow benchmark (${shadow.blocks}/${cfg.shadowBlocks} blocks).`);
+    const shadowFile = path.join(cfg.dir, 'shadow', benchmark, 'best.json'), shadowMeta = path.join(cfg.dir, 'shadow', benchmark, 'best.json.meta');
+    const previousShadow = fs.existsSync(shadowMeta) ? readJson(shadowMeta) : null;
+    if (betterShadow(shadow.summary, previousShadow && previousShadow.score)) {
+      writeAtomic(shadowFile, fs.readFileSync(candFile, 'utf8'));
+      writeAtomic(shadowMeta, JSON.stringify({ round: r, score: shadow.summary, config: shadowConfig, candidate: candFile }));
+    }
+    console.log(`  Shadow Elo ${shadow.summary.elo.toFixed(1)} | best checkpoint ${shadowFile}`);
     if (promote) {
       st.gen++; const f = path.join(cfg.dir, 'archive', `gen-${st.gen}.json`); writeAtomic(f, fs.readFileSync(candFile, 'utf8')); st.archive.push(f); st.best = f; writeAtomic(path.join(cfg.dir, 'best.json'), fs.readFileSync(candFile, 'utf8'));
       if (cfg.write) { fs.writeFileSync(LIVE, fs.readFileSync(candFile, 'utf8')); console.log(`\n${color('1;32', `WIN: generation ${st.gen} promoted!`)} Updated ${path.relative(process.cwd(), LIVE)}.`); } else console.log(`\n${color('1;32', `WIN: generation ${st.gen} promoted!`)} Best saved in ${path.join(cfg.dir, 'best.json')} (--no-write kept shipped weights safe).`);
     } else console.log(`\n${color('1;33', 'No promotion this round.')} Generation ${st.gen} remains best; the candidate and gate evidence are saved for review.`);
-    st.history.push({ round: r, games: cfg.games, positions: shards.reduce((a, s) => a + s.rows.length, 0), gate: sm, sprt: evidence, promoted: promote, gen: st.gen }); writeAtomic(path.join(rdir, 'result.json'), JSON.stringify(st.history[st.history.length - 1])); st.round = r; save();
+    st.history.push({ round: r, games: cfg.games, positions: shards.reduce((a, s) => a + s.rows.length, 0), gate: sm, shadow: shadow.summary, shadowFile, sprt: evidence, promoted: promote, gen: st.gen }); writeAtomic(path.join(rdir, 'result.json'), JSON.stringify(st.history[st.history.length - 1])); st.round = r; save();
   }
   console.log(`\n${color('1;36', `TRAINING CAMP COMPLETE`)} ${st.round} round(s) finished | best generation ${st.gen} | run details: ${cfg.dir}`);
 }
@@ -412,4 +448,4 @@ if (require.main === module) {
   if (at < 0 && (has('help') || has('h'))) console.log(helpText());
   else (at >= 0 ? childMain(readJson(argv[at + 1])).then(() => process.exit(0)) : main()).catch((e) => { console.error(e.stack || e.message); process.exit(1); });
 }
-module.exports = { pickOpponent, shouldPromote, shapedTarget, explorationAt, sprt, teamSchedule, helpText };
+module.exports = { pickOpponent, shouldPromote, betterShadow, outcomeTarget, explorationAt, sprt, teamSchedule, helpText };

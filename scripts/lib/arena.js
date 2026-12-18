@@ -69,7 +69,7 @@ async function loadAI(source, opts) {
   if (opts.params && Heur.setParams) Heur.setParams(opts.params);
   const G = { Sim: { HeuristicAI: Heur }, HYBRID_NODES: opts.nodes == null ? null : opts.nodes, HYBRID_MS: opts.ms || 30, HYBRID_SEARCH: W, HYBRID_MODE: opts.mode || process.env.HYBRID_MODE || 'search' };
   const weights = opts.weights === undefined ? cached(own('weights.json')) : opts.weights === null ? null : typeof opts.weights === 'string' ? cached(path.resolve(opts.weights)) : opts.weights;
-  const files = { 'priors.json': () => cached(own('priors.json')), 'usage.json': () => { if (opts.usage === false) throw new Error('usage off'); return cached(own('usage.json')); }, 'weights.json': () => { if (!weights) throw new Error('no weights'); return weights; } };
+  const files = { 'priors.json': () => cached(own('priors.json')), 'pool-priors.json': () => { if (opts.usage === false) throw new Error('usage off'); return cached(own('pool-priors.json')); }, 'usage.json': () => { if (opts.usage === false) throw new Error('usage off'); return cached(own('usage.json')); }, 'weights.json': () => { if (!weights) throw new Error('no weights'); return weights; } };
   const fetch = async (u) => { const f = files[path.basename(u.pathname)]; if (!f) throw new Error('unknown file ' + u.pathname); const v = f(); return { json: async () => v }; };
   const inst = { Heur, W, G, record: null, source, weights };
   class Worker {
