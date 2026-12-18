@@ -3190,15 +3190,27 @@
                 });
                 const z = set.find((o) => norm(o.mon.ability) === 'illusion'), decoy = disguiseBack(set, leads);
                 const disguise = z && decoy ? 14 * disguiseFit(z, decoy) : 0;
-                options.push({ set, leads, v: bring + room + PW.lead * ownLeadCache.get(li.join(',')).score + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) + disguise });
+                const bringV = bring + room;
+                const leadV = PW.lead * ownLeadCache.get(li.join(',')).score + PW.counter * counter + PW.lsyn * leadSynergy(lp, bp) + disguise;
+                options.push({ set, leads, bringV, leadV, v: bringV + leadV });
             });
         });
         options.sort((a, b) => b.v - a.v);
-        const top = options[0].v;
-        const TEMP = (ctx.opts && ctx.opts.temp) || 6, near = options.filter((o) => o.v >= top - (ctx.opts && ctx.opts.temp ? 3 * TEMP : 18));
-        const weights = near.map((o) => Math.exp((o.v - top) / TEMP)); let roll = ctx.rand(1000000) / 1000000 * weights.reduce((x, y) => x + y, 0);
-        let pick = near[0];
-        for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) { pick = near[i]; break; } }
+        const sample = (candidates, score, temperature, range, explore) => {
+            const top = Math.max(...candidates.map(score)), near = candidates.filter((o) => score(o) >= top - range);
+            if (near.length > 1 && ctx.rand(1000) < explore * 1000) return near[ctx.rand(near.length)];
+            const weights = near.map((o) => Math.exp((score(o) - top) / temperature));
+            let roll = ctx.rand(1000000) / 1000000 * weights.reduce((x, y) => x + y, 0);
+            for (let i = 0; i < near.length; i++) { roll -= weights[i]; if (roll < 0) return near[i]; }
+            return near[0];
+        };
+        const setGroups = new Map();
+        options.forEach((o) => { const key = o.set.map((x) => idx.get(x)).sort((a, b) => a - b).join(','); if (!setGroups.has(key)) setGroups.set(key, []); setGroups.get(key).push(o); });
+        const sets = [...setGroups.values()].map((group) => ({ group, value: Math.max(...group.map((o) => o.v)) }));
+        const pickedSet = sample(sets, (x) => x.value, 18, 54, 0.08);
+        // Within a good bring, sample tactically sound lead pairs instead of letting
+        // the large matchup-table scale lock the same pair on every preview.
+        const pick = sample(pickedSet.group, (o) => o.leadV, 12, 36, 0.22);
         const byPower = (p, q) => (q.base + q.role) - (p.base + p.role);
         const toOrder = (o) => {
             const decoy = disguiseBack(o.set, o.leads);
