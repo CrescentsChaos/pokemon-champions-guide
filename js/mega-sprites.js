@@ -1,7 +1,8 @@
 /**
  * Local mega sprite catalog + URL helpers.
  * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/ (front) and assets/mega-sprites-back/ (back, same file names).
- * Prefer those GIFs before remote Showdown URLs.
+ * Other missing species sprites live in assets/missing-sprites/.
+ * Prefer local GIFs before remote Showdown URLs.
  */
 (function (global) {
     const LOCAL_MEGA_SPRITES = new Set([
@@ -50,6 +51,29 @@
         'victreebel-mega',
         'zeraora-mega',
         'zygarde-mega'
+    ]);
+    const LOCAL_MISSING_SPRITES = new Map([
+        ['iron-boulder', 'iron-boulder-black-white-animated'],
+        ['iron-bundle', 'iron-bundle-black-white-animated'],
+        ['iron-crown', 'iron-crown-black-white-animated'],
+        ['iron-hands', 'iron-hands-black-white-animated'],
+        ['iron-jugulis', 'iron-jugulis-black-white-animated'],
+        ['iron-leaves', 'iron-leaves-black-white-animated'],
+        ['iron-moth', 'iron-moth-black-white-animated'],
+        ['iron-thorns', 'iron-thorns-black-white-animated'],
+        ['iron-treads', 'iron-treads-black-white-animated'],
+        ['iron-valiant', 'iron-valiant-black-white-animated'],
+        ['miraidon', 'miraidon'],
+        ['ogerpon', 'ogerpon-black-white-animated'],
+        ['ogerpon-cornerstone', 'ogerpon-cornerstone-mask-black-white-animated'],
+        ['ogerpon-hearthflame', 'ogerpon-hearthflame-mask-black-white-animated'],
+        ['ogerpon-wellspring', 'ogerpon-wellspring-mask-black-white-animated'],
+        ['pecharunt', 'pecharunt-black-white-animated'],
+        ['tauros-paldea-aqua', 'tauros-paldea-aqua'],
+        ['tauros-paldea-blaze', 'tauros-paldea-blaze'],
+        ['tauros-paldea-combat', 'tauros-paldea-combat'],
+        ['terapagos', 'terapagos-black-white-animated'],
+        ['terapagos-terastal', 'terapagos-terastal-black-white-animated']
     ]);
 
     function getAssetPrefix() {
@@ -265,6 +289,124 @@
         return SPRITE_ALIASES[slug] || slug;
     }
 
+    function getLocalMissingSpriteUrl(species, options = {}) {
+        const slug = spriteSlug(species);
+        if (megaFormSuffixFromSpecies(slug)) return null;
+        const stem = LOCAL_MISSING_SPRITES.get(slug);
+        if (!stem) return null;
+        const { shiny = false, back = false, prefix = getAssetPrefix() } = options;
+        const variant = `${shiny ? '-shiny' : ''}${back ? '-back' : ''}`;
+        const fileStem = stem.endsWith('-black-white-animated')
+            ? stem.replace(/-animated$/, `${variant}-animated`)
+            : `${stem}${variant}`;
+        return `${prefix}assets/missing-sprites/${fileStem}.gif`;
+    }
+
+    const DISPLAY_NAME_OVERRIDES = {
+        'calyrex-ice': 'Ice Rider Calyrex',
+        'calyrex-shadow': 'Shadow Rider Calyrex',
+        'eiscue-ice': 'Ice Face Eiscue',
+        'eiscue-noice': 'Noice Face Eiscue',
+        'kyurem-black': 'Black Kyurem',
+        'kyurem-white': 'White Kyurem',
+        'meowstic-f': 'Meowstic (Female)',
+        'meowstic-m': 'Meowstic (Male)',
+        'nidoran-f': 'Nidoran♀',
+        'nidoran-m': 'Nidoran♂',
+        'ogerpon-cornerstone': 'Cornerstone Ogerpon',
+        'ogerpon-hearthflame': 'Hearthflame Ogerpon',
+        'ogerpon-wellspring': 'Wellspring Ogerpon',
+        'palafin-hero': 'Hero Palafin',
+        'tatsugiri-droopy': 'Droopy Tatsugiri',
+        'tatsugiri-stretchy': 'Stretchy Tatsugiri',
+        'terapagos-stellar': 'Stellar Terapagos',
+        'terapagos-terastal': 'Terastal Terapagos',
+        'ursaluna-bloodmoon': 'Bloodmoon Ursaluna',
+        'ho-oh': 'Ho-Oh',
+        'mr-mime': 'Mr. Mime',
+        'mime-jr': 'Mime Jr.',
+        'porygon-z': 'Porygon-Z',
+        'type-null': 'Type: Null',
+        'jangmo-o': 'Jangmo-o',
+        'hakamo-o': 'Hakamo-o',
+        'kommo-o': 'Kommo-o',
+        'tapu-koko': 'Tapu Koko',
+        'tapu-lele': 'Tapu Lele',
+        'tapu-bulu': 'Tapu Bulu',
+        'tapu-fini': 'Tapu Fini'
+    };
+    const REGION_ADJECTIVES = { alola: 'Alolan', galar: 'Galarian', hisui: 'Hisuian', paldea: 'Paldean' };
+    const FORM_LABELS = {
+        'rapid-strike': 'Rapid Strike',
+        'single-strike': 'Single Strike',
+        'red-striped': 'Red-Striped',
+        'blue-striped': 'Blue-Striped',
+        'white-striped': 'White-Striped',
+        lowkey: 'Low Key',
+        therian: 'Therian Forme',
+        incarnate: 'Incarnate Forme',
+        origin: 'Origin Forme',
+        complete: 'Complete Forme',
+        attack: 'Attack Forme',
+        defense: 'Defense Forme',
+        speed: 'Speed Forme',
+        droopy: 'Droopy',
+        stretchy: 'Stretchy',
+        crowned: 'Crowned',
+        school: 'School Form',
+        blade: 'Blade Form',
+        eternal: 'Eternal',
+        stellar: 'Stellar',
+        terastal: 'Terastal',
+        zen: 'Zen Mode',
+        dusk: 'Dusk Form',
+        midnight: 'Midnight Form',
+        bloodmoon: 'Bloodmoon',
+        unbound: 'Unbound',
+        wash: 'Wash',
+        heat: 'Heat',
+        frost: 'Frost',
+        fan: 'Fan',
+        mow: 'Mow',
+        east: 'East',
+        west: 'West',
+        plant: 'Plant',
+        sandy: 'Sandy',
+        trash: 'Trash',
+        f: 'Female',
+        m: 'Male'
+    };
+
+    function titleWords(value) {
+        return String(value || '').split('-').map((word) => {
+            const lower = word.toLowerCase();
+            return lower ? lower.charAt(0).toUpperCase() + lower.slice(1) : '';
+        }).join(' ');
+    }
+
+    function formatPokemonName(name) {
+        const raw = String(name || '').trim();
+        if (!raw || raw.includes('(')) return raw;
+        const slug = spriteSlug(raw);
+        if (DISPLAY_NAME_OVERRIDES[slug]) return DISPLAY_NAME_OVERRIDES[slug];
+
+        const mega = slug.match(/^(.*)-mega(?:-([xyz]))?$/);
+        if (mega) return `Mega ${titleWords(mega[1])}${mega[2] ? ` ${mega[2].toUpperCase()}` : ''}`;
+        const primal = slug.match(/^(.*)-primal$/);
+        if (primal) return `Primal ${titleWords(primal[1])}`;
+
+        const regional = slug.match(/^(.*)-(alola|galar|hisui|paldea)(?:-(aqua|blaze|combat))?$/);
+        if (regional) {
+            const form = regional[3] ? ` (${titleWords(regional[3])})` : '';
+            return `${REGION_ADJECTIVES[regional[2]]} ${titleWords(regional[1])}${form}`;
+        }
+
+        const form = Object.keys(FORM_LABELS).sort((a, b) => b.length - a.length)
+            .find((suffix) => slug.endsWith(`-${suffix}`));
+        if (form) return `${titleWords(slug.slice(0, -(form.length + 1)))} (${FORM_LABELS[form]})`;
+        return titleWords(raw);
+    }
+
     /**
      * Showdown file names put a hyphen only between the species and its forme, and drop every other one:
      * tauros-paldea-aqua -> tauros-paldeaaqua, mr-mime-galar -> mrmime-galar, tapu-koko -> tapukoko.
@@ -309,7 +451,7 @@
             const localBack = spriteChain.lastLocalBack || []; // assets/mega-sprites-back/<same name as the front gif>.gif (mega forms only)
             const backs = exact.map((u) => u.replace('/sprites/ani/', '/sprites/ani-back/').replace('/sprites/ani-shiny/', '/sprites/ani-back-shiny/'));
             const out = [];
-            localBack.concat(backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
+            [getLocalMissingSpriteUrl(species, o)].concat(localBack, backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
             return out;
         }
         const shiny = !!o.shiny;
@@ -338,6 +480,7 @@
         const add = (url) => { if (url && out.indexOf(url) < 0) out.push(url); };
 
         const exactSd = [];
+        add(getLocalMissingSpriteUrl(species, o));
         if (form) {
             add(getLocalMegaSpriteUrl(base, form, prefix));
             idVariants(base).forEach((v) => { const u = sd(`${v}-${SD_MEGA_SUFFIX[form] || 'mega'}`); exactSd.push(u); add(u); });
@@ -390,8 +533,11 @@
 
     const api = {
         LOCAL_MEGA_SPRITES,
+        LOCAL_MISSING_SPRITES,
         SUBSTITUTE_URL,
         spriteSlug,
+        getLocalMissingSpriteUrl,
+        formatPokemonName,
         spriteChain,
         spriteUrl,
         spriteError,

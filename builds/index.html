@@ -1651,6 +1651,8 @@
         function getSpriteUrl(p) {
             if (!p || !p.species) return 'https://play.pokemonshowdown.com/sprites/ani/unown-interrogation.gif';
             if (typeof MegaSprites !== 'undefined') {
+                const missingSprite = MegaSprites.getLocalMissingSpriteUrl(p.species, { shiny: !!p.shiny });
+                if (missingSprite) return missingSprite;
                 const formSuffix = MegaSprites.megaFormSuffixFromSpecies(p.species);
                 if (formSuffix) {
                     const local = MegaSprites.getLocalMegaSpriteUrl(p.species, formSuffix);
@@ -1887,17 +1889,18 @@
             const alteredAbilityKey = normalizeString(alteredAbilityDisplay);
             const baseAbilityDesc = (abilitiesMap[baseAbilityKey]?.description || '').replace(/"/g, '&quot;');
             const alteredAbilityDesc = (abilitiesMap[alteredAbilityKey]?.description || baseAbilityDesc).replace(/"/g, '&quot;');
+            const displaySpecies = MegaSprites.formatPokemonName(p.species);
 
             card.innerHTML = `
                 <div class="card-header">
                     <div class="card-sprite-area">
-                        <img class="premium-sprite ${isFormActive ? 'mega-toggle form-toggle' : ''}" src="${baseSpriteUrl}" alt="${p.species.replace(/"/g, '&quot;')}" ${isFormActive ? `data-base="${baseSpriteUrl}" data-mega="${alteredSpriteUrl || baseSpriteUrl}" data-current-src="base"` : ''} onerror="handleSpriteError(this, '${p.species.replace(/'/g, "\\'")}', ${p.shiny})">
+                        <img class="premium-sprite ${isFormActive ? 'mega-toggle form-toggle' : ''}" src="${baseSpriteUrl}" alt="${displaySpecies.replace(/"/g, '&quot;')}" ${isFormActive ? `data-base="${baseSpriteUrl}" data-mega="${alteredSpriteUrl || baseSpriteUrl}" data-current-src="base"` : ''} onerror="handleSpriteError(this, '${p.species.replace(/'/g, "\\'")}', ${p.shiny})">
                         ${p.tera ? `<img src="../assets/type-icons/tera_type_${p.tera.toLowerCase()}.png" class="tera-icon" alt="${p.tera} Tera" style="position: absolute; top: 5px; right: 5px; height: 24px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));">` : ''}
                         ${p.item ? `<img src="${getItemSpriteUrl(p.item)}" onerror="handleItemError(this, '${p.item.replace(/'/g, "\\'")}')" style="position:absolute; bottom:5px; left:5px; width:22px; height:22px; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.5));">` : ''}
                     </div>
                     <div class="header-info">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap: 8px; min-width:0;">
-                            <h3 class="build-card-species">${p.species}${showMetaPill ? ` <span class="${metaPillClass}" title="${metaPillTitle}">${metaPillLabel}</span>` : ''}</h3>
+                            <h3 class="build-card-species">${displaySpecies}${showMetaPill ? ` <span class="${metaPillClass}" title="${metaPillTitle}">${metaPillLabel}</span>` : ''}</h3>
                             <span class="format-badge" style="background:${format.toLowerCase() === 'doubles' ? '#4a90e2' : '#e63946'}; flex-shrink: 0;">${format.toUpperCase()} #${rawBuild.id}</span>
                         </div>
                         <div class="type-badges-row" style="margin-top:2px;">

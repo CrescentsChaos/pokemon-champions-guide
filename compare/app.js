@@ -84,6 +84,12 @@ function normalizeKey(value) {
     return (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+function displaySpeciesName(name) {
+    return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : String(name || '');
+}
+
 function mapEvStatKey(raw) {
     const s = (raw || '').toLowerCase().replace(/[^a-z.]/g, '');
     if (s === 'hp') return 'hp';
@@ -216,7 +222,7 @@ function setupSearchListeners() {
             }
             results.innerHTML = filtered.map((x, i) => `
                 <div class="search-item${i === 0 ? ' is-active' : ''}" data-name="${x.Name}" data-index="${i}" role="option">
-                    <span class="search-item-name">${x.Name}</span>
+                    <span class="search-item-name">${displaySpeciesName(x.Name)}</span>
                     <span class="search-item-types">${x.Type_1}${x.Type_2 && x.Type_2 !== 'None' ? ' / ' + x.Type_2 : ''}</span>
                 </div>
             `).join('');
@@ -244,12 +250,12 @@ function setupSearchListeners() {
             }
 
             const filtered = pokemonData
-                .filter(x => x.inChampions === true && (x.Name || '').toLowerCase().includes(q))
+                .filter(x => x.inChampions === true && ((x.Name || '').toLowerCase().includes(q) || displaySpeciesName(x.Name).toLowerCase().includes(q)))
                 .sort((a, b) => {
                     const an = a.Name.toLowerCase();
                     const bn = b.Name.toLowerCase();
-                    const aStarts = an.startsWith(q) ? 0 : 1;
-                    const bStarts = bn.startsWith(q) ? 0 : 1;
+                    const aStarts = an.startsWith(q) || displaySpeciesName(a.Name).toLowerCase().startsWith(q) ? 0 : 1;
+                    const bStarts = bn.startsWith(q) || displaySpeciesName(b.Name).toLowerCase().startsWith(q) ? 0 : 1;
                     if (aStarts !== bStarts) return aStarts - bStarts;
                     return an.localeCompare(bn);
                 })
@@ -308,7 +314,7 @@ function setupSearchListeners() {
 
 function findPokemonByName(name) {
     const key = normalizeKey(name);
-    return pokemonData.find(p => normalizeKey(p.Name) === key);
+    return pokemonData.find(p => normalizeKey(p.Name) === key || normalizeKey(displaySpeciesName(p.Name)) === key);
 }
 
 function selectPokemon(num, species) {
@@ -330,7 +336,7 @@ function selectPokemon(num, species) {
     p.type1 = pd.Type_1;
     p.type2 = (pd.Type_2 && pd.Type_2 !== 'None') ? pd.Type_2 : '';
 
-    document.getElementById(`p${num}-search`).value = p.species;
+    document.getElementById(`p${num}-search`).value = displaySpeciesName(p.species);
     renderTypes(num);
     updateItemSprite(num);
 
@@ -432,6 +438,8 @@ function getEffectivePokemonData(slot, list) {
 function getSpriteUrl(p) {
     if (!p || !p.species) return 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
     if (typeof MegaSprites !== 'undefined') {
+        const missingSprite = MegaSprites.getLocalMissingSpriteUrl(p.species, { shiny: !!p.shiny });
+        if (missingSprite) return missingSprite;
         const formSuffix = MegaSprites.megaFormSuffixFromSpecies(p.species);
         if (formSuffix) {
             const local = MegaSprites.getLocalMegaSpriteUrl(p.species, formSuffix);
@@ -571,7 +579,7 @@ function updatePokemonForm(num, species) {
     p.item = keptItem;
 
     const searchInput = document.getElementById(`p${num}-search`);
-    if (searchInput) searchInput.value = p.species;
+    if (searchInput) searchInput.value = displaySpeciesName(p.species);
     renderTypes(num);
     const abEl = document.getElementById(`p${num}-ability`);
     if (abEl) abEl.value = p.ability;
@@ -736,8 +744,8 @@ function renderMoves(num) {
 function updateBannerNames() {
     const a = document.getElementById('banner-name-a');
     const b = document.getElementById('banner-name-b');
-    if (a) a.textContent = p1.species || 'Build A';
-    if (b) b.textContent = p2.species || 'Build B';
+    if (a) a.textContent = displaySpeciesName(p1.species) || 'Build A';
+    if (b) b.textContent = displaySpeciesName(p2.species) || 'Build B';
 }
 
 function updateEvTotals() {
@@ -760,7 +768,7 @@ function swapCompareBuilds() {
     [1, 2].forEach(num => {
         const p = num === 1 ? p1 : p2;
         const search = document.getElementById(`p${num}-search`);
-        if (search) search.value = p.species || '';
+        if (search) search.value = displaySpeciesName(p.species);
         const level = document.getElementById(`p${num}-level`);
         if (level) level.value = p.level || 50;
         const nature = document.getElementById(`p${num}-nature`);
@@ -1156,6 +1164,8 @@ function metaSpriteUrl(species, item) {
     const megaUrl = getMegaSpriteUrl(slot);
     if (megaUrl) return megaUrl;
     if (typeof MegaSprites !== 'undefined') {
+        const missingSprite = MegaSprites.getLocalMissingSpriteUrl(species);
+        if (missingSprite) return missingSprite;
         const form = MegaSprites.megaFormSuffixFromSpecies(species);
         if (form) {
             const local = MegaSprites.getLocalMegaSpriteUrl(species, form);
@@ -1272,7 +1282,7 @@ async function runMetaDiff() {
 
         const base = {
             name: threatName,
-            displayName: (threatEffDb && threatEffDb.Name !== threatParsed.species) ? threatEffDb.Name : threatName,
+            displayName: displaySpeciesName((threatEffDb && threatEffDb.Name !== threatParsed.species) ? threatEffDb.Name : threatName),
             rank: rank + 1,
             item: threatParsed.item || '',
             threatSpeed,

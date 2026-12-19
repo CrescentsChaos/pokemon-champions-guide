@@ -47,6 +47,11 @@
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
     }
+    function speciesLabel(name) {
+        return window.MegaSprites && window.MegaSprites.formatPokemonName
+            ? window.MegaSprites.formatPokemonName(name)
+            : String(name || '');
+    }
     function isMeta(b) { return b && (b.isMeta === true || b.isMeta === 1 || b.isMeta === 'true'); }
     function fmtKey(b) { return String(b.format || 'Singles').toLowerCase() === 'doubles' ? 'Doubles' : 'Singles'; }
     function typeTagHtml(type) {
@@ -408,7 +413,7 @@
             ? '<div class="feat__calc">' +
                 '<label class="feat__vs"><span>Matchup vs</span>' +
                     '<select id="feat-vs" aria-label="Top threat to calculate against">' +
-                        threats.map(function (t) { return '<option value="' + esc(t.name) + '">#' + t.rank + ' ' + esc(t.name) + '</option>'; }).join('') +
+                        threats.map(function (t) { return '<option value="' + esc(t.name) + '">#' + t.rank + ' ' + esc(speciesLabel(t.name)) + '</option>'; }).join('') +
                     '</select>' +
                 '</label>' +
                 '<span class="feat__foe" id="feat-foe" aria-hidden="true"></span>' +
@@ -454,7 +459,7 @@
         host.innerHTML =
             '<div class="feat__mon">' +
                 '<div class="feat__sprite">' +
-                    '<img src="' + esc(spriteUrl(species, item)) + '" alt="' + esc(species) + '" width="156" height="156" decoding="async">' +
+                    '<img src="' + esc(spriteUrl(species, item)) + '" alt="' + esc(speciesLabel(species)) + '" width="156" height="156" decoding="async">' +
                     (itemUrl(item) ? '<img class="feat__item" src="' + esc(itemUrl(item)) + '" alt="' + esc(item) + '" width="36" height="36" decoding="async">' : '') +
                 '</div>' +
                 '<div class="feat__id">' +
@@ -462,7 +467,7 @@
                         '<span class="feat__badge feat__badge--' + fmt.toLowerCase() + '">' + fmt + '</span>' +
                         (rank ? '<span class="feat__badge feat__badge--rank">#' + rank + ' in ' + fmt + ' meta</span>' : (isMeta(build) ? '<span class="feat__badge feat__badge--rank">Meta set</span>' : '')) +
                     '</div>' +
-                    '<h3 class="feat__name">' + esc(species) + '</h3>' +
+                    '<h3 class="feat__name">' + esc(speciesLabel(species)) + '</h3>' +
                     '<div class="feat__types">' +
                         typesHtml +
                         (p.tera ? '<span class="feat__tera">Tera ' + esc(p.tera) + '</span>' : '') +
@@ -504,8 +509,8 @@
                 if (!m) { line.textContent = 'Could not calculate this matchup.'; link.href = 'calc/'; return; }
                 link.href = calcLink(m);
                 line.innerHTML = m.best
-                    ? '<b>' + esc(m.best.move) + '</b> deals ' + pct(m.best.min) + '–' + pct(m.best.max) + '% to ' + esc(m.defBuild.pokemon) + ' · <span class="feat__ko">' + esc(koText(m.best.ko)) + '</span>'
-                    : 'No damaging move in this set affects ' + esc(m.defBuild.pokemon) + '.';
+                    ? '<b>' + esc(m.best.move) + '</b> deals ' + pct(m.best.min) + '–' + pct(m.best.max) + '% to ' + esc(speciesLabel(m.defBuild.pokemon)) + ' · <span class="feat__ko">' + esc(koText(m.best.ko)) + '</span>'
+                    : 'No damaging move in this set affects ' + esc(speciesLabel(m.defBuild.pokemon)) + '.';
             };
             sel.addEventListener('change', update);
             update();
@@ -513,7 +518,7 @@
 
         host.querySelector('[data-copy]').addEventListener('click', function () {
             var text = String(build.build).replace(/\r\n/g, '\n').trim() + '\n';
-            copyText(text).then(function (ok) { toast(ok ? species + ' paste copied' : 'Copy failed. Check browser permissions'); });
+            copyText(text).then(function (ok) { toast(ok ? speciesLabel(species) + ' paste copied' : 'Copy failed. Check browser permissions'); });
         });
 
         var label = $('featured-date');
@@ -582,10 +587,11 @@
             var chips = r.items.map(function (it) {
                 var nBuilds = counts[norm(it.name)] || 0;
                 var buildLabel = nBuilds === 1 ? '1 build' : nBuilds > 1 ? nBuilds + ' builds' : 'Ranked';
-                var ariaLabel = esc(it.name) + ', #' + it.rank + ' ' + format + ', ' + buildLabel + '. See builds';
-                return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(it.name) + ' · #' + it.rank + ' (' + buildLabel + ')" aria-label="' + ariaLabel + '">' +
+                var name = speciesLabel(it.name);
+                var ariaLabel = esc(name) + ', #' + it.rank + ' ' + format + ', ' + buildLabel + '. See builds';
+                return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(name) + ' · #' + it.rank + ' (' + buildLabel + ')" aria-label="' + ariaLabel + '">' +
                     '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="52" height="52" loading="lazy" decoding="async" data-species="' + esc(it.name) + '">' +
-                    '<span class="tier__mon-name">' + esc(it.name) + '</span>' +
+                    '<span class="tier__mon-name">' + esc(name) + '</span>' +
                     '<span class="tier__mon-builds">' + buildLabel + '</span>' +
                 '</a>';
             }).join('');

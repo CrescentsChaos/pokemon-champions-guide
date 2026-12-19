@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const MS = require('../../js/mega-sprites.js');
 
 test('back sprites: ani-back first, then the existing front chain as fallback', () => {
@@ -25,4 +27,55 @@ test('back chain tries assets/mega-sprites-back/ first for mega forms, then Show
     const item = MS.spriteChain('Gyarados', { back: true, item: 'Gyaradosite', prefix: '../' });
     assert.equal(item[0], '../assets/mega-sprites-back/gyarados-mega.gif');
     assert.ok(!MS.spriteChain('Whimsicott', { back: true, prefix: '../' })[0].includes('mega-sprites-back'), 'non-megas never look in the mega back folder');
+});
+
+test('Tauros-Paldea local sprites resolve for front, back, shiny, and shiny back', () => {
+    const variants = [
+        [{}, ''],
+        [{ shiny: true }, '-shiny'],
+        [{ back: true }, '-back'],
+        [{ shiny: true, back: true }, '-shiny-back']
+    ];
+
+    for (const species of MS.LOCAL_MISSING_SPRITES.keys()) {
+        for (const [options, suffix] of variants) {
+            const url = MS.getLocalMissingSpriteUrl(species, { ...options, prefix: '../' });
+            const fileName = url.split('/').pop();
+            assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'assets', 'missing-sprites', fileName)), `${fileName} exists`);
+            assert.equal(MS.spriteUrl(species, { ...options, prefix: '../' }), url, `${species} ${suffix || 'front'}`);
+            assert.equal(MS.spriteChain(species, { ...options, prefix: '../' })[0], url);
+        }
+    }
+
+    for (const form of ['aqua', 'blaze', 'combat']) {
+        const species = `Tauros-Paldea-${form}`;
+        assert.equal(
+            MS.spriteUrl(species, { prefix: '../' }),
+            `../assets/missing-sprites/tauros-paldea-${form}.gif`
+        );
+    }
+});
+
+test('all missing-sprite assets map to local files without routing Mega forms through that folder', () => {
+    for (const [species, stem] of MS.LOCAL_MISSING_SPRITES) {
+        assert.ok(!/-mega(?:-[xyz])?$|-primal$/.test(species), `${species} is not a Mega form`);
+        assert.equal(MS.getLocalMissingSpriteUrl(species, { prefix: '../' }), `../assets/missing-sprites/${stem}.gif`);
+    }
+    assert.equal(MS.getLocalMissingSpriteUrl('Charizard-Mega-X'), null);
+    assert.equal(MS.getLocalMissingSpriteUrl('Kyogre-Primal'), null);
+});
+
+test('Pokemon form names are formatted for display without changing stored names', () => {
+    const cases = {
+        'Charizard-Mega-X': 'Mega Charizard X',
+        'Tauros-Paldea-Blaze': 'Paldean Tauros (Blaze)',
+        'Tauros-Paldea-Combat': 'Paldean Tauros (Combat)',
+        'Ninetales-Alola': 'Alolan Ninetales',
+        'Palafin-Hero': 'Hero Palafin',
+        'Raichu-Mega-Y': 'Mega Raichu Y'
+    };
+    for (const [species, expected] of Object.entries(cases)) {
+        assert.equal(MS.formatPokemonName(species), expected);
+    }
+    assert.equal(MS.formatPokemonName('Paldean Tauros (Blaze)'), 'Paldean Tauros (Blaze)');
 });

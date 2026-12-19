@@ -58,6 +58,17 @@ function normalizeSpeciesKey(name) {
     return (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+function displaySpeciesName(name) {
+    return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : String(name || '');
+}
+
+function speciesMatchesQuery(name, query) {
+    const q = String(query || '').toLowerCase();
+    return String(name || '').toLowerCase().includes(q) || displaySpeciesName(name).toLowerCase().includes(q);
+}
+
 async function loadTopPokemonsForCalc(format) {
     if (!_topPokemonsCache) {
         try {
@@ -145,7 +156,7 @@ function populateFormeSelect(pk) {
         return;
     }
     select.style.display = '';
-    select.innerHTML = formes.map(f => `<option value="${f}" ${f === pk.name ? 'selected' : ''}>${f}</option>`).join('');
+    select.innerHTML = formes.map(f => `<option value="${f}" ${f === pk.name ? 'selected' : ''}>${displaySpeciesName(f)}</option>`).join('');
 }
 
 function applyLevelPreset(level) {
@@ -649,13 +660,13 @@ function buildMetaSearchSection(format) {
             const pasteEncoded = (latest.build || '').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
             html += `
             <div class="search-item" data-build-id="${latest.id}" data-name="${name}" data-paste="${pasteEncoded}">
-                <span class="search-item-name">${name} <span style="color:#ffd76f; font-size:0.78rem; font-weight:600;">(#${topMetaNames.indexOf(name) + 1} · Build #${latest.id})</span></span>
+                <span class="search-item-name">${displaySpeciesName(name)} <span style="color:#ffd76f; font-size:0.78rem; font-weight:600;">(#${topMetaNames.indexOf(name) + 1} · Build #${latest.id})</span></span>
                 <span class="search-item-types" style="background:${fmtBadge}; color:#fff; padding:1px 6px; border-radius:4px; font-size:0.65rem;">${role}</span>
             </div>`;
         } else {
             html += `
             <div class="search-item" data-name="${name}">
-                <span class="search-item-name">${name} <span style="color:#888; font-size:0.78rem;">(#${topMetaNames.indexOf(name) + 1})</span></span>
+                <span class="search-item-name">${displaySpeciesName(name)} <span style="color:#888; font-size:0.78rem;">(#${topMetaNames.indexOf(name) + 1})</span></span>
                 <span class="search-item-types" style="background:${fmtBadge}; color:#fff; padding:1px 6px; border-radius:4px; font-size:0.65rem;">${format}</span>
             </div>`;
         }
@@ -684,12 +695,12 @@ function handleSearch(p, query) {
 
     // Filter base pokemon matches (Champions-eligible first)
     const filteredDB = pokemonDB
-        .filter(x => (x.Name || '').toLowerCase().includes(q.toLowerCase()))
+        .filter(x => speciesMatchesQuery(x.Name, q))
         .slice(0, 10);
 
     // Matching builds for current format only
     const rawBuilds = buildsDB.filter(b =>
-        (b.pokemon || '').toLowerCase().includes(q.toLowerCase()) &&
+        speciesMatchesQuery(b.pokemon, q) &&
         (b.format || 'Singles').toLowerCase() === format.toLowerCase()
     );
 
@@ -715,7 +726,7 @@ function handleSearch(p, query) {
     const shownBuilds = labeledBuilds.slice(0, 6);
 
     // Prioritize top-meta matches with latest builds
-    const metaMatches = topMetaNames.filter(n => n.toLowerCase().includes(q.toLowerCase()));
+    const metaMatches = topMetaNames.filter(n => speciesMatchesQuery(n, q));
     const fmtBadge = format.toLowerCase() === 'doubles' ? '#4a90e2' : '#e63946';
 
     let html = '';
@@ -728,13 +739,13 @@ function handleSearch(p, query) {
                 const pasteEncoded = (latest.build || '').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
                 html += `
                 <div class="search-item" data-build-id="${latest.id}" data-name="${name}" data-paste="${pasteEncoded}">
-                    <span class="search-item-name">${name} <span style="color:#ffd76f; font-size:0.78rem; font-weight:600;">(#${topMetaNames.indexOf(name) + 1} · Build #${latest.id})</span></span>
+                    <span class="search-item-name">${displaySpeciesName(name)} <span style="color:#ffd76f; font-size:0.78rem; font-weight:600;">(#${topMetaNames.indexOf(name) + 1} · Build #${latest.id})</span></span>
                     <span class="search-item-types" style="background:${fmtBadge}; color:#fff; padding:1px 6px; border-radius:4px; font-size:0.65rem;">${role}</span>
                 </div>`;
             } else {
                 html += `
                 <div class="search-item" data-name="${name}">
-                    <span class="search-item-name">${name} <span style="color:#888; font-size:0.78rem;">(#${topMetaNames.indexOf(name) + 1})</span></span>
+                    <span class="search-item-name">${displaySpeciesName(name)} <span style="color:#888; font-size:0.78rem;">(#${topMetaNames.indexOf(name) + 1})</span></span>
                     <span class="search-item-types">${format}</span>
                 </div>`;
             }
@@ -744,7 +755,7 @@ function handleSearch(p, query) {
     // Add DB results
     html += filteredDB.map(x => `
         <div class="search-item" data-name="${x.Name}">
-            <span class="search-item-name">${x.Name}</span>
+            <span class="search-item-name">${displaySpeciesName(x.Name)}</span>
             <span class="search-item-types">${x.Type_1}${x.Type_2 ? ' / ' + x.Type_2 : ''}</span>
         </div>
     `).join('');
@@ -761,7 +772,7 @@ function handleSearch(p, query) {
             const pasteEncoded = (b.build || '').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
             return `
             <div class="search-item" data-build-id="${b.id}" data-name="${b.pokemon}" data-paste="${pasteEncoded}">
-                <span class="search-item-name">${b.pokemon} <span style="color:#6ab0f5; font-size:0.78rem; font-weight:600;">(${label})</span></span>
+                <span class="search-item-name">${displaySpeciesName(b.pokemon)} <span style="color:#6ab0f5; font-size:0.78rem; font-weight:600;">(${label})</span></span>
                 <span class="search-item-types" style="background:${fmtBadge}; color:#fff; padding:1px 6px; border-radius:4px; font-size:0.65rem;">${b.format || 'Singles'}</span>
             </div>
             `;
@@ -805,7 +816,7 @@ function loadPokemon(id, name, opts = {}) {
     pk.ability = dbAbilities[0] || 'None';
 
     const pStr = id === 1 ? 'p1' : 'p2';
-    document.getElementById(`${pStr}-search`).value = name;
+    document.getElementById(`${pStr}-search`).value = displaySpeciesName(data.Name);
     document.getElementById(`${pStr}-search-results`).classList.remove('active');
 
     populatePokemonUI(pk);
@@ -870,9 +881,7 @@ function populatePokemonUI(pk) {
 
     const spriteImg = document.getElementById(`${p}-sprite`);
     if (spriteImg) {
-        const clean = pk.name.toLowerCase().replace(/ /g, '-').replace(/\./g, '').replace(/[^a-z0-9-]/g, '');
-        const base = pk.shiny ? 'ani-shiny' : 'ani';
-        const spriteUrl = `https://play.pokemonshowdown.com/sprites/${base}/${clean}.gif`;
+        const spriteUrl = calcSpeciesSpriteUrl(pk.name, !!pk.shiny);
 
         // Only show the current forme — never flash mega while still base + stone.
         spriteImg.src = spriteUrl;
@@ -1966,6 +1975,10 @@ function calcSpeciesSpriteUrl(species, shiny = false) {
     if (!species) return 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
     const clean = species.toLowerCase().replace(/ /g, '-').replace(/\./g, '').replace(/[^a-z0-9-]/g, '');
     const base = shiny ? 'ani-shiny' : 'ani';
+    if (typeof MegaSprites !== 'undefined') {
+        const missingSprite = MegaSprites.getLocalMissingSpriteUrl(species, { shiny });
+        if (missingSprite) return missingSprite;
+    }
     return `https://play.pokemonshowdown.com/sprites/${base}/${clean}.gif`;
 }
 
@@ -2126,10 +2139,10 @@ function renderCalcBestTeamsList() {
             return `
                 <button type="button" class="calc-best-team-mon" data-entry-index="${entryIndex}" data-member="${mi}"
                     ${m.missing || !m.build ? 'disabled' : ''}
-                    title="${(m.species || '').replace(/"/g, '&quot;')}${m.item ? ' @ ' + m.item.replace(/"/g, '&quot;') : ''}">
+                    title="${displaySpeciesName(m.species).replace(/"/g, '&quot;')}${m.item ? ' @ ' + m.item.replace(/"/g, '&quot;') : ''}">
                     <img class="calc-best-team-mon__sprite" src="${sprite}" alt=""
                         onerror="handleSpriteError(this, '${(m.species || '').replace(/'/g, "\\'")}', false)">
-                    <span class="calc-best-team-mon__name">${(m.species || '—').replace(/</g, '&lt;')}</span>
+                    <span class="calc-best-team-mon__name">${displaySpeciesName(m.species || '—').replace(/</g, '&lt;')}</span>
                     <span class="calc-best-team-mon__item">${m.item ? '@ ' + m.item.replace(/</g, '&lt;') : (m.missing ? 'missing' : '—')}</span>
                 </button>`;
         }).join('');
@@ -2169,7 +2182,7 @@ function loadCalcTeamMember(sideId, entry, member) {
     renderCalcTeamTrays();
     closeCalcBestTeams();
     const sideLabel = side === 1 ? 'Attacker' : 'Defender';
-    showToast(`${member.species} → ${sideLabel} (${entry.name})`);
+    showToast(`${displaySpeciesName(member.species)} → ${sideLabel} (${entry.name})`);
 }
 
 function renderCalcTeamTrays() {
@@ -2191,10 +2204,10 @@ function renderCalcTeamTrays() {
             return `
                 <button type="button" class="calc-team-tray__mon ${isActive ? 'is-active' : ''}" data-tray-member="${mi}"
                     ${m.missing || !m.build ? 'disabled' : ''}
-                    title="${(m.species || '').replace(/"/g, '&quot;')}${m.item ? ' @ ' + m.item.replace(/"/g, '&quot;') : ''}">
+                    title="${displaySpeciesName(m.species).replace(/"/g, '&quot;')}${m.item ? ' @ ' + m.item.replace(/"/g, '&quot;') : ''}">
                     <img class="calc-team-tray__sprite" src="${calcSpeciesSpriteUrl(m.missing ? '' : m.species)}" alt=""
                         onerror="handleSpriteError(this, '${(m.species || '').replace(/'/g, "\\'")}', false)">
-                    <span class="calc-team-tray__name">${(m.species || '—').replace(/</g, '&lt;')}</span>
+                    <span class="calc-team-tray__name">${displaySpeciesName(m.species || '—').replace(/</g, '&lt;')}</span>
                 </button>`;
         }).join('');
 
@@ -2205,7 +2218,7 @@ function renderCalcTeamTrays() {
                 if (!member?.build?.build) return;
                 importPokePaste(sideId, member.build.build, { silent: true });
                 renderCalcTeamTrays();
-                showToast(`${member.species} → ${sideId === 1 ? 'Attacker' : 'Defender'}`);
+                showToast(`${displaySpeciesName(member.species)} → ${sideId === 1 ? 'Attacker' : 'Defender'}`);
             });
         });
     });

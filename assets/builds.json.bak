@@ -10889,5 +10889,101 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1301",
+        "pokemon": "Torkoal",
+        "build": "Torkoal @ Mental Herb\nAbility: Drought\nEVs: 28 HP / 32 SpA / 6 Spe\nModest Nature\n- Eruption\n- Solar Beam\n- Shell Smash\n- Ancient Power",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1302",
+        "pokemon": "Arcanine-Hisui",
+        "build": "Arcanine-Hisui @ Passho Berry\nAbility: Rock Head\nEVs: 1 HP / 32 Atk / 1 Def / 32 Spe\nAdamant Nature\n- Flare Blitz\n- Wild Charge\n- Head Smash\n- Extreme Speed",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1303",
+        "pokemon": "Cinderace",
+        "build": "Cinderace @ Focus Sash\nAbility: Libero\nEVs: 1 HP / 2 Def / 31 SpA / 32 Spe\nJolly Nature\n- Iron Head\n- Pyro Ball\n- Sucker Punch\n- Reversal",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1304",
+        "pokemon": "Delphox",
+        "build": "Delphox @ Delphoxite\nAbility: Magician\nEVs: 1 HP / 2 Def / 31 SpA / 32 Spe\nTimid Nature\n- Mystical Fire\n- Confuse Ray\n- Psych Up\n- Psychic",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1305",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Life Orb\nAbility: Intimidate\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Megahorn\n- Outrage\n- Drill Run\n- Raging Bull",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1306",
+        "pokemon": "Typhlosion-Hisui",
+        "build": "Typhlosion-Hisui @ Choice Scarf\nAbility: Blaze\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Eruption\n- Solar Beam\n- Infernal Parade\n- Extrasensory",
+        "synergy": [],
+        "format": "Singles",
+        "isMeta": false
+    },
+    {
+        "id": "1307",
+        "pokemon": "Sylveon",
+        "build": "Sylveon @ Choice Scarf\nAbility: Pixilate\nEVs: 13 HP / 32 Def / 20 SpA / 1 Spe\nModest Nature\n- Mystical Fire\n- Hyper Voice\n- Psychic\n- Hyper Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1308",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ White Herb\nAbility: Intimidate\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Raging Bull\n- Iron Head\n- Close Combat\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1309",
+        "pokemon": "Dragapult",
+        "build": "Dragapult @ Focus Sash\nAbility: Clear Body\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Dragon Pulse\n- Shadow Ball\n- Thunderbolt",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1310",
+        "pokemon": "Mr. Rime",
+        "build": "Mr. Rime @ Zoom Lens\nAbility: Screen Cleaner\nEVs: 30 HP / 32 SpA / 4 Spe\nSassy Nature\n- Focus Blast\n- Hypnosis\n- Ice Spinner\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1311",
+        "pokemon": "Greninja",
+        "build": "Greninja\nAbility: Protean\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Protect\n- Rock Slide\n- Night Slash\n- Waterfall",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1312",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nEVs: 32 HP / 32 Atk / 2 SpD\nNaughty Nature\n- Wide Guard\n- First Impression\n- Leech Life\n- Liquidation",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

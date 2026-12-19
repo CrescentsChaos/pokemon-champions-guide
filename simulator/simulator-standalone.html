@@ -3903,7 +3903,8 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
 /**
  * Local mega sprite catalog + URL helpers.
  * Champions-exclusive / missing Showdown megas live in assets/mega-sprites/ (front) and assets/mega-sprites-back/ (back, same file names).
- * Prefer those GIFs before remote Showdown URLs.
+ * Other missing species sprites live in assets/missing-sprites/.
+ * Prefer local GIFs before remote Showdown URLs.
  */
 (function (global) {
     const LOCAL_MEGA_SPRITES = new Set([
@@ -3952,6 +3953,11 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
         'victreebel-mega',
         'zeraora-mega',
         'zygarde-mega'
+    ]);
+    const LOCAL_MISSING_SPRITES = new Set([
+        'tauros-paldea-aqua',
+        'tauros-paldea-blaze',
+        'tauros-paldea-combat'
     ]);
 
     function getAssetPrefix() {
@@ -4167,6 +4173,14 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
         return SPRITE_ALIASES[slug] || slug;
     }
 
+    function getLocalMissingSpriteUrl(species, options = {}) {
+        const slug = spriteSlug(species);
+        if (!LOCAL_MISSING_SPRITES.has(slug)) return null;
+        const { shiny = false, back = false, prefix = getAssetPrefix() } = options;
+        const variant = `${shiny ? '-shiny' : ''}${back ? '-back' : ''}`;
+        return `${prefix}assets/missing-sprites/${slug}${variant}.gif`;
+    }
+
     /**
      * Showdown file names put a hyphen only between the species and its forme, and drop every other one:
      * tauros-paldea-aqua -> tauros-paldeaaqua, mr-mime-galar -> mrmime-galar, tapu-koko -> tapukoko.
@@ -4211,7 +4225,7 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
             const localBack = spriteChain.lastLocalBack || []; // assets/mega-sprites-back/<same name as the front gif>.gif (mega forms only)
             const backs = exact.map((u) => u.replace('/sprites/ani/', '/sprites/ani-back/').replace('/sprites/ani-shiny/', '/sprites/ani-back-shiny/'));
             const out = [];
-            localBack.concat(backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
+            [getLocalMissingSpriteUrl(species, o)].concat(localBack, backs, front).forEach((u) => { if (u && out.indexOf(u) < 0) out.push(u); });
             return out;
         }
         const shiny = !!o.shiny;
@@ -4240,6 +4254,7 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
         const add = (url) => { if (url && out.indexOf(url) < 0) out.push(url); };
 
         const exactSd = [];
+        add(getLocalMissingSpriteUrl(species, o));
         if (form) {
             add(getLocalMegaSpriteUrl(base, form, prefix));
             idVariants(base).forEach((v) => { const u = sd(`${v}-${SD_MEGA_SUFFIX[form] || 'mega'}`); exactSd.push(u); add(u); });
@@ -4292,8 +4307,10 @@ body{margin:0}.sim-wrap{padding-top:1rem}</style></head>
 
     const api = {
         LOCAL_MEGA_SPRITES,
+        LOCAL_MISSING_SPRITES,
         SUBSTITUTE_URL,
         spriteSlug,
+        getLocalMissingSpriteUrl,
         spriteChain,
         spriteUrl,
         spriteError,

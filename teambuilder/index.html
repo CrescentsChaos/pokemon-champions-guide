@@ -3321,6 +3321,8 @@
         function getSpriteUrl(p) {
             if (!p.species) return 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
             if (typeof MegaSprites !== 'undefined') {
+                const missingSprite = MegaSprites.getLocalMissingSpriteUrl(p.species, { shiny: !!p.shiny });
+                if (missingSprite) return missingSprite;
                 const formSuffix = MegaSprites.megaFormSuffixFromSpecies(p.species);
                 if (formSuffix) {
                     const local = MegaSprites.getLocalMegaSpriteUrl(p.species, formSuffix);

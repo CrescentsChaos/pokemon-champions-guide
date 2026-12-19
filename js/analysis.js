@@ -1075,7 +1075,10 @@ const SYNERGY_RULES = [
 ];
 
 function linkMon(name) {
-    return `<span class="build-prose-link">${name || 'Pokémon'}</span>`;
+    const label = typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : (name || 'Pokémon');
+    return `<span class="build-prose-link">${escapeAnalysisHtml(label)}</span>`;
 }
 
 function formatEvLine(evs) {

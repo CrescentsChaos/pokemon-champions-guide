@@ -43,6 +43,12 @@ const DexShared = (() => {
         return (value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
     }
 
+    function formatPokemonName(name) {
+        return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+            ? MegaSprites.formatPokemonName(name)
+            : String(name || '');
+    }
+
     function normalizeSpriteName(name) {
         let clean = (name || '').toLowerCase()
             .replace(/ /g, '-').replace(/\./g, '').replace(/'/g, '').replace(/:/g, '').replace(/%/g, '')
@@ -185,14 +191,14 @@ const DexShared = (() => {
     }
 
     function spriteImgHtml(name, className = 'dex-sprite', shiny = false, item = '') {
-        const safe = escapeHtml(name);
+        const safe = escapeHtml(formatPokemonName(name));
         const js = escapeHtml(escapeJs(name));
         const jsItem = escapeHtml(escapeJs(item));
         return `<img src="${escapeHtml(getSpriteUrl(name, shiny, item))}" alt="${safe}" class="${className}" loading="lazy" decoding="async" onerror="DexShared.handleSpriteError(this,'${js}',${shiny},'${jsItem}')">`;
     }
 
     function spriteCellHtml(name, title) {
-        const safe = escapeHtml(title || name);
+        const safe = escapeHtml(formatPokemonName(title || name));
         return `<div class="dex-sprite-cell" title="${safe}">${spriteImgHtml(name, 'dex-sprite-mini')}</div>`;
     }
 
@@ -642,7 +648,7 @@ const DexShared = (() => {
     function rosterHtml(names, emptyText) {
         if (!names.length) return `<p class="dex-desc">${escapeHtml(emptyText)}</p>`;
         return `<div class="dex-roster">${names.map(n =>
-            `<a class="dex-roster__item" href="${ASSET_PREFIX}pokedex/?q=${encodeURIComponent(n)}">${spriteImgHtml(n, 'dex-sprite-mini')}<span>${escapeHtml(n)}</span></a>`
+            `<a class="dex-roster__item" href="${ASSET_PREFIX}pokedex/?q=${encodeURIComponent(n)}">${spriteImgHtml(n, 'dex-sprite-mini')}<span>${escapeHtml(formatPokemonName(n))}</span></a>`
         ).join('')}</div>`;
     }
 
@@ -650,7 +656,7 @@ const DexShared = (() => {
 
     window.DexShared = {
         ASSET_PREFIX, pokemonSlug, POKEMON_TYPES, MOVE_TAGS, DAMAGE_CLASSES, TYPE_COLORS,
-        normalizeKey, escapeHtml, escapeJs,
+        normalizeKey, escapeHtml, escapeJs, formatPokemonName,
         normalizeSpriteName, getSpriteUrl, handleSpriteError,
         getItemSpriteUrl, handleItemError,
         typeIconHtml, dmgClassBadge, dmgClassIconHtml, dmgClassIconOnlyHtml, dmgClassHtml, moveTagsHtml,

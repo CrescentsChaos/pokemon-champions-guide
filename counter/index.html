@@ -583,6 +583,8 @@
         function getSpriteUrl(species, shiny) {
             if (!species) return 'https://play.pokemonshowdown.com/sprites/ani/substitute.gif';
             if (typeof MegaSprites !== 'undefined') {
+                const missingSprite = MegaSprites.getLocalMissingSpriteUrl(species, { shiny: !!shiny });
+                if (missingSprite) return missingSprite;
                 const formSuffix = MegaSprites.megaFormSuffixFromSpecies(species);
                 if (formSuffix) {
                     const local = MegaSprites.getLocalMegaSpriteUrl(species, formSuffix);
@@ -788,6 +790,12 @@
             return (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         }
 
+        function displayPokemonName(name) {
+            return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+                ? MegaSprites.formatPokemonName(name)
+                : String(name || '');
+        }
+
         function escapeHtml(value) {
             return String(value || '')
                 .replace(/&/g, '&amp;')
@@ -798,7 +806,7 @@
 
         function findPokemonByName(name) {
             const key = normalizeKey(name);
-            return pokemonDB.find(p => normalizeKey(p.Name || p.name) === key)
+            return pokemonDB.find(p => normalizeKey(p.Name || p.name) === key || normalizeKey(displayPokemonName(p.Name || p.name)) === key)
                 || pokemonDB.find(p => normalizeKey(p.Name || p.name).includes(key) && key.length > 3);
         }
 
@@ -1137,9 +1145,9 @@
             nameInput.addEventListener('input', (e) => {
                 const query = e.target.value.toLowerCase();
                 if (query.length < 2) { searchResults.style.display = 'none'; return; }
-                const matches = pokemonDB.filter(p => (p.Name || p.name).toLowerCase().includes(query)).slice(0, 10);
+                const matches = pokemonDB.filter(p => (p.Name || p.name).toLowerCase().includes(query) || displayPokemonName(p.Name || p.name).toLowerCase().includes(query)).slice(0, 10);
                 if (matches.length > 0) {
-                    searchResults.innerHTML = matches.map(p => `<div class="search-item" data-name="${p.Name || p.name}"><span>${p.Name || p.name}</span> <span style="font-size: 0.7rem; color: var(--text-muted);">${p.Type_1}${p.Type_2 ? '/' + p.Type_2 : ''}</span></div>`).join('');
+                    searchResults.innerHTML = matches.map(p => `<div class="search-item" data-name="${p.Name || p.name}"><span>${displayPokemonName(p.Name || p.name)}</span> <span style="font-size: 0.7rem; color: var(--text-muted);">${p.Type_1}${p.Type_2 ? '/' + p.Type_2 : ''}</span></div>`).join('');
                     searchResults.style.display = 'block';
                 } else searchResults.style.display = 'none';
             });
@@ -1181,7 +1189,7 @@
             const canFormCycle = !!(baseData && alteredData && alteredData !== baseData);
             const level = targetBuild.level || 50;
 
-            document.getElementById('preview-species').innerText = targetBuild.name.toUpperCase();
+            document.getElementById('preview-species').innerText = displayPokemonName(targetBuild.name);
             document.getElementById('preview-item').innerText = `Item: ${targetBuild.item || 'None'}`;
             updateFormatBadge();
 
@@ -1269,7 +1277,7 @@
             if (!data) return;
             targetBuild.name = data.Name || data.name;
             targetBuild.types = [data.Type_1, data.Type_2 || 'None'];
-            document.getElementById('target-name').value = targetBuild.name;
+            document.getElementById('target-name').value = displayPokemonName(targetBuild.name);
             updateSprite(targetBuild.name);
             updateTargetFromUI();
         }
@@ -1288,11 +1296,11 @@
             if (pkData) {
                 targetBuild.name = pkData.Name || pkData.name;
                 targetBuild.types = [pkData.Type_1, pkData.Type_2 || 'None'];
-                document.getElementById('target-name').value = targetBuild.name;
+                document.getElementById('target-name').value = displayPokemonName(targetBuild.name);
                 updateSprite(targetBuild.name);
             } else {
                 targetBuild.name = name;
-                document.getElementById('target-name').value = name;
+                document.getElementById('target-name').value = displayPokemonName(name);
             }
             if (nameLine[1]) { targetBuild.item = nameLine[1].trim(); document.getElementById('target-item').value = targetBuild.item; }
             targetBuild.moves = [];
@@ -1330,7 +1338,9 @@
 
         function updateTargetFromUI() {
             syncFormatFromUI();
-            targetBuild.name = document.getElementById('target-name').value;
+            const enteredName = document.getElementById('target-name').value;
+            const selectedPokemon = findPokemonByName(enteredName);
+            targetBuild.name = selectedPokemon ? (selectedPokemon.Name || selectedPokemon.name) : enteredName;
             targetBuild.item = document.getElementById('target-item').value;
             targetBuild.ability = document.getElementById('target-ability').value;
             targetBuild.nature = document.getElementById('target-nature').value;

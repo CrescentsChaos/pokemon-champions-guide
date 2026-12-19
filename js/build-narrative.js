@@ -62,7 +62,10 @@
 
     function link(name) {
         if (typeof linkMon === 'function') return linkMon(name);
-        return `<span class="build-prose-link">${esc(name)}</span>`;
+        const label = typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+            ? MegaSprites.formatPokemonName(name)
+            : name;
+        return `<span class="build-prose-link">${esc(label)}</span>`;
     }
 
     function normKey(s) {
@@ -772,6 +775,10 @@
     function getStrategySprite(mon) {
         const spriteMon = normKey(mon?.species) === 'meowsticm' ? { ...mon, species: 'Meowstic' } : mon;
         if (typeof getSpriteUrl === 'function') return getSpriteUrl(spriteMon);
+        if (typeof MegaSprites !== 'undefined' && MegaSprites.getLocalMissingSpriteUrl) {
+          const localSprite = MegaSprites.getLocalMissingSpriteUrl(spriteMon?.species, { shiny: !!spriteMon?.shiny });
+          if (localSprite) return localSprite;
+        }
         const slug = (spriteMon?.species || '').toLowerCase().replace(/\./g, '').replace(/[^a-z0-9-]+/g, '-');
         return `https://play.pokemonshowdown.com/sprites/ani/${slug}.gif`;
     }

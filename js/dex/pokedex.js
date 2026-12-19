@@ -145,13 +145,13 @@
                 <div class="dex-card__types">${typeIcons(p, 22)}</div>
             </div>
             ${stageHtml(p)}
-            <h3 class="dex-card__name">${D.escapeHtml(p.Name)}</h3>
+            <h3 class="dex-card__name">${D.escapeHtml(D.formatPokemonName(p.Name))}</h3>
             <div class="dex-card__meta">
                 <span class="dex-bst"><b>${p.Total_Stats || '—'}</b> BST</span>
                 ${tag ? `<span class="dex-tag">${tag}</span>` : showChamp ? '<span class="dex-tag dex-tag--soft">Champions</span>' : ''}
             </div>
             ${stripHtml(p)}`;
-        D.makeActivatable(card, `${p.Name}, open details`, () => showDetail(p));
+        D.makeActivatable(card, `${D.formatPokemonName(p.Name)}, open details`, () => showDetail(p));
         return card;
     }
 
@@ -162,12 +162,12 @@
         row.innerHTML = `
             ${stageHtml(p)}
             <div class="dex-row__main">
-                <h3 class="dex-card__name">${D.escapeHtml(p.Name)}</h3>
+                <h3 class="dex-card__name">${D.escapeHtml(D.formatPokemonName(p.Name))}</h3>
                 <div class="dex-row__sub"><span>#${String(p.id).padStart(4, '0')}</span>${typeIcons(p, 18)}${tag ? `<span class="dex-tag">${tag}</span>` : ''}</div>
             </div>
             ${stripHtml(p)}
             <div class="dex-row__bst" title="Base stat total">${p.Total_Stats || '—'}</div>`;
-        D.makeActivatable(row, `${p.Name}, open details`, () => showDetail(p));
+        D.makeActivatable(row, `${D.formatPokemonName(p.Name)}, open details`, () => showDetail(p));
         return row;
     }
 
@@ -261,7 +261,7 @@
                 <div class="pkd-hero__stage">${D.spriteImgHtml(p.Name, 'pkd-sprite')}</div>
                 <div class="pkd-hero__copy">
                     <p class="pkd-hero__id">#${String(p.id).padStart(4, '0')}</p>
-                    <h2 id="dex-sheet-title" class="pkd-hero__name">${D.escapeHtml(p.Name)}</h2>
+                    <h2 id="dex-sheet-title" class="pkd-hero__name">${D.escapeHtml(D.formatPokemonName(p.Name))}</h2>
                     <div class="pkd-hero__types">${types.map(t => `<span class="pkd-type-pill" style="--t:${D.typeColor(t)}">${D.typeIconHtml(t, 22, true)}${D.escapeHtml(t)}</span>`).join('')}</div>
                     ${badges.length ? `<div class="pkd-badges">${badges.map(b => `<span class="dex-tag dex-tag--soft">${D.escapeHtml(b)}</span>`).join('')}</div>` : ''}
                 </div>

@@ -187,6 +187,10 @@ function updateOpponentFormatToggle(format) {
 
 function getOpponentSpriteUrl(species) {
     if (!species) return '';
+    if (typeof MegaSprites !== 'undefined') {
+        const missingSprite = MegaSprites.getLocalMissingSpriteUrl(species);
+        if (missingSprite) return missingSprite;
+    }
     const clean = species.toLowerCase().replace(/ /g, '-').replace(/\./g, '').replace(/[^a-z0-9-]/g, '');
     return `https://play.pokemonshowdown.com/sprites/ani/${clean}.gif`;
 }
