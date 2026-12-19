@@ -15,6 +15,10 @@
             reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, ai: (Sim.HybridAI || Sim.HeuristicAI || null) });
         // Optional battlefield/pokeball config: window.SIM_PROPS (works from disk) and assets/props/props.json (see js/sim/props.js). A missing file is fine.
         if (window.Sim && Sim.Props) { if (window.SIM_PROPS) Sim.Props.configure(window.SIM_PROPS); if (!inline && window.fetch) fetch('../assets/props/props.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c) Sim.Props.configure(c); }).catch(function () { /* no props.json */ }); }
-        window.simApp = app; app.render();
+        window.simApp = app;
+        // Quick Battle hand-off from the home page: restore its setup and go straight to the team sheet. Anything unusable falls back to the normal setup screen.
+        var quick = null;
+        try { if (/[?&]quick=1(&|$)/.test(location.search)) { quick = JSON.parse(sessionStorage.getItem('pcg_quick_battle') || 'null'); sessionStorage.removeItem('pcg_quick_battle'); if (history.replaceState) history.replaceState(null, '', location.pathname); } } catch (e) { quick = null; }
+        if (quick && app.applyQuick(quick)) app.start(); else app.render();
     }).catch(fail);
 })();

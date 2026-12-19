@@ -1,3 +1,11 @@
+# Quick Battle on the home page
+
+Unzip over the project root (overwrites existing files).
+
+- **New:** `js/sim/ui/quick-battle.js`, `css/quick-battle.css`. **Changed:** `index.html` (Quick battle section + hero button), `js/sim/ui/app.js` (`exportQuick` / `applyQuick`), `js/sim/ui/boot.js` (starts the battle from a Quick Battle hand-off), `docs/sim-ui.md`.
+- The home page now has a Quick battle section with the same team sources, seed, opponent, Terastallization and Live Coach options as the simulator's setup. **Start battle** opens the simulator straight on the team sheet (`simulator/?quick=1`).
+- `simulator/simulator-standalone.html` is unchanged; run `node scripts/build-sim-standalone.js` to pick up the new `boot.js` (harmless without it).
+
 # AI evaluation harness, ablation switches, real usage data for the opponent model
 
 Unzip over the project root. New: `js/sim/ai/hybrid/usage.js`, `scripts/eval-ai.js`, `scripts/build-usage.js`, `scripts/lib/ab-stats.js`, two test files. Changed: `heuristic.js`, `hybrid.js`, `beliefTracker.js`, `train-hybrid.js`, `simulator/index.html`.

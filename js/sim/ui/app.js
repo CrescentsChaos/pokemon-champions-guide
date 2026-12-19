@@ -297,6 +297,38 @@
         }
 
 
+        // -------------------------------------------------------------- Quick Battle hand-off (home page -> simulator)
+        /** Plain-JSON snapshot of the setup choices; the home page's Quick Battle stores it, boot.js restores it with applyQuick(). */
+        exportQuick() {
+            return {
+                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, coachMode: this.coachMode, coachEngine: this.coachEngine,
+                sel: this.sel.map((x, i) => ({
+                    mode: x.mode, ids: x.ids.slice(), best: x.best, bestName: (this.best[x.best] || {}).name || '', saved: x.saved, savedName: (this.saved[x.saved] || {}).name || '',
+                    paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null
+                }))
+            };
+        }
+        /** Restores an exportQuick() snapshot (teams are matched by name first, so a changed list order cannot swap them). Returns false for anything unusable. */
+        applyQuick(cfg) {
+            if (!cfg || cfg.v !== 1 || !Array.isArray(cfg.sel) || cfg.sel.length !== 2) return false;
+            if (typeof cfg.seed === 'string' && cfg.seed.trim()) this.seed = cfg.seed;
+            if (['ai', 'random', 'hotseat'].includes(cfg.mode)) this.mode = cfg.mode;
+            if (this.aiChoices().some((c) => c.id === cfg.aiKind && c.id !== 'random')) this.aiKind = cfg.aiKind; else this.aiKind = 'heuristic';
+            this.tera = !!cfg.tera;
+            if (['silent', 'hint', 'off'].includes(cfg.coachMode)) this.coachMode = cfg.coachMode;
+            if (['auto', 'heuristic'].includes(cfg.coachEngine)) this.coachEngine = cfg.coachEngine;
+            cfg.sel.forEach((c, i) => {
+                const x = this.sel[i]; if (!c || !['best', 'library', 'saved', 'paste', 'random'].includes(c.mode)) return;
+                x.mode = c.mode;
+                let k = c.bestName ? this.best.findIndex((b) => b.name === c.bestName) : -1; if (k < 0 && Number.isInteger(c.best) && this.best[c.best]) k = c.best; x.best = Math.max(0, k);
+                let m = c.savedName ? this.saved.findIndex((b) => b.name === c.savedName) : -1; if (m < 0 && Number.isInteger(c.saved) && this.saved[c.saved]) m = c.saved; x.saved = Math.max(0, m);
+                x.ids = Array.isArray(c.ids) ? c.ids.map(String).slice(0, 6) : []; x.paste = typeof c.paste === 'string' ? c.paste : ''; x.random = Array.isArray(c.random) ? c.random : null;
+                x.proPage = Math.floor(x.best / 20);
+            });
+            return true;
+        }
+
+
         // -------------------------------------------------------------- batch simulation (AI vs AI)
         teamLabel(i) { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || 'Pro Team') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; }
         aiChoices() {

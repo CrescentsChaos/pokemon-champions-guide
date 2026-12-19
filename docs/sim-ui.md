@@ -69,3 +69,11 @@ Every move still picks its basic motion from `FX` (type x Physical / Special / S
 - **No image?** The ball is drawn with CSS in that ball's own colours, so nothing has to be supplied and a missing file never breaks a battle.
 - **props.json** (`assets/props/props.json`, or `window.SIM_PROPS` when opened from disk): `"balls": ["pokeball", "greatball", "mycustom.png"]` sets the pool (a name with an extension is used as that exact file; `masterball` has CSS colours too but is not in the default pool); `"ball": "pokeball"` always uses that one ball.
 - Code: `ballName / ballCandidates / ballCss / loadBall` in `js/sim/props.js`; `swap()` in `movefx.js`; `ballOf / ballDot` in `app.js`. `props.js` is now loaded by `simulator/index.html` and included by `scripts/build-sim-standalone.js`.
+
+## Quick Battle (home page)
+
+- **Where:** the "Quick battle" section on `index.html` (hero button "Quick battle" jumps to it). Two random Pro Teams are lined up on load, so one click on **Start battle** is enough.
+- **Same options as the simulator setup:** every team source (Pro Teams with search and Randomize, Builds library, Saved teams, PokePaste, random legal team), seed, opponent (Heuristic AI, Hybrid AI, Random bot, Hot-seat), Terastallization, Live Coach and Coach AI. The pickers are the simulator's own `viewPicker`, so both pages behave identically. Batch simulation and replays stay on the simulator page (the section links to it).
+- **Layout:** a YOU vs OPPONENT matchup banner (team name, the six Pokemon, legality, Randomize / Change per side), a rules strip, a collapsible "Choose teams" area (built only when opened) and a big Start button.
+- **Hand-off:** Start validates both teams (errors are listed on the home page), stores `App.exportQuick()` in `sessionStorage['pcg_quick_battle']` and opens `simulator/?quick=1`. `boot.js` restores it with `App.applyQuick()` (teams matched by name first), removes `?quick=1` from the URL and calls `start()`, so the simulator opens directly on the **team sheet**. A missing or unusable snapshot just shows the normal setup screen.
+- **Loading:** `js/sim/ui/quick-battle.js` loads the team/setup code and the data JSON only when the section nears the viewport. Code: `QuickBattle.mount`, `QuickApp` (extends `Sim.App`) in that file; styles in `css/quick-battle.css` (plus `css/simulator.css` for the pickers).
