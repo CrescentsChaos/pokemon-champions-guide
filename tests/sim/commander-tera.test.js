@@ -105,6 +105,24 @@ test('pivot moves cannot open a switch request for a commanded Dondozo', () => {
   assert.equal(bt.getRequest(0).type, 'move');
 });
 
+test('Terastallization is selectable when enabled and changes the active type', () => {
+  const bt = H.rig(H.battle([
+    H.slot('Dragonite', { tera: 'Steel', moves: ['Iron Head'] }), idle(), ...H.filler()
+  ], [H.slot('Sylveon', { moves: ['Splash'] }), idle(), ...H.filler()], { rules: { tera: true, bring: 2 } }));
+  assert.equal(bt.getRequest(0).active[0].canTera, true);
+  H.turn(bt, [H.mv(0, H.T(1, 0), { tera: true }), splash()], [splash(), splash()]);
+  const dragon = bt.sides[0].active[0];
+  assert.equal(dragon.terastallized, true);
+  assert.equal(bt.typesOf(dragon).join(','), 'Steel');
+  assert.ok(bt.log.some((e) => e.kind === 'tera' && /Terastallized into the Steel type/.test(e.text)));
+
+  const disabled = H.battle([
+    H.slot('Dragonite', { tera: 'Steel', moves: ['Iron Head'] }), idle(), ...H.filler()
+  ], [H.slot('Sylveon', { moves: ['Splash'] }), idle(), ...H.filler()], { rules: { tera: false, bring: 2 } });
+  assert.equal(disabled.getRequest(0).active[0].canTera, false);
+  assert.equal(disabled.choose(0, [H.mv(0, H.T(1, 0), { tera: true }), splash()]).ok, false);
+});
+
 test('Tera can survive a Fairy attack and return a KO', () => {
   const bt = H.battle([
     H.slot('Dragonite', { tera: 'Steel', moves: ['Iron Head'] }), idle(), ...H.filler()

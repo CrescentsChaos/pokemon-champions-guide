@@ -23,6 +23,9 @@
         const sp = data.species(slot.species);
         if (!sp) { errors.push(label + ': species "' + slot.species + '" is not in pokemon.json'); return { errors, warnings }; }
         if (!data.isChampionsSpecies(sp)) errors.push(label + ': ' + sp.Name + ' is not available in Champions');
+        if (Array.isArray(rules && rules.availablePokemon) && !rules.availablePokemon.map(norm).includes(norm(sp.Name))) {
+            errors.push(label + ': ' + sp.Name + ' is not allowed in ' + (rules.formatName || 'this format'));
+        }
         if (data.isMegaForme(sp)) errors.push(label + ': ' + sp.Name + ' is a Mega forme; bring the base species holding its Mega Stone');
         const abilities = Array.isArray(sp.Ability) ? sp.Ability : (sp.Ability ? [sp.Ability] : []);
         if (!abilities.length) errors.push(label + ': ' + sp.Name + ' has no abilities in the data, so it cannot battle yet');
@@ -68,7 +71,7 @@
         return { errors, warnings };
     }
 
-    /** Validate a whole team (array of slots). rules: { bring, itemClause, speciesClause } */
+    /** Validate a whole team (array of slots). rules: { bring, itemClause, speciesClause, availablePokemon } */
     function validateTeam(data, slots, rules) {
         rules = Object.assign({ bring: 4, itemClause: true, speciesClause: true }, rules || {});
         const errors = []; const warnings = [];

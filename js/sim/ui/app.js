@@ -34,6 +34,19 @@
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
+            this.availablePokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort((a, b) => a.localeCompare(b));
+            this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = '';
+            this.formatConfig = this.presetFormat(this.formatId);
+            try {
+                const rawFormats = this.win.localStorage && this.win.localStorage.getItem('sim_formats');
+                if (rawFormats) {
+                    const parsed = JSON.parse(rawFormats);
+                    if (!Array.isArray(parsed)) throw new Error('Saved formats must be a list.');
+                    this.savedFormats = parsed.filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string' && f.name.trim())
+                        .map((f) => ({ id: f.id, name: f.name.trim(), tera: !!f.tera, itemClause: f.itemClause !== false, speciesClause: f.speciesClause !== false,
+                            availablePokemon: this.availablePokemon.filter((name) => Array.isArray(f.availablePokemon) && f.availablePokemon.includes(name)) }));
+                }
+            } catch (e) { this.formatMessage = 'Saved formats could not be loaded: ' + e.message; }
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
@@ -113,25 +126,115 @@
         }
 
         // -------------------------------------------------------------- setup
+        presetFormat(id) {
+            const anythingGoes = id === 'anything-goes';
+            const saved = String(id || '').startsWith('saved:') ? this.savedFormats.find((f) => f.id === String(id).slice(6)) : null;
+            const source = saved || (anythingGoes ? {
+                name: 'Anything Goes', tera: true, itemClause: false, speciesClause: false, availablePokemon: this.availablePokemon
+            } : {
+                name: 'Champions Doubles', tera: false, itemClause: true, speciesClause: true, availablePokemon: this.availablePokemon
+            });
+            return { name: source.name, tera: !!source.tera, itemClause: source.itemClause !== false, speciesClause: source.speciesClause !== false,
+                availablePokemon: this.availablePokemon.filter((name) => source.availablePokemon.includes(name)) };
+        }
+        formatRules() {
+            return { tera: !!this.formatConfig.tera, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
+                availablePokemon: this.formatConfig.availablePokemon.slice(), formatName: this.formatConfig.name };
+        }
+        markFormatCustom() {
+            this.formatId = 'custom'; this.formatConfig.name = 'Custom format'; this.tera = this.formatConfig.tera;
+        }
         teamFor(i) {
             const s = this.sel[i];
-            if (s.mode === 'library') return VM.fromBuildIds(this.data, s.ids);
-            if (s.mode === 'best') { const b = this.best[s.best]; return b ? { slots: b.slots, validation: b.validation } : { slots: [], validation: { ok: false, errors: ['No Pro Teams available'] } }; }
-            if (s.mode === 'saved') { const t = this.saved[s.saved]; return t ? { slots: t.slots, validation: t.validation, warnings: t.parseWarnings } : { slots: [], validation: { ok: false, errors: ['No saved teams in the Team Builder yet'] } }; }
-            if (s.mode === 'random') return s.random ? { slots: s.random, validation: require_validate(this, s.random) } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
-            const r = VM.fromPaste(this.data, s.paste); return { slots: r.slots, validation: r.validation, warnings: r.parseWarnings };
+            let team;
+            if (s.mode === 'library') team = VM.fromBuildIds(this.data, s.ids);
+            else if (s.mode === 'best') { const b = this.best[s.best]; team = b ? { slots: b.slots } : { slots: [], validation: { ok: false, errors: ['No Pro Teams available'] } }; }
+            else if (s.mode === 'saved') { const t = this.saved[s.saved]; team = t ? { slots: t.slots, warnings: t.parseWarnings } : { slots: [], validation: { ok: false, errors: ['No saved teams in the Team Builder yet'] } }; }
+            else if (s.mode === 'random') team = s.random ? { slots: s.random } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
+            else { const r = VM.fromPaste(this.data, s.paste); team = { slots: r.slots, warnings: r.parseWarnings }; }
+            if (team.slots) team.validation = require_team().validateTeam(this.data, team.slots, this.formatRules());
+            return team;
         }
         trainerName(teamName) {
             const match = /^(.+?)['’]s team(?:\s|$)/i.exec(String(teamName || '').trim());
             return match ? match[1].trim() : 'Opponent';
         }
-        roll(i) { this.sel[i].random = VM.randomLegalTeam(this.data, (n) => trueRandInt(n, this.win), 6); this.render(); }
+        roll(i) { this.sel[i].random = VM.randomLegalTeam(this.data, (n) => trueRandInt(n, this.win), 6, this.formatRules()); this.render(); }
+        saveFormat(name) {
+            const label = String(name || '').trim();
+            if (!label) { this.formatMessage = 'Enter a name before saving this format.'; this.render(); return; }
+            const prior = this.savedFormats.find((f) => f.name.toLowerCase() === label.toLowerCase());
+            const saved = { id: prior ? prior.id : 'format-' + Date.now(), name: label, tera: !!this.formatConfig.tera,
+                itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause, availablePokemon: this.formatConfig.availablePokemon.slice() };
+            this.savedFormats = this.savedFormats.filter((f) => f.id !== saved.id).concat([saved]);
+            this.formatId = 'saved:' + saved.id; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera;
+            try {
+                if (!this.win.localStorage) throw new Error('Local storage is unavailable.');
+                this.win.localStorage.setItem('sim_formats', JSON.stringify(this.savedFormats));
+                this.formatMessage = 'Saved format "' + label + '".';
+            } catch (e) { this.formatMessage = 'Format could not be saved: ' + e.message; }
+            this.render();
+        }
+        deleteFormat() {
+            if (!this.formatId.startsWith('saved:')) return;
+            this.savedFormats = this.savedFormats.filter((f) => f.id !== this.formatId.slice(6));
+            this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat(this.formatId); this.tera = false;
+            try {
+                if (!this.win.localStorage) throw new Error('Local storage is unavailable.');
+                this.win.localStorage.setItem('sim_formats', JSON.stringify(this.savedFormats));
+                this.formatMessage = 'Deleted saved format.';
+            } catch (e) { this.formatMessage = 'Format could not be deleted: ' + e.message; }
+            this.render();
+        }
         viewSetup() {
             const h = this.h.bind(this);
             const seedInput = h('input', { type: 'text', class: 'sim-input', value: this.seed, 'aria-label': 'Random seed' }); seedInput.addEventListener('input', () => { this.seed = seedInput.value; });
+            const formatSelect = h('select', { class: 'sim-input', 'aria-label': 'Battle format' }, [
+                h('option', { value: 'champions-doubles', text: 'Champions Doubles' }),
+                h('option', { value: 'anything-goes', text: 'Anything Goes' }),
+                h('option', { value: 'custom', text: 'Custom format' })
+            ].concat(this.savedFormats.map((f) => h('option', { value: 'saved:' + f.id, text: f.name }))));
+            formatSelect.value = this.formatId;
+            formatSelect.addEventListener('change', () => {
+                this.formatId = formatSelect.value;
+                if (this.formatId !== 'custom') this.formatConfig = this.presetFormat(this.formatId);
+                else this.formatConfig.name = 'Custom format';
+                this.tera = this.formatConfig.tera; this.formatMessage = ''; this.render();
+            });
+            const formatName = h('input', { type: 'text', class: 'sim-input', value: this.formatConfig.name, 'aria-label': 'Saved format name', placeholder: 'Format name' });
+            const availableCount = h('span', { class: 'sim-muted', text: this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available' });
+            const availableList = h('div', { class: 'sim-format-pokemon-list', role: 'group', 'aria-label': 'Available Pokemon' });
+            const fillAvailable = () => {
+                availableList.textContent = '';
+                const query = this.formatPokemonFilter.toLowerCase();
+                this.availablePokemon.filter((name) => !query || name.toLowerCase().includes(query)).forEach((name) => {
+                    const cb = h('input', { type: 'checkbox', checked: this.formatConfig.availablePokemon.includes(name), 'aria-label': 'Available Pokemon: ' + name });
+                    cb.addEventListener('change', () => {
+                        this.formatConfig.availablePokemon = cb.checked
+                            ? this.formatConfig.availablePokemon.concat([name])
+                            : this.formatConfig.availablePokemon.filter((x) => x !== name);
+                        this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name;
+                        availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available';
+                    });
+                    availableList.appendChild(h('label', { class: 'sim-row' }, [cb, ' ', name]));
+                });
+            };
+            const availableSearch = h('input', { type: 'search', class: 'sim-input', placeholder: 'Filter Pokemon', 'aria-label': 'Filter available Pokemon' });
+            availableSearch.value = this.formatPokemonFilter;
+            availableSearch.addEventListener('input', () => { this.formatPokemonFilter = availableSearch.value; fillAvailable(); });
+            const optionToggle = (label, key, aria) => {
+                const cb = h('input', { type: 'checkbox', checked: this.formatConfig[key], 'aria-label': aria });
+                cb.addEventListener('change', () => { this.formatConfig[key] = cb.checked; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; });
+                return h('label', { class: 'sim-field sim-check' }, [cb, ' ' + label]);
+            };
+            fillAvailable();
             const rules = h('div', { class: 'sim-rules' }, [
                 h('label', { class: 'sim-field' }, ['Seed ', seedInput]),
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
+                h('label', { class: 'sim-field' }, ['Format ', formatSelect]),
+                optionToggle('Terastallization', 'tera', 'Terastallization allowed'),
+                optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
+                optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Opponent type' }, [
                         h('option', { value: 'random', text: 'Random legal-move bot' })].concat(this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })), [h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]));
@@ -162,7 +265,17 @@
                     });
                     return sel;
                 })()]) : null,
-                h('label', { class: 'sim-field sim-check' }, [(() => { const c = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); c.addEventListener('change', () => { this.tera = c.checked; }); return c; })(), ' Terastallization allowed']),
+            ]);
+            const formatTools = h('section', { class: 'sim-format-tools' }, [
+                h('p', { class: 'sim-muted', text: this.availablePokemon.length + ' Pokemon have supported battle data. Anything Goes relaxes the Species and Item clauses and enables Terastallization; the supported roster remains selectable below.' }),
+                h('div', { class: 'sim-format-save' }, [formatName,
+                    this.btn('Save format', () => this.saveFormat(formatName.value)),
+                    this.formatId.startsWith('saved:') ? this.btn('Delete saved format', () => this.deleteFormat()) : null]),
+                h('div', { class: 'sim-format-roster-head' }, [h('strong', { text: 'Available Pokemon' }), availableCount,
+                    this.btn('Select all', () => { this.formatConfig.availablePokemon = this.availablePokemon.slice(); this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' }),
+                    this.btn('Clear', () => { this.formatConfig.availablePokemon = []; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = '0 / ' + this.availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' })]),
+                availableSearch, availableList,
+                this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null
             ]);
             const pickers = h('div', { class: 'sim-grid2' }, [0, 1].map((i) => this.viewPicker(i)));
             const errs = this.errors.length ? h('div', { class: 'sim-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map((e) => h('li', { text: e })))]) : null;
@@ -173,7 +286,7 @@
                 file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const r = new this.win.FileReader(); r.onload = () => run(String(r.result)); r.readAsText(f); });
                 return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), rules, pickers, errs,
+            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), rules, formatTools, pickers, errs,
                 h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
@@ -192,9 +305,10 @@
                 const fill = () => {
                     list.textContent = ''; const q = s.filter.toLowerCase();
                     this.lib.filter((b) => !q || b.pokemon.toLowerCase().includes(q) || this.displaySpeciesName(b.pokemon).toLowerCase().includes(q)).forEach((b) => {
-                        const cb = h('input', { type: 'checkbox', checked: s.ids.includes(String(b.id)), disabled: !b.legal || (!s.ids.includes(String(b.id)) && s.ids.length >= 6) });
+                        const selected = s.ids.includes(String(b.id)); const status = require_team().buildStatus(this.data, b, this.formatRules());
+                        const cb = h('input', { type: 'checkbox', checked: selected, disabled: (!status.legal && !selected) || (!selected && s.ids.length >= 6) });
                         cb.addEventListener('change', () => { const id = String(b.id); if (cb.checked) { if (s.ids.length < 6) s.ids.push(id); } else s.ids = s.ids.filter((x) => x !== id); this.render(); });
-                        list.appendChild(h('label', { class: 'sim-row' + (b.legal ? '' : ' illegal'), title: b.legal ? '' : b.errors.join('; ') }, [cb, ' ', this.displaySpeciesName(b.pokemon), b.isMeta ? h('span', { class: 'sim-tag', text: 'meta' }) : null, b.legal ? null : h('span', { class: 'sim-why', text: ' unavailable: ' + b.errors[0] })]));
+                        list.appendChild(h('label', { class: 'sim-row' + (status.legal ? '' : ' illegal'), title: status.legal ? '' : status.errors.join('; ') }, [cb, ' ', this.displaySpeciesName(b.pokemon), b.isMeta ? h('span', { class: 'sim-tag', text: 'meta' }) : null, status.legal ? null : h('span', { class: 'sim-why', text: ' unavailable: ' + status.errors[0] })]));
                     });
                 };
                 const f = h('input', { type: 'search', class: 'sim-input', placeholder: 'Filter by Pokemon', 'aria-label': 'Filter builds' }); f.value = s.filter; f.addEventListener('input', () => { s.filter = f.value; fill(); });
@@ -248,9 +362,10 @@
                 s.proPage = Math.max(0, Math.min(s.proPage || 0, pages - 1));
                 const slice = matched.slice(s.proPage * PAGE_SIZE, (s.proPage + 1) * PAGE_SIZE);
                 slice.forEach(({ b, k }) => {
+                    const validation = require_team().validateTeam(this.data, b.slots, this.formatRules());
                     const on = s.best === k; const rb = h('input', { type: 'radio', name: 'pro-team-' + i, value: String(k), checked: on, 'aria-label': b.name });
-                    const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (b.validation.ok ? '' : ' illegal'), title: b.validation.ok ? '' : b.validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
-                        h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), b.validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
+                    const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (validation.ok ? '' : ' illegal'), title: validation.ok ? '' : validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
+                        h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
                             h('div', { class: 'sim-pro-sprites', 'aria-hidden': 'true' }, b.slots.map((x) => h('span', { class: 'sim-pro-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))),
                             h('div', { class: 'sim-muted sim-pro-names', text: b.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') })])]);
                     rb.addEventListener('change', () => { if (!rb.checked) return; s.best = k; rows.forEach((r) => { r.el.className = r.el.className.replace(/ selected/g, '') + (r.k === k ? ' selected' : ''); }); paint(); this.say('Selected ' + b.name); });
@@ -268,18 +383,19 @@
         /** Pick a random (legal, when there are legal ones) Pro Team for side i; clears the search so the pick is visible. */
         randomPro(i) {
             const s = this.sel[i]; if (!this.best.length) return;
-            const legal = this.best.map((b, k) => (b.validation.ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
+            const legal = this.best.map((b, k) => (require_team().validateTeam(this.data, b.slots, this.formatRules()).ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
             if (pool.length > 1) pool = pool.filter((k) => k !== s.best);
             s.best = pool[trueRandInt(pool.length, this.win)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best';
             this.say('Randomized: ' + this.best[s.best].name); this.render();
         }
         start() {
             this.errors = [];
+            this.formatConfig.tera = !!this.tera;
             const teams = [0, 1].map((i) => this.teamFor(i));
             teams.forEach((t, i) => { if (!t.validation.ok) t.validation.errors.slice(0, 8).forEach((e) => this.errors.push((i === 0 ? 'Your team: ' : 'Opponent team: ') + e)); });
             if (this.errors.length) { this.say('Teams are not ready: ' + this.errors.length + ' problems.'); this.render(); return; }
             this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
-            const setup = { seed: this.seed, mode: this.mode, rules: { tera: this.tera }, teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots }] };
+            const setup = { seed: this.seed, mode: this.mode, rules: this.formatRules(), teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             if (this.coach) { this.coach.cancel(); this.coach = null; }
@@ -305,7 +421,7 @@
         /** Plain-JSON snapshot of the setup choices; the home page's Quick Battle stores it, boot.js restores it with applyQuick(). */
         exportQuick() {
             return {
-                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, coachMode: this.coachMode, coachEngine: this.coachEngine,
+                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
                 sel: this.sel.map((x, i) => ({
                     mode: x.mode, ids: x.ids.slice(), best: x.best, bestName: (this.best[x.best] || {}).name || '', saved: x.saved, savedName: (this.saved[x.saved] || {}).name || '',
                     paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null
@@ -319,6 +435,16 @@
             if (['ai', 'random', 'hotseat'].includes(cfg.mode)) this.mode = cfg.mode;
             if (this.aiChoices().some((c) => c.id === cfg.aiKind && c.id !== 'random')) this.aiKind = cfg.aiKind; else this.aiKind = 'heuristic';
             this.tera = !!cfg.tera;
+            if (cfg.formatConfig && Array.isArray(cfg.formatConfig.availablePokemon)) {
+                this.formatId = ['champions-doubles', 'anything-goes', 'custom'].includes(cfg.formatId) || String(cfg.formatId || '').startsWith('saved:')
+                    ? cfg.formatId : 'custom';
+                this.formatConfig = {
+                    name: typeof cfg.formatConfig.formatName === 'string' ? cfg.formatConfig.formatName : 'Custom format',
+                    tera: !!cfg.formatConfig.tera, itemClause: cfg.formatConfig.itemClause !== false, speciesClause: cfg.formatConfig.speciesClause !== false,
+                    availablePokemon: this.availablePokemon.filter((name) => cfg.formatConfig.availablePokemon.includes(name))
+                };
+                this.tera = this.formatConfig.tera;
+            } else this.formatConfig.tera = this.tera;
             if (['silent', 'hint', 'off'].includes(cfg.coachMode)) this.coachMode = cfg.coachMode;
             if (['auto', 'heuristic'].includes(cfg.coachEngine)) this.coachEngine = cfg.coachEngine;
             cfg.sel.forEach((c, i) => {
@@ -772,13 +898,13 @@
             const t = this.teamFor(0);
             if (!t.validation.ok) { b.error = 'Your team is not ready: ' + t.validation.errors.slice(0, 3).join('; '); this.renderBatch(); return; }
             const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
-            const legal = all.filter((x) => x.validation && x.validation.ok);
+            const legal = all.filter((x) => x.validation && require_team().validateTeam(this.data, x.slots, this.formatRules()).ok);
             if (!legal.length) { b.error = 'None of the selected Pro Teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
             b.skipped = all.length - legal.length; const picked = this.sideAI.map((id) => this.choice(id)); b.label = this.teamLabel(0);
             b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
             b.usesHybrid = picked.some((c) => c.id === 'hybrid' || c.id === 'fast');
             if (b.run) b.run.cancelled = true;
-            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, randomSeeds: b.randomSeeds, tera: this.tera, ai: this.ai, ais: picked.map((c) => c.ai) }); }
+            try { b.run = new VM.BatchRun(this.env, this.data, { team: { name: b.label, slots: t.slots }, opponents: legal, n: b.n, seed: this.seed, randomSeeds: b.randomSeeds, rules: this.formatRules(), ai: this.ai, ais: picked.map((c) => c.ai) }); }
             catch (e) { b.error = e.message; this.renderBatch(); return; }
             b.running = true; this.say('Batch simulation started: ' + b.run.total + ' matches.'); this.renderBatch(); this.scheduleBatch();
         }

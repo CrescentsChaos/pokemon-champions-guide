@@ -91,7 +91,20 @@
                     var on = self.oppKey() === o[0];
                     return self.btn(o[1], function () { var p = o[0].split(':'); self.mode = p[0]; if (p[1]) self.aiKind = p[1]; self.render(); }, { class: 'qb-seg-btn' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false' });
                 }));
-                var tera = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); tera.addEventListener('change', function () { self.tera = tera.checked; });
+                var format = h('select', { class: 'sim-input', 'aria-label': 'Battle format' }, [
+                    h('option', { value: 'champions-doubles', text: 'Champions Doubles' }),
+                    h('option', { value: 'anything-goes', text: 'Anything Goes' }),
+                    h('option', { value: 'custom', text: 'Custom format' })
+                ].concat(this.savedFormats.map(function (f) { return h('option', { value: 'saved:' + f.id, text: f.name }); })));
+                format.value = this.formatId; format.addEventListener('change', function () {
+                    self.formatId = format.value;
+                    if (self.formatId !== 'custom') self.formatConfig = self.presetFormat(self.formatId);
+                    else self.formatConfig.name = 'Custom format';
+                    self.tera = self.formatConfig.tera; self.render();
+                });
+                var tera = h('input', { type: 'checkbox', checked: this.tera, 'aria-label': 'Terastallization allowed' }); tera.addEventListener('change', function () {
+                    self.formatConfig.tera = tera.checked; self.markFormatCustom(); format.value = 'custom';
+                });
                 var seedIn = h('input', { type: 'text', class: 'sim-input qb-seed', value: this.seed, 'aria-label': 'Random seed' }); seedIn.addEventListener('input', function () { self.seed = seedIn.value; });
                 var save = function (k, v) { try { if (self.win.localStorage) self.win.localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
                 var coach = h('select', { class: 'sim-input', 'aria-label': 'Live Coach mode' }, [h('option', { value: 'silent', text: 'Hidden (post-match analysis)' }), h('option', { value: 'hint', text: 'Optional in-battle hint' }), h('option', { value: 'off', text: 'Off' })]);
@@ -100,6 +113,7 @@
                 eng.value = this.coachEngine; eng.addEventListener('change', function () { self.coachEngine = eng.value; save('sim_coach_engine', eng.value); });
                 var rules = h('div', { class: 'qb-rules' }, [
                     h('div', { class: 'qb-rule qb-rule--wide' }, [h('span', { class: 'qb-rule-label', text: 'Opponent' }), opp]),
+                    h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Format' }), format]),
                     h('label', { class: 'qb-rule qb-switch' }, [tera, h('span', { class: 'qb-switch-ui', 'aria-hidden': 'true' }), h('span', { class: 'qb-rule-label', text: 'Terastallization' })]),
                     h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Live Coach' }), coach]),
                     h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Coach AI' }), eng]),

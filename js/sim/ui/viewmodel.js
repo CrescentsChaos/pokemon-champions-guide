@@ -243,7 +243,7 @@
      * Plays `n` headless battles between one team and a list of opponent teams, the AI on both sides.
      * Match i faces opponent (i mod k); our side alternates every full round so seat order cancels out.
      * Everything derives from `seed`, so a batch is reproducible. Drive it with step(budgetMs) so a UI can stay responsive.
-     * o: { team: {name, slots}, opponents: [{name, slots}], n, seed, tera, ai, ais? }
+     * o: { team: {name, slots}, opponents: [{name, slots}], n, seed, rules, tera, ai, ais? }
      * ais = [our team's AI, the opponents' AI]. An AI may return a Promise; playOne() and step() then return Promises too.
      */
     /** Runs a generator that yields Promises: synchronous (returns the value) unless it yields at least once. */
@@ -258,7 +258,7 @@
             const one = (globalThis.Sim && globalThis.Sim.HeuristicAI) || o.ai;
             this.ais = o.ais || [one, one];
             if (!this.ais.every((a) => a && typeof a.choose === 'function')) throw new Error('The AI is not loaded');
-            this.env = env; this.data = data; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = { tera: !!o.tera };
+            this.env = env; this.data = data; this.seed = String(o.seed == null ? 'batch' : o.seed); this.rules = Object.assign({}, o.rules || {}, { tera: o.rules ? !!o.rules.tera : !!o.tera });
             this.team = { name: (o.team && o.team.name) || 'Your team', slots: o.team.slots };
             this.opps = (o.opponents || []).filter((x) => x && x.slots && x.slots.length);
             if (!this.team.slots || !this.team.slots.length) throw new Error('Your team is empty');
@@ -413,11 +413,14 @@
     }
 
     /** A random legal team (library builds, distinct Pokedex numbers and items). rand(n) -> int. */
-    function randomLegalTeam(data, rand, size) {
-        const legal = libraryBuilds(data, 'Doubles').filter((b) => b.legal); const team = []; const sp = new Set(), it = new Set();
+    function randomLegalTeam(data, rand, size, rules) {
+        rules = rules || {};
+        const legal = data.builds.filter((b) => b.format === 'Doubles' && Team.buildStatus(data, b, rules).legal); const team = []; const sp = new Set(), it = new Set();
         for (let i = 0; i < 400 && team.length < (size || 6); i++) {
-            const b = legal[rand(legal.length)]; const s = JSON.parse(JSON.stringify(b.slot)); const k = data.species(s.species).id; const ik = (s.item || '').toLowerCase();
-            if (sp.has(k) || (ik && it.has(ik))) continue; sp.add(k); if (ik) it.add(ik); team.push(s);
+            if (!legal.length) break;
+            const b = legal[rand(legal.length)]; const s = JSON.parse(JSON.stringify(Team.slotsFromBuild(b).slot)); const k = data.species(s.species).id; const ik = (s.item || '').toLowerCase();
+            if ((rules.speciesClause !== false && sp.has(k)) || (rules.itemClause !== false && ik && it.has(ik))) continue;
+            sp.add(k); if (ik) it.add(ik); team.push(s);
         }
         return team;
     }

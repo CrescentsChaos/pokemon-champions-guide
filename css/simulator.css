@@ -17,6 +17,12 @@
 .sim-side-foe .sim-picker-head h3 { color: #fb4d5e; }
 .sim-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; align-items: stretch; }
 .sim-rules { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: center; margin-bottom: 1.1rem; padding: .75rem .9rem; border-radius: 12px; background: rgb(var(--ink-rgb, 255, 255, 255) / .035); border: 1px solid var(--glass-border, rgba(127, 127, 127, .22)); }
+.sim-format-tools { margin: -0.25rem 0 1.1rem; padding: .85rem; border: 1px solid var(--glass-border, rgba(127, 127, 127, .22)); border-radius: 12px; background: rgb(var(--ink-rgb, 255, 255, 255) / .025); }
+.sim-format-tools > .sim-muted:first-child { margin-top: 0; }
+.sim-format-save, .sim-format-roster-head { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin: .65rem 0; }
+.sim-format-save .sim-input { flex: 1 1 180px; }
+.sim-format-roster-head > strong { margin-right: .25rem; }
+.sim-format-pokemon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); max-height: 220px; overflow: auto; margin-top: .5rem; padding: .35rem; border: 1px solid var(--glass-border, rgba(127, 127, 127, .28)); border-radius: 10px; }
 .sim-field { display: inline-flex; align-items: center; gap: .45rem; font-size: .86rem; font-weight: 600; color: var(--text-main, inherit); }
 .sim-input { background: var(--input-bg, rgba(127, 127, 127, .1)); color: inherit; border: 1px solid var(--border-strong, rgba(127, 127, 127, .35)); border-radius: 8px; padding: .44rem .68rem; font: inherit; font-weight: 500; max-width: 100%; transition: border-color .15s, box-shadow .15s; }
 .sim-input:hover:not(:disabled) { border-color: var(--primary-red, #e53935); }

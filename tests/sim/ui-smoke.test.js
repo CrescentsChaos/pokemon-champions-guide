@@ -57,10 +57,29 @@ function playUi(app, root, guard) {
 test('setup screen renders both pickers, every source mode, and start validates', () => {
     const { app, root } = mkApp('random'); app.render();
     assert.ok(root.textContent.includes('Battle setup')); assert.ok(root.textContent.includes('Your team'));
+    const format = find(root, (e) => e.tag === 'select' && e.attrs['aria-label'] === 'Battle format')[0];
+    format.value = 'anything-goes'; format.listeners.change[0]();
+    assert.equal(app.formatConfig.tera, true); assert.equal(app.formatConfig.itemClause, false); assert.equal(app.formatConfig.speciesClause, false);
+    app.start(); assert.equal(app.session.setup.rules.tera, true); assert.equal(app.session.setup.rules.itemClause, false);
+    app.go('setup');
     ['library', 'saved', 'paste', 'best', 'random'].forEach((m) => { app.sel[0].mode = m; app.render(); assert.ok(root.textContent.length > 100, m); });
     app.sel[0].mode = 'paste'; app.sel[0].paste = 'nonsense'; app.start(); assert.equal(app.screen, 'setup'); assert.ok(app.errors.length > 0); app.render(); assert.ok(root.textContent.includes('Fix these first'));
     app.sel[0].mode = 'library'; app.sel[0].ids = [String(S.data.builds.find((b) => S.Team.buildStatus(S.data, b).legal).id)]; app.render();
     assert.ok(find(root, (e) => e.tag === 'input' && e.attrs.type === 'checkbox' && e.disabled).length > 0, 'illegal builds are shown disabled');
+});
+
+test('custom battle formats persist their rules and available Pokemon', () => {
+    const { app, root } = mkApp('random');
+    const saved = new Map();
+    app.win.localStorage = { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+    app.formatConfig = { name: 'Custom format', tera: true, itemClause: false, speciesClause: false, availablePokemon: ['Garchomp'] };
+    app.saveFormat('Test Anything Goes');
+    const restored = new App({ doc, root: new El('div'), announce: new El('div'), env: S.env, data: S.data, win: app.win });
+    const format = restored.savedFormats[0];
+    assert.equal(format.name, 'Test Anything Goes');
+    assert.equal(format.tera, true);
+    assert.deepEqual(format.availablePokemon, ['Garchomp']);
+    assert.deepEqual(restored.presetFormat('saved:' + format.id).availablePokemon, ['Garchomp']);
 });
 
 test('full battle vs the random bot, clicking only rendered buttons, ends on the result screen', () => {

@@ -54,6 +54,10 @@ test('team rules: species clause, item clause, team size', () => {
     const r = Team.validateTeam(data, t); const e = r.errors.join(' | ');
     assert.match(e, /Item clause/); assert.match(e, /Species clause/);
     assert.match(Team.validateTeam(data, t.slice(0, 2)).errors.join(' '), /at least 4/);
+    const anythingGoes = Team.validateTeam(data, t, { itemClause: false, speciesClause: false, availablePokemon: ['Garchomp', 'Incineroar', 'Venusaur'] });
+    assert.equal(anythingGoes.ok, true, anythingGoes.errors.join(' | '));
+    const restricted = Team.validateTeam(data, t, { availablePokemon: ['Garchomp'] });
+    assert.match(restricted.errors.join(' | '), /not allowed in this format/);
 });
 
 test('library builds: status split into legal / disabled with reasons', () => {
