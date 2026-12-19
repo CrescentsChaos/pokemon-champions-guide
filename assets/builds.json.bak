@@ -8109,7 +8109,7 @@
     {
         "id": "951",
         "pokemon": "Floette-Eternal",
-        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 16 HP / 13 Def / 15 SpA / 22 Spe\nModest Nature\n- Protect\n- Dazzling Gleam\n- Moonblast\n- Calm Mind",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 26 HP / 26 Def / 5 SpA / 9 Spe\nModest Nature\n- Moonblast\n- Dazzling Gleam\n- Calm Mind\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -10390,6 +10390,342 @@
         "id": "1238",
         "pokemon": "Sneasler",
         "build": "Sneasler @ Grassy Seed\nAbility: Unburden\nEVs: 14 HP / 32 Atk / 20 Spe\nAdamant Nature\n- Fake Out\n- Swords Dance\n- Close Combat\n- Dire Claw",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1239",
+        "pokemon": "Tatsugiri",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Storm Drain\nEVs: 32 SpA / 32 Spe\nTimid Nature\n- Muddy Water\n- Protect\n- Icy Wind\n- Dragon Pulse",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1240",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Focus Sash\nAbility: Grassy Surge\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Fake Out\n- Drum Beating\n- Grassy Glide\n- High Horsepower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1241",
+        "pokemon": "Zoroark-Hisui",
+        "build": "Zoroark-Hisui @ Choice Specs\nAbility: Illusion\nEVs: 32 SpA / 32 Spe\nTimid Nature\n- Shadow Ball\n- Hyper Voice\n- Hyper Beam\n- Focus Blast",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1242",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Grassy Seed\nAbility: Unburden\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Dire Claw\n- Close Combat\n- Feint\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1243",
+        "pokemon": "Dragonite",
+        "build": "Dragonite @ Choice Band\nAbility: Inner Focus\nEVs: 32 Atk / 32 Spe\nAdamant Nature\n- Dragon Claw\n- Rock Slide\n- Extreme Speed\n- Superpower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1244",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Focus Sash\nAbility: Prankster\nEVs: 2 Def / 32 SpD / 32 Spe\nTimid Nature\n- Moonblast\n- Tailwind\n- Sunny Day\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1245",
+        "pokemon": "Typhlosion",
+        "build": "Typhlosion @ Choice Scarf\nAbility: Blaze\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Eruption\n- Flamethrower\n- Shadow Ball\n- Infernal Parade",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1246",
+        "pokemon": "Charizard",
+        "build": "Charizard @ Charizardite Y\nAbility: Solar Power\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Heat Wave\n- Weather Ball\n- Solar Beam\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1247",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Black Glasses\nAbility: Defiant\nEVs: 32 HP / 32 Atk / 2 Spe\nAdamant Nature\n- Iron Head\n- Kowtow Cleave\n- Sucker Punch\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1248",
+        "pokemon": "Tauros",
+        "build": "Tauros @ White Herb\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Raging Bull\n- Close Combat\n- Lash Out\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1249",
+        "pokemon": "Greninja",
+        "build": "Greninja @ Mystic Water\nAbility: Protean\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Liquidation\n- Ice Punch\n- Rock Slide\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1250",
+        "pokemon": "Floette-Eternal",
+        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 32 SpA / 2 SpD / 32 Spe\nBold Nature\n- Protect\n- Dazzling Gleam\n- Draining Kiss\n- Calm Mind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1251",
+        "pokemon": "Milotic",
+        "build": "Milotic @ Rindo Berry\nAbility: Competitive\nEVs: 32 HP / 32 Def / 2 SpA\nBold Nature\n- Protect\n- Scald\n- Ice Beam\n- Icy Wind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1252",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Life Orb\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Protect\n- Flare Blitz\n- Close Combat\n- Trailblaze",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1253",
+        "pokemon": "Rotom-Wash",
+        "build": "Rotom-Wash @ Sitrus Berry\nAbility: Levitate\nEVs: 31 HP / 3 SpA / 32 SpD\nBold Nature\n- Thunderbolt\n- Will-O-Wisp\n- Hydro Pump\n- Light Screen",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1254",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Expert Belt\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Protect\n- Raging Bull\n- Close Combat\n- High Horsepower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1255",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Colbur Berry\nAbility: Psychic Surge\nEVs: 32 HP / 32 Def / 2 SpD\nRelaxed Nature\n- Protect\n- Follow Me\n- Helping Hand\n- Psychic",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1256",
+        "pokemon": "Gardevoir",
+        "build": "Gardevoir @ Gardevoirite\nAbility: Synchronize\nEVs: 8 HP / 1 Def / 25 SpA / 32 Spe\nModest Nature\n- Protect\n- Expanding Force\n- Hyper Voice\n- Thunderbolt",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1257",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Never-Melt Ice\nAbility: Snow Warning\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Blizzard\n- Freeze-Dry\n- Aurora Veil\n- Hypnosis",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1258",
+        "pokemon": "Scizor",
+        "build": "Scizor @ Metal Coat\nAbility: Technician\nEVs: 31 HP / 3 Atk / 32 Def\nBrave Nature\n- Bullet Punch\n- Close Combat\n- Bug Bite\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1259",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Charcoal\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Raging Bull\n- Close Combat\n- Protect\n- Rock Slide",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1260",
+        "pokemon": "Raichu",
+        "build": "Raichu @ Focus Sash\nAbility: Lightning Rod\nEVs: 24 HP / 18 Def / 24 Spe\nTimid Nature\n- Thunderbolt\n- Fake Out\n- Helping Hand\n- Encore",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1261",
+        "pokemon": "Slowbro",
+        "build": "Slowbro @ Slowbronite\nAbility: Regenerator\nEVs: 32 HP / 32 SpA / 2 SpD\nQuiet Nature\n- Scald\n- Trick Room\n- Slack Off\n- Fire Blast",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1262",
+        "pokemon": "Snorlax",
+        "build": "Snorlax @ Leftovers\nAbility: Thick Fat\nEVs: 21 HP / 29 Def / 13 SpD / 3 Spe\nBrave Nature\n- Crunch\n- Ice Punch\n- High Horsepower\n- Heavy Slam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1263",
+        "pokemon": "Beedrill",
+        "build": "Beedrill @ Beedrillite\nAbility: Sniper\nEVs: 5 HP / 29 Atk / 10 Def / 22 Spe\nAdamant Nature\n- Pin Missile\n- Poison Jab\n- Drill Run\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1264",
+        "pokemon": "Gliscor",
+        "build": "Gliscor @ Focus Sash\nAbility: Hyper Cutter\nEVs: 32 HP / 2 Atk / 32 Def\nJolly Nature\n- High Horsepower\n- Tailwind\n- Protect\n- Feint",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1265",
+        "pokemon": "Clefable",
+        "build": "Clefable @ Mental Herb\nAbility: Unaware\nEVs: 32 HP / 12 Def / 21 SpD / 1 Spe\nQuiet Nature\n- Moonblast\n- Follow Me\n- Protect\n- Flamethrower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1266",
+        "pokemon": "Lucario",
+        "build": "Lucario @ Lucarionite Z\nAbility: Inner Focus\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Aura Sphere\n- Detect\n- Final Gambit\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1267",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Life Orb\nAbility: Sheer Force\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Wild Charge\n- Rock Slide\n- Iron Head\n- Throat Chop",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1268",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Leech Life\n- Liquidation\n- Iron Head\n- Throat Chop",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1269",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Focus Sash\nAbility: Armor Tail\nEVs: 32 HP / 20 Def / 14 SpD\nBold Nature\n- Psychic\n- Trick Room\n- Thunderbolt\n- Helping Hand",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1270",
+        "pokemon": "Blastoise",
+        "build": "Blastoise @ Blastoisinite\nAbility: Torrent\nEVs: 32 HP / 31 SpA / 3 Spe\nModest Nature\n- Aura Sphere\n- Dark Pulse\n- Water Pulse\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1271",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Charcoal\nAbility: Intimidate\nEVs: 31 HP / 5 Atk / 15 Def / 3 SpD / 12 Spe\nAdamant Nature\n- Blaze Kick\n- Darkest Lariat\n- Fake Out\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1272",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Sitrus Berry\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nNaughty Nature\n- Raging Bull\n- Protect\n- Close Combat\n- Earthquake",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1273",
+        "pokemon": "Snorlax",
+        "build": "Snorlax @ Leftovers\nAbility: Thick Fat\nEVs: 32 HP / 2 Atk / 32 Def\nRelaxed Nature\n- Sleep Talk\n- High Horsepower\n- Giga Impact\n- Rest",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1274",
+        "pokemon": "Typhlosion-Hisui",
+        "build": "Typhlosion-Hisui @ Scope Lens\nAbility: Frisk\nEVs: 32 SpA / 2 SpD / 32 Spe\nHasty Nature\n- Shadow Ball\n- Eruption\n- Protect\n- Focus Blast",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1275",
+        "pokemon": "Rotom-Heat",
+        "build": "Rotom-Heat @ Choice Scarf\nAbility: Levitate\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Thunderbolt\n- Overheat\n- Volt Switch\n- Trick",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1276",
+        "pokemon": "Tauros",
+        "build": "Tauros @ Shell Bell\nAbility: Anger Point\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Raging Bull\n- Aqua Jet\n- Earthquake",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1277",
+        "pokemon": "Froslass",
+        "build": "Froslass @ Focus Sash\nAbility: Cursed Body\nEVs: 32 HP / 1 Def / 9 SpA / 24 Spe\nTimid Nature\n- Icy Wind\n- Frost Breath\n- Will-O-Wisp\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1278",
+        "pokemon": "Salamence",
+        "build": "Salamence @ Salamencite\nAbility: Intimidate\nEVs: 1 HP / 19 Atk / 14 SpD / 32 Spe\nAdamant Nature\n- Dragon Claw\n- Dual Wingbeat\n- Protect\n- Dragon Dance",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1279",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Sitrus Berry\nAbility: Friend Guard\nEVs: 32 HP / 20 Def / 14 SpD\nImpish Nature\n- Population Bomb\n- Feint\n- Follow Me\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1280",
+        "pokemon": "Garganacl",
+        "build": "Garganacl @ Leftovers\nAbility: Purifying Salt\nEVs: 32 HP / 2 Def / 32 SpD\nCareful Nature\n- Recover\n- Iron Defense\n- Salt Cure\n- Body Press",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
