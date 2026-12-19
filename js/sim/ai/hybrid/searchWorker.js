@@ -470,7 +470,7 @@ function switchIn(W, s, side, slot, b) {
   if (s.usedMoves) { if (out != null) delete s.usedMoves[side][out]; delete s.usedMoves[side][b]; }
   if (s.gone && out != null) s.gone[side][out] = true;
   if (s.toxic) s.toxic[side][b] = 1;
-  s.on[side][slot] = b; const u = W.units[side][b]; if (!u) return;
+  s.on[side][slot] = b; s.used[side][b] = false; const u = W.units[side][b]; if (!u) return;
   if (s.disguised) { if (out != null) delete s.disguised[side][out]; s.disguised[side][b] = !!u.mask; }
   s.hp[side][b] = Math.max(0, s.hp[side][b] - (u.res && u.res.entry || 0));
   if (s.hp[side][b] <= 0) return;

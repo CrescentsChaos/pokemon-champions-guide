@@ -158,6 +158,13 @@ test('heuristic AI: Fake Out on the first turn only', () => {
     const c1 = AI.choose(bt, 0, () => 0); assert.equal(bt.sides[0].active[0].moves[c1[0].moveIndex].name, 'Fake Out'); assert.equal(c1[0].target.side, 1);
     H.turn(bt, c1, [H.mv(0, H.T(0, 0)), H.mv(0, H.T(0, 1))]);
     const c2 = AI.choose(bt, 0, () => 0); assert.notEqual(bt.sides[0].active[0].moves[c2[0].moveIndex].name, 'Fake Out');
+
+    const flinched = H.rig(H.battle(a, b));
+    flinched.sides[0].active[0].volatiles.flinch = true;
+    H.turn(flinched, [H.mv(0, H.T(1, 0)), H.mv(0, H.T(1, 0))], [H.mv(0, H.T(0, 0)), H.mv(0, H.T(0, 1))]);
+    assert.equal(flinched.sides[0].active[0].moveActions, 0);
+    const c3 = AI.choose(flinched, 0, () => 0);
+    assert.notEqual(flinched.sides[0].active[0].moves[c3[0].moveIndex].name, 'Fake Out');
 });
 
 test('heuristic AI: Protect is never used twice in a row by the same Pokemon', () => {

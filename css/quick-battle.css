@@ -58,11 +58,14 @@
 .qb-side-btns { display: inline-flex; gap: 0.4rem; }
 .sim-btn.qb-mini { min-height: 32px; padding: 0.25rem 0.7rem; font-size: 0.8rem; }
 
-/* VS badge */
-.qb-vs { display: grid; place-items: center; align-self: center; }
+/* VS badge and start action */
+.qb-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; }
+.qb-vs { display: grid; place-items: center; }
 .qb-vs span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; letter-spacing: 0.04em; color: var(--on-accent, #fff);
     background: radial-gradient(circle at 30% 25%, #ff7b88, var(--primary-red) 65%); box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / 0.16), 0 10px 26px rgb(var(--accent-rgb) / 0.4); animation: qb-vs 2.8s ease-in-out infinite; }
 @keyframes qb-vs { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.qb-mid .qb-go { justify-content: center; padding: 0.75rem 1rem; white-space: nowrap; font-size: 0.98rem; }
+.qb-mid .qb-go svg { width: 19px; height: 19px; }
 
 /* rules */
 .qb-rules { display: flex; flex-wrap: wrap; gap: 0.7rem 1.1rem; align-items: flex-end; margin: 1rem 0; padding: 0.85rem 1rem; border-radius: 14px; background: rgb(var(--ink-rgb) / 0.035); border: 1px solid var(--glass-border); }
@@ -119,7 +122,7 @@ html[data-motion="off"] .qb-vs span, html[data-motion="off"] .qb-skel span, html
 
 @media (max-width: 860px) {
     .qb-arena { grid-template-columns: 1fr; }
-    .qb-vs { margin: -0.35rem 0; }
+    .qb-mid { padding: 0.15rem 0; }
     .qb-vs span { width: 48px; height: 48px; font-size: 0.95rem; }
     .qb-side--foe, .qb-side--foe .qb-side-head, .qb-side--foe .qb-side-foot { text-align: left; }
     .qb-side--foe .qb-side-head, .qb-side--foe .qb-side-foot { flex-direction: row; }

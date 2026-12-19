@@ -195,6 +195,30 @@ test('Mat Block works on the first turn only; Fake Out works on the first turn o
     assert.ok(bt.log.filter((e) => e.kind === 'fail').length >= 1, 'Fake Out fails after the first turn');
 });
 
+test('Fake Out fails on the turn after entry, including when switching in during the previous turn', () => {
+    let bt = withB(tank('Blastoise', ['Tackle']), tank('Venusaur', ['Tackle']),
+        fast({ moves: ['Fake Out', 'Tackle'] }), tank('Snorlax', ['Tackle']));
+    const user = bt.sides[0].active[0];
+    user.volatiles.flinch = true;
+    turn(bt, [mv(0, T(1, 0)), mv(0, T(1, 0))], [mv(0, T(0, 0)), mv(0, T(0, 1))]);
+    assert.equal(user.moveActions, 0, 'flinching prevents a move action on entry turn');
+    turn(bt, [mv(0, T(1, 0)), mv(0, T(1, 0))], [mv(0, T(0, 0)), mv(0, T(0, 1))]);
+    assert.ok(has(bt, /But it failed/), 'Fake Out fails on the next turn even without a prior move action');
+
+    bt = rig(battle([
+        fast({ moves: ['Tackle'] }), tank('Snorlax', ['Tackle']),
+        tank('Gengar', ['Fake Out', 'Tackle']), tank('Venusaur', ['Tackle'])
+    ], [tank('Blastoise', ['Tackle']), tank('Venusaur', ['Tackle'])]));
+    turn(bt, [sw(2), mv(0, T(1, 0))], [mv(0, T(0, 0)), mv(0, T(0, 1))]);
+    const switchedIn = bt.sides[0].active[0];
+    assert.equal(switchedIn.enteredTurn, 1, 'the switch-in happened on turn 1');
+    switchedIn.volatiles.flinch = true;
+    turn(bt, [mv(0, T(1, 0)), mv(0, T(1, 0))], [mv(0, T(0, 0)), mv(0, T(0, 1))]);
+    assert.equal(switchedIn.moveActions, 0, 'flinching prevents a move action on the first turn after switching in');
+    turn(bt, [mv(0, T(1, 0)), mv(0, T(1, 0))], [mv(0, T(0, 0)), mv(0, T(0, 1))]);
+    assert.ok(has(bt, /But it failed/), 'Fake Out fails on the turn after switching in');
+});
+
 test("Spiky Shield / King's Shield / Baneful Bunker punish contact (values from moves.json)", () => {
     let bt = withB(tank('Blastoise', ['Spiky Shield']), null, fast({ moves: ['Tackle'] }));
     const a = bt.sides[0].active[0]; turn(bt, [mv(0, T(1, 0)), mv(0, T(1, 1))], [mv(0), mv(1)]);

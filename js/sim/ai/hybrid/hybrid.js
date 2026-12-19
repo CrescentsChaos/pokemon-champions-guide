@@ -149,7 +149,7 @@
     // what each Pokemon used last (for Encore) as indices into its move list
     mine.forEach((m, i) => { const l = worlds[0].units[0][i].lastMove; if (l >= 0) state.last[0][i] = l; });
     theirs.forEach((m, i) => { const l = worlds[0].units[1][i].lastMove; if (l >= 0) state.last[1][i] = l; });
-    state.used = [mine, theirs].map((list) => Object.fromEntries(list.map((m, i) => [i, m.moveActions > 0])));
+    state.used = [mine, theirs].map((list) => Object.fromEntries(list.map((m, i) => [i, m.moveActions > 0 || m.enteredTurn + 1 !== bt.turn])));
     state.disguised = [Object.fromEntries(mine.map((m, i) => [i, !!m.illusion])), {}];
     state.usedMoves = [
       Object.fromEntries(mine.map((m, i) => [i, m.moves.reduce((mask, v, k) => mask | (m.usedMoves && m.usedMoves.has(v.name) ? 1 << k : 0), 0)])),

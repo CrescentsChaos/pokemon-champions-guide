@@ -1523,7 +1523,8 @@
             const mv = mon.moves[mq.index]; const rec = mv.rec; const inf = info(ctx, rec);
             if (ctx.pb._moveRestriction(u.mon, mv)) return;
             if (inf.hand.noop) { push({ kind: 'move', moveIndex: mq.index, target: mq.needsTarget ? mq.targets[0] || null : null, self: -30, hits: [], tag: 'noop' }); return; }
-            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly) || ['fakeout', 'firstimpression'].includes(inf.key)) && u.mon.moveActions > 0) return; // would fail
+            if ((inf.hand.firstTurnOnly || (inf.eff.protection && inf.eff.protection.firstTurnOnly) || ['fakeout', 'firstimpression'].includes(inf.key)) &&
+                (u.mon.enteredTurn + 1 !== ctx.battle.turn || u.mon.moveActions > 0)) return; // would fail
             if (inf.key === 'lastresort' && !lastResortReady(u.mon)) return;
             if (!inf.described && inf.isStatus) return; // engine would log "unimplemented" and fail
             const targets = mq.needsTarget ? mq.targets : [null];
@@ -1555,7 +1556,8 @@
         return ally.mon.moves.some((mv) => {
             if (!isDamaging(mv.rec) || mv.pp <= 0 || ctx.pb._moveRestriction(ally.mon, mv)) return false;
             const inf = info(ctx, mv.rec);
-            if ((inf.hand.firstTurnOnly || ['fakeout', 'firstimpression'].includes(inf.key)) && ally.mon.moveActions > 0) return false;
+            if ((inf.hand.firstTurnOnly || ['fakeout', 'firstimpression'].includes(inf.key)) &&
+                (ally.mon.enteredTurn + 1 !== ctx.battle.turn || ally.mon.moveActions > 0)) return false;
             if (inf.key === 'lastresort' && !lastResortReady(ally.mon)) return false;
             return ctx.foes.some((f) => {
                 const c = calc(ctx, mon, f.def, mv.rec, false);

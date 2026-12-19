@@ -78,7 +78,14 @@
             viewSetup() {
                 var h = this.h.bind(this); var self = this; this._qbBuilding = true;
                 var s0 = this._qbSide(0), s1 = this._qbSide(1); this._qbSideEls = [s0, s1];
-                var arena = h('div', { class: 'qb-arena' }, [s0, h('div', { class: 'qb-vs', 'aria-hidden': 'true' }, h('span', { text: 'VS' })), s1]);
+                var go = h('button', { type: 'button', class: 'qb-go', disabled: this.qbGoing, on: { click: function () { self.start(); } } }, [h('span', { text: this.qbGoing ? 'Opening team sheet…' : 'Start battle' })]);
+                // the arrow is plain SVG markup (h() only makes HTML-namespace elements)
+                go.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
+                var mid = h('div', { class: 'qb-mid' }, [
+                    h('div', { class: 'qb-vs' }, h('span', { 'aria-hidden': 'true', text: 'VS' })),
+                    go
+                ]);
+                var arena = h('div', { class: 'qb-arena' }, [s0, mid, s1]);
 
                 var opp = h('div', { class: 'qb-seg', role: 'group', 'aria-label': 'Opponent' }, [['ai:heuristic', 'Heuristic AI'], ['ai:hybrid', 'Hybrid AI'], ['random', 'Random bot'], ['hotseat', 'Hot-seat']].map(function (o) {
                     var on = self.oppKey() === o[0];
@@ -105,10 +112,9 @@
                 if (this.qbOpen) teams.appendChild(h('div', { class: 'sim-grid2 qb-pickers' }, [0, 1].map(function (i) { return self.viewPicker(i); })));
 
                 var errs = this.errors.length ? h('div', { class: 'sim-errors qb-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map(function (e) { return h('li', { text: e }); }))]) : null;
-                var go = h('button', { type: 'button', class: 'qb-go', disabled: this.qbGoing, on: { click: function () { self.start(); } } }, [h('span', { text: this.qbGoing ? 'Opening team sheet…' : 'Start battle' })]);
-                // the arrow is plain SVG markup (h() only makes HTML-namespace elements)
-                go.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
-                var cta = h('div', { class: 'qb-cta' }, [go, h('p', { class: 'qb-note' }, ['You will land on the ', h('strong', { text: 'team sheet' }), ' of the Battle Simulator to pick your four. ', h('a', { href: this.qbTarget, text: 'Open the full simulator' }), ' for batch simulation and replays.'])]);
+                var cta = h('div', { class: 'qb-cta' }, [
+                    h('p', { class: 'qb-note' }, ['You will land on the ', h('strong', { text: 'team sheet' }), ' of the Battle Simulator to pick your four. ', h('a', { href: this.qbTarget, text: 'Open the full simulator' }), ' for batch simulation and replays.'])
+                ]);
                 this._qbBuilding = false;
                 return h('div', { class: 'qb' }, [arena, rules, teams, errs, cta]);
             }

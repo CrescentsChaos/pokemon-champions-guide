@@ -1082,7 +1082,8 @@
             if (!ctx.skipLog) this._moveEntry = this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
             const ah = Abilities.HOOKS[this.abilityKey(user)];
             if (ah && ah.onBeforeMove && !ctx.struggle) ah.onBeforeMove(this, user, info);
-            if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) && user.moveActions !== 1) return this._fail(user);
+            if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) &&
+                (user.enteredTurn + 1 !== this.turn || user.moveActions !== 1)) return this._fail(user);
             if (info.hand.unimplemented) { this.noteUnimplemented('move', rec.name, info.hand.unimplemented); return this._fail(user, 'But it failed! (not implemented yet)'); }
             if (Moves.UNIMPL[info.key]) { this.noteUnimplemented('move', rec.name, Moves.UNIMPL[info.key]); if (info.isStatus) return this._fail(user, 'But it failed! (not implemented yet)'); }
             else if (!info.described) {
@@ -1993,8 +1994,8 @@
             if (this.abilityKey(mon) !== 'illusion' || mon.illusion) return;
             const last = this.illusionDecoy(mon);
             if (!last || last === mon) return;
-            mon.illusion = { realName: mon.name, as: last.name, species: last.baseRec.Name };
-            mon.displaySpecies = last.baseRec.Name; mon.name = last.name;
+            mon.illusion = { realName: mon.name, as: last.name, species: last.speciesRec.Name };
+            mon.displaySpecies = last.speciesRec.Name; mon.name = last.name;
         }
         _breakIllusion(mon) {
             if (!mon.illusion) return;

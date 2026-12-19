@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers.js');
+const VM = require('../../js/sim/ui/viewmodel.js');
 require('../../js/sim/ai/hybrid/beliefTracker.js');
 const Tracker = globalThis.Sim.BeliefTracker;
 
@@ -45,4 +46,19 @@ test('switching swaps party positions before selecting the Illusion disguise', (
     [H.slot('Gengar'), H.slot('Venusaur')], { rules: { bring: 3 } });
   H.turn(bt, [H.sw(2), H.mv(0, H.T(1, 0))], [H.mv(0, H.T(0, 1)), H.mv(0, H.T(0, 1))]);
   assert.equal(bt.sides[0].active[0].illusion.species, 'Snorlax');
+});
+
+test('Illusion uses the disguise Pokemon current forme for its sprite', () => {
+  const bt = H.battle([
+    H.slot('Garchomp', { moves: ['Tackle'] }), H.slot('Snorlax', { moves: ['Tackle'] }),
+    H.slot('Zoroark', { ability: 'Illusion', moves: ['Night Daze'] }),
+    H.slot('Castform', { ability: 'Forecast', moves: ['Tackle'] })
+  ], [H.slot('Blissey', { moves: ['Splash'] }), H.slot('Venusaur', { moves: ['Splash'] })], { rules: { bring: 4 } });
+  const castform = bt.sides[0].team.find((mon) => mon.baseRec.Name === 'Castform');
+  assert.ok(bt.changeForme(castform, 'Castform-Sunny'));
+
+  H.turn(bt, [H.sw(2), H.mv(0, H.T(1, 0))], [H.mv(0), H.mv(0)]);
+  const zoroark = bt.sides[0].active[0];
+  assert.equal(zoroark.illusion.species, 'Castform-Sunny');
+  assert.equal(VM.monView(bt, zoroark, 1).spriteName, 'Castform-Sunny');
 });
