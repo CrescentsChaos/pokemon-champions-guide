@@ -796,6 +796,7 @@ function loadPokemon(id, name, opts = {}) {
 
     const changingSpecies = !!pk.name && pk.name !== data.Name;
     if (changingSpecies && !opts.preserveSet) {
+        delete pk.megaBaseName;
         clearPokemonSetState(pk);
         if (!opts.preservePinned) {
             pinnedCalcTeams[id] = null;
@@ -1194,18 +1195,24 @@ function toggleMega(id) {
 
     let targetName = "";
     if (currentName.includes("-Mega") || currentName.includes("-Primal")) {
-        targetName = currentName.split(/-Mega|-Primal/)[0];
+        targetName = pk.megaBaseName || (MegaSprites.megaBaseSpeciesName
+            ? MegaSprites.megaBaseSpeciesName(currentName)
+            : currentName.split(/-Mega|-Primal/)[0]);
+        delete pk.megaBaseName;
         btn.classList.remove('active');
     } else {
         const suffix = megaSpeciesSuffixFromItem(heldItem);
+        const megaBaseName = MegaSprites.megaBaseSpeciesName
+            ? MegaSprites.megaBaseSpeciesName(currentName)
+            : currentName;
         // Stone-specific forme first (Charizardite Y → Mega-Y, never Mega-X)
-        let mega = pokemonDB.find(p => p.Name === currentName + suffix);
+        let mega = pokemonDB.find(p => p.Name === megaBaseName + suffix);
         if (!mega && suffix === '-Mega') {
             mega = pokemonDB.find(p =>
-                p.Name === currentName + '-Mega' ||
-                p.Name === currentName + '-Mega-X' ||
-                p.Name === currentName + '-Mega-Y' ||
-                p.Name === currentName + '-Mega-Z');
+                p.Name === megaBaseName + '-Mega' ||
+                p.Name === megaBaseName + '-Mega-X' ||
+                p.Name === megaBaseName + '-Mega-Y' ||
+                p.Name === megaBaseName + '-Mega-Z');
         }
         if (!mega) {
             showToast(suffix !== '-Mega'
@@ -1214,6 +1221,7 @@ function toggleMega(id) {
             return;
         }
         targetName = mega.Name;
+        pk.megaBaseName = currentName;
         btn.classList.add('active');
     }
 
@@ -1610,9 +1618,9 @@ function recalculate() {
         if (speedCmp === 'tie') {
             speedEl.textContent = `Speed tie ${spe1}${modTag(mods1)} = ${spe2}${modTag(mods2)}${trTag}`;
         } else if (speedCmp === 'faster') {
-            speedEl.textContent = `${p1.name} outspeeds ${spe1}${modTag(mods1)} → ${spe2}${modTag(mods2)}${trTag}`;
+            speedEl.textContent = `${displaySpeciesName(p1.name)} outspeeds ${spe1}${modTag(mods1)} → ${spe2}${modTag(mods2)}${trTag}`;
         } else {
-            speedEl.textContent = `${p2.name} outspeeds ${spe2}${modTag(mods2)} → ${spe1}${modTag(mods1)}${trTag}`;
+            speedEl.textContent = `${displaySpeciesName(p2.name)} outspeeds ${spe2}${modTag(mods2)} → ${spe1}${modTag(mods1)}${trTag}`;
         }
     }
 
@@ -1730,7 +1738,7 @@ function renderMoveResults(p1Results, p2Results) {
     const p2Container = document.getElementById('p2-move-results');
 
     const renderSide = (pk, results, selectedIdx, sideId) => {
-        return `<h4>${pk.name}'s Moves</h4>` + results.map((res, i) => {
+        return `<h4>${displaySpeciesName(pk.name)}'s Moves</h4>` + results.map((res, i) => {
             if (!res) return '';
             const active = selectedIdx === i ? 'active' : '';
             const dmg = res.minDmg != null ? `${res.minDmg}–${res.maxDmg}` : '';
@@ -2772,8 +2780,8 @@ function swapCalcSides() {
     populatePokemonUI(p2);
     const s1 = document.getElementById('p1-search');
     const s2 = document.getElementById('p2-search');
-    if (s1) s1.value = p1.name || '';
-    if (s2) s2.value = p2.name || '';
+    if (s1) s1.value = displaySpeciesName(p1.name);
+    if (s2) s2.value = displaySpeciesName(p2.name);
     const tmpTeam = pinnedCalcTeams[1];
     pinnedCalcTeams[1] = pinnedCalcTeams[2];
     pinnedCalcTeams[2] = tmpTeam;
@@ -2821,7 +2829,7 @@ function resetCalcSide(id, opts = {}) {
 
     if (!opts.silent) {
         recalculate();
-        showToast(`${pk.name || 'Side ' + id} fully reset`);
+        showToast(`${displaySpeciesName(pk.name) || 'Side ' + id} fully reset`);
     }
 }
 

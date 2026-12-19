@@ -29,7 +29,7 @@ test('back chain tries assets/mega-sprites-back/ first for mega forms, then Show
     assert.ok(!MS.spriteChain('Whimsicott', { back: true, prefix: '../' })[0].includes('mega-sprites-back'), 'non-megas never look in the mega back folder');
 });
 
-test('Tauros-Paldea local sprites resolve for front, back, shiny, and shiny back', () => {
+test('all catalogued local sprites resolve for front, back, shiny, and shiny back', () => {
     const variants = [
         [{}, ''],
         [{ shiny: true }, '-shiny'],
@@ -65,6 +65,25 @@ test('all missing-sprite assets map to local files without routing Mega forms th
     assert.equal(MS.getLocalMissingSpriteUrl('Kyogre-Primal'), null);
 });
 
+test('all Tatsugiri forms use the shared Mega sprite when holding Tatsugirinite', () => {
+    const forms = ['Tatsugiri', 'Tatsugiri-Droopy', 'Tatsugiri-Stretchy'];
+    const localFront = '../assets/mega-sprites/tatsugiri-mega.gif';
+    const localBack = '../assets/mega-sprites-back/tatsugiri-mega.gif';
+
+    for (const species of forms) {
+        assert.equal(MS.resolveMegaSpriteUrl(species, 'Tatsugirinite', { prefix: '../' }), localFront);
+        assert.equal(MS.spriteUrl(species, { item: 'Tatsugirinite', prefix: '../' }), localFront);
+        assert.equal(MS.spriteUrl(species, { item: 'Tatsugirinite', back: true, prefix: '../' }), localBack);
+        assert.equal(MS.megaBaseSpeciesName(species), 'Tatsugiri');
+        assert.ok(MS.spriteChain(species, { item: 'Tatsugirinite', prefix: '../' }).includes(
+            'https://play.pokemonshowdown.com/sprites/ani/tatsugiri-mega.gif'
+        ));
+    }
+
+    assert.equal(MS.spriteUrl('Tatsugiri-Mega', { prefix: '../' }), localFront);
+    assert.equal(MS.megaBaseSpeciesName('Tatsugiri-Mega'), 'Tatsugiri');
+});
+
 test('Pokemon form names are formatted for display without changing stored names', () => {
     const cases = {
         'Charizard-Mega-X': 'Mega Charizard X',
@@ -72,7 +91,11 @@ test('Pokemon form names are formatted for display without changing stored names
         'Tauros-Paldea-Combat': 'Paldean Tauros (Combat)',
         'Ninetales-Alola': 'Alolan Ninetales',
         'Palafin-Hero': 'Hero Palafin',
-        'Raichu-Mega-Y': 'Mega Raichu Y'
+        'Raichu-Mega-Y': 'Mega Raichu Y',
+        'Rotom-Wash': 'Wash Rotom',
+        'Deoxys-Attack': 'Attack Deoxys',
+        'Urshifu-Rapid-Strike': 'Rapid Strike Urshifu',
+        'Meowstic-M': 'Meowstic (Male)'
     };
     for (const [species, expected] of Object.entries(cases)) {
         assert.equal(MS.formatPokemonName(species), expected);

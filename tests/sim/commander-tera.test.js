@@ -38,6 +38,38 @@ test('Commander activates when either partner switches in', () => {
   }
 });
 
+test('Order Up boosts the stat matching the active Commander Tatsugiri forme', () => {
+  const expected = new Map([
+    ['Tatsugiri', 'atk'],
+    ['Tatsugiri-Droopy', 'def'],
+    ['Tatsugiri-Stretchy', 'spe']
+  ]);
+  for (const [form, stat] of expected) {
+    const bt = H.rig(H.battle([
+      H.slot('Dondozo', { ability: 'Unaware', moves: ['Order Up'] }),
+      H.slot(form, { ability: 'Commander', moves: ['Splash'] }),
+      ...H.filler()
+    ], foes()));
+    const dondozo = bt.sides[0].active[0];
+    H.turn(bt, [H.mv(0, H.T(1, 0)), forced()], [H.mv(0, H.T(0, 0)), splash()]);
+    assert.equal(dondozo.boosts[stat], 3, `${form} raises ${stat}`);
+    for (const other of ['atk', 'def', 'spa', 'spd', 'spe']) {
+      if (other !== stat) assert.equal(dondozo.boosts[other], 2, `${form} leaves ${other} at Commander's +2`);
+    }
+  }
+});
+
+test('Order Up does not boost Dondozo when Tatsugiri is not commanding it', () => {
+  const bt = H.rig(H.battle([
+    H.slot('Dondozo', { ability: 'Unaware', moves: ['Order Up'] }),
+    idle(),
+    ...H.filler()
+  ], foes()));
+  const dondozo = bt.sides[0].active[0];
+  H.turn(bt, [H.mv(0, H.T(1, 0)), splash()], [H.mv(0, H.T(0, 0)), splash()]);
+  assert.deepEqual(dondozo.boosts, { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0 });
+});
+
 test('spread attacks hit Dondozo once and never hit the commanding Tatsugiri', () => {
   const bt = H.rig(H.battle([dondozo(), tatsu(), ...H.filler()], foes()));
   const d = bt.sides[0].active[0], t = bt.sides[0].active[1], hp = d.hp, tHp = t.hp;

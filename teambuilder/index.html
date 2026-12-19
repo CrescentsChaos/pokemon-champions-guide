@@ -3374,7 +3374,10 @@
                     else if (it.endsWith('dorb')) suffix = '-Primal';
                     else if (it.endsWith('eorb')) suffix = '-Primal';
 
-                    const megaSearch = (p.species + suffix).toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const baseSpecies = MegaSprites.megaBaseSpeciesName
+                        ? MegaSprites.megaBaseSpeciesName(p.species)
+                        : p.species;
+                    const megaSearch = (baseSpecies + suffix).toLowerCase().replace(/[^a-z0-9]/g, '');
                     const megaDbRef = pokemonList.find(x => (x.Name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === megaSearch);
                     if (megaDbRef) return megaDbRef;
                 }

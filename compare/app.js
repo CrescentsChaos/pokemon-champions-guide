@@ -426,9 +426,9 @@ function getEffectivePokemonData(slot, list) {
 
     const megaSuffix = megaSpeciesSuffixFromItem(slot.item);
     if (megaSuffix) {
-        const baseName = String(slot.species)
-            .replace(/-Mega(-[XYZ])?$/i, '')
-            .replace(/-Primal$/i, '');
+        const baseName = typeof MegaSprites !== 'undefined' && MegaSprites.megaBaseSpeciesName
+            ? MegaSprites.megaBaseSpeciesName(slot.species)
+            : String(slot.species).replace(/-Mega(-[XYZ])?$/i, '').replace(/-Primal$/i, '');
         const megaDb = pokemonList.find(p => normalizeKey(p.Name) === normalizeKey(baseName + megaSuffix));
         if (megaDb) return megaDb;
     }

@@ -1016,7 +1016,10 @@
                     if (it.endsWith('itex')) suffix = '-Mega-X';
                     else if (it.endsWith('itey')) suffix = '-Mega-Y';
                     else if (it.endsWith('itez')) suffix = '-Mega-Z';
-                    const megaSearch = (name + suffix).toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const baseSpecies = typeof MegaSprites !== 'undefined' && MegaSprites.megaBaseSpeciesName
+                        ? MegaSprites.megaBaseSpeciesName(name)
+                        : name;
+                    const megaSearch = (baseSpecies + suffix).toLowerCase().replace(/[^a-z0-9]/g, '');
                     const megaDbRef = getBasePokemonData(megaSearch);
                     if (megaDbRef) return megaDbRef;
                 }

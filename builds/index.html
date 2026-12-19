@@ -1400,7 +1400,10 @@
                 // Priority 3: Mega Evolutions (actual mega stones only)
                 const megaSuffix = getMegaFormSuffix(p.item);
                 if (megaSuffix) {
-                    const megaSearch = (p.species + megaSuffix).toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const baseSpecies = MegaSprites.megaBaseSpeciesName
+                        ? MegaSprites.megaBaseSpeciesName(p.species)
+                        : p.species;
+                    const megaSearch = (baseSpecies + megaSuffix).toLowerCase().replace(/[^a-z0-9]/g, '');
                     const megaDbRef = pokemonList.find(x => (x.Name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === megaSearch);
                     if (megaDbRef) return megaDbRef;
                 }

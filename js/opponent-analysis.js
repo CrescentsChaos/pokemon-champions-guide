@@ -21,6 +21,12 @@ const BRING_COUNT = { Singles: 3, Doubles: 4 };
 let _opponentTopMetaCache = null;
 let _opponentSearchRequestId = 0;
 
+function formatOpponentSpecies(name) {
+    return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : String(name || '');
+}
+
 function getBaseMonDb(mon) {
     if (!mon?.species || typeof allPokemon === 'undefined') return null;
     const key = normalizeSpeciesKey(mon.species);
@@ -46,8 +52,8 @@ function getBattleFormeInfo(mon) {
     const isMega = !!(baseDb && battleDb && normalizeSpeciesKey(baseDb.Name) !== normalizeSpeciesKey(battleDb.Name));
     const isPrimal = !!(battleDb?.Name || '').toLowerCase().includes('primal');
     const battleLabel = isMega
-        ? (battleDb?.Name || `Mega ${mon.species}`)
-        : (isPrimal ? battleDb.Name : mon.species);
+        ? formatOpponentSpecies(battleDb?.Name || `Mega ${mon.species}`)
+        : formatOpponentSpecies(isPrimal ? battleDb.Name : mon.species);
     return { baseDb, battleDb, isMega, isPrimal, battleLabel, item: mon?.item || '' };
 }
 
@@ -228,7 +234,7 @@ function openOpponentBuildSwap(slotIndex) {
     if (!overlay || !list) return;
 
     const builds = getSpeciesBuildList(p.species, _opponentFormat);
-    document.getElementById('opponent-build-overlay-title').textContent = `Swap Build — ${p.species}`;
+    document.getElementById('opponent-build-overlay-title').textContent = `Swap Build — ${formatOpponentSpecies(p.species)}`;
 
     if (!builds.length) {
         list.innerHTML = '<p class="opp-empty-note">No library builds for this species.</p>';
@@ -558,7 +564,7 @@ function predictOpponentBringSet(mons, format, ourMons) {
 
     coreBring.forEach((core, idx) => {
         if (picked.includes(idx)) {
-            reasoning.push(`${mons[idx].species}: ${core.reason}`);
+            reasoning.push(`${formatOpponentSpecies(mons[idx].species)}: ${core.reason}`);
         }
     });
 
@@ -583,7 +589,7 @@ function predictOpponentBringSet(mons, format, ourMons) {
 
     scored.filter(s => s.disruptionTags?.length && picked.includes(s.i)).forEach(s => {
         if (!reasoning.some(r => r.includes(mons[s.i].species))) {
-            reasoning.push(`${mons[s.i].species} brought for disruption: ${s.disruptionTags.join(', ')} vs your team.`);
+            reasoning.push(`${formatOpponentSpecies(mons[s.i].species)} brought for disruption: ${s.disruptionTags.join(', ')} vs your team.`);
         }
     });
 
@@ -592,7 +598,7 @@ function predictOpponentBringSet(mons, format, ourMons) {
         const megaInBring = picked.filter(i => isMegaCapable(mons[i]));
         const benchedMegas = megaOnRoster.filter(x => !picked.includes(x.i));
         if (megaInBring.length === 1 && benchedMegas.length) {
-            reasoning.push(`Only one Mega per battle — ${mons[megaInBring[0]].species} in; ${benchedMegas.map(x => x.m.species).join(', ')} likely benched.`);
+            reasoning.push(`Only one Mega per battle — ${formatOpponentSpecies(mons[megaInBring[0]].species)} in; ${benchedMegas.map(x => formatOpponentSpecies(x.m.species)).join(', ')} likely benched.`);
         }
     }
 
@@ -855,7 +861,7 @@ function buildMirrorMatchAdvice(ourMon, oppMon, format, ourBringMons) {
     }
     const nonMirror = ourBringMons.filter(m => !isMirrorMatchup(m, oppMon));
     if (nonMirror.length) {
-        lines.push(`Prefer **${nonMirror.slice(0, 2).map(m => m.species).join('** or **')}** from your bring over a mirror.`);
+        lines.push(`Prefer **${nonMirror.slice(0, 2).map(m => formatOpponentSpecies(m.species)).join('** or **')}** from your bring over a mirror.`);
     }
     return lines.join(' ');
 }
@@ -956,19 +962,19 @@ function buildSpeedChart(ourMons, oppMons, format) {
                     type: 'mega_trap',
                     our: our.species, opp: opp.species,
                     ourSpeed: ourSnap.battleSpeed, oppBase: oppSnap.baseSpeed, oppMega: oppSnap.battleSpeed,
-                    text: `You outspeed ${opp.species} pre-Mega (${ourSnap.battleSpeed} vs ${oppSnap.baseSpeed}) but **${oppSnap.info.battleLabel}** jumps to ${oppSnap.battleSpeed} — KO or status before they Mega, or use priority.`
+                    text: `You outspeed ${formatOpponentSpecies(opp.species)} pre-Mega (${ourSnap.battleSpeed} vs ${oppSnap.baseSpeed}) but **${oppSnap.info.battleLabel}** jumps to ${oppSnap.battleSpeed} — KO or status before they Mega, or use priority.`
                 });
             } else if (turn1 === 'slower' && afterMega === 'faster' && ourSnap.info.isMega) {
                 entries.push({
                     type: 'our_mega',
                     our: our.species, opp: opp.species,
-                    text: `**${ourSnap.info.battleLabel}** flips the speed matchup vs ${opp.species} (${ourSnap.baseSpeed} → ${ourSnap.battleSpeed} Spe). Consider Mega Turn 1 if they cannot KO your base form.`
+                    text: `**${ourSnap.info.battleLabel}** flips the speed matchup vs ${formatOpponentSpecies(opp.species)} (${ourSnap.baseSpeed} → ${ourSnap.battleSpeed} Spe). Consider Mega Turn 1 if they cannot KO your base form.`
                 });
             } else if (afterMega === 'slower' && parseFloat(computeMatchupPair(our, opp, format).defense?.maxPercent || 0) >= 75) {
                 entries.push({
                     type: 'speed_loss',
                     our: our.species, opp: opp.species,
-                    text: `${oppSnap.info.isMega ? oppSnap.info.battleLabel : opp.species} (${oppSnap.battleSpeed} Spe) outspeeds your ${our.species} (${ourSnap.battleSpeed}) — Protect, priority, or switch to a faster answer.`
+                    text: `${oppSnap.info.isMega ? oppSnap.info.battleLabel : formatOpponentSpecies(opp.species)} (${oppSnap.battleSpeed} Spe) outspeeds your ${formatOpponentSpecies(our.species)} (${ourSnap.battleSpeed}) — Protect, priority, or switch to a faster answer.`
                 });
             }
         });
@@ -1015,7 +1021,7 @@ function buildDetailedBattlePlan(opts) {
         const snap = getSpeedSnapshot(m, format);
         const inBring = (oppBring.mons || []).some(b => b.species === m.species);
         if (!inBring) return;
-        turn1.push(`**Mega alert:** ${m.species} holds **${m.item}** → becomes **${snap.info.battleLabel}** (${snap.baseSpeed} → ${snap.battleSpeed} Spe). Expect Mega Turn 1 or 2 if it threatens a double KO.`);
+        turn1.push(`**Mega alert:** ${formatOpponentSpecies(m.species)} holds **${m.item}** → becomes **${snap.info.battleLabel}** (${snap.baseSpeed} → ${snap.battleSpeed} Spe). Expect Mega Turn 1 or 2 if it threatens a double KO.`);
     });
 
     if (oppBringMeta?.archetypes?.includes('rain')) {
@@ -1034,7 +1040,7 @@ function buildDetailedBattlePlan(opts) {
     (matrix || []).filter(r => !r.isBench && r.bestAnswer).forEach(r => {
         const a = r.bestAnswer;
         const formeNote = r.oppForme?.isMega ? ` (calc vs **${r.oppForme.battleLabel}**) ` : ' ';
-        mid.push(`When **${r.opponent}** is active:${formeNote}switch to **${a.species}** and click **${a.move}** (${a.maxPercent}%${a.koLabel ? ', ' + a.koLabel.replace('Guaranteed ', '') : ''}).`);
+        mid.push(`When **${formatOpponentSpecies(r.opponent)}** is active:${formeNote}switch to **${formatOpponentSpecies(a.species)}** and click **${a.move}** (${a.maxPercent}%${a.koLabel ? ', ' + a.koLabel.replace('Guaranteed ', '') : ''}).`);
     });
     const benchThreats = (matrix || []).filter(r => r.isBench && r.bestAnswer);
     if (benchThreats.length) {
@@ -1051,7 +1057,7 @@ function buildDetailedBattlePlan(opts) {
     });
     const teraMons = ourBring.mons.filter(m => m.tera && m.tera !== 'Normal');
     if (teraMons.length) {
-        win.push(`**Tera timing:** ${teraMons.map(m => `${m.species} → Tera ${m.tera}`).join(', ')} — Terastallize to flip a bad matchup or boost a KO calc, not as a panic switch.`);
+        win.push(`**Tera timing:** ${teraMons.map(m => `${formatOpponentSpecies(m.species)} → Tera ${m.tera}`).join(', ')} — Terastallize to flip a bad matchup or boost a KO calc, not as a panic switch.`);
     }
     if (!win.length) win.push('Close by maintaining speed control and never letting their ace get two free turns.');
     sections.push({ title: 'Win Path', items: win });
@@ -1092,7 +1098,7 @@ function renderBattleIntelPanel(plan, speedChart, megaIntel, format, interaction
             <div class="opp-warn-list">
                 ${interactionWarnings.slice(0, 10).map(w => `
                     <div class="opp-warn-item opp-warn-item--${w.severity}">
-                        <span class="opp-warn-item__head">${escapeAnalysisHtml(w.species)} · ${escapeAnalysisHtml(w.move)}${w.inBring ? ' <span class="opp-preview-tag opp-preview-tag--bring">IN</span>' : ' <span class="opp-preview-tag opp-preview-tag--bench">SCOUT</span>'}</span>
+                        <span class="opp-warn-item__head">${escapeAnalysisHtml(formatOpponentSpecies(w.species))} · ${escapeAnalysisHtml(w.move)}${w.inBring ? ' <span class="opp-preview-tag opp-preview-tag--bring">IN</span>' : ' <span class="opp-preview-tag opp-preview-tag--bench">SCOUT</span>'}</span>
                         <p>${w.text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>
                     </div>`).join('')}
             </div>
@@ -1412,10 +1418,10 @@ function renderOpponentRoster() {
                 <button type="button" class="opp-slot-clear" onclick="event.stopPropagation(); clearOpponentSlot(${i})" title="Clear slot" ${filled ? '' : 'style="display:none"'}>×</button>
                 <div class="opp-slot-body" onclick="openOpponentSearch(${i})">
                     ${filled
-                ? `<img src="${sprite}" alt="${escapeAnalysisHtml(p.species)}" class="opp-slot-sprite" onerror="this.src='https://play.pokemonshowdown.com/sprites/gen5/${p.species.toLowerCase().replace(/ /g, '-').replace(/\\./g, '')}.png'">`
+                ? `<img src="${sprite}" alt="${escapeAnalysisHtml(formatOpponentSpecies(p.species))}" class="opp-slot-sprite" onerror="this.src='https://play.pokemonshowdown.com/sprites/gen5/${p.species.toLowerCase().replace(/ /g, '-').replace(/\\./g, '')}.png'">`
                 : '<div class="opp-slot-empty">+</div>'}
                     <div class="opp-slot-info">
-                        <span class="opp-slot-name">${filled ? escapeAnalysisHtml(p.species) : 'Add Pokémon'}</span>
+                        <span class="opp-slot-name">${filled ? escapeAnalysisHtml(formatOpponentSpecies(p.species)) : 'Add Pokémon'}</span>
                         <span class="opp-slot-meta">SLOT ${i + 1}</span>
                         ${filled && t1 ? `<div class="opp-slot-types">
                             <img src="${typeIconSrc(t1)}" alt="${t1}" height="14">
@@ -1573,10 +1579,10 @@ function renderOpponentTeamPreview(oppMons, oppBring) {
 
         return `
             <div class="opp-preview-card ${isBring ? 'opp-preview-card--bring' : 'opp-preview-card--bench'}">
-                <img src="${getOpponentSpriteUrl(p.species)}" alt="${escapeAnalysisHtml(p.species)}" class="opp-preview-sprite">
+                <img src="${getOpponentSpriteUrl(p.species)}" alt="${escapeAnalysisHtml(formatOpponentSpecies(p.species))}" class="opp-preview-sprite">
                 <div class="opp-preview-body">
                     <div class="opp-preview-head">
-                        <span class="opp-preview-name">${escapeAnalysisHtml(p.species)}</span>
+                        <span class="opp-preview-name">${escapeAnalysisHtml(formatOpponentSpecies(p.species))}</span>
                         <span class="opp-preview-tag ${isBring ? 'opp-preview-tag--bring' : 'opp-preview-tag--bench'}">${isBring ? 'LIKELY IN' : 'LIKELY OUT'}</span>
                     </div>
                     ${megaBadge}
@@ -1600,7 +1606,7 @@ function renderBringMonCard(p, highlight) {
         <div class="opp-bring-mon ${highlight ? 'opp-bring-mon--highlight' : ''}">
             <img src="${getOpponentSpriteUrl(p.species)}" alt="">
             <div class="opp-bring-mon__info">
-                <span class="opp-bring-mon__name">${escapeAnalysisHtml(p.species)}${forme.isMega ? ` <span class="opp-mega-badge opp-mega-badge--sm">◆ Mega</span>` : ''}</span>
+                <span class="opp-bring-mon__name">${escapeAnalysisHtml(formatOpponentSpecies(p.species))}${forme.isMega ? ` <span class="opp-mega-badge opp-mega-badge--sm">◆ Mega</span>` : ''}</span>
                 <div class="opp-bring-mon__moves">${renderMovePills(p.moves)}</div>
             </div>
         </div>`;
@@ -1646,7 +1652,7 @@ function renderLeadPanel(leadAnalysis, format) {
         <div class="opp-lead-card opp-lead-card--you">
             <img src="${getOpponentSpriteUrl(p.species)}" alt="">
             <div>
-                <span class="opp-lead-name">${escapeAnalysisHtml(p.species)}</span>
+                <span class="opp-lead-name">${escapeAnalysisHtml(formatOpponentSpecies(p.species))}</span>
                 <span class="opp-lead-reason">${escapeAnalysisHtml(leadAnalysis.ourLeadReasons[i] || '')}</span>
             </div>
         </div>`).join('');
@@ -1655,7 +1661,7 @@ function renderLeadPanel(leadAnalysis, format) {
         <div class="opp-lead-card opp-lead-card--opp">
             <img src="${getOpponentSpriteUrl(p.species)}" alt="">
             <div>
-                <span class="opp-lead-name">${escapeAnalysisHtml(p.species)}</span>
+                <span class="opp-lead-name">${escapeAnalysisHtml(formatOpponentSpecies(p.species))}</span>
                 <span class="opp-lead-reason">${escapeAnalysisHtml(leadAnalysis.oppLeadReasons[i] || '')}</span>
             </div>
         </div>`).join('');
@@ -1730,7 +1736,7 @@ function renderCounterMatrix(matrix, ourMons, oppMons, format, ourBring) {
                 <div class="opp-action ${isPrimary ? 'opp-action--primary' : 'opp-action--alt'}">
                     <div class="opp-action__label">${isPrimary ? 'USE' : 'ALT'}</div>
                     <div class="opp-action__body">
-                        <span class="opp-action__mon">${escapeAnalysisHtml(entry.species)}</span>
+                        <span class="opp-action__mon">${escapeAnalysisHtml(formatOpponentSpecies(entry.species))}</span>
                         ${tags.join('')}
                         <span class="opp-action__arrow">→</span>
                         <span class="opp-action__move">${escapeAnalysisHtml(entry.move)}</span>
@@ -1744,7 +1750,7 @@ function renderCounterMatrix(matrix, ourMons, oppMons, format, ourBring) {
         const threatHtml = row.threats.length
             ? `<div class="opp-watch-box">
                 <span class="opp-watch-label">⚠ Watch out</span>
-                ${row.threats.slice(0, 2).map(t => `<span class="opp-watch-item">${escapeAnalysisHtml(vsLabel)} hits ${escapeAnalysisHtml(t.species)} with <strong>${escapeAnalysisHtml(t.defenseMove)}</strong> (${t.defensePercent}%)</span>`).join('')}
+                ${row.threats.slice(0, 2).map(t => `<span class="opp-watch-item">${escapeAnalysisHtml(vsLabel)} hits ${escapeAnalysisHtml(formatOpponentSpecies(t.species))} with <strong>${escapeAnalysisHtml(t.defenseMove)}</strong> (${t.defensePercent}%)</span>`).join('')}
                </div>`
             : '';
 

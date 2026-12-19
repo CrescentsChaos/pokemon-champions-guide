@@ -270,11 +270,19 @@
     AFTER_HIT.syrupbomb = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted && !t.volatiles.syrupy) { t.volatiles.syrupy = { turns: 3, source: u }; b.addLog('volatile', t.name + ' got covered in sticky syrup!'); } };
     AFTER_HIT.psychicnoise = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted) { t.volatiles.healBlock = { turns: 2 }; b.addLog('volatile', t.name + ' was prevented from healing!'); } };
     POST.glaiverush = (b, u, i, anyHit) => { if (!u.fainted) { u.volatiles.glaiveRush = true; b.addLog('volatile', u.name + ' is wide open!'); } };
+    const ORDER_UP_BOOSTS = {
+        tatsugiri: { atk: 1 },
+        tatsugiricurly: { atk: 1 },
+        tatsugiridroopy: { def: 1 },
+        tatsugiristretchy: { spe: 1 }
+    };
     AFTER_HIT.orderup = (b, u) => {
         if (u.fainted || !u.volatiles.commanded) return;
-        const tat = b.allActive().find((m) => m.volatiles.commanding === u.uid); if (!tat) return;
-        const f = /Droopy/i.test(tat.baseRec.Name) ? { def: 1 } : /Stretchy/i.test(tat.baseRec.Name) ? { spe: 1 } : { atk: 1 };
-        b.boost(u, f, u, 'Order Up');
+        const tat = b.allActive().find((m) => m.volatiles.commanding === u.uid);
+        if (!tat || tat.fainted) return;
+        const formKey = String(tat.baseRec.Name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const boost = ORDER_UP_BOOSTS[formKey];
+        if (boost) b.boost(u, boost, u, 'Order Up');
     };
     AFTER_HIT.snipeshot = (b, u) => { const c = b.sides[u.side].cond; if (!c.reflect) { c.reflect = b.itemKey(u) === 'lightclay' ? 8 : 5; b.addLog('field', 'Reflect raised ' + b.sideName(u.side) + "'s Defense!"); } }; // as the data text says
     POST.uproar = (b, u, i, anyHit, ctx) => {

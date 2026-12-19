@@ -10,6 +10,10 @@
     'use strict';
 
     const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const megaHolderKey = (name) => {
+        const key = norm(name);
+        return /^tatsugiri(?:droopy|stretchy|curly)$/.test(key) ? 'tatsugiri' : key;
+    };
 
     const MEGA_SUFFIX_RE = /-Mega(-[XYZ])?$/;
     // Data problems the stone description cannot resolve (see docs/missing-moves.md, "Other data issues").
@@ -81,8 +85,8 @@
         D.megaFormeFor = (holderName, itemName) => {
             const e = stoneMap.get(norm(itemName));
             if (!e) return null;
-            const holderKey = norm(holderName);
-            for (const f of e.formes) if (norm(D.baseNameOfForme(f)) === holderKey) return f;
+            const holderKey = megaHolderKey(holderName);
+            for (const f of e.formes) if (megaHolderKey(D.baseNameOfForme(f)) === holderKey) return f;
             return null;
         };
         D.megaStones = stoneMap;

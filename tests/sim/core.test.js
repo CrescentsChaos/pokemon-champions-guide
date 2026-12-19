@@ -312,7 +312,23 @@ test('Mega stone resolution: X/Y formes, gender formes, wrong holder', () => {
     assert.equal(d.megaFormeFor('Charizard', 'Charizardite X').Name, 'Charizard-Mega-X');
     assert.equal(d.megaFormeFor('Charizard', 'Charizardite Y').Name, 'Charizard-Mega-Y');
     assert.equal(d.megaFormeFor('Meowstic-F', 'Meowsticite').Name, 'Meowstic-F-Mega');
+    for (const species of ['Tatsugiri', 'Tatsugiri-Droopy', 'Tatsugiri-Stretchy']) {
+        assert.equal(d.megaFormeFor(species, 'Tatsugirinite').Name, 'Tatsugiri-Mega');
+    }
     assert.equal(d.megaFormeFor('Venusaur', 'Charizardite X'), null);
+});
+
+test('all Tatsugiri formes can Mega Evolve into Tatsugiri-Mega in battle', () => {
+    for (const species of ['Tatsugiri', 'Tatsugiri-Droopy', 'Tatsugiri-Stretchy']) {
+        const bt = battle([
+            slot(species, { item: 'Tatsugirinite' }),
+            tank('Snorlax'),
+            ...bench()
+        ], teamB());
+        const active = bt.getRequest(0).active[0];
+        assert.equal(active.canMega, true, `${species} can Mega Evolve`);
+        assert.equal(active.megaForme, 'Tatsugiri-Mega');
+    }
 });
 
 // ------------------------------------------------------------------ switching

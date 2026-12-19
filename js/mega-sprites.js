@@ -53,27 +53,27 @@
         'zygarde-mega'
     ]);
     const LOCAL_MISSING_SPRITES = new Map([
-        ['iron-boulder', 'iron-boulder-black-white-animated'],
-        ['iron-bundle', 'iron-bundle-black-white-animated'],
-        ['iron-crown', 'iron-crown-black-white-animated'],
-        ['iron-hands', 'iron-hands-black-white-animated'],
-        ['iron-jugulis', 'iron-jugulis-black-white-animated'],
-        ['iron-leaves', 'iron-leaves-black-white-animated'],
-        ['iron-moth', 'iron-moth-black-white-animated'],
-        ['iron-thorns', 'iron-thorns-black-white-animated'],
-        ['iron-treads', 'iron-treads-black-white-animated'],
-        ['iron-valiant', 'iron-valiant-black-white-animated'],
+        ['iron-boulder', 'iron-boulder'],
+        ['iron-bundle', 'iron-bundle'],
+        ['iron-crown', 'iron-crown'],
+        ['iron-hands', 'iron-hands'],
+        ['iron-jugulis', 'iron-jugulis'],
+        ['iron-leaves', 'iron-leaves'],
+        ['iron-moth', 'iron-moth'],
+        ['iron-thorns', 'iron-thorns'],
+        ['iron-treads', 'iron-treads'],
+        ['iron-valiant', 'iron-valiant'],
         ['miraidon', 'miraidon'],
-        ['ogerpon', 'ogerpon-black-white-animated'],
-        ['ogerpon-cornerstone', 'ogerpon-cornerstone-mask-black-white-animated'],
-        ['ogerpon-hearthflame', 'ogerpon-hearthflame-mask-black-white-animated'],
-        ['ogerpon-wellspring', 'ogerpon-wellspring-mask-black-white-animated'],
-        ['pecharunt', 'pecharunt-black-white-animated'],
+        ['ogerpon', 'ogerpon'],
+        ['ogerpon-cornerstone', 'ogerpon-cornerstone-mask'],
+        ['ogerpon-hearthflame', 'ogerpon-hearthflame-mask'],
+        ['ogerpon-wellspring', 'ogerpon-wellspring-mask'],
+        ['pecharunt', 'pecharunt'],
         ['tauros-paldea-aqua', 'tauros-paldea-aqua'],
         ['tauros-paldea-blaze', 'tauros-paldea-blaze'],
         ['tauros-paldea-combat', 'tauros-paldea-combat'],
-        ['terapagos', 'terapagos-black-white-animated'],
-        ['terapagos-terastal', 'terapagos-terastal-black-white-animated']
+        ['terapagos', 'terapagos'],
+        ['terapagos-terastal', 'terapagos-terastal']
     ]);
 
     function getAssetPrefix() {
@@ -113,6 +113,17 @@
             .replace(/-primal$/, '');
     }
 
+    function megaBaseSpeciesName(species) {
+        const name = String(species || '').trim();
+        const slug = stripMegaSuffix(cleanSpeciesSlug(name));
+        if (/^tatsugiri(?:-(?:droopy|stretchy|curly))?$/.test(slug)) return 'Tatsugiri';
+        return name.replace(/-Mega(?:-[XYZ])?$/i, '').replace(/-Primal$/i, '');
+    }
+
+    function megaSpriteBaseSlug(species) {
+        return cleanSpeciesSlug(megaBaseSpeciesName(species));
+    }
+
     /** @returns {'mega'|'mega-x'|'mega-y'|'mega-z'|'primal'|null} */
     function megaFormSuffixFromItem(item) {
         const it = (item || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -148,7 +159,7 @@
 
     function candidateBasenames(species, formSuffix) {
         const suffix = formSuffix || 'mega';
-        let slug = stripMegaSuffix(cleanSpeciesSlug(species));
+        let slug = megaSpriteBaseSlug(species);
         const out = [];
 
         // Meowstic gender variants
@@ -200,7 +211,7 @@
      * Uses megax/megay/megaz (no hyphen before letter).
      */
     function getShowdownMegaSpriteUrl(species, formSuffix, shiny) {
-        let slug = stripMegaSuffix(cleanSpeciesSlug(species));
+        let slug = megaSpriteBaseSlug(species);
         const folder = shiny ? 'ani-shiny' : 'ani';
         let sdSuffix = '-mega';
         if (formSuffix === 'mega-x') sdSuffix = '-megax';
@@ -296,13 +307,50 @@
         if (!stem) return null;
         const { shiny = false, back = false, prefix = getAssetPrefix() } = options;
         const variant = `${shiny ? '-shiny' : ''}${back ? '-back' : ''}`;
-        const fileStem = stem.endsWith('-black-white-animated')
-            ? stem.replace(/-animated$/, `${variant}-animated`)
-            : `${stem}${variant}`;
-        return `${prefix}assets/missing-sprites/${fileStem}.gif`;
+        return `${prefix}assets/missing-sprites/${stem}${variant}.gif`;
     }
 
     const DISPLAY_NAME_OVERRIDES = {
+        'deoxys-attack': 'Attack Deoxys',
+        'deoxys-defense': 'Defense Deoxys',
+        'deoxys-speed': 'Speed Deoxys',
+        'wormadam-plant': 'Plant Cloak Wormadam',
+        'gastrodon-east': 'East Sea Gastrodon',
+        'rotom-fan': 'Fan Rotom',
+        'rotom-frost': 'Frost Rotom',
+        'rotom-heat': 'Heat Rotom',
+        'rotom-wash': 'Wash Rotom',
+        'rotom-mow': 'Mow Rotom',
+        'dialga-origin': 'Origin Forme Dialga',
+        'palkia-origin': 'Origin Forme Palkia',
+        'giratina-origin': 'Origin Forme Giratina',
+        'giratina-altered': 'Altered Forme Giratina',
+        'floette-eternal': 'Eternal Flower Floette',
+        'floette-eternal-mega': 'Mega Eternal Flower Floette',
+        'meowstic-m': 'Meowstic (Male)',
+        'meowstic-f-mega': 'Mega Meowstic (Female)',
+        'meowstic-m-mega': 'Mega Meowstic (Male)',
+        'aegislash-blade': 'Blade Forme Aegislash',
+        'zygarde-complete': 'Complete Forme Zygarde',
+        'lycanroc-dusk': 'Dusk Lycanroc',
+        'lycanroc-midnight': 'Midnight Lycanroc',
+        'wishiwashi-school': 'School Form Wishiwashi',
+        'zacian-crowned': 'Crowned Sword Zacian',
+        'zamazenta-crowned': 'Crowned Shield Zamazenta',
+        'urshifu-rapid-strike': 'Rapid Strike Urshifu',
+        'toxtricity-lowkey': 'Low Key Toxtricity',
+        'enamorus-therian': 'Therian Forme Enamorus',
+        'tornadus-therian': 'Therian Forme Tornadus',
+        'thundurus-therian': 'Therian Forme Thundurus',
+        'landorus-therian': 'Therian Forme Landorus',
+        'basculegion-f': 'Female Basculegion',
+        'squawkabilly-blue': 'Blue Plumage Squawkabilly',
+        'squawkabilly-yellow': 'Yellow Plumage Squawkabilly',
+        'squawkabilly-white': 'White Plumage Squawkabilly',
+        'wo-chien': 'Wo-Chien',
+        'chien-pao': 'Chien-Pao',
+        'ting-lu': 'Ting-Lu',
+        'chi-yu': 'Chi-Yu',
         'calyrex-ice': 'Ice Rider Calyrex',
         'calyrex-shadow': 'Shadow Rider Calyrex',
         'eiscue-ice': 'Ice Face Eiscue',
@@ -387,7 +435,7 @@
     function formatPokemonName(name) {
         const raw = String(name || '').trim();
         if (!raw || raw.includes('(')) return raw;
-        const slug = spriteSlug(raw);
+        const slug = cleanSpeciesSlug(raw).replace(/%/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
         if (DISPLAY_NAME_OVERRIDES[slug]) return DISPLAY_NAME_OVERRIDES[slug];
 
         const mega = slug.match(/^(.*)-mega(?:-([xyz]))?$/);
@@ -460,13 +508,14 @@
         if (!slug) return [SUBSTITUTE_URL];
 
         let form = megaFormSuffixFromSpecies(slug);
-        let base = form ? stripMegaSuffix(slug) : slug;
+        let base = form ? megaSpriteBaseSlug(slug) : slug;
 
         if (!form && o.item) {
             const it = String(o.item).toLowerCase().replace(/[^a-z0-9]/g, '');
             const itemForm = megaFormSuffixFromItem(o.item);
             if (itemForm && itemMatchesSpecies(o.item, slug)) {
                 form = itemForm;
+                base = megaSpriteBaseSlug(slug);
             } else if (ITEM_FORMS[it] && ITEM_FORMS[it][0] === slug) {
                 slug = base = ITEM_FORMS[it][1];
             }
@@ -546,6 +595,7 @@
         megaFormSuffixFromItem,
         megaFormSuffixFromUrl,
         megaFormSuffixFromSpecies,
+        megaBaseSpeciesName,
         resolveLocalMegaBasename,
         hasLocalMegaSprite,
         getLocalMegaSpriteUrl,
