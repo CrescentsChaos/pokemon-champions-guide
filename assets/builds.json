@@ -4407,7 +4407,7 @@
     {
         "id": "544",
         "pokemon": "Raichu",
-        "build": "Raichu @ Raichunite Y\nAbility: Lightning Rod\nEVs: 32 HP / 20 Def / 6 SpD / 8 Spe\nTimid Nature\n- Fake Out\n- Zap Cannon\n- Focus Blast\n- Protect",
+        "build": "Raichu @ Raichunite Y\nAbility: Lightning Rod\nEVs: 26 HP / 14 Def / 26 Spe\nTimid Nature\n- Zap Cannon\n- Focus Blast\n- Fake Out\n- Protect",
         "synergy": [
             "547",
             "546",
@@ -6502,7 +6502,7 @@
     {
         "id": "752",
         "pokemon": "Tatsugiri",
-        "build": "Tatsugiri @ Tatsugirinite\nAbility: Commander\nLevel: 50\nEVs: 32 HP / 1 Def / 6 SpA / 27 Spe\nTimid Nature\n- Muddy Water\n- Dragon Pulse\n- Nasty Plot\n- Protect",
+        "build": "Tatsugiri @ Tatsugirinite\nAbility: Commander\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Muddy Water\n- Nasty Plot\n- Dragon Pulse\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -10190,6 +10190,126 @@
         "id": "1213",
         "pokemon": "Basculegion",
         "build": "Basculegion @ Mystic Water\nAbility: Adaptability\nEVs: 12 HP / 32 Atk / 7 Def / 15 Spe\nAdamant Nature\n- Wave Crash\n- Last Respects\n- Aqua Jet\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1214",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Dire Claw\n- Close Combat\n- Coaching\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1215",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Leftovers\nAbility: Flame Body\nEVs: 32 HP / 29 Def / 1 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Struggle Bug\n- Quiver Dance\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1216",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Gunk Shot\n- Rock Tomb\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1217",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Choice Band\nAbility: Adaptability\nEVs: 28 Atk / 9 Def / 29 Spe\nAdamant Nature\n- Wave Crash\n- Last Respects\n- Flip Turn\n- Aqua Jet",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1218",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Flare Blitz\n- Snarl\n- Parting Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1219",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nEVs: 32 HP / 30 Atk / 1 Def / 2 SpD / 1 Spe\nAdamant Nature\n- Protect\n- Sucker Punch\n- Swords Dance\n- Leech Life",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1220",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nEVs: 32 HP / 1 Def / 1 SpA / 21 SpD / 11 Spe\nCalm Nature\n- Electro Shot\n- Dragon Pulse\n- Aura Sphere\n- Snarl",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1221",
+        "pokemon": "Pelipper",
+        "build": "Pelipper @ Sitrus Berry\nAbility: Drizzle\nEVs: 32 HP / 2 Def / 5 SpA / 24 SpD / 3 Spe\nCalm Nature\n- Hurricane\n- Protect\n- Helping Hand\n- Weather Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1222",
+        "pokemon": "Terrakion",
+        "build": "Terrakion @ Life Orb\nAbility: Justified\nEVs: 13 HP / 21 Atk / 32 Spe\nJolly Nature\n- Rock Slide\n- Sacred Sword\n- Protect\n- Iron Head",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1223",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Focus Sash\nAbility: Prankster\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Moonblast\n- Tailwind\n- Protect\n- Beat Up",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1224",
+        "pokemon": "Dondozo",
+        "build": "Dondozo @ Weakness Policy\nAbility: Unaware\nEVs: 20 HP / 32 Atk / 14 SpD\nBrave Nature\n- Wave Crash\n- Earthquake\n- Order Up\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1225",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 10 Atk / 12 Def / 12 SpD\nBrave Nature\n- Fake Out\n- Parting Shot\n- Flare Blitz\n- Darkest Lariat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1226",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Assault Vest\nAbility: Defiant\nEVs: 32 HP / 32 Atk / 2 Def\nAdamant Nature\n- Kowtow Cleave\n- Iron Head\n- Sucker Punch\n- Low Kick",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1227",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Life Orb\nAbility: Grassy Surge\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Fake Out\n- Grassy Glide\n- High Horsepower\n- Wood Hammer",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1228",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Colbur Berry\nAbility: Armor Tail\nEVs: 32 HP / 18 Def / 16 SpD\nQuiet Nature\n- Trick Room\n- Hyper Voice\n- Twin Beam\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false

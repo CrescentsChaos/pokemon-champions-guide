@@ -4407,7 +4407,7 @@
     {
         "id": "544",
         "pokemon": "Raichu",
-        "build": "Raichu @ Raichunite Y\nAbility: Lightning Rod\nEVs: 17 HP / 26 Def / 23 Spe\nTimid Nature\n- Focus Blast\n- Protect\n- Fake Out\n- Zap Cannon",
+        "build": "Raichu @ Raichunite Y\nAbility: Lightning Rod\nEVs: 26 HP / 14 Def / 26 Spe\nTimid Nature\n- Zap Cannon\n- Focus Blast\n- Fake Out\n- Protect",
         "synergy": [
             "547",
             "546",
@@ -4428,7 +4428,7 @@
     {
         "id": "546",
         "pokemon": "Gholdengo",
-        "build": "Gholdengo @ Life Orb\nAbility: Good as Gold\nEVs: 17 HP / 1 Def / 13 SpA / 21 SpD / 14 Spe\nModest Nature\n- Make It Rain\n- Nasty Plot\n- Shadow Ball\n- Protect",
+        "build": "Gholdengo @ Life Orb\nAbility: Good as Gold\nEVs: 27 HP / 24 Def / 5 SpD / 10 Spe\nModest Nature\n- Protect\n- Nasty Plot\n- Make It Rain\n- Shadow Ball",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -5951,7 +5951,7 @@
     {
         "id": "698",
         "pokemon": "Staraptor",
-        "build": "Staraptor @ Staraptite\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Brave Bird\n- Close Combat\n- Tailwind\n- Protect",
+        "build": "Staraptor @ Staraptite\nAbility: Intimidate\nEVs: 4 HP / 28 Atk / 2 SpD / 32 Spe  \nJolly Nature\n- Protect\n- Tailwind\n- Close Combat\n- Brave Bird",
         "synergy": [
             "615"
         ],
@@ -10195,65 +10195,81 @@
         "isMeta": false
     },
     {
-        "id": "915",
-        "pokemon": "Salamence",
-        "build": "Salamence @ Salamencite\nAbility: Intimidate\nEVs: 1 HP / 32 SpA / 1 SpD / 32 Spe\nTimid Nature\n- Hyper Voice\n- Draco Meteor\n- Tailwind\n- Protect",
+        "id": "1214",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Dire Claw\n- Close Combat\n- Coaching\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "917",
-        "pokemon": "Raichu",
-        "build": "Raichu @ Raichunite Y\nAbility: Lightning Rod\nEVs: 32 HP / 20 Def / 6 SpD / 8 Spe\nTimid Nature\n- Fake Out\n- Zap Cannon\n- Focus Blast\n- Protect",
+        "id": "1215",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Leftovers\nAbility: Flame Body\nEVs: 32 HP / 29 Def / 1 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Struggle Bug\n- Quiver Dance\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "918",
-        "pokemon": "Arcanine-Hisui",
-        "build": "Arcanine-Hisui @ Focus Sash\nAbility: Rock Head\nEVs: 2 HP / 32 Atk / 32 Spe  \nJolly Nature\n- Flare Blitz\n- Head Smash\n- Extreme Speed\n- Protect",
+        "id": "1216",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Gunk Shot\n- Rock Tomb\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "929",
-        "pokemon": "Gholdengo",
-        "build": "Gholdengo @ Life Orb\nAbility: Good as Gold\nEVs: 27 HP / 24 Def / 5 SpD / 10 Spe\nModest Nature\n- Protect\n- Nasty Plot\n- Make It Rain\n- Shadow Ball",
+        "id": "1217",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Choice Band\nAbility: Adaptability\nEVs: 28 Atk / 9 Def / 29 Spe\nAdamant Nature\n- Wave Crash\n- Last Respects\n- Flip Turn\n- Aqua Jet",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "931",
-        "pokemon": "Milotic",
-        "build": "Milotic @ Sitrus Berry\nAbility: Competitive\nEVs: 32 HP / 10 Def / 22 SpA / 1 SpD / 1 Spe\nCalm Nature\n- Protect\n- Icy Wind\n- Ice Beam\n- Scald",
+        "id": "1218",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nCareful Nature\n- Flare Blitz\n- Snarl\n- Parting Shot\n- Fake Out",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "932",
-        "pokemon": "Excadrill",
-        "build": "Excadrill @ Focus Sash\nAbility: Sand Rush\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Protect\n- Rock Slide\n- Iron Head\n- High Horsepower",
+        "id": "1219",
+        "pokemon": "Golisopod",
+        "build": "Golisopod @ Golisopite\nAbility: Emergency Exit\nEVs: 32 HP / 30 Atk / 1 Def / 2 SpD / 1 Spe\nAdamant Nature\n- Protect\n- Sucker Punch\n- Swords Dance\n- Leech Life",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "933",
-        "pokemon": "Staraptor",
-        "build": "Staraptor @ Staraptite\nAbility: Intimidate\nEVs: 4 HP / 28 Atk / 2 SpD / 32 Spe  \nJolly Nature\n- Protect\n- Tailwind\n- Close Combat\n- Brave Bird",
+        "id": "1220",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nEVs: 32 HP / 1 Def / 1 SpA / 21 SpD / 11 Spe\nCalm Nature\n- Electro Shot\n- Dragon Pulse\n- Aura Sphere\n- Snarl",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
     },
     {
-        "id": "943",
-        "pokemon": "Floette-Eternal",
-        "build": "Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Protect\n- Moonblast\n- Dazzling Gleam\n- Light of Ruin",
+        "id": "1221",
+        "pokemon": "Pelipper",
+        "build": "Pelipper @ Sitrus Berry\nAbility: Drizzle\nEVs: 32 HP / 2 Def / 5 SpA / 24 SpD / 3 Spe\nCalm Nature\n- Hurricane\n- Protect\n- Helping Hand\n- Weather Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1222",
+        "pokemon": "Terrakion",
+        "build": "Terrakion @ Life Orb\nAbility: Justified\nEVs: 13 HP / 21 Atk / 32 Spe\nJolly Nature\n- Rock Slide\n- Sacred Sword\n- Protect\n- Iron Head",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1223",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Focus Sash\nAbility: Prankster\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Moonblast\n- Tailwind\n- Protect\n- Beat Up",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
