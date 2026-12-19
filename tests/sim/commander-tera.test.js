@@ -123,6 +123,34 @@ test('Terastallization is selectable when enabled and changes the active type', 
   assert.equal(disabled.choose(0, [H.mv(0, H.T(1, 0), { tera: true }), splash()]).ok, false);
 });
 
+test('sets without a Tera Type use their native type and the opponent can Terastallize', () => {
+  const bt = H.battle([
+    H.slot('Dragonite', { moves: ['Iron Head'] }), idle(), ...H.filler()
+  ], [
+    H.slot('Sylveon', { moves: ['Splash'] }), idle(), ...H.filler()
+  ], { rules: { tera: true, bring: 2 } });
+  assert.equal(bt.sides[1].team[0].teraType, 'Fairy');
+  assert.equal(bt.getRequest(1).active[0].canTera, true);
+  const choice = H.loadSim().RandomBot.chooseRandom(bt, 1, () => 0, { switchPct: 0 });
+  assert.equal(choice[0].tera, true);
+  H.turn(bt, [H.mv(0, H.T(1, 0)), splash()], choice);
+  assert.equal(bt.sides[1].active[0].terastallized, true);
+
+  const aiBattle = H.battle([
+    H.slot('Sylveon', { moves: ['Moonblast'] }), idle(), ...H.filler()
+  ], [
+    H.slot('Dragonite', { tera: 'Steel', moves: ['Iron Head'] }), idle(), ...H.filler()
+  ], { rules: { tera: true, bring: 2 } });
+  const dragon = aiBattle.sides[1].active[0], sylveon = aiBattle.sides[0].active[0];
+  dragon.hp = Math.round(dragon.maxHp * 0.5); dragon.stats.spe = 1;
+  sylveon.hp = Math.round(sylveon.maxHp * 0.3);
+  aiBattle.addLog('move', 'Sylveon used Moonblast!', { mon: sylveon.uid, move: 'Moonblast' });
+  const aiChoice = H.loadSim().HeuristicAI.choose(aiBattle, 1, () => 0);
+  assert.equal(aiChoice[0].tera, true, 'the opponent AI should use Tera to answer the known Fairy attack');
+  H.turn(aiBattle, [H.mv(0, H.T(1, 0)), splash()], aiChoice);
+  assert.equal(dragon.terastallized, true);
+});
+
 test('Tera can survive a Fairy attack and return a KO', () => {
   const bt = H.battle([
     H.slot('Dragonite', { tera: 'Steel', moves: ['Iron Head'] }), idle(), ...H.filler()

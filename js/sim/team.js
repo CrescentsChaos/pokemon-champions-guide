@@ -1,7 +1,8 @@
 /**
  * Team construction + legality validation. Pure logic.
- * Legality sources (all from the site's data): pokemon.json inChampions + Ability[] + Moves[],
- * items.json inChampions, moves.json rows, and the Champions stat-point rules (66 total / 32 per stat).
+ * Champions legality uses pokemon.json inChampions + Ability[] + Moves[] and items.json inChampions.
+ * Formats allowing non-Champions use global move/ability/item rows where species data is unavailable.
+ * All formats use moves.json rows and the Champions stat-point rules (66 total / 32 per stat).
  * UMD: Node (require) and browser (window.Sim.Team).
  */
 (function (root, factory) {
@@ -18,28 +19,31 @@
 
     /** Validate one slot. Returns { errors: [], warnings: [] }. */
     function validateSlot(data, slot, rules) {
+        rules = rules || {};
+        const allowNonChampions = rules.allowNonChampions === true;
         const errors = []; const warnings = [];
         const label = (slot && (slot.nickname || slot.species)) || 'Pokemon';
         const sp = data.species(slot.species);
         if (!sp) { errors.push(label + ': species "' + slot.species + '" is not in pokemon.json'); return { errors, warnings }; }
-        if (!data.isChampionsSpecies(sp)) errors.push(label + ': ' + sp.Name + ' is not available in Champions');
-        if (Array.isArray(rules && rules.availablePokemon) && !rules.availablePokemon.map(norm).includes(norm(sp.Name))) {
+        if (!allowNonChampions && !data.isChampionsSpecies(sp)) errors.push(label + ': ' + sp.Name + ' is not available in Champions');
+        if (Array.isArray(rules.availablePokemon) && !rules.availablePokemon.map(norm).includes(norm(sp.Name))) {
             errors.push(label + ': ' + sp.Name + ' is not allowed in ' + (rules.formatName || 'this format'));
         }
         if (data.isMegaForme(sp)) errors.push(label + ': ' + sp.Name + ' is a Mega forme; bring the base species holding its Mega Stone');
         const abilities = Array.isArray(sp.Ability) ? sp.Ability : (sp.Ability ? [sp.Ability] : []);
-        if (!abilities.length) errors.push(label + ': ' + sp.Name + ' has no abilities in the data, so it cannot battle yet');
-        if (!Array.isArray(sp.Moves) || !sp.Moves.length) errors.push(label + ': ' + sp.Name + ' has no move pool in the data, so it cannot battle yet');
+        if (!abilities.length && !allowNonChampions) errors.push(label + ': ' + sp.Name + ' has no abilities in the data, so it cannot battle yet');
+        if ((!Array.isArray(sp.Moves) || !sp.Moves.length) && !allowNonChampions) errors.push(label + ': ' + sp.Name + ' has no move pool in the data, so it cannot battle yet');
         if (slot.ability) {
-            if (!abilities.map(norm).includes(norm(slot.ability))) errors.push(label + ': ability "' + slot.ability + '" is not legal for ' + sp.Name + ' (' + (abilities.join(', ') || 'none') + ')');
+            if (abilities.length && !abilities.map(norm).includes(norm(slot.ability))) errors.push(label + ': ability "' + slot.ability + '" is not legal for ' + sp.Name + ' (' + (abilities.join(', ') || 'none') + ')');
+            else if (!abilities.length && allowNonChampions && !data.ability(slot.ability)) errors.push(label + ': ability "' + slot.ability + '" has no row in abilities.json');
             else if (!data.ability(slot.ability)) warnings.push(label + ': ability "' + slot.ability + '" has no row in abilities.json');
-        } else if (abilities.length) {
+        } else if (abilities.length || allowNonChampions) {
             errors.push(label + ': no Ability line (the simulator does not guess a default ability)');
         }
         if (slot.item) {
             const it = data.item(slot.item);
             if (!it) errors.push(label + ': item "' + slot.item + '" is not in items.json');
-            else if (it.inChampions !== true) errors.push(label + ': item "' + it.name + '" is not available in Champions');
+            else if (!allowNonChampions && it.inChampions !== true) errors.push(label + ': item "' + it.name + '" is not available in Champions');
         }
         const moves = (slot.moves || []).filter(Boolean);
         if (moves.length < 1) errors.push(label + ': needs at least one move');
@@ -51,7 +55,7 @@
             seen.add(key);
             if (HIDDEN_POWER_RE.test(m)) { errors.push(label + ': ' + m + ' is not allowed (Hidden Power is treated as illegal)'); return; }
             if (!data.move(m)) { errors.push(label + ': move "' + m + '" has no row in moves.json'); return; }
-            if (Array.isArray(sp.Moves) && !sp.Moves.map(norm).includes(key)) errors.push(label + ': ' + m + ' is not in ' + sp.Name + "'s move pool");
+            if (Array.isArray(sp.Moves) && sp.Moves.length && !sp.Moves.map(norm).includes(key)) errors.push(label + ': ' + m + ' is not in ' + sp.Name + "'s move pool");
         });
         const evs = Object.assign({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, slot.evs || {});
         let total = 0;
@@ -71,7 +75,7 @@
         return { errors, warnings };
     }
 
-    /** Validate a whole team (array of slots). rules: { bring, itemClause, speciesClause, availablePokemon } */
+    /** Validate a whole team (array of slots). rules: { bring, itemClause, speciesClause, availablePokemon, allowNonChampions } */
     function validateTeam(data, slots, rules) {
         rules = Object.assign({ bring: 4, itemClause: true, speciesClause: true }, rules || {});
         const errors = []; const warnings = [];

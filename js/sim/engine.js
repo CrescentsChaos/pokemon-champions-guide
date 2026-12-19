@@ -106,6 +106,7 @@
             const ivs = Object.assign({ hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, slot.ivs || {});
             const abilities = Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability];
             const ability = slot.ability ? (abilities.find((a) => norm(a) === norm(slot.ability)) || slot.ability) : abilities[0];
+            const teraType = slot.tera || sp.Type_1;
             const mon = {
                 uid: sideIdx + ':' + teamIdx, side: sideIdx, teamIdx, name: slot.nickname || sp.Name,
                 baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null,
@@ -114,7 +115,7 @@
                 item: slot.item && norm(slot.item) !== 'none' ? (this.data.item(slot.item) || { name: slot.item }).name : '', itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
-                fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && slot.tera ? cap(slot.tera.toLowerCase()) : null,
+                fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
                 moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, moveHistory: [], usedMoves: new Set(), protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);

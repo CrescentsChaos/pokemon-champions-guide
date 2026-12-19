@@ -48,6 +48,26 @@ test('legal team passes; each rule violation is reported with a clear message', 
     s = base(); s.moves = ['Earthquake', 'Earthquake']; assert.match(v(s), /duplicate move/);
 });
 
+test('Anything Goes accepts non-Champions species with globally defined sets and items', () => {
+    const bulbasaur = Paste.parseTeam('Bulbasaur @ Ability Shield\nAbility: Overgrow\n- Tackle').slots[0];
+    const championsErrors = Team.validateSlot(data, bulbasaur).errors.join(' | ');
+    assert.match(championsErrors, /not available in Champions/);
+    assert.match(championsErrors, /no abilities in the data/);
+    assert.match(championsErrors, /no move pool in the data/);
+    assert.match(championsErrors, /item "Ability Shield" is not available in Champions/);
+
+    const rules = { allowNonChampions: true, availablePokemon: ['Bulbasaur'], itemClause: false, speciesClause: false };
+    const validation = Team.validateTeam(data, Array.from({ length: 4 }, () => Object.assign({}, bulbasaur)), rules);
+    assert.equal(validation.ok, true, validation.errors.join(' | '));
+
+    const battle = new S.Engine.Battle(S.env, data, {
+        rules,
+        teams: [{ slots: Array.from({ length: 4 }, () => Object.assign({}, bulbasaur)) }, { slots: Array.from({ length: 4 }, () => Object.assign({}, bulbasaur)) }]
+    });
+    assert.equal(battle.sides[0].team[0].speciesRec.Name, 'Bulbasaur');
+    assert.equal(battle.sides[0].team[0].ability, 'Overgrow');
+});
+
 test('team rules: species clause, item clause, team size', () => {
     const mk = (sp, item, moves, ab) => ({ species: sp, item, ability: ab, level: 50, nature: 'Hardy', evs: {}, ivs: {}, moves });
     const t = [mk('Garchomp', 'Leftovers', ['Protect'], 'Rough Skin'), mk('Incineroar', 'Leftovers', ['Protect'], 'Intimidate'), mk('Garchomp', '', ['Protect'], 'Rough Skin'), mk('Venusaur', '', ['Protect'], 'Overgrow')];

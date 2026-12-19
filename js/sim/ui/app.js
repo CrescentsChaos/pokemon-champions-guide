@@ -34,7 +34,10 @@
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
             this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
-            this.availablePokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort((a, b) => a.localeCompare(b));
+            const byName = (a, b) => a.localeCompare(b);
+            this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
+            this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
+            this.availablePokemon = this.allPokemon;
             this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = '';
             this.formatConfig = this.presetFormat(this.formatId);
             try {
@@ -43,8 +46,12 @@
                     const parsed = JSON.parse(rawFormats);
                     if (!Array.isArray(parsed)) throw new Error('Saved formats must be a list.');
                     this.savedFormats = parsed.filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string' && f.name.trim())
-                        .map((f) => ({ id: f.id, name: f.name.trim(), tera: !!f.tera, itemClause: f.itemClause !== false, speciesClause: f.speciesClause !== false,
-                            availablePokemon: this.availablePokemon.filter((name) => Array.isArray(f.availablePokemon) && f.availablePokemon.includes(name)) }));
+                        .map((f) => {
+                            const allowNonChampions = f.allowNonChampions === true;
+                            const roster = allowNonChampions ? this.allPokemon : this.championsPokemon;
+                            return { id: f.id, name: f.name.trim(), tera: !!f.tera, itemClause: f.itemClause !== false, speciesClause: f.speciesClause !== false,
+                                allowNonChampions, availablePokemon: roster.filter((name) => Array.isArray(f.availablePokemon) && f.availablePokemon.includes(name)) };
+                        });
                 }
             } catch (e) { this.formatMessage = 'Saved formats could not be loaded: ' + e.message; }
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
@@ -130,16 +137,19 @@
             const anythingGoes = id === 'anything-goes';
             const saved = String(id || '').startsWith('saved:') ? this.savedFormats.find((f) => f.id === String(id).slice(6)) : null;
             const source = saved || (anythingGoes ? {
-                name: 'Anything Goes', tera: true, itemClause: false, speciesClause: false, availablePokemon: this.availablePokemon
+                name: 'Anything Goes', tera: false, itemClause: false, speciesClause: false, allowNonChampions: true, availablePokemon: this.allPokemon
             } : {
-                name: 'Champions Doubles', tera: false, itemClause: true, speciesClause: true, availablePokemon: this.availablePokemon
+                name: 'Champions Doubles', tera: false, itemClause: true, speciesClause: true, allowNonChampions: false, availablePokemon: this.championsPokemon
             });
+            const allowNonChampions = source.allowNonChampions === true;
+            const roster = allowNonChampions ? this.allPokemon : this.championsPokemon;
             return { name: source.name, tera: !!source.tera, itemClause: source.itemClause !== false, speciesClause: source.speciesClause !== false,
-                availablePokemon: this.availablePokemon.filter((name) => source.availablePokemon.includes(name)) };
+                allowNonChampions, availablePokemon: roster.filter((name) => source.availablePokemon.includes(name)) };
         }
+        formatRoster() { return this.formatConfig.allowNonChampions ? this.allPokemon : this.championsPokemon; }
         formatRules() {
             return { tera: !!this.formatConfig.tera, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
-                availablePokemon: this.formatConfig.availablePokemon.slice(), formatName: this.formatConfig.name };
+                allowNonChampions: !!this.formatConfig.allowNonChampions, availablePokemon: this.formatConfig.availablePokemon.slice(), formatName: this.formatConfig.name };
         }
         markFormatCustom() {
             this.formatId = 'custom'; this.formatConfig.name = 'Custom format'; this.tera = this.formatConfig.tera;
@@ -165,7 +175,8 @@
             if (!label) { this.formatMessage = 'Enter a name before saving this format.'; this.render(); return; }
             const prior = this.savedFormats.find((f) => f.name.toLowerCase() === label.toLowerCase());
             const saved = { id: prior ? prior.id : 'format-' + Date.now(), name: label, tera: !!this.formatConfig.tera,
-                itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause, availablePokemon: this.formatConfig.availablePokemon.slice() };
+                itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause, allowNonChampions: !!this.formatConfig.allowNonChampions,
+                availablePokemon: this.formatConfig.availablePokemon.slice() };
             this.savedFormats = this.savedFormats.filter((f) => f.id !== saved.id).concat([saved]);
             this.formatId = 'saved:' + saved.id; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera;
             try {
@@ -178,7 +189,7 @@
         deleteFormat() {
             if (!this.formatId.startsWith('saved:')) return;
             this.savedFormats = this.savedFormats.filter((f) => f.id !== this.formatId.slice(6));
-            this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat(this.formatId); this.tera = false;
+            this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera;
             try {
                 if (!this.win.localStorage) throw new Error('Local storage is unavailable.');
                 this.win.localStorage.setItem('sim_formats', JSON.stringify(this.savedFormats));
@@ -202,19 +213,20 @@
                 this.tera = this.formatConfig.tera; this.formatMessage = ''; this.render();
             });
             const formatName = h('input', { type: 'text', class: 'sim-input', value: this.formatConfig.name, 'aria-label': 'Saved format name', placeholder: 'Format name' });
-            const availableCount = h('span', { class: 'sim-muted', text: this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available' });
+            const availablePokemon = this.formatRoster();
+            const availableCount = h('span', { class: 'sim-muted', text: this.formatConfig.availablePokemon.length + ' / ' + availablePokemon.length + ' Pokemon available' });
             const availableList = h('div', { class: 'sim-format-pokemon-list', role: 'group', 'aria-label': 'Available Pokemon' });
             const fillAvailable = () => {
                 availableList.textContent = '';
                 const query = this.formatPokemonFilter.toLowerCase();
-                this.availablePokemon.filter((name) => !query || name.toLowerCase().includes(query)).forEach((name) => {
+                availablePokemon.filter((name) => !query || name.toLowerCase().includes(query)).forEach((name) => {
                     const cb = h('input', { type: 'checkbox', checked: this.formatConfig.availablePokemon.includes(name), 'aria-label': 'Available Pokemon: ' + name });
                     cb.addEventListener('change', () => {
                         this.formatConfig.availablePokemon = cb.checked
                             ? this.formatConfig.availablePokemon.concat([name])
                             : this.formatConfig.availablePokemon.filter((x) => x !== name);
                         this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name;
-                        availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available';
+                        availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + availablePokemon.length + ' Pokemon available';
                     });
                     availableList.appendChild(h('label', { class: 'sim-row' }, [cb, ' ', name]));
                 });
@@ -267,13 +279,13 @@
                 })()]) : null,
             ]);
             const formatTools = h('section', { class: 'sim-format-tools' }, [
-                h('p', { class: 'sim-muted', text: this.availablePokemon.length + ' Pokemon have supported battle data. Anything Goes relaxes the Species and Item clauses and enables Terastallization; the supported roster remains selectable below.' }),
+                h('p', { class: 'sim-muted', text: 'Anything Goes ignores the inChampions restriction and allows every non-Mega Pokemon in the data. Non-Champions sets need an ability and moves present in the global data; no species learnset is available for them.' }),
                 h('div', { class: 'sim-format-save' }, [formatName,
                     this.btn('Save format', () => this.saveFormat(formatName.value)),
                     this.formatId.startsWith('saved:') ? this.btn('Delete saved format', () => this.deleteFormat()) : null]),
                 h('div', { class: 'sim-format-roster-head' }, [h('strong', { text: 'Available Pokemon' }), availableCount,
-                    this.btn('Select all', () => { this.formatConfig.availablePokemon = this.availablePokemon.slice(); this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + this.availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' }),
-                    this.btn('Clear', () => { this.formatConfig.availablePokemon = []; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = '0 / ' + this.availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' })]),
+                    this.btn('Select all', () => { this.formatConfig.availablePokemon = availablePokemon.slice(); this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = this.formatConfig.availablePokemon.length + ' / ' + availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' }),
+                    this.btn('Clear', () => { this.formatConfig.availablePokemon = []; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = '0 / ' + availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' })]),
                 availableSearch, availableList,
                 this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null
             ]);
@@ -322,7 +334,9 @@
             const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
             const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: this.displaySpeciesName(x.species) }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
             const sets = t.slots.length ? h('details', { class: 'sim-sets' }, [h('summary', { text: 'Show sets' }), h('ul', { class: 'sim-sets-list' }, t.slots.map((x) => h('li', {}, [
-                h('strong', { text: this.displaySpeciesName(x.species) }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''), (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
+                h('strong', { text: this.displaySpeciesName(x.species) }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''),
+                (() => { const sp = this.data.species(x.species); const tera = x.tera || (sp && sp.Type_1); return tera ? ' | Tera: ' + tera + (x.tera ? '' : ' (default)') : ''; })(),
+                (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
             return h('div', { class: 'sim-summary' }, [strip, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') || 'none'])]),
                 v.ok ? null : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
         }
@@ -441,7 +455,8 @@
                 this.formatConfig = {
                     name: typeof cfg.formatConfig.formatName === 'string' ? cfg.formatConfig.formatName : 'Custom format',
                     tera: !!cfg.formatConfig.tera, itemClause: cfg.formatConfig.itemClause !== false, speciesClause: cfg.formatConfig.speciesClause !== false,
-                    availablePokemon: this.availablePokemon.filter((name) => cfg.formatConfig.availablePokemon.includes(name))
+                    allowNonChampions: cfg.formatConfig.allowNonChampions === true,
+                    availablePokemon: (cfg.formatConfig.allowNonChampions === true ? this.allPokemon : this.championsPokemon).filter((name) => cfg.formatConfig.availablePokemon.includes(name))
                 };
                 this.tera = this.formatConfig.tera;
             } else this.formatConfig.tera = this.tera;
@@ -1357,6 +1372,7 @@
             return h('div', { class: 'sd' }, [
                 h('div', { class: 'sd-item' }, [this.itemIcon(m.item), h('span', { text: m.item || 'No item' })]),
                 h('div', { class: 'sd-abil', text: m.ability || '' }),
+                m.teraType ? h('div', { class: 'sd-tera', text: 'Tera: ' + m.teraType }) : null,
                 h('div', { class: 'sd-nat' }, [h('span', { text: m.nature || 'Hardy' }), e ? h('b', { class: 'up', text: ' +' + STAT[e[0]] }) : null, e ? h('b', { class: 'down', text: ' \u2212' + STAT[e[1]] }) : null]),
                 h('ul', { class: 'sd-moves' }, m.moves.map((mv) => h('li', { class: 'sd-move mvt-' + slug(mv.rec && mv.rec.type) }, [mv.rec && mv.rec.type ? this.typeImg(mv.rec.type, 'sd-ty-img', null) : null, h('span', { class: 'sd-mname', text: mv.name }), mv.rec && (mv.rec.damage_class || mv.rec.category) ? this.catImg(mv.rec.damage_class || mv.rec.category, null) : null])))]);
         }

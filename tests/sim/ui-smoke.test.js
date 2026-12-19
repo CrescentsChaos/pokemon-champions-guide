@@ -57,10 +57,14 @@ function playUi(app, root, guard) {
 test('setup screen renders both pickers, every source mode, and start validates', () => {
     const { app, root } = mkApp('random'); app.render();
     assert.ok(root.textContent.includes('Battle setup')); assert.ok(root.textContent.includes('Your team'));
+    assert.equal(app.formatConfig.tera, false, 'Terastallization should be off by default');
     const format = find(root, (e) => e.tag === 'select' && e.attrs['aria-label'] === 'Battle format')[0];
     format.value = 'anything-goes'; format.listeners.change[0]();
-    assert.equal(app.formatConfig.tera, true); assert.equal(app.formatConfig.itemClause, false); assert.equal(app.formatConfig.speciesClause, false);
-    app.start(); assert.equal(app.session.setup.rules.tera, true); assert.equal(app.session.setup.rules.itemClause, false);
+    assert.equal(app.formatConfig.tera, false); assert.equal(app.formatConfig.itemClause, false); assert.equal(app.formatConfig.speciesClause, false);
+    assert.equal(app.formatConfig.allowNonChampions, true);
+    assert.ok(app.formatConfig.availablePokemon.includes('Bulbasaur'));
+    assert.equal(app.exportQuick().formatConfig.allowNonChampions, true);
+    app.start(); assert.equal(app.session.setup.rules.tera, false); assert.equal(app.session.setup.rules.itemClause, false);
     app.go('setup');
     ['library', 'saved', 'paste', 'best', 'random'].forEach((m) => { app.sel[0].mode = m; app.render(); assert.ok(root.textContent.length > 100, m); });
     app.sel[0].mode = 'paste'; app.sel[0].paste = 'nonsense'; app.start(); assert.equal(app.screen, 'setup'); assert.ok(app.errors.length > 0); app.render(); assert.ok(root.textContent.includes('Fix these first'));
@@ -72,14 +76,29 @@ test('custom battle formats persist their rules and available Pokemon', () => {
     const { app, root } = mkApp('random');
     const saved = new Map();
     app.win.localStorage = { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
-    app.formatConfig = { name: 'Custom format', tera: true, itemClause: false, speciesClause: false, availablePokemon: ['Garchomp'] };
+    app.formatConfig = { name: 'Custom format', tera: true, itemClause: false, speciesClause: false, allowNonChampions: true, availablePokemon: ['Bulbasaur'] };
     app.saveFormat('Test Anything Goes');
     const restored = new App({ doc, root: new El('div'), announce: new El('div'), env: S.env, data: S.data, win: app.win });
     const format = restored.savedFormats[0];
     assert.equal(format.name, 'Test Anything Goes');
     assert.equal(format.tera, true);
-    assert.deepEqual(format.availablePokemon, ['Garchomp']);
-    assert.deepEqual(restored.presetFormat('saved:' + format.id).availablePokemon, ['Garchomp']);
+    assert.equal(format.allowNonChampions, true);
+    assert.deepEqual(format.availablePokemon, ['Bulbasaur']);
+    assert.deepEqual(restored.presetFormat('saved:' + format.id).availablePokemon, ['Bulbasaur']);
+});
+
+test('Terastallization can be enabled explicitly and displays a usable control', () => {
+    const { app, root } = mkApp('random');
+    assert.equal(app.formatConfig.tera, false);
+    const tera = find(root, (e) => e.tag === 'input' && e.attrs['aria-label'] === 'Terastallization allowed')[0];
+    tera.checked = true; tera.listeners.change[0]();
+    app.start();
+    assert.equal(app.session.setup.rules.tera, true);
+    for (let i = 0; i < 4; i++) buttons(root, 'sim-pick').filter((b) => b.attrs['aria-pressed'] === 'false')[0].click();
+    find(root, (e) => e.tag === 'button' && e.textContent.startsWith('Confirm'))[0].click();
+    assert.equal(app.screen, 'battle');
+    assert.ok(root.textContent.includes('Terastallize'));
+    assert.ok(app.session.battle.sides[0].team.every((m) => m.teraType), 'missing set Tera Types receive defaults');
 });
 
 test('full battle vs the random bot, clicking only rendered buttons, ends on the result screen', () => {
