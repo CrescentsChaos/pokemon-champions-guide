@@ -2392,7 +2392,7 @@
                         <img src="${baseSprite}" alt="${p.species}" class="preview-sprite ${megaUrl ? 'mega-toggle' : ''}" id="tab-sprite-${i}" ${megaUrl ? `data-base="${baseSprite}" data-mega="${megaUrl}" data-current-src="base"` : ''} onerror="handleSpriteError(this, '${p.species}', ${p.shiny})">
                     </div>
                     <div class="tab-info">
-                        <span class="tab-name" id="tab-name-${i}">${p.nickname ? p.nickname : (p.species || 'Empty')}</span>
+                        <span class="tab-name" id="tab-name-${i}">${p.nickname ? p.nickname : formatPokemonName(p.species || 'Empty')}</span>
                         <span class="tab-role">SLOT ${i + 1}</span>
                     </div>
                 `;
@@ -2579,7 +2579,7 @@
                         </div>
                         <div style="flex:1; min-width:0;">
                             <div style="font-weight:700; font-size:1.1rem; color: var(--text-strong); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 4px rgba(0,0,0,0.5);">
-                                ${p.nickname ? `${p.nickname} <span style="font-size:0.8rem; opacity:0.6; font-weight:400;">(${p.species})</span>` : p.species}
+                                ${p.nickname ? `${p.nickname} <span style="font-size:0.8rem; opacity:0.6; font-weight:400;">(${formatPokemonName(p.species)})</span>` : formatPokemonName(p.species)}
                             </div>
                             <div style="font-size:0.75rem; color:rgb(var(--ink-rgb) / 0.6); margin-top:2px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                 ${p.item ? `Held: ${p.item}` : 'No Item'}
@@ -2659,36 +2659,9 @@
             updateSearchResults('');
         }
         function formatPokemonName(rawName) {
-            if (!rawName) return '';
-
-            // Split name into base species and form variants (e.g. ["Charizard", "Mega", "X"])
-            const parts = rawName.split('-');
-            if (parts.length === 1) return rawName; // Return as-is if no hyphen
-
-            const baseName = parts[0];
-            const formParts = parts.slice(1);
-
-            // Regional form transformations
-            const regionMap = {
-                'Alola': 'Alolan',
-                'Galar': 'Galarian',
-                'Hisui': 'Hisuian',
-                'Paldea': 'Paldean'
-            };
-
-            // If it's a regional form (e.g., Ninetales-Alola -> Alolan Ninetales)
-            if (regionMap[formParts[0]]) {
-                return `${regionMap[formParts[0]]} ${baseName}`;
-            }
-
-            // If it's a Mega evolution (e.g., Charizard-Mega-X -> Mega Charizard X)
-            if (formParts[0] === 'Mega') {
-                const extra = formParts.slice(1).join(' '); // Handles 'X', 'Y', etc.
-                return `Mega ${baseName}${extra ? ' ' + extra : ''}`;
-            }
-
-            // For other form suffixes (e.g., Rotom-Wash -> Wash Rotom)
-            return `${formParts.join(' ')} ${baseName}`;
+            return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+                ? MegaSprites.formatPokemonName(rawName)
+                : String(rawName || '');
         }
         function updateSearchResults(q) {
             resultsBox.innerHTML = '';
@@ -3035,6 +3008,7 @@
 
             const filtered = data.filter(x =>
                 (x.Name || x.name || '').toLowerCase().includes(q.toLowerCase()) ||
+                (overlayTarget === 'species' && formatPokemonName(x.Name || x.name).toLowerCase().includes(q.toLowerCase())) ||
                 (x.id && String(x.id).includes(q))
             ).sort((a, b) => {
                 const rankA = (a.rank !== undefined ? a.rank : (a.eligible ? 0 : Infinity));
@@ -3075,7 +3049,7 @@
                     const champBadge = item.inChampions ? `<span style="font-size:0.5rem; background:rgba(255,200,0,0.2); color:#ffd700; border:1px solid rgba(255,200,0,0.4); border-radius:3px; padding:1px 5px; display:block; margin-top:2px; letter-spacing:0.5px;">🏆 IN CHAMPIONS</span>` : '';
                     card.innerHTML = `
                         <img src="${sprUrl}" onerror="handleSpriteError(this, '${name.replace(/'/g, "\\'")}', false)" style="width:52px;height:52px;object-fit:contain;display:block;margin:0 auto;">
-                        <div style="font-weight:700; font-size:0.85rem; ${item.eligible ? 'color:var(--primary-red);' : (item.inChampions ? 'color:#ffd700;' : '')}">${idStr}${name} ${starStr}</div>
+                        <div style="font-weight:700; font-size:0.85rem; ${item.eligible ? 'color:var(--primary-red);' : (item.inChampions ? 'color:#ffd700;' : '')}">${idStr}${formatPokemonName(name)} ${starStr}</div>
                         <div style="display:flex; justify-content:center; gap:2px; margin-top:2px;">${typeIcon1}${typeIcon2}</div>
                         ${recBadge}
                         ${champBadge}
@@ -3418,7 +3392,7 @@
             };
             const dbMega = getEffectivePokemonData(p, allPokemon) || dbBase;
 
-            speciesIn.value = p.species || '';
+            speciesIn.value = formatPokemonName(p.species || '');
             document.getElementById('nickname-input').value = p.nickname || '';
             document.getElementById('item-input').value = p.item || '';
 
@@ -3474,7 +3448,7 @@
                 bigSprite.dataset.mega = '';
             }
 
-            const displayName = p.nickname ? `${p.nickname} (${p.species})` : (p.species || 'Empty');
+            const displayName = p.nickname ? `${p.nickname} (${formatPokemonName(p.species)})` : (formatPokemonName(p.species) || 'Empty');
             const nameEl = document.getElementById(`tab-name-${currentSlot}`);
             if (nameEl) nameEl.textContent = displayName;
 
@@ -3809,8 +3783,8 @@
             const members = parsePaste(text);
             const requestedName = document.getElementById('library-name-input')?.value.trim();
             const defaultName = members.length > 1
-                ? `${p.species || 'Untitled'} Team`
-                : (p.species || 'Untitled Build');
+                ? `${formatPokemonName(p.species || 'Untitled')} Team`
+                : (formatPokemonName(p.species || 'Untitled'));
 
             const entry = {
                 id: Date.now(),

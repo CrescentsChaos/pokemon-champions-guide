@@ -156,6 +156,12 @@ function escapeAnalysisHtml(value) {
     return (value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function formatAnalysisSpecies(name) {
+    return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : String(name || '');
+}
+
 function championsReasonClass(reason) {
     if ((reason || '').startsWith('Item:')) return 'item';
     if ((reason || '').startsWith('Move:')) return 'move';
@@ -177,7 +183,7 @@ function renderChampionsCompliancePanel(activeMons, checks) {
 
     const rows = illegal.map(entry => `
         <div class="analysis-champions-detail__row">
-            <span class="analysis-champions-detail__name">${escapeAnalysisHtml(entry.species)}</span>
+            <span class="analysis-champions-detail__name">${escapeAnalysisHtml(formatAnalysisSpecies(entry.species))}</span>
             ${renderChampionsReasonsHtml(entry.check.reasons)}
         </div>`).join('');
 
@@ -496,7 +502,7 @@ function renderSinglesLineupPanel(ctx, activeMons, roles) {
         const p = activeMons[idx];
         const reason = explainLeadReason(p, roles[idx] || [], ctx, 'Singles');
         return `<div class="vgc-bench-slot">
-            <span class="vgc-bench-slot__name">${p?.species || 'Bench'}</span>
+            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Bench')}</span>
             ${(roles[idx] || []).slice(0, 2).map(r => `<span class="role-badge">${r}</span>`).join('')}
             <span class="vgc-bench-slot__reason">${reason}</span>
         </div>`;
@@ -511,7 +517,7 @@ function renderSinglesLineupPanel(ctx, activeMons, roles) {
                 <h4 class="vgc-analysis-block__title">Predicted Lead / Ace</h4>
                 <div class="vgc-lead-row">
                     <div class="vgc-lead-slot">
-                        <span class="vgc-bench-slot__name">${lead?.species || 'Lead'}</span>
+                        <span class="vgc-bench-slot__name">${formatAnalysisSpecies(lead?.species || 'Lead')}</span>
                         <span class="vgc-bench-slot__reason">${leadReason}</span>
                     </div>
                 </div>
@@ -566,7 +572,7 @@ function renderVgcAnalysis(ctx, activeMons, roles) {
         const monRoles = (roles[idx] || []).slice(0, 2);
         const reason = explainLeadReason(p, roles[idx] || [], ctx, ctx.format);
         return `<div class="vgc-bench-slot">
-            <span class="vgc-bench-slot__name">${(p?.species || 'Slot').split('-')[0]}</span>
+            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Slot')}</span>
             ${monRoles.map(r => `<span class="role-badge">${r}</span>`).join('')}
             <span class="vgc-bench-slot__reason">${reason}</span>
         </div>`;
@@ -576,7 +582,7 @@ function renderVgcAnalysis(ctx, activeMons, roles) {
         const p = activeMons[idx];
         const reason = (ctx.leadReasons && ctx.leadReasons[li]) || explainLeadReason(p, roles[idx] || [], ctx, ctx.format);
         return `<div class="vgc-lead-slot">
-            <span class="vgc-bench-slot__name">${p?.species || 'Lead'}</span>
+            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Lead')}</span>
             <span class="vgc-bench-slot__reason">${reason}</span>
         </div>`;
     }).join('');
@@ -670,7 +676,7 @@ function renderScoreboard(ctx, activeMons) {
         const cls = check.eligible ? 'analysis-champ-chip--ok' : 'analysis-champ-chip--bad';
         const title = check.eligible ? 'Champions legal' : check.reasons.join('; ');
         const reasonHint = check.eligible ? '' : `<span class="analysis-champ-chip__reason">${escapeAnalysisHtml(check.reasons[0] || 'Not legal')}</span>`;
-        return `<span class="analysis-champ-chip ${cls}" title="${escapeAnalysisHtml(title)}">${(p.species || 'Slot').split('-')[0]}${reasonHint}</span>`;
+        return `<span class="analysis-champ-chip ${cls}" title="${escapeAnalysisHtml(title)}">${escapeAnalysisHtml(formatAnalysisSpecies(p.species || 'Slot'))}${reasonHint}</span>`;
     }).join('');
 
     const championsDetail = renderChampionsCompliancePanel(activeMons, ctx.championsChecks);
@@ -1143,7 +1149,7 @@ function updateBuildProseMeta(threatResults, format) {
     topThreats.forEach(t => {
         const status = t.dangerLevel === 'critical' ? '⚠ gap' : t.dangerLevel === 'covered' ? '✓ covered' : t.dangerLevel === 'warning' ? '△ caution' : '— neutral';
         const check = t.bestTeamAnswer
-            ? `${t.bestTeamAnswer.species} — ${t.bestTeamAnswer.move} (${t.bestTeamAnswer.maxPercent}%)`
+            ? `${formatAnalysisSpecies(t.bestTeamAnswer.species)} — ${t.bestTeamAnswer.move} (${t.bestTeamAnswer.maxPercent}%)`
             : 'type coverage only';
         html += `<li>${linkMon(t.name)} (#${t.rank + 1}): ${status}. Best team answer: ${check}.</li>`;
     });
@@ -1221,12 +1227,12 @@ function renderAnalysis(coverage, weaknesses, resistances, roles, activeMons, fo
         card.className = 'analysis-mon-card' + (champ.eligible ? '' : ' analysis-mon-card--illegal');
         card.innerHTML = `
             <div class="analysis-mon-card__sprite">
-                <img src="${spriteUrl}" alt="${p.species || ''}"
+                <img src="${spriteUrl}" alt="${formatAnalysisSpecies(p.species || '')}"
                      onerror="if(typeof handleSpriteError!=='undefined')handleSpriteError(this,'${speciesJs}',${p.shiny || false})">
             </div>
             <div class="analysis-mon-card__body">
                 <div class="analysis-mon-card__name">
-                    ${(p.species || 'Unknown').toUpperCase()}
+                    ${formatAnalysisSpecies(p.species || 'Unknown').toUpperCase()}
                     ${champ.eligible ? '<span class="analysis-champ-chip analysis-champ-chip--ok">CHAMP</span>' : '<span class="analysis-champ-chip analysis-champ-chip--bad">NOT LEGAL</span>'}
                 </div>
                 ${champ.eligible ? '' : `<div class="analysis-mon-card__champ-block"><span class="analysis-mon-card__champ-label">Why not Champions?</span>${renderChampionsReasonsHtml(champ.reasons)}</div>`}
@@ -1276,7 +1282,7 @@ function renderAnalysis(coverage, weaknesses, resistances, roles, activeMons, fo
         if (!check.eligible) {
             activeIssues.push({
                 type: 'champions',
-                text: `${(p.species || 'Slot').split('-')[0]} — Champions Blocked`,
+                text: `${formatAnalysisSpecies(p.species || 'Slot')} — Champions Blocked`,
                 tip: check.reasons.join(' · ') + '. Replace species, item, or moves to qualify for Champions format.',
                 icon: '🏆'
             });
@@ -1882,7 +1888,7 @@ function injectMetaThreatInsights(threatResults, format) {
             });
             warnings.slice(0, 3).forEach(t => {
                 const answer = t.bestTeamAnswer
-                    ? `${t.bestTeamAnswer.species} (${t.bestTeamAnswer.move}, ${t.bestTeamAnswer.maxPercent}%${t.bestTeamAnswer.outspeedsThreat ? ', faster' : t.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})`
+                    ? `${formatAnalysisSpecies(t.bestTeamAnswer.species)} (${t.bestTeamAnswer.move}, ${t.bestTeamAnswer.maxPercent}%${t.bestTeamAnswer.outspeedsThreat ? ', faster' : t.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})`
                     : `${t.teamCanHitSE} type match(es)`;
                 html += renderInsightCard({
                     type: 'medium',
@@ -1988,7 +1994,7 @@ function renderThreatMatchup(container, threats, teamSize, format = 'Singles') {
             if (entry.outspeedsThreat) speedTag = ' ⚡';
             else if (entry.underspeedsThreat || entry.threatOutspeeds) speedTag = ' 🐢';
             else if (entry.speedTier === 'tie') speedTag = ' =';
-            return `<span class="matchup-chip ${cls}" title="${entry.move}: ${entry.minPercent}%–${entry.maxPercent}%${entry.teamSpeed != null ? ` · Spe ${entry.teamSpeed}${entry.threatSpeed != null ? ' vs ' + entry.threatSpeed : ''}` : ''}">${entry.species}: ${entry.move} (${entry.maxPercent}%)${speedTag}${ko}</span>`;
+            return `<span class="matchup-chip ${cls}" title="${entry.move}: ${entry.minPercent}%–${entry.maxPercent}%${entry.teamSpeed != null ? ` · Spe ${entry.teamSpeed}${entry.threatSpeed != null ? ' vs ' + entry.threatSpeed : ''}` : ''}">${escapeAnalysisHtml(formatAnalysisSpecies(entry.species))}: ${entry.move} (${entry.maxPercent}%)${speedTag}${ko}</span>`;
         };
 
         const checksHtml = threat.offensiveChecks?.length
@@ -2018,7 +2024,7 @@ function renderThreatMatchup(container, threats, teamSize, format = 'Singles') {
             : '';
 
         const calcSummary = threat.bestTeamAnswer
-            ? `<span class="threat-calc-best">Best: ${threat.bestTeamAnswer.species} ${threat.bestTeamAnswer.move} (${threat.bestTeamAnswer.maxPercent}%${threat.bestTeamAnswer.koLabel ? ', ' + threat.bestTeamAnswer.koLabel.replace('Guaranteed ', '') : ''}${threat.bestTeamAnswer.outspeedsThreat ? ', faster' : threat.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})</span>`
+            ? `<span class="threat-calc-best">Best: ${formatAnalysisSpecies(threat.bestTeamAnswer.species)} ${threat.bestTeamAnswer.move} (${threat.bestTeamAnswer.maxPercent}%${threat.bestTeamAnswer.koLabel ? ', ' + threat.bestTeamAnswer.koLabel.replace('Guaranteed ', '') : ''}${threat.bestTeamAnswer.outspeedsThreat ? ', faster' : threat.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})</span>`
             : '';
 
         html += `

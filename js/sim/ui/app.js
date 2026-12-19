@@ -73,6 +73,10 @@
         _add(e, c) { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) { c.forEach((x) => this._add(e, x)); return; } e.appendChild(typeof c === 'string' || typeof c === 'number' ? this.doc.createTextNode(String(c)) : c); }
         btn(text, onClick, attrs) { return this.h('button', Object.assign({ type: 'button', class: 'sim-btn', on: { click: onClick } }, attrs || {}), text); }
         say(text) { if (this.announceEl) this.announceEl.textContent = text; }
+        displaySpeciesName(name) {
+            const MS = this.win.MegaSprites;
+            return MS && MS.formatPokemonName ? MS.formatPokemonName(name) : String(name || '');
+        }
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
         spriteUrl(name, back, item) {
             const MS = this.win.MegaSprites;
@@ -187,10 +191,10 @@
                 const list = h('div', { class: 'sim-list', role: 'group', 'aria-label': 'Library builds' });
                 const fill = () => {
                     list.textContent = ''; const q = s.filter.toLowerCase();
-                    this.lib.filter((b) => !q || b.pokemon.toLowerCase().includes(q)).forEach((b) => {
+                    this.lib.filter((b) => !q || b.pokemon.toLowerCase().includes(q) || this.displaySpeciesName(b.pokemon).toLowerCase().includes(q)).forEach((b) => {
                         const cb = h('input', { type: 'checkbox', checked: s.ids.includes(String(b.id)), disabled: !b.legal || (!s.ids.includes(String(b.id)) && s.ids.length >= 6) });
                         cb.addEventListener('change', () => { const id = String(b.id); if (cb.checked) { if (s.ids.length < 6) s.ids.push(id); } else s.ids = s.ids.filter((x) => x !== id); this.render(); });
-                        list.appendChild(h('label', { class: 'sim-row' + (b.legal ? '' : ' illegal'), title: b.legal ? '' : b.errors.join('; ') }, [cb, ' ', b.pokemon, b.isMeta ? h('span', { class: 'sim-tag', text: 'meta' }) : null, b.legal ? null : h('span', { class: 'sim-why', text: ' unavailable: ' + b.errors[0] })]));
+                        list.appendChild(h('label', { class: 'sim-row' + (b.legal ? '' : ' illegal'), title: b.legal ? '' : b.errors.join('; ') }, [cb, ' ', this.displaySpeciesName(b.pokemon), b.isMeta ? h('span', { class: 'sim-tag', text: 'meta' }) : null, b.legal ? null : h('span', { class: 'sim-why', text: ' unavailable: ' + b.errors[0] })]));
                     });
                 };
                 const f = h('input', { type: 'search', class: 'sim-input', placeholder: 'Filter by Pokemon', 'aria-label': 'Filter builds' }); f.value = s.filter; f.addEventListener('input', () => { s.filter = f.value; fill(); });
@@ -202,17 +206,17 @@
         /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
         teamSummary(i) {
             const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
-            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: this.displaySpeciesName(x.species) }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
             const sets = t.slots.length ? h('details', { class: 'sim-sets' }, [h('summary', { text: 'Show sets' }), h('ul', { class: 'sim-sets-list' }, t.slots.map((x) => h('li', {}, [
-                h('strong', { text: x.species }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''), (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
-            return h('div', { class: 'sim-summary' }, [strip, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => x.species).join(', ') || 'none'])]),
+                h('strong', { text: this.displaySpeciesName(x.species) }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''), (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
+            return h('div', { class: 'sim-summary' }, [strip, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') || 'none'])]),
                 v.ok ? null : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
         }
         /** Does Pro Team b match the search text? Every word must hit the team name or one of its Pokemon (spaces, dashes and case are ignored). */
         proMatches(b, q) {
             const n = (x) => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
             const words = String(q || '').toLowerCase().split(/\s+/).map(n).filter(Boolean); if (!words.length) return true;
-            const hay = [n(b.name)].concat(b.slots.map((x) => n(x.species)));
+            const hay = [n(b.name)].concat(b.slots.flatMap((x) => [n(x.species), n(this.displaySpeciesName(x.species))]));
             return words.every((w) => hay.some((x) => x.includes(w)));
         }
         /** Searchable Pro Teams list: every row shows the whole team (sprites + names), so you can see it while you search. */
@@ -248,7 +252,7 @@
                     const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (b.validation.ok ? '' : ' illegal'), title: b.validation.ok ? '' : b.validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
                         h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), b.validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
                             h('div', { class: 'sim-pro-sprites', 'aria-hidden': 'true' }, b.slots.map((x) => h('span', { class: 'sim-pro-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))),
-                            h('div', { class: 'sim-muted sim-pro-names', text: b.slots.map((x) => x.species).join(', ') })])]);
+                            h('div', { class: 'sim-muted sim-pro-names', text: b.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') })])]);
                     rb.addEventListener('change', () => { if (!rb.checked) return; s.best = k; rows.forEach((r) => { r.el.className = r.el.className.replace(/ selected/g, '') + (r.k === k ? ' selected' : ''); }); paint(); this.say('Selected ' + b.name); });
                     rows.push({ el: row, k }); list.appendChild(row);
                 });
