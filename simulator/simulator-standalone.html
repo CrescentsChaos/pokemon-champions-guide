@@ -3349,7 +3349,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 /* type colours shared by chips and move buttons */
 .mvt-normal { --tc: #8d8d7b; } .mvt-fire { --tc: #e8601c; } .mvt-water { --tc: #3b7bd6; } .mvt-electric { --tc: #d9a400; } .mvt-grass { --tc: #4c9a3c; } .mvt-ice { --tc: #4fb7b7; }
 .mvt-fighting { --tc: #b2362a; } .mvt-poison { --tc: #8e3d99; } .mvt-ground { --tc: #b99a47; } .mvt-flying { --tc: #7d8fe0; } .mvt-psychic { --tc: #e0457b; } .mvt-bug { --tc: #8a9a1b; }
-.mvt-rock { --tc: #a08a38; } .mvt-ghost { --tc: #5d4a8f; } .mvt-dragon { --tc: #5a3be0; } .mvt-dark { --tc: #5a463a; } .mvt-steel { --tc: #7e8aa0; } .mvt-fairy { --tc: #e07fa6; }
+.mvt-rock { --tc: #a08a38; } .mvt-ghost { --tc: #5d4a8f; } .mvt-dragon { --tc: #5a3be0; } .mvt-dark { --tc: #5a463a; } .mvt-steel { --tc: #7e8aa0; } .mvt-fairy { --tc: #e07fa6; } .mvt-stellar { --tc: #68d6c3; }
 
 /* ═══ Battle screen: broadcast coliseum on the left, tactical command deck + turn log on the right ═══ */
 [hidden] { display: none !important; }
@@ -3802,6 +3802,9 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon.flash-tgt .bx-sprite { animation: bx-tflash calc(.5s * var(--bx-spd)) steps(2, end) infinite; }
 @keyframes bx-tflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 50% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 6px #fff); } }
 .bx-scene.still .bx-mon.flash-tgt .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 6px #fff); }
+.bx-mon.tera-flash .bx-sprite { animation: bx-teraflash calc(.7s * var(--bx-spd)) ease-out both; }
+@keyframes bx-teraflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 35%, 65% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 9px var(--tc, #fff)); } }
+.bx-scene.still .bx-mon.tera-flash .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 9px var(--tc, #fff)); }
 
 /* code-drawn field effects and end-of-battle championship result banner */
 .bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -20594,6 +20597,7 @@ root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;
+                    if (m) m.className += ' tera-flash mvt-' + slug(mv.teraType || 'Normal');
                     refreshPlate(targetUid);
                     await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                 } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {

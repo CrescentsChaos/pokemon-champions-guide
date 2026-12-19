@@ -1249,6 +1249,7 @@
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;
+                    if (m) m.className += ' tera-flash mvt-' + slug(mv.teraType || 'Normal');
                     refreshPlate(targetUid);
                     await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                 } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
