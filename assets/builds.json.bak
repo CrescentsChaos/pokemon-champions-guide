@@ -8941,7 +8941,7 @@
     {
         "id": "1056",
         "pokemon": "Froslass",
-        "build": "Froslass @ Froslassite\nAbility: Cursed Body\nEVs: 12 HP / 1 Def / 20 SpA / 1 SpD / 32 Spe\nModest Nature\n- Blizzard\n- Shadow Ball\n- Aurora Veil\n- Protect",
+        "build": "Froslass @ Froslassite\nAbility: Cursed Body\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Blizzard\n- Aurora Veil\n- Shadow Ball\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
@@ -10726,6 +10726,166 @@
         "id": "1280",
         "pokemon": "Garganacl",
         "build": "Garganacl @ Leftovers\nAbility: Purifying Salt\nEVs: 32 HP / 2 Def / 32 SpD\nCareful Nature\n- Recover\n- Iron Defense\n- Salt Cure\n- Body Press",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1281",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Focus Sash\nAbility: Snow Warning\nEVs: 9 HP / 6 Def / 19 SpA / 32 Spe\nTimid Nature\n- Blizzard\n- Freeze-Dry\n- Icy Wind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1282",
+        "pokemon": "Gengar",
+        "build": "Gengar @ Gengarite\nAbility: Cursed Body\nEVs: 2 HP / 32 SpA / 32 Spe\nModest Nature\n- Sludge Bomb\n- Shadow Ball\n- Disable\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1283",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Chople Berry\nAbility: Friend Guard\nEVs: 32 HP / 2 SpD / 32 Spe\nJolly Nature\n- Encore\n- Protect\n- Super Fang\n- Follow Me",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1284",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Expert Belt\nAbility: Intimidate\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Raging Bull\n- Close Combat\n- Rock Slide\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1285",
+        "pokemon": "Scizor",
+        "build": "Scizor @ Scizorite\nAbility: Technician\nEVs: 26 HP / 32 Atk / 8 SpD\n- Bullet Punch\n- Bug Bite\n- Swords Dance\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1286",
+        "pokemon": "Tyrantrum",
+        "build": "Tyrantrum @ Choice Scarf\nAbility: Strong Jaw\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Psychic Fangs\n- Crunch\n- Ice Fang\n- Fire Fang",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1287",
+        "pokemon": "Vivillon",
+        "build": "Vivillon @ Focus Sash\nAbility: Friend Guard\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Pollen Puff\n- Rage Powder\n- Sleep Powder\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1288",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Sitrus Berry\nAbility: Intimidate\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Close Combat\n- Flare Blitz\n- Iron Head\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1289",
+        "pokemon": "Rotom-Wash",
+        "build": "Rotom-Wash @ Leftovers\nAbility: Levitate\nEVs: 32 Def / 32 SpD / 2 Spe\nCalm Nature\n- Hydro Pump\n- Volt Switch\n- Electroweb\n- Will-O-Wisp",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1290",
+        "pokemon": "Tinkaton",
+        "build": "Tinkaton @ Life Orb\nAbility: Own Tempo\nEVs: 32 Atk / 17 Def / 11 SpD / 6 Spe\nAdamant Nature\n- Gigaton Hammer\n- Play Rough\n- Fake Out\n- Feint",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1291",
+        "pokemon": "Altaria",
+        "build": "Altaria @ Altarianite\nAbility: Cloud Nine\nEVs: 32 HP / 20 Def / 14 SpA\nModest Nature\n- Hyper Voice\n- Dragon Pulse\n- Draco Meteor\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1292",
+        "pokemon": "Conkeldurr",
+        "build": "Conkeldurr @ Flame Orb\nAbility: Guts\nEVs: 32 Atk / 2 SpD / 32 Spe\nBrave Nature\n- Drain Punch\n- Poison Jab\n- Facade\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1293",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Assault Vest\nAbility: Intimidate\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Flare Blitz\n- Iron Head\n- Close Combat\n- Raging Bull",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1294",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nEVs: 32 HP / 18 Def / 16 SpD\nQuiet Nature\n- Trick Room\n- Psychic\n- Hyper Voice\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1295",
+        "pokemon": "Avalugg-Hisui",
+        "build": "Avalugg-Hisui @ Wide Lens\nAbility: Sturdy\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Rock Slide\n- High Horsepower\n- Mountain Gale\n- Wide Guard",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1296",
+        "pokemon": "Slowking-Galar",
+        "build": "Slowking-Galar @ Colbur Berry\nAbility: Curious Medicine\nEVs: 32 HP / 24 Def / 10 SpD\nCalm Nature\n- Chilly Reception\n- Trick Room\n- Sludge Bomb\n- Expanding Force",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1297",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Life Orb\nAbility: Intimidate\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Close Combat\n- Flare Blitz\n- Protect\n- Stone Edge",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1298",
+        "pokemon": "Pidgeot",
+        "build": "Pidgeot @ Pidgeotite\nAbility: Big Pecks\nEVs: 32 SpA / 2 SpD / 32 Spe\nTimid Nature\n- Hurricane\n- Hyper Beam\n- Protect\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1299",
+        "pokemon": "Ditto",
+        "build": "Ditto @ Focus Sash\nAbility: Imposter\nEVs: 32 HP / 32 Def / 2 SpD\nHardy Nature\n- Transform",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1300",
+        "pokemon": "Hydrapple",
+        "build": "Hydrapple @ Dragon Fang\nAbility: Supersweet Syrup\nEVs: 2 Def / 32 SpA / 32 Spe\nModest Nature\n- Draco Meteor\n- Energy Ball\n- Pollen Puff\n- Protect",
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
