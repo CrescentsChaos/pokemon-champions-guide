@@ -20,7 +20,12 @@
         var quick = null;
         try { if (/[?&]quick=1(&|$)/.test(location.search)) { quick = JSON.parse(sessionStorage.getItem('pcg_quick_battle') || 'null'); sessionStorage.removeItem('pcg_quick_battle'); if (history.replaceState) history.replaceState(null, '', location.pathname); } } catch (e) { quick = null; }
         var room = (/[?&]room=([A-Za-z0-9]{6})(&|$)/.exec(location.search) || [])[1]; // shared private-room link
-        if (quick && app.applyQuick(quick)) app.start(); else if (room && app.openJoin) app.openJoin(room); else app.render();
+        var mode = (/[?&]mode=(ranked|online)(&|$)/.exec(location.search) || [])[1];
+        if (mode && history.replaceState) history.replaceState(null, '', location.pathname);
+        if (quick && app.applyQuick(quick)) app.start();
+        else if (room && app.openJoin) app.openJoin(room);
+        else if (mode && app.setPlayMode) app.setPlayMode(mode);
+        else app.render();
         if (app.checkPending) app.checkPending(); // a ranked game closed mid-way counts as a loss
     }).catch(fail);
 })();

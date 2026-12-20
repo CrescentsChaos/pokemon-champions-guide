@@ -15,7 +15,8 @@ test('standalone page boots in a browser-like global environment and reaches the
         focus() {} querySelector() { return null; } click() { (this.listeners.click || []).forEach((f) => f({})); } }
     const root = new El('div'), announce = new El('div');
     const doc = { getElementById: (id) => (id === 'sim-root' ? root : id === 'sim-announce' ? announce : null), createElement: (t) => new El(t), createTextNode: (t) => ({ textContent: t }), body: new El('body') };
-    const sandbox = { document: doc, console, setTimeout, clearTimeout, localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), Blob: class {}, URL: { createObjectURL: () => '', revokeObjectURL() {} } };
+    const sandbox = { document: doc, console, setTimeout, clearTimeout, location: { search: '', pathname: '/simulator/' }, history: { replaceState() {} },
+        localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), Blob: class {}, URL: { createObjectURL: () => '', revokeObjectURL() {} } };
     sandbox.window = sandbox; vm.createContext(sandbox);
     scripts.forEach((code, i) => vm.runInContext(code, sandbox, { filename: 'inline-script-' + i }));
     await new Promise((r) => setTimeout(r, 50));

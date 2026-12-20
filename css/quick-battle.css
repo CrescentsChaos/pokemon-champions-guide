@@ -81,6 +81,11 @@
 .qb-seg-btn:hover { color: var(--text-strong); background: rgb(var(--ink-rgb) / 0.07); }
 .qb-seg-btn.on { background: var(--primary-red); color: var(--on-accent, #fff); box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.35); }
 .qb-seg-btn:focus-visible, .qb-go:focus-visible, .qb-teams summary:focus-visible { outline: 3px solid var(--primary-red); outline-offset: 2px; }
+.qb-mode-tabs { margin-bottom: 1.1rem; }
+.qb-mode-panel { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; min-height: 190px; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--glass-border); border-radius: 16px; background: rgb(var(--ink-rgb) / 0.035); }
+.qb-mode-panel h3 { margin: 0 0 0.45rem; color: var(--text-strong); font-size: 1.35rem; }
+.qb-mode-panel p { margin: 0; max-width: 55ch; color: var(--text-muted); line-height: 1.6; }
+.qb-mode-panel .qb-go { text-decoration: none; }
 .qb-switch { flex-direction: row; align-items: center; gap: 0.6rem; cursor: pointer; align-self: flex-end; min-height: 38px; }
 .qb-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .qb-switch-ui { width: 40px; height: 22px; border-radius: 999px; background: rgb(var(--ink-rgb) / 0.2); position: relative; transition: background-color var(--dur-fast, 150ms); flex-shrink: 0; }

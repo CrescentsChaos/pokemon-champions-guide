@@ -307,6 +307,23 @@ test('Mega Evolution: after switches, before moves; Speed/ability/types update; 
     bt.faint(m); assert.equal(m.speciesRec.Name, 'Gengar'); assert.equal(m.mega, false); assert.equal(bt.sides[0].megaUsed, true);
 });
 
+test('Mega Garchomp Z immediately replaces Rough Skin with Levitate and updates stats', () => {
+    const garchomp = slot('Garchomp', { item: 'Garchompite Z', ability: 'Rough Skin', moves: ['Tackle'] });
+    const bt = rig(battle([garchomp, tank('Snorlax'), ...bench()],
+        [tank('Blastoise', ['Earthquake']), tank('Venusaur'), ...bench()]));
+    const m = bt.sides[0].active[0];
+    const speedBefore = m.stats.spe;
+    const spAtkBefore = m.stats.spa;
+
+    turn(bt, [mv(0, T(1, 0), { mega: true }), mv(0, T(1, 0))], [mv(0), mv(0, T(0, 0))]);
+
+    assert.equal(m.speciesRec.Name, 'Garchomp-Mega-Z');
+    assert.equal(m.ability, 'Levitate');
+    assert.equal(bt.isGrounded(m), false);
+    assert.ok(m.stats.spe > speedBefore && m.stats.spa > spAtkBefore);
+    assert.ok(has(bt, /doesn't affect Garchomp/), 'Levitate applies to attacks in the Mega Evolution turn');
+});
+
 test('Mega stone resolution: X/Y formes, gender formes, wrong holder', () => {
     const d = S.data;
     assert.equal(d.megaFormeFor('Charizard', 'Charizardite X').Name, 'Charizard-Mega-X');

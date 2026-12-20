@@ -29,7 +29,7 @@
         QuickApp = class QuickApp extends Sim.App {
             constructor(o) {
                 super(o);
-                this.qbTarget = o.target || 'simulator/'; this.qbOpen = false; this.qbGoing = false; this._qbSideEls = [null, null]; this._qbBuilding = false;
+                this.qbTarget = o.target || 'simulator/'; this.homeMode = 'quick'; this.qbOpen = false; this.qbGoing = false; this._qbSideEls = [null, null]; this._qbBuilding = false;
                 // two different random Pro Teams to start with, so the page is ready to play in one click
                 if (this.best.length) { this._qbRandomBest(0); this._qbRandomBest(1); }
             }
@@ -75,8 +75,41 @@
             // Called by the pickers whenever the selection changes (also without a full redraw), so the banner never goes stale.
             teamSummary(i) { var el = super.teamSummary(i); try { this._qbRefresh(i); } catch (e) { /* banner only */ } return el; }
 
+            homeModeTabs() {
+                var self = this;
+                return this.h('div', { class: 'qb-seg qb-mode-tabs', role: 'group', 'aria-label': 'Battle mode' }, [
+                    ['quick', 'Quick Battle'], ['ranked', 'Ladder vs AI'], ['online', 'Online']
+                ].map(function (mode) {
+                    return self.btn(mode[1], function () { self.homeMode = mode[0]; self.render(); }, {
+                        class: 'qb-seg-btn' + (self.homeMode === mode[0] ? ' on' : ''),
+                        'aria-pressed': self.homeMode === mode[0] ? 'true' : 'false'
+                    });
+                }));
+            }
+
+            viewHomeMode() {
+                var mode = this.homeMode;
+                var ranked = mode === 'ranked';
+                var title = ranked ? 'Ladder vs AI' : 'Online battles';
+                var description = ranked
+                    ? 'Bring your team against a ranked AI opponent. Wins and losses change your local rating.'
+                    : 'Queue for ranked or casual matches, or create a private room to play a friend.';
+                var action = ranked ? 'Open Ladder vs AI' : 'Open Online setup';
+                var targetMode = ranked ? 'ranked' : 'online';
+                var self = this;
+                return this.h('div', { class: 'qb-mode-panel' }, [
+                    this.h('div', {}, [this.h('h3', { text: title }), this.h('p', { text: description })]),
+                    this.btn(action, function () { self.win.location.href = self.qbTarget + '?mode=' + targetMode; }, { class: 'qb-go' })
+                ]);
+            }
+
             viewSetup() {
                 var h = this.h.bind(this); var self = this; this._qbBuilding = true;
+                var modeTabs = this.homeModeTabs();
+                if (this.homeMode !== 'quick') {
+                    this._qbBuilding = false;
+                    return h('div', { class: 'qb' }, [modeTabs, this.viewHomeMode()]);
+                }
                 var s0 = this._qbSide(0), s1 = this._qbSide(1); this._qbSideEls = [s0, s1];
                 var go = h('button', { type: 'button', class: 'qb-go', disabled: this.qbGoing, on: { click: function () { self.start(); } } }, [h('span', { text: this.qbGoing ? 'Opening team sheet…' : 'Start battle' })]);
                 // the arrow is plain SVG markup (h() only makes HTML-namespace elements)
@@ -130,7 +163,7 @@
                     h('p', { class: 'qb-note' }, ['You will land on the ', h('strong', { text: 'team sheet' }), ' of the Battle Simulator to pick your four. ', h('a', { href: this.qbTarget, text: 'Open the full simulator' }), ' for batch simulation and replays.'])
                 ]);
                 this._qbBuilding = false;
-                return h('div', { class: 'qb' }, [arena, rules, teams, errs, cta]);
+                return h('div', { class: 'qb' }, [modeTabs, arena, rules, teams, errs, cta]);
             }
 
             start() {

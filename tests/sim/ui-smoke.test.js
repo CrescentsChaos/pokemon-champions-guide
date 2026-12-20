@@ -16,6 +16,7 @@ class El {
     addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
     set textContent(v) { this.children = []; this._text = String(v); }
     get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+    insertAdjacentHTML() {}
     focus() { this.focused = true; }
     querySelector(sel) { const m = /^\[([a-z-]+)\]$/.exec(sel); return m ? walk(this).find((e) => e.attrs && e.attrs[m[1]] !== undefined) || null : null; }
     click() { if (this.disabled) return; (this.listeners.click || []).forEach((f) => f({ target: this })); if (this.tag === 'input' && this.attrs.type === 'checkbox') { this.checked = !this.checked; (this.listeners.change || []).forEach((f) => f({ target: this })); } }
@@ -70,6 +71,32 @@ test('setup screen renders both pickers, every source mode, and start validates'
     app.sel[0].mode = 'paste'; app.sel[0].paste = 'nonsense'; app.start(); assert.equal(app.screen, 'setup'); assert.ok(app.errors.length > 0); app.render(); assert.ok(root.textContent.includes('Fix these first'));
     app.sel[0].mode = 'library'; app.sel[0].ids = [String(S.data.builds.find((b) => S.Team.buildStatus(S.data, b).legal).id)]; app.render();
     assert.ok(find(root, (e) => e.tag === 'input' && e.attrs.type === 'checkbox' && e.disabled).length > 0, 'illegal builds are shown disabled');
+});
+
+test('homepage battle mode picker opens the matching Ranked vs AI and Online setup', () => {
+    const App = require('../../js/sim/ui/app.js');
+    const previousSim = globalThis.Sim;
+    globalThis.Sim = { App, ViewModel: require('../../js/sim/ui/viewmodel.js') };
+    try {
+        require('../../js/sim/ui/quick-battle.js');
+        const QuickApp = globalThis.QuickBattle.define();
+        const root = { children: [], replaceChildren(child) { this.children = [child]; }, querySelector() { return null; } };
+        const win = { location: { href: '' } };
+        const app = new QuickApp({ doc, root, env: S.env, data: S.data, win });
+        app.homeMode = 'ranked'; app.render();
+        assert.ok(root.children[0].textContent.includes('Ladder vs AI'));
+        byText(root.children[0], 'Open Ladder vs AI').click();
+        assert.equal(win.location.href, 'simulator/?mode=ranked');
+
+        byText(root.children[0], 'Online').click();
+        assert.ok(root.children[0].textContent.includes('Online battles'));
+        byText(root.children[0], 'Open Online setup').click();
+        assert.equal(win.location.href, 'simulator/?mode=online');
+        byText(root.children[0], 'Quick Battle').click();
+        assert.ok(root.children[0].textContent.includes('Start battle'));
+    } finally {
+        if (previousSim === undefined) delete globalThis.Sim; else globalThis.Sim = previousSim;
+    }
 });
 
 test('custom battle formats persist their rules and available Pokemon', () => {
