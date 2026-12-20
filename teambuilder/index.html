@@ -2185,7 +2185,7 @@
     <script src="../js/build-narrative.js?v=15"></script>
     <script src="../js/opponent-interactions.js?v=3"></script>
     <script src="../js/opponent-analysis.js?v=10"></script>
-
+    <script src="../js/teambuilder/ability-utils.js"></script>
     <script>
 
         // Data & State
@@ -2612,7 +2612,7 @@
                             ` : ''}
                             <span style="font-size:0.8rem; color:${natureMap[p.nature].color}; font-weight:700; text-transform:uppercase; text-shadow: 0 0 10px ${natureMap[p.nature].color}44;">${p.nature}</span>
                         </div>
-                        <span class="${isMegaActive ? 'mega-ability-text' : ''}" ${isMegaActive ? `data-base-ability="${((dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : p.ability) || 'No Ability'}" data-mega-ability="${((dbMega.Ability && dbMega.Ability.length > 0) ? dbMega.Ability[0] : p.ability) || 'No Ability'}"` : ''} style="font-size:0.75rem; color:rgb(var(--ink-rgb) / 0.6); font-weight:700; text-transform:uppercase;">${((dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : p.ability) || 'No Ability'}</span>
+                        <span class="${isMegaActive ? 'mega-ability-text' : ''}" ${isMegaActive ? `data-base-ability="${TeamBuilderAbility.getBaseAbility(dbBase.Ability, p.ability) || 'No Ability'}" data-mega-ability="${TeamBuilderAbility.getBaseAbility(dbMega.Ability, '') || TeamBuilderAbility.getBaseAbility(dbBase.Ability, p.ability) || 'No Ability'}"` : ''} style="font-size:0.75rem; color:rgb(var(--ink-rgb) / 0.6); font-weight:700; text-transform:uppercase;">${TeamBuilderAbility.getBaseAbility(dbBase.Ability, p.ability) || 'No Ability'}</span>
                     </div>
                 `;
                     grid.appendChild(card);
@@ -3256,12 +3256,7 @@
                 img.dataset.currentSrc = megaToggleState;
             });
 
-            // Swap Ability in Main Editor and Team Preview
-            const abilityIn = document.getElementById('ability-input');
-            if (abilityIn && abilityIn.dataset.megaVal) {
-                abilityIn.value = megaToggleState === 'mega' ? abilityIn.dataset.megaVal : abilityIn.dataset.baseVal;
-                abilityIn.style.color = megaToggleState === 'mega' ? 'var(--primary-red)' : 'white';
-            }
+            // Swap the displayed ability in the team preview; the editable field remains the selected base ability.
             document.querySelectorAll('.mega-ability-text').forEach(el => {
                 el.innerText = (megaToggleState === 'mega' ? el.dataset.megaAbility : el.dataset.baseAbility).toUpperCase();
                 el.style.color = megaToggleState === 'mega' ? 'var(--primary-red)' : 'rgba(255, 255, 255, 0.6)';
@@ -3400,22 +3395,10 @@
             document.getElementById('item-input').value = p.item || '';
 
             const abilityIn = document.getElementById('ability-input');
-            const baseAbility = p.ability || ((dbBase.Ability && dbBase.Ability.length > 0) ? dbBase.Ability[0] : '');
-            const megaAbility = (dbMega.Ability && dbMega.Ability.length > 0) ? dbMega.Ability[0] : baseAbility;
-            // Store the default so the saved team / other consumers see what the editor shows
-            if (!p.ability && p.species && baseAbility) p.ability = baseAbility;
-
-            if (dbMega !== dbBase) {
-                abilityIn.dataset.baseVal = baseAbility;
-                abilityIn.dataset.megaVal = megaAbility;
-                abilityIn.value = megaToggleState === 'mega' ? megaAbility : baseAbility;
-                abilityIn.style.color = megaToggleState === 'mega' ? 'var(--primary-red)' : 'white';
-            } else {
-                delete abilityIn.dataset.baseVal;
-                delete abilityIn.dataset.megaVal;
-                abilityIn.value = p.ability || baseAbility;
-                abilityIn.style.color = 'white';
-            }
+            const baseAbility = TeamBuilderAbility.getBaseAbility(dbBase.Ability, p.ability);
+            if (p.species && p.ability !== baseAbility) p.ability = baseAbility;
+            abilityIn.value = baseAbility;
+            abilityIn.style.color = 'white';
             // ability tooltip/description
             try {
                 const abilityKey = (abilityIn.value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -4436,13 +4419,11 @@
             setupTabs(); syncChampionsModeButton(); syncUI();
         };
 
-        // Ability shown in the editor falls back to the species' first (default) ability
-        // when none was picked, so exports must do the same instead of omitting the line.
+        // Keep exports aligned with the selected ability shown in the editor and preview.
         function getEffectiveAbility(p) {
-            if (p.ability) return p.ability;
             const key = (p.species || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             const db = (allPokemon || []).find(x => (x.Name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === key);
-            return (db && db.Ability && db.Ability.length > 0) ? db.Ability[0] : '';
+            return TeamBuilderAbility.getBaseAbility(db && db.Ability, p.ability);
         }
 
         function getTeamPasteText() {
