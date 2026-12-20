@@ -1,3 +1,13 @@
+# Accounts, online play and the Elo ladder
+
+Unzip over the project root (overwrites existing files). Everything is optional: without a Firebase config the site behaves as before. Setup: `docs/online-setup.md`.
+
+- **New:** `js/account/` (`elo.js`, `account.js`, `account-ui.js`, `firebase-config.js`), `js/online/net.js`, `js/sim/ui/online-ui.js`, `js/ladder.js`, `ladder/index.html`, `css/account.css`, `css/online.css`, `database.rules.json`, `docs/online-setup.md`, `tests/online/`.
+- **Changed:** `js/main.js` (Ladder link, account button), `js/sim/ui/viewmodel.js` (`online` session mode), `js/sim/ui/app.js` (small hooks), `js/sim/ui/boot.js` (`?room=CODE` links, unfinished ranked games), `simulator/index.html` (scripts and styles).
+- Sign in / sign up with Google or email (or continue as a guest). Simulator setup now has **Practice**, **Ranked vs AI** and **Online** tabs: ranked and casual quick matches, private rooms by code or link. Elo for both ladders with tiers, rating card after every game, history and leaderboards on `/ladder/`.
+- The result screen now says "You won / You lost" in every mode except hot-seat (it previously always said "Match complete").
+- `simulator/simulator-standalone.html` does not include online play (it needs a network); run `node scripts/build-sim-standalone.js` to pick up the new ranked-vs-AI mode.
+
 # Quick Battle on the home page
 
 Unzip over the project root (overwrites existing files).

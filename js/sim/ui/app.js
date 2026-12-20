@@ -121,13 +121,14 @@
                 if (this.screen === 'replay' && this._playReplay === this.replayer) return;
             }
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
-                : this.screen === 'result' ? this.viewResult() : this.viewReplay();
+                : this.screen === 'result' ? this.viewResult() : this.screen === 'lobby' && this.viewLobby ? this.viewLobby() : this.viewReplay();
             if (this.root.replaceChildren) this.root.replaceChildren(view);
             else { this.root.textContent = ''; this.root.appendChild(view); }
             const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null;
             if (af && af.focus) { try { af.focus({ preventScroll: true }); } catch (e) { af.focus(); } }
         }
         go(screen) {
+            if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
             this.screen = screen; this.render();
         }
@@ -199,6 +200,7 @@
         }
         viewSetup() {
             const h = this.h.bind(this);
+            if (this.playMode && this.playMode !== 'practice' && this.viewPlayMode) return this.viewPlayMode();
             const seedInput = h('input', { type: 'text', class: 'sim-input', value: this.seed, 'aria-label': 'Random seed' }); seedInput.addEventListener('input', () => { this.seed = seedInput.value; });
             const formatSelect = h('select', { class: 'sim-input', 'aria-label': 'Battle format' }, [
                 h('option', { value: 'champions-doubles', text: 'Champions Doubles' }),
@@ -298,7 +300,7 @@
                 file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const r = new this.win.FileReader(); r.onload = () => run(String(r.result)); r.readAsText(f); });
                 return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), rules, formatTools, pickers, errs,
+            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, formatTools, pickers, errs,
                 h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
@@ -413,8 +415,9 @@
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             if (this.coach) { this.coach.cancel(); this.coach = null; }
+            if (this.onStarted) this.onStarted();
             this.coachHintOpen = false;
-            if (Coach && this.coachMode !== 'off') {
+            if (Coach && this.coachMode !== 'off' && !(this.ranked && this.coachMode === 'hint')) {
                 const hybrid = this.ai && this.ai.isHybrid ? this.ai : null;
                 const heur = (this.win && this.win.Sim && this.win.Sim.HeuristicAI) || (globalThis.Sim && globalThis.Sim.HeuristicAI) || (!hybrid ? this.ai : null);
                 const cAi = this.coachEngine === 'heuristic' ? (heur || this.ai) : (hybrid || heur || this.ai);
@@ -944,7 +947,7 @@
         cancelBatch() { const b = this.batch; b.running = false; if (b.run) { b.run.total = b.run.done; b.run.cancelled = true; } this.say('Batch cancelled.'); this.renderBatch(); }
 
         // -------------------------------------------------------------- flow
-        viewer() { return this.session && this.session.mode === 'hotseat' ? null : 0; }
+        viewer() { return this.session && this.session.viewerSide ? this.session.viewerSide() : 0; }
         /** Battle the playback is walking through: the open replay, or the live match. */
         actingBattle() {
             if (this.screen === 'replay' && this.replayer) return this.replayer.battle;
@@ -954,7 +957,7 @@
         actingSide() {
             if (this.screen === 'replay') return 0;
             const hum = this.session && this.session.humanSides ? this.session.humanSides() : [];
-            return hum.length ? hum[0] : 0;
+            return hum.length ? hum[0] : (this.session && this.session.localSide) || 0;
         }
         afterChange() {
             const s = this.session; const bt = s.battle;
@@ -986,9 +989,9 @@
             return new Promise((r) => setTimeout(r, 750 * k));
         }
         finishChange() {
-            const s = this.session; const bt = s.battle; this._hidden = null;
+            const s = this.session; const bt = s.battle; this._hidden = null; if (this.earlyEnd && this.earlyEnd(s)) return;
             if (s.ended) {
-                this.screen = 'result';
+                if (this.onMatchEnd) this.onMatchEnd(s); this.screen = 'result';
                 if (this.coach && this.coach.enabled) this.coach.finishAll(bt);
                 this.render();
                 return;
@@ -1383,7 +1386,7 @@
                 h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : m.name }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
         }
         viewPreview() {
-            const h = this.h.bind(this); const s = this.session; const side = s.humanSides()[0]; const bt = s.battle; const req = bt.getRequest(side); const foe = 1 - side;
+            const h = this.h.bind(this); const s = this.session; if (!s.humanSides().length) return this.viewWaiting ? this.viewWaiting('preview') : h('p', { text: 'Waiting...' }); const side = s.humanSides()[0]; const bt = s.battle; const req = bt.getRequest(side); const foe = 1 - side;
             if (this.pass !== side && s.mode === 'hotseat' && side === 1 && !this.passed1) { return h('section', { class: 'sim-card' }, [h('h2', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name + ' - show my team', () => { this.passed1 = true; this.render(); }, { 'data-autofocus': '1' })]); }
             const pick = this.previewPick; const open = this.sheet === 'open';
             const tab = (label, val) => this.h('button', { type: 'button', class: 'sheet-tab' + (this.sheet === val ? ' on' : ''), 'aria-pressed': this.sheet === val ? 'true' : 'false', on: { click: () => { this.sheet = val; this.render(); } } }, label);
@@ -1398,7 +1401,7 @@
             const hideBox = h('input', { type: 'checkbox', checked: this.hideFoe, 'aria-label': 'Hide opponent team' }); hideBox.addEventListener('change', () => { this.hideFoe = hideBox.checked; this.render(); });
             const canHint = this.coach && this.coach.mode === 'hint' && side === this.coach.side;
             return h('section', { class: 'sheet' }, [
-                h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Team sheet mode' }, [tab('Open team sheet', 'open'), tab('Closed team sheet', 'closed')]),
+                h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Team sheet mode' }, [tab('Open team sheet', 'open'), tab('Closed team sheet', 'closed'), this.onlineBar ? this.onlineBar() : null]),
                 h('h2', { class: 'sr-only', text: 'Team preview: ' + bt.sides[side].name }),
                 h('div', { class: 'sheet-cols' }, [
                     h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag you', text: bt.sides[side].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[side] })]), h('div', { class: 'sheet-grid' }, own)]),
@@ -1704,15 +1707,15 @@
         }
         viewBattle() {
             const h = this.h.bind(this); const s = this.session; const bt = s.battle; const viewer = this.viewer(); const v = VM.battleView(bt, viewer);
-            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : this.actingSide();
             this._nextHp = {}; this._prompt = null; this._kb = null; this._selHits = [];
             const canHint = this.coach && this.coach.mode === 'hint' && hum.includes(this.coach.side);
-            const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }),
+            const top = h('div', { class: 'bt-bar' }, [this.btn('\u2039 Forfeit', () => this.go('setup'), { class: 'sim-btn bt-forfeit' }), h('span', { class: 'sim-muted', text: 'Seed ' + v.seed }), this.onlineBar ? this.onlineBar() : null,
                 h('span', { class: 'sim-spacer' }),
                 canHint ? this.btn(this.coachHintOpen ? 'Hide Hint' : 'Coach Hint', () => { this.coachHintOpen = !this.coachHintOpen; this.refreshCoachViews(true); }, { class: 'sim-btn bx-coach-btn' + (this.coachHintOpen ? ' on' : ''), 'aria-expanded': this.coachHintOpen ? 'true' : 'false' }) : null,
                 this.btn('Export log', () => this.download('battle-log.txt', s.exportLog(true))), this.btn('Export replay', () => this.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'))]);
             let panel;
-            if (!hum.length) { panel = h('p', { text: 'Waiting\u2026' }); this._prompt = this.lastLine(bt); }
+            if (!hum.length) { panel = this.waitingPanel ? this.waitingPanel() : h('p', { text: 'Waiting\u2026' }); this._prompt = this.lastLine(bt); }
             else if (s.mode === 'hotseat' && this.pass !== hum[0] && hum[0] === 1 && bt.pending.type !== 'preview') { panel = h('div', { class: 'bx-pass' }, [h('h3', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name, () => { this.pass = 1; this.render(); }, { 'data-autofocus': '1', class: 'sim-btn primary' })]); this._prompt = 'Pass the device to ' + bt.sides[1].name + '.'; }
             else panel = this.viewChoice(hum[0]);
             if (this.pass !== null && hum[0] === 0) this.pass = null;
@@ -2031,9 +2034,9 @@
             const fx = this.win.MoveFX; if (fx && !this.reduced && scene.animate) fx.ending(scene, kind, own);
         }
         viewResult() {
-            const h = this.h.bind(this); const s = this.session; const b = s.battle;
-            const hum = s.humanSides(); const own = hum.length ? hum[0] : 0;
-            const solo = hum.length === 1;
+            if (!this.session.ended && this.viewEarlyEnd) return this.viewEarlyEnd(); const h = this.h.bind(this); const s = this.session; const b = s.battle;
+            const hum = s.humanSides(); const own = hum.length ? hum[0] : this.actingSide();
+            const solo = hum.length === 1 || s.mode !== 'hotseat';
             this._nextHp = {}; this._kb = null; const scene = this.arena(VM.battleView(b, this.viewer()), own); this.prevHp = this._nextHp;
             const end = this.endCard(b, own, solo);
             scene.appendChild(end.node);
@@ -2046,7 +2049,7 @@
             const coachEl = this.viewCoachAnalysis(b, own);
             if (coachEl) coachHost.appendChild(coachEl);
             return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
-                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [actions, missing]), this.viewLog(b, own)])]), coachHost]);
+                h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [this.viewMatchExtras ? this.viewMatchExtras(b, own) : null, this.resultActions ? this.resultActions(actions) : actions, missing]), this.viewLog(b, own)])]), coachHost]);
         }
         loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this._endSting = null; this.go('replay'); }
         /** Jump the replay without playing it (start, back, or straight to the end). */

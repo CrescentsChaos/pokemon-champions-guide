@@ -83,7 +83,7 @@
 (function () {
     'use strict';
 
-    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/simulator/', '/settings/'];
+    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/simulator/', '/ladder/', '/settings/'];
     var path = window.location.pathname.toLowerCase();
     var prefix = window.PCG_ROOT || (SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; }) ? '../' : '');
 
@@ -178,6 +178,7 @@
             '        </div>' +
             '      </div>' +
             '      <a href="' + prefix + 'simulator/" class="nav-top-link" data-page="simulator">Simulator</a>' +
+            '      <a href="' + prefix + 'ladder/" class="nav-top-link" data-page="ladder">Ladder</a>' +
             '    </nav>' +
             '    <div class="header-actions">' +
             '      <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch light / dark">' + ICON_SUN + ICON_MOON + '</button>' +
@@ -216,6 +217,7 @@
             '          <li><a href="' + prefix + 'compare/">Compare builds</a></li>' +
             '          <li><a href="' + prefix + 'counter/">Counter tool</a></li>' +
             '          <li><a href="' + prefix + 'simulator/">Battle simulator</a></li>' +
+            '          <li><a href="' + prefix + 'ladder/">Ranked ladder</a></li>' +
             '        </ul>' +
             '      </div>' +
             '      <div>' +
@@ -240,6 +242,11 @@
             else body.insertAdjacentHTML('afterbegin', headerHTML);
         }
         if (!document.querySelector('footer')) body.insertAdjacentHTML('beforeend', footerHTML);
+
+        /* Optional accounts: a small script adds the Sign in button; the Firebase SDK itself loads only when someone signs in. */
+        if (!window.PCGAccountUI && !document.querySelector('script[data-pcg-account]')) {
+            var acct = document.createElement('script'); acct.src = prefix + 'js/account/account-ui.js?v=1'; acct.defer = true; acct.setAttribute('data-pcg-account', '1'); document.body.appendChild(acct);
+        }
 
         /* Skip-link target */
         var main = document.getElementById('main-content') || document.querySelector('main');

@@ -1,0 +1,276 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "profiles": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChild('name')",
+        "name": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9 _.-]{3,20}$/)"
+        },
+        "created": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "ladder": {
+      ".read": true,
+      "pvp": {
+        ".indexOn": [
+          "rating"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous'",
+          ".validate": "newData.hasChildren(['name','rating','games','wins','losses','ties','peak','last','updated']) && newData.child('wins').val() + newData.child('losses').val() + newData.child('ties').val() === newData.child('games').val() && ((data.exists() && newData.child('last').val() === data.child('last').val() && newData.child('rating').val() === data.child('rating').val() && newData.child('games').val() === data.child('games').val()) || (root.child('matches/'+newData.child('last').val()+'/mode').val() === 'ranked' && (root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid || root.child('matches/'+newData.child('last').val()+'/players/1').val() === $uid) && root.child('matches/'+newData.child('last').val()+'/reports/'+$uid).exists() && (!root.child('matches/'+newData.child('last').val()+'/reports/'+(root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid ? root.child('matches/'+newData.child('last').val()+'/players/1').val() : root.child('matches/'+newData.child('last').val()+'/players/0').val())).exists() || root.child('matches/'+newData.child('last').val()+'/reports/'+(root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid ? root.child('matches/'+newData.child('last').val()+'/players/1').val() : root.child('matches/'+newData.child('last').val()+'/players/0').val())+'/winner').val() === root.child('matches/'+newData.child('last').val()+'/reports/'+$uid+'/winner').val()) && root.child('matches/'+%s+'/reports/'+$uid+'/winner').val() !== null && !root.child('applied/'+$uid+'/'+newData.child('last').val()).exists() && newData.parent().parent().parent().child('applied/'+$uid+'/'+newData.child('last').val()).val() === true))",
+          "rating": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000 && ((data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() >= 1150 && newData.val() <= 1250) || (data.exists() && newData.val() - data.val() <= 40 && data.val() - newData.val() <= 40))"
+          },
+          "games": {
+            ".validate": "newData.isNumber() && ((data.exists() && newData.val() === data.val()) || newData.val() === (data.exists() ? data.val() + 1 : 1))"
+          },
+          "last": {
+            ".validate": "newData.isString() && newData.val().length < 64"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9 _.-]{3,20}$/)"
+          },
+          "streak": {
+            ".validate": "newData.isNumber()"
+          },
+          "peak": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000"
+          },
+          "wins": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "losses": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "ties": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updated": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "ai": {
+        ".indexOn": [
+          "rating"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous'",
+          ".validate": "newData.hasChildren(['name','rating','games','wins','losses','ties','peak','updated']) && newData.child('wins').val() + newData.child('losses').val() + newData.child('ties').val() === newData.child('games').val()",
+          "rating": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000"
+          },
+          "games": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9 _.-]{3,20}$/)"
+          },
+          "streak": {
+            ".validate": "newData.isNumber()"
+          },
+          "peak": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000"
+          },
+          "wins": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "losses": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "ties": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updated": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "applied": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$mid": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "active": {
+          ".validate": "newData.isString() && newData.val().length < 64"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "queue": {
+      ".read": "auth != null",
+      "$mode": {
+        ".validate": "$mode === 'ranked' || $mode === 'casual'",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && ($mode === 'casual' || auth.token.firebase.sign_in_provider != 'anonymous')",
+          ".validate": "!newData.exists() || (newData.hasChildren(['name','rating','ts']) && ($mode === 'casual' || newData.child('rating').val() === (root.child('ladder/pvp/'+$uid+'/rating').exists() ? root.child('ladder/pvp/'+$uid+'/rating').val() : 1200)))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "rating": {
+            ".validate": "newData.isNumber()"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "invites": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || (newData.isString() && ((root.child('matches/'+newData.val()+'/players/0').val() === auth.uid && root.child('matches/'+newData.val()+'/players/1').val() === $uid) || (root.child('matches/'+newData.val()+'/players/1').val() === auth.uid && root.child('matches/'+newData.val()+'/players/0').val() === $uid))))",
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 64)"
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('host').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('host').val() === auth.uid))",
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z0-9]{6}$/) && newData.hasChildren(['host','hostName','created','rules']))",
+        "host": {
+          ".validate": "newData.isString()"
+        },
+        "hostName": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "created": {
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "rules": {
+          "tera": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "status": {
+          ".validate": "newData.isString()"
+        },
+        "guest": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && root.child('rooms/'+$code+'/host').val() !== auth.uid) || (data.exists() && !newData.exists() && (data.child('uid').val() === auth.uid || root.child('rooms/'+$code+'/host').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['uid','name']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "matches": {
+      "$mid": {
+        ".read": "auth != null && (data.child('players/0').val() === auth.uid || data.child('players/1').val() === auth.uid)",
+        ".write": "auth != null && !data.exists() && (newData.child('players/0').val() === auth.uid || newData.child('players/1').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['players','names','ratings','seed','mode','rules','created']) && newData.child('players/0').val() !== newData.child('players/1').val() && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/0').val() === (root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').val() : 1200)) && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/1').val() === (root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').val() : 1200))",
+        "players": {
+          "$i": {
+            ".validate": "($i === '0' || $i === '1') && newData.isString()"
+          }
+        },
+        "names": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          }
+        },
+        "ratings": {
+          "$i": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "seed": {
+          ".validate": "newData.isString() && newData.val().length <= 32"
+        },
+        "mode": {
+          ".validate": "newData.val() === 'ranked' || newData.val() === 'casual' || newData.val() === 'private'"
+        },
+        "rules": {
+          "tera": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "created": {
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "status": {
+          ".write": "auth != null && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+          ".validate": "newData.isString() && newData.val().length <= 16"
+        },
+        "joined": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "teams": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+            ".validate": "newData.isString() && newData.val().length < 40000"
+          }
+        },
+        "c": {
+          "$round": {
+            "$u": {
+              ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+              ".validate": "$round.matches(/^[0-9]{1,4}$/) && newData.hasChildren(['h','t']) && newData.child('h').isString() && newData.child('h').val().length === 64"
+            }
+          }
+        },
+        "r": {
+          "$round": {
+            "$u": {
+              ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid) && root.child('matches/'+$mid+'/c/'+$round+'/'+$u).exists()",
+              ".validate": "$round.matches(/^[0-9]{1,4}$/) && newData.hasChildren(['choice','nonce']) && newData.child('choice').isString() && newData.child('choice').val().length < 4000 && newData.child('nonce').isString() && newData.child('nonce').val().length < 64"
+            }
+          }
+        },
+        "presence": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['on','t'])"
+          }
+        },
+        "reports": {
+          "$u": {
+            ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['winner','reason','t']) && newData.child('winner').isNumber() && newData.child('winner').val() >= -1 && newData.child('winner').val() <= 1 && newData.child('reason').isString() && newData.child('reason').val().length <= 24"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

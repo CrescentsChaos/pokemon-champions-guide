@@ -1,1 +1,1 @@
-{ "name": "pcg", "private": true, "scripts": { "test:sim": "node --test tests/sim/*.test.js" } }
+{ "name": "pcg", "private": true, "scripts": { "test:sim": "node --test tests/sim/*.test.js", "test:online": "node --test tests/online/*.test.js" } }

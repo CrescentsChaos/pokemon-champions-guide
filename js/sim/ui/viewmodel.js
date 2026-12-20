@@ -55,14 +55,24 @@
             this.botRng = new PRNG('bot:' + setup.seed);
             this.ai = extra && extra.ai || null; // { choose(battle, side, rand) }
             this.battle = new Engine.Battle(env, data, { seed: setup.seed, rules: setup.rules || {}, teams: setup.teams });
+            // 'online': two humans on two browsers. localSide is this browser's seat; net (js/online/net.js Match) delivers the other
+            // player's decisions into battle.choose() and receives ours through submit().
+            this.localSide = this.mode === 'online' ? (setup.localSide === 1 ? 1 : 0) : 0;
+            this.net = this.mode === 'online' ? ((extra && extra.net) || null) : null;
             this.autoPlay();
         }
-        botSide(i) { return this.mode !== 'hotseat' && i === 1; }
-        humanSides() { const p = this.battle.pending; return p ? p.sides.filter((s) => !this.botSide(s) && p.got[s] === undefined) : []; }
+        botSide(i) { return this.mode !== 'hotseat' && this.mode !== 'online' && i === 1; }
+        humanSides() {
+            const p = this.battle.pending;
+            if (this.mode === 'online') return p && (!this.net || this.net.ready) && p.sides.includes(this.localSide) && p.got[this.localSide] === undefined ? [this.localSide] : [];
+            return p ? p.sides.filter((s) => !this.botSide(s) && p.got[s] === undefined) : [];
+        }
+        /** The seat drawn at the bottom of the screen: yours online, side 0 against a bot, nobody's in hot-seat. */
+        viewerSide() { return this.mode === 'hotseat' ? null : this.localSide; }
         /** Let bots answer every request they are asked. Called after any change. */
         autoPlay() {
             let guard = 0;
-            if (this.thinking) return;
+            if (this.thinking || this.mode === 'online') return;
             while (!this.battle.ended && this.battle.pending && guard++ < 50) {
                 const p = this.battle.pending; const botTurn = p.sides.filter((s) => this.botSide(s) && p.got[s] === undefined);
                 if (!botTurn.length) break;
@@ -76,7 +86,24 @@
                 });
             }
         }
-        submit(side, choice) { const r = this.battle.choose(side, choice); if (r.ok) this.autoPlay(); return r; }
+        submit(side, choice) {
+            if (this.mode === 'online') {
+                if (side !== this.localSide) return { ok: false, error: 'That is not your side.' };
+                if (this.net && !this.net.ready) return { ok: false, error: 'Still reconnecting to the match, try again in a moment.' };
+                const round = this.net ? this.net.currentRound() : 0; // the round must be read before the engine moves on
+                const r = this.battle.choose(side, choice);
+                if (r.ok && this.net) this.net.localChose(round, choice);
+                return r;
+            }
+            const r = this.battle.choose(side, choice); if (r.ok) this.autoPlay(); return r;
+        }
+        /** Picks a random legal answer for this browser's seat (used when the decision clock runs out online). */
+        autoChoose() {
+            if (this.mode !== 'online' || this.battle.ended) return null;
+            const side = this.localSide; const req = this.battle.getRequest(side); if (!req) return null;
+            const c = RandomBot.chooseRandom(this.battle, side, (n) => this.botRng.int(n));
+            return this.submit(side, c);
+        }
         get ended() { return this.battle.ended; }
         exportReplay() {
             const b = this.battle;

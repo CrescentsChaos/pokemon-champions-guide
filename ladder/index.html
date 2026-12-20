@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../js/theme-boot.js"></script>
+    <title>Ranked Ladder | Pokemon Champions Guide</title>
+    <meta name="description" content="The Pokemon Champions Guide ranked ladder: Elo ratings for online battles against other players and for games against the built-in AIs, with leaderboards and your rating history.">
+    <link rel="icon" type="image/png" href="../assets/champions-logo.png">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/account.css?v=1">
+    <link rel="canonical" href="https://crescentschaos.github.io/pokemon-champions-guide/ladder/">
+    <meta property="og:title" content="Ranked Ladder | Pokemon Champions Guide">
+    <meta property="og:description" content="Elo ladder for online battles and games against the AI, with leaderboards.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://crescentschaos.github.io/pokemon-champions-guide/ladder/">
+    <meta property="og:image" content="https://crescentschaos.github.io/pokemon-champions-guide/assets/champions-logo.png">
+</head>
+
+<body>
+    <main id="main-content" class="ladder-wrap">
+        <h1 class="ladder-title">Ranked Ladder</h1>
+        <p class="ladder-lead">Everyone starts at 1200. Win to climb, lose to drop, and the harder your opponent, the more a result moves you. Play ranked games in the <a href="../simulator/">Battle Simulator</a>.</p>
+        <noscript><p>The ladder needs JavaScript.</p></noscript>
+        <div class="ladder-tabs" role="tablist" aria-label="Ladder">
+            <button type="button" class="ladder-tab" role="tab" data-kind="pvp">Online (vs players)</button>
+            <button type="button" class="ladder-tab" role="tab" data-kind="ai">Vs AI</button>
+        </div>
+        <div class="ladder-grid">
+            <section class="ladder-card" aria-labelledby="lb-title">
+                <h2 id="lb-title">Leaderboard</h2>
+                <div id="lb-body"><p class="ladder-note">Loading&hellip;</p></div>
+            </section>
+            <aside>
+                <section class="ladder-card ladder-me" aria-labelledby="me-title">
+                    <h2 id="me-title">Your rating</h2>
+                    <div id="me-body"><p class="ladder-note">Loading&hellip;</p></div>
+                </section>
+                <section class="ladder-card" style="margin-top:1.2rem" aria-labelledby="tiers-title">
+                    <h2 id="tiers-title">Ranks</h2>
+                    <div id="tiers" class="ladder-note"></div>
+                </section>
+            </aside>
+        </div>
+    </main>
+    <script src="../js/main.js"></script>
+    <script src="../js/account/elo.js"></script>
+    <script src="../js/ladder.js"></script>
+</body>
+
+</html>
