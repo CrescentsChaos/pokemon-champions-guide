@@ -7,13 +7,13 @@
  * To switch accounts and online play on, create a free Firebase project and paste its web-app config here.
  * Step by step: docs/online-setup.md.  These values are NOT secrets: access is controlled by database.rules.json.
  */
-window.PCG_FIREBASE = null;
-/*
 window.PCG_FIREBASE = {
-    apiKey: 'AIza...',
-    authDomain: 'your-project.firebaseapp.com',
-    databaseURL: 'https://your-project-default-rtdb.firebaseio.com',   // required (Realtime Database)
-    projectId: 'your-project',
-    appId: '1:1234567890:web:abcdef'
+  apiKey: "AIzaSyBaEpiRln4TAa5m0NOhRMWzccfjiC1O4Sw",
+  authDomain: "pokemonchampionsguide-df4c3.firebaseapp.com",
+  databaseURL: "https://pokemonchampionsguide-df4c3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pokemonchampionsguide-df4c3",
+  storageBucket: "pokemonchampionsguide-df4c3.firebasestorage.app",
+  messagingSenderId: "611872904014",
+  appId: "1:611872904014:web:d837f787aedd0b815fc41f",
+  measurementId: "G-XCMMFBHE60"
 };
-*/
