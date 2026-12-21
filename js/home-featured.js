@@ -9,6 +9,9 @@
  * The damage numbers come from the same engine as the calculator page (js/battle/*),
  * using the real spreads from builds.json and Champions stat rules.
  *
+ * FORMAT: every part of this file follows window.HomeFormat (js/home-hub.js). Changing Singles/Doubles re-picks the
+ * hero matchups, Build of the day and tier list together, so the whole page shows one meta.
+ *
  * HOW TO EDIT
  *   - TIERS / TIER_LIMIT: how many ranks each tier covers, and how many Pokémon the list shows per format (30). Ranks come straight from the live ladder order (championsbattledata.com /api/rankings).
  *   - FEATURED_TOP_N: builds of Pokémon ranked this high (or tagged isMeta) are eligible for Build of the day.
@@ -41,6 +44,7 @@
     };
 
     function $(id) { return document.getElementById(id); }
+    function currentFormat() { return window.HomeFormat ? window.HomeFormat.get() : 'Doubles'; }
     function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -428,7 +432,8 @@
         var evLabelTitle = isChampPts ? 'Stat points (66/32 rule)' : 'EV spread (508/252)';
         var evLabelCap = isChampPts ? (evTotal + '/66 pts') : (evTotal + '/508 EVs');
         var evs = p.evs.map(function (e) {
-            return '<li><span>' + esc(e.label) + '</span><b>' + e.value + '</b>' + (isChampPts ? '<small>/32</small>' : '') + '</li>';
+            var fill = Math.max(0, Math.min(100, Math.round((parseInt(e.value, 10) || 0) / (isChampPts ? 32 : 252) * 100)));
+            return '<li style="--fill:' + fill + '%"><span>' + esc(e.label) + '</span><b>' + e.value + '</b>' + (isChampPts ? '<small>/32</small>' : '') + '</li>';
         }).join('');
         var moves = p.moves.slice(0, 4).map(function (m) {
             var rec = movesMap[norm(m)];
@@ -455,7 +460,7 @@
         }).join('');
 
         host.setAttribute('aria-busy', 'false');
-        host.classList.remove('feat--loading');
+        host.classList.remove('feat--loading', 'feat--empty');
         host.innerHTML =
             '<div class="feat__mon">' +
                 '<div class="feat__sprite">' +
@@ -529,25 +534,45 @@
         }
     }
 
-    function initFeatured(builds, top) {
-        var section = $('featured-section');
-        var pool = buildPool(builds, top);
-        if (!pool.length) { if (section) section.hidden = true; return pool; }
-        var idx = dayIndex(pool.length);
-        renderFeatured(pool[idx], top, true);
-        pool._start = idx;
+    var feat = { pool: [], idx: 0, top: null, bound: false };
 
-        $('featured-card').addEventListener('click', function (e) {
-            if (!e.target.closest('[data-shuffle]')) return;
-            if (pool.length > 1) {
-                var next = idx;
-                while (next === idx) next = Math.floor(Math.random() * pool.length);
-                idx = next;
-            }
-            renderFeatured(pool[idx], top, false);
-            var btn = $('featured-card').querySelector('[data-shuffle]');
-            if (btn) btn.focus();
-        });
+    function renderFeaturedEmpty(format) {
+        var host = $('featured-card');
+        if (!host) return;
+        host.setAttribute('aria-busy', 'false');
+        host.classList.remove('feat--loading');
+        host.classList.add('feat--empty');
+        host.innerHTML = '<p class="feat__empty">No ' + esc(format) + ' builds in the library yet. Switch format above, or <a href="builds/">browse every build</a>.</p>';
+        var label = $('featured-date');
+        if (label) label.textContent = '';
+    }
+
+    /** Picks today's build for one format (a different day, a different build) and wires the "Another build" shuffle once. */
+    function initFeatured(builds, top, format) {
+        feat.top = top;
+        var inFormat = builds.filter(function (b) { return b && fmtKey(b) === format; });
+        var pool = buildPool(inFormat, top);
+        feat.pool = pool;
+        if (!pool.length) { renderFeaturedEmpty(format); return pool; }
+        feat.idx = dayIndex(pool.length);
+        pool._start = feat.idx;
+        renderFeatured(pool[feat.idx], top, true);
+
+        var host = $('featured-card');
+        if (host && !feat.bound) {
+            feat.bound = true;
+            host.addEventListener('click', function (e) {
+                if (!e.target.closest('[data-shuffle]') || !feat.pool.length) return;
+                if (feat.pool.length > 1) {
+                    var next = feat.idx;
+                    while (next === feat.idx) next = Math.floor(Math.random() * feat.pool.length);
+                    feat.idx = next;
+                }
+                renderFeatured(feat.pool[feat.idx], feat.top, false);
+                var btn = host.querySelector('[data-shuffle]');
+                if (btn) btn.focus();
+            });
+        }
         return pool;
     }
 
@@ -573,6 +598,34 @@
         return counts;
     }
 
+    /* Tier rows are grids whose column count is chosen per row, so a row never ends in a lone card or a pair
+       (B tier had 10 Pokémon and wrapped 9 + 1). Tile size is shared by all rows so the columns line up. */
+    var TILE_GAP = 9;
+    function pickColumns(n, max) {
+        max = Math.max(1, Math.min(max, n));
+        function fill(c) { return (n % c || c) / c; }                 // how full the last row is
+        var cols = Math.ceil(n / Math.ceil(n / max));                 // evenly split, e.g. 10 -> 5 + 5
+        if (fill(cols) >= 0.66) return cols;
+        for (var c = max; c >= 2; c--) if (fill(c) >= 0.66) return c;
+        var best = cols, bf = fill(cols);
+        for (var k = max; k >= 2; k--) if (fill(k) > bf) { best = k; bf = fill(k); }
+        return best;
+    }
+    function balanceTiers() {
+        var host = $('tier-rows');
+        if (!host) return;
+        var rows = host.querySelectorAll('.tier__chips');
+        if (!rows.length) return;
+        var cs = window.getComputedStyle(rows[0]);
+        var w = rows[0].clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (!(w > 0)) return;
+        var min = w < 420 ? 76 : 88;
+        var max = Math.max(1, Math.floor((w + TILE_GAP) / (min + TILE_GAP)));
+        var tile = Math.max(min, Math.min(124, Math.floor((w - TILE_GAP * (max - 1)) / max)));
+        host.style.setProperty('--tile', tile + 'px');
+        Array.prototype.forEach.call(rows, function (c) { c.style.setProperty('--cols', pickColumns(c.children.length, max)); });
+    }
+
     function renderTiers(top, format) {
         var host = $('tier-rows');
         if (!host) return [];
@@ -590,7 +643,7 @@
                 var name = speciesLabel(it.name);
                 var ariaLabel = esc(name) + ', #' + it.rank + ' ' + format + ', ' + buildLabel + '. See builds';
                 return '<a class="tier__mon" href="builds/?search=' + encodeURIComponent(it.name) + '" title="' + esc(name) + ' · #' + it.rank + ' (' + buildLabel + ')" aria-label="' + ariaLabel + '">' +
-                    '<img src="' + esc(spriteUrl(it.name)) + '" alt="" width="52" height="52" loading="lazy" decoding="async" data-species="' + esc(it.name) + '">' +
+                    '<span class="tier__art"><img src="' + esc(spriteUrl(it.name)) + '" alt="" width="52" height="52" loading="lazy" decoding="async" data-species="' + esc(it.name) + '"></span>' +
                     '<span class="tier__mon-name">' + esc(name) + '</span>' +
                     '<span class="tier__mon-builds">' + buildLabel + '</span>' +
                 '</a>';
@@ -603,6 +656,7 @@
         host.querySelectorAll('img').forEach(function (img) {
             img.addEventListener('error', function () { spriteError(this, this.getAttribute('data-species')); });
         });
+        balanceTiers();
         return rows;
     }
 
@@ -625,12 +679,10 @@
 
     function initTiers(top) {
         var section = $('tier-section');
-        if (!(top.Singles || []).length && !(top.Doubles || []).length) { if (section) section.hidden = true; return; }
+        if (!(top.Singles || []).length && !(top.Doubles || []).length) { if (section) section.hidden = true; return null; }
         var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tier-format]'));
-        var current = (top.Singles || []).length ? 'Singles' : 'Doubles';
 
         function select(format, focus) {
-            current = format;
             tabs.forEach(function (t) {
                 var on = t.getAttribute('data-tier-format') === format;
                 t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -642,20 +694,31 @@
             var rows = renderTiers(top, format);
             var shown = Math.min(TIER_LIMIT, (top[format] || []).length);
             var count = $('tier-count');
-            if (count) count.textContent = 'Top ' + shown + ' ' + format.toLowerCase();
+            if (count) count.textContent = shown ? 'Top ' + shown + ' ' + format.toLowerCase() : '';
             updateTierNote(rows, shown);
         }
 
+        // the tabs are a second handle on the page-wide format, not a separate setting
+        function choose(format) { if (window.HomeFormat) window.HomeFormat.set(format); else select(format); }
         tabs.forEach(function (t, i) {
-            t.addEventListener('click', function () { select(t.getAttribute('data-tier-format')); });
+            t.addEventListener('click', function () { choose(t.getAttribute('data-tier-format')); });
             t.addEventListener('keydown', function (e) {
                 if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
                 e.preventDefault();
                 var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-                select(n.getAttribute('data-tier-format'), true);
+                choose(n.getAttribute('data-tier-format'));
+                n.focus();
             });
         });
-        select(current);
+
+        var grid = $('tier-rows');
+        if (grid && 'ResizeObserver' in window) {
+            var raf = 0;
+            new ResizeObserver(function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(balanceTiers); }).observe(grid);
+        } else window.addEventListener('resize', balanceTiers);
+
+        select(currentFormat());
+        return select;
     }
 
     /* ---------- live hero ---------- */
@@ -689,6 +752,12 @@
             atkSub: 'Choice Specs · Timid', defSub: 'Sitrus Berry · Calm'
         }
     ];
+
+    var heroRaf = 0, heroToken = 0, heroTimers = { start: 0, interval: 0 };
+    function staticFor(format) {
+        var own = STATIC_SAMPLES.filter(function (s) { return s.field === format; });
+        return own.length ? own : STATIC_SAMPLES;
+    }
 
     function pickBestLiveMatchup(pool, top, minMaxPct) {
         var out = [], seen = {};
@@ -746,9 +815,11 @@
         host.appendChild(role);
     }
 
-    function initHero(matchups) {
+    function initHero(matchups, format) {
         var maxEl = $('roll-max'), minEl = $('roll-min');
         if (!maxEl || !minEl) return;
+        var token = ++heroToken;
+        cancelAnimationFrame(heroRaf); clearTimeout(heroTimers.start); clearInterval(heroTimers.interval);
         var live = matchups.length > 0;
         var samples = live ? matchups.map(function (m) {
             var atkDbTypes = [m.atk.type1, m.atk.type2].filter(function (t) { return t && t !== 'None'; });
@@ -764,18 +835,19 @@
                 defSub: [m.def.item !== 'None' ? m.def.item : '', m.def.nature].filter(Boolean).join(' · '),
                 link: calcLink(m)
             };
-        }) : STATIC_SAMPLES;
+        }) : staticFor(format);
 
         if (live) {
             $('roll-chip').textContent = 'Live calc';
             $('roll-foot').textContent = 'Real spreads from the build library, Champions stat rules, default field.';
             $('roll-link').hidden = false;
         } else {
+            $('roll-link').hidden = true;
             $('roll-chip').textContent = 'Meta calc';
             $('roll-foot').textContent = 'Illustrative Champions calcs. Open the calculator for exact rolls.';
         }
 
-        var i = 0, raf = 0;
+        var i = 0;
         var reduced = function () { return document.documentElement.getAttribute('data-motion') === 'off'; };
 
         function show(s, animate) {
@@ -812,23 +884,23 @@
             maxEl.style.transform = 'scaleX(' + remMax / 100 + ')';
             minEl.style.transform = 'scaleX(' + remMin / 100 + ')';
             var start = performance.now();
-            cancelAnimationFrame(raf);
+            cancelAnimationFrame(heroRaf);
             (function tick(now) {
                 var t = dur ? Math.min(1, (now - start) / dur) : 1;
                 var e = 1 - Math.pow(1 - t, 3);
                 $('roll-range').textContent = (s.min * e).toFixed(1) + '% – ' + (s.max * e).toFixed(1) + '%';
-                if (t < 1) raf = requestAnimationFrame(tick);
+                if (t < 1) heroRaf = requestAnimationFrame(tick);
             })(start);
         }
 
         maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
-        setTimeout(function () { show(samples[0], !reduced()); }, reduced() ? 0 : 500);
+        heroTimers.start = setTimeout(function () { if (token === heroToken) show(samples[0], !reduced()); }, reduced() ? 0 : 500);
         if (samples.length > 1 && !reduced()) {
-            setInterval(function () {
-                if (document.hidden || reduced()) return;
+            heroTimers.interval = setInterval(function () {
+                if (document.hidden || reduced() || token !== heroToken) return;
                 maxEl.style.transition = minEl.style.transition = 'transform 0.35s ease-in';
                 maxEl.style.transform = minEl.style.transform = 'scaleX(1)';
-                setTimeout(function () { i = (i + 1) % samples.length; show(samples[i], true); }, 380);
+                setTimeout(function () { if (token !== heroToken) return; i = (i + 1) % samples.length; show(samples[i], true); }, 380);
             }, 5200);
         }
     }
@@ -837,14 +909,25 @@
     window.HomeData.then(function (data) {
         allBuilds = data.builds;
         var engine = initEngine(data);
-        var pool = [];
-        if (data.builds.length) pool = initFeatured(data.builds, data.top);
-        else if ($('featured-section')) $('featured-section').hidden = true;
-        initTiers(data.top);
-        var matchups = [];
-        if (engine && pool.length) {
-            try { matchups = liveMatchups(pool, data.top); } catch (e) { console.warn('Home: live hero failed', e); }
+        var selectTier = null;
+        var started = false;
+
+        /** Everything that depends on the format, in one place so the sections can never disagree. */
+        function applyFormat(format) {
+            var pool = [];
+            if (data.builds.length) pool = initFeatured(data.builds, data.top, format);
+            else if ($('featured-section')) $('featured-section').hidden = true;
+            if (started && selectTier) selectTier(format);
+            var matchups = [];
+            if (engine && pool.length) {
+                try { matchups = liveMatchups(pool, data.top); } catch (e) { console.warn('Home: live hero failed', e); }
+            }
+            initHero(matchups, format);
         }
-        initHero(matchups);
+
+        selectTier = initTiers(data.top);
+        applyFormat(currentFormat());
+        started = true;
+        if (window.HomeFormat) window.HomeFormat.onChange(applyFormat);
     });
 })();

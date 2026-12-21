@@ -8,6 +8,8 @@
     const pager = D.createPager(grid, sentinel, createCard, 30);
 
     async function init() {
+        const qParam = new URLSearchParams(location.search).get('q');
+        if (qParam && $('dex-search')) $('dex-search').value = qParam;   // from global search / links
         $('dex-nav-slot').innerHTML = D.renderNav('move');
         D.fillTypeSelect($('filter-type'));
         D.skeletons(grid, 6);

@@ -61,6 +61,10 @@
     --card-pad: 1.5rem;
 }
 
+/* Cool slate-blue for selection, meters and card links. Red is kept for primary actions and errors. */
+:root { --info-rgb: 125 164 214; --info: rgb(var(--info-rgb)); --info-soft: rgb(var(--info-rgb) / 0.14); --info-line: rgb(var(--info-rgb) / 0.38); }
+html[data-theme="light"], html[data-surface="daylight"], html[data-surface="frost"] { --info-rgb: 36 92 168; }
+
 /* ── Surfaces ── */
 html[data-surface="graphite"] {
     --bg-color: #0d0f13; --bg-elevated: #151920; --surface-rgb: 21 25 32; --ink-rgb: 255 255 255;

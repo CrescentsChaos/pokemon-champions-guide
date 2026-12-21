@@ -102,6 +102,45 @@
     }
     if (!document.querySelector('link[href*="css/theme.css"]')) addStylesheet('theme-css', prefix + 'css/theme.css?v=2');
     addStylesheet('mobile-css', prefix + 'css/mobile.css');
+    addStylesheet('search-css', prefix + 'css/search.css?v=1');
+
+    /* One place for the game version shown in the footer and the homepage data badge */
+    window.PCG_PATCH = window.PCG_PATCH || 'Patch 10.0.1';
+
+    /* Global search (Cmd/Ctrl+K): the module and its data load on first use, the shortcut is live immediately */
+    var searchPromise = null;
+    function ensureSearch() {
+        if (window.PCGSearch) return Promise.resolve(window.PCGSearch);
+        if (searchPromise) return searchPromise;
+        searchPromise = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = prefix + 'js/global-search.js?v=1';
+            s.onload = function () { window.PCGSearch.configure({ root: prefix }); resolve(window.PCGSearch); };
+            s.onerror = function () { searchPromise = null; reject(new Error('Search failed to load')); };
+            document.head.appendChild(s);
+        });
+        return searchPromise;
+    }
+    window.PCGOpenSearch = function (trigger, query) {
+        return ensureSearch().then(function (api) { api.open(trigger, query); }).catch(function () {
+            window.location.href = prefix + 'pokedex/' + (query ? '?q=' + encodeURIComponent(query) : '');
+        });
+    };
+    function isTypingTarget(el) {
+        if (!el || !el.tagName) return false;
+        var tag = el.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    }
+    document.addEventListener('keydown', function (e) {
+        var key = (e.key || '').toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === 'k') {
+            e.preventDefault();
+            window.PCGOpenSearch(document.activeElement);
+        } else if (key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTypingTarget(e.target) && !document.querySelector('[aria-modal="true"]:not([hidden])')) {
+            e.preventDefault();
+            window.PCGOpenSearch(document.activeElement);
+        }
+    });
 
     /* Settings module is loaded lazily the first time it is needed */
     var settingsPromise = null;
@@ -125,6 +164,7 @@
 
     var ICON_SUN = '<svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
     var ICON_MOON = '<svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+    var ICON_SEARCH = '<svg class="search-trigger__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
     var ICON_SLIDERS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -181,6 +221,10 @@
             '      <a href="' + prefix + 'ladder/" class="nav-top-link" data-page="ladder">Ladder</a>' +
             '    </nav>' +
             '    <div class="header-actions">' +
+            '      <button type="button" class="search-trigger" id="global-search-btn" aria-label="Search Pokémon, moves and builds" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl K)">' + ICON_SEARCH +
+            '        <span class="search-trigger__label">Search Pokémon, moves, builds</span><span class="search-trigger__label search-trigger__label--short">Search</span>' +
+            '        <kbd class="search-trigger__kbd" id="search-kbd" aria-hidden="true">Ctrl K</kbd>' +
+            '      </button>' +
             '      <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch light / dark">' + ICON_SUN + ICON_MOON + '</button>' +
             '      <button type="button" class="icon-btn" id="quick-settings" aria-label="Open quick settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-drawer" title="Quick settings">' + ICON_SLIDERS + '</button>' +
             '      <button id="menu-toggle" class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav">' +
@@ -231,7 +275,7 @@
             '    </div>' +
             '    <div class="site-footer__bottom">' +
             '      <p class="site-footer__copy">&copy; 2026 Pokémon Champions Guide. For educational use. Not affiliated with Nintendo or The Pokémon Company.</p>' +
-            '      <span class="mono site-footer__patch" aria-label="Game version">Champions · Patch 10.0.1</span>' +
+            '      <span class="mono site-footer__patch" aria-label="Game version">Champions · ' + window.PCG_PATCH + '</span>' +
             '    </div>' +
             '  </div>' +
             '</footer>';
@@ -372,6 +416,19 @@
 
         var quickBtn = document.getElementById('quick-settings');
         quickBtn.addEventListener('click', function () { window.PCGOpenSettings(quickBtn); });
+        var searchBtn = document.getElementById('global-search-btn');
+        var searchKbd = document.getElementById('search-kbd');
+        if (searchKbd && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')) {
+            searchKbd.textContent = '⌘ K';
+            searchBtn.title = 'Search (⌘K)';
+        }
+        if (searchBtn) {
+            searchBtn.addEventListener('click', function () { window.PCGOpenSearch(searchBtn); });
+            /* Warm the module and data the moment someone shows intent */
+            var warm = function () { ensureSearch().then(function (api) { api.preload(); }).catch(function () {}); };
+            searchBtn.addEventListener('pointerenter', warm, { once: true });
+            searchBtn.addEventListener('focus', warm, { once: true });
+        }
         var footerLink = document.getElementById('footer-settings-link');
         if (footerLink) footerLink.addEventListener('click', function (e) { e.preventDefault(); window.PCGOpenSettings(footerLink); });
         var idle = window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); };

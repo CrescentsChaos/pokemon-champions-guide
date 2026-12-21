@@ -13,6 +13,13 @@
         link.href = prefix + 'css/analysis.css?v=4';
         document.head.appendChild(link);
     }
+    if (!document.getElementById('team-report-css')) {
+        const link = document.createElement('link');
+        link.id = 'team-report-css';
+        link.rel = 'stylesheet';
+        link.href = prefix + 'css/team-report.css?v=1';
+        document.head.appendChild(link);
+    }
 })();
 
 function getAssetPrefix() {
@@ -160,41 +167,6 @@ function formatAnalysisSpecies(name) {
     return typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
         ? MegaSprites.formatPokemonName(name)
         : String(name || '');
-}
-
-function championsReasonClass(reason) {
-    if ((reason || '').startsWith('Item:')) return 'item';
-    if ((reason || '').startsWith('Move:')) return 'move';
-    return 'species';
-}
-
-function renderChampionsReasonsHtml(reasons, compact = false) {
-    if (!reasons || !reasons.length) return '';
-    const compactCls = compact ? ' analysis-champ-reasons--compact' : '';
-    return `<div class="analysis-champ-reasons${compactCls}">${reasons.map(r =>
-        `<span class="analysis-champ-reason analysis-champ-reason--${championsReasonClass(r)}">${escapeAnalysisHtml(r)}</span>`
-    ).join('')}</div>`;
-}
-
-function renderChampionsCompliancePanel(activeMons, checks) {
-    const illegal = activeMons.map((p, i) => ({ species: p.species || 'Unknown', check: checks[i] }))
-        .filter(entry => entry.check && !entry.check.eligible);
-    if (!illegal.length) return '';
-
-    const rows = illegal.map(entry => `
-        <div class="analysis-champions-detail__row">
-            <span class="analysis-champions-detail__name">${escapeAnalysisHtml(formatAnalysisSpecies(entry.species))}</span>
-            ${renderChampionsReasonsHtml(entry.check.reasons)}
-        </div>`).join('');
-
-    return `
-        <div class="analysis-champions-detail">
-            <div class="analysis-champions-detail__head">
-                <span class="analysis-champions-detail__title">Champions Incompatibility</span>
-                <span class="analysis-champions-detail__count">${illegal.length} slot${illegal.length > 1 ? 's' : ''} blocked</span>
-            </div>
-            ${rows}
-        </div>`;
 }
 
 function scoreLeadFitness(mon, monRoles, ctx, format) {
@@ -385,363 +357,6 @@ function buildTeamContext(activeMons, format, coverage, weaknesses, resistances,
     };
 }
 
-function ensureVgcPanel() {
-    let el = document.getElementById('vgc-analysis-panel');
-    if (el) return el;
-    const scoreboard = document.getElementById('analysis-scoreboard');
-    const dashboard = document.getElementById('analysis-dashboard') || document.getElementById('analysis-view');
-    if (!dashboard) return null;
-    el = document.createElement('div');
-    el.id = 'vgc-analysis-panel';
-    el.className = 'vgc-analysis-panel';
-    if (scoreboard && scoreboard.parentNode) {
-        scoreboard.parentNode.insertBefore(el, scoreboard.nextSibling);
-    } else {
-        const grid = dashboard.querySelector('.analysis-grid');
-        if (grid) dashboard.insertBefore(el, grid);
-        else dashboard.prepend(el);
-    }
-    return el;
-}
-
-function vgcToolStatus(active, label, tip) {
-    const cls = active ? 'vgc-tool-chip--active' : 'vgc-tool-chip--missing';
-    return `<span class="vgc-tool-chip ${cls}" title="${tip.replace(/"/g, '&quot;')}">${label}</span>`;
-}
-
-function describeLeadPair(ctx, activeMons, roles) {
-    if (!activeMons.length) return { label: 'No lead', summary: 'Add Pokémon to evaluate lead options.' };
-    const leads = ctx.leadMons && ctx.leadMons.length ? ctx.leadMons : activeMons.slice(0, 2);
-    const leadIndices = ctx.leadIndices && ctx.leadIndices.length ? ctx.leadIndices : [0, 1].filter(i => i < activeMons.length);
-    const r0 = roles[leadIndices[0]] || [];
-    const r1 = roles[leadIndices[1]] || [];
-    const names = leads.map(p => p?.species).filter(Boolean);
-
-    if (ctx.utils.fakeout && ctx.utils.tailwind) {
-        return {
-            label: 'Fake Out + Tailwind',
-            summary: `${names.join(' / ')} can buy a Tailwind turn with Fake Out pressure — a premier VGC opener when both are in the lead slot.`
-        };
-    }
-    if (ctx.utils.tr && (r0.includes('Trick Room Setter') || r1.includes('Trick Room Setter'))) {
-        return {
-            label: 'Trick Room Lead',
-            summary: `${names.join(' / ')} should set Trick Room early while the partner absorbs or redirects hits. Protect the setter until TR is up.`
-        };
-    }
-    if (ctx.utils.redirection && ctx.flatRoles.some(r => ['Setup Sweeper', 'Wallbreaker'].includes(r))) {
-        return {
-            label: 'Redirection + Attacker',
-            summary: `Follow Me / Rage Powder from the lead pair frees your restricted or setup threat to attack or Terastallize.`
-        };
-    }
-    if (r0.includes('Fake Out Pressure') || r1.includes('Fake Out Pressure')) {
-        return {
-            label: 'Disruption Lead',
-            summary: `${names.join(' / ')} opens with Fake Out — pair with a Protect user or spread attacker to maximize the free turn.`
-        };
-    }
-    if (ctx.speedTiers.fast >= 2) {
-        return {
-            label: 'Tempo Lead',
-            summary: `Fast dual leads (${names.join(' / ')}) aim to outspeed and apply immediate offensive pressure. Watch for opposing Tailwind or Trick Room.`
-        };
-    }
-    return {
-        label: 'Flexible Lead',
-        summary: `${names.join(' / ')} — lead based on matchup: bring speed control against faster teams, or bulky pivots vs hard-hitters.`
-    };
-}
-
-function buildTurnOnePlaybook(ctx, activeMons) {
-    const plays = [];
-    if (ctx.utils.fakeout) plays.push('Turn 1: Fake Out the fastest opposing threat while your partner attacks or sets field conditions.');
-    if (ctx.utils.tailwind) plays.push('Tailwind turn: double into the likely Tailwind setter or Protect scout if unsure of speed.');
-    if (ctx.utils.tr) plays.push('Trick Room: lead setter + bulky partner; avoid swapping the setter out before TR resolves.');
-    if (ctx.utils.helpinghand) plays.push('Helping Hand: boost a partner\'s spread or single-target KO move for a decisive first strike.');
-    if (ctx.utils.intimidate) plays.push('Intimidate cycle: switch Intimidate users to stack Attack drops on physical-heavy opponents.');
-    if (ctx.utils.wideguard) plays.push('Wide Guard: block spread moves when both opponents carry Earthquake, Rock Slide, or similar.');
-    if (ctx.utils.protect && !ctx.utils.fakeout) plays.push('Protect scouting: one slot Protects while the other attacks — reads opponent doubles targets.');
-    if (ctx.utils.spread) plays.push('Spread positioning: mind ally damage on Earthquake / Surf / Discharge — position or use Protect on the partner.');
-    if (!plays.length) plays.push('Establish board control: identify the opponent\'s restricted Pokémon and trade favorably into their win condition.');
-    return plays.slice(0, 4);
-}
-
-function identifyWinConditions(ctx) {
-    const wins = [];
-    if (ctx.utils.tailwind && ctx.flatRoles.some(r => ['Physical Sweeper', 'Special Sweeper', 'Wallbreaker'].includes(r))) {
-        wins.push('Tailwind hyper-offense: double speed, overwhelm with spread and priority before Tailwind expires.');
-    }
-    if (ctx.utils.tr && ctx.roleCount('Trick Room Abuser') >= 1) {
-        wins.push('Trick Room sweep: reverse speed tiers, KO fast opponents while TR is active.');
-    }
-    if (ctx.roleCount('Setup Sweeper') >= 1 && ctx.utils.redirection) {
-        wins.push('Setup win: redirect attacks, set up with stat boosts or Tera, then sweep.');
-    }
-    if (ctx.utils.drizzle || ctx.utils.drought) {
-        wins.push('Weather abuse: control weather turns and capitalize on Swift Swim / Chlorophyll / boosted Fire or Water.');
-    }
-    if (ctx.utils.psychicterrain && ctx.utils.expandingforce) {
-        wins.push('Psychic Terrain: block priority, hit both foes with boosted Expanding Force.');
-    }
-    if (ctx.restrictedCount >= 1 && ctx.flatRoles.some(r => ['Wallbreaker', 'Restricted Legendary'].includes(r))) {
-        wins.push('Restricted carry: protect your restricted Pokémon — Terastallize on the winning turn for a game-closing KO.');
-    }
-    if (!wins.length) {
-        wins.push('Grind advantage: leverage type coverage and Protect pivots to preserve your last healthy Pokémon.');
-    }
-    return wins.slice(0, 3);
-}
-
-function renderSinglesLineupPanel(ctx, activeMons, roles) {
-    if (!activeMons.length) return '';
-    const leadIdx = ctx.leadIndices?.[0] ?? 0;
-    const lead = activeMons[leadIdx];
-    const leadReason = ctx.leadReasons?.[0] || explainLeadReason(lead, roles[leadIdx] || [], ctx, 'Singles');
-    const backHtml = (ctx.backIndices || []).map(idx => {
-        const p = activeMons[idx];
-        const reason = explainLeadReason(p, roles[idx] || [], ctx, 'Singles');
-        return `<div class="vgc-bench-slot">
-            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Bench')}</span>
-            ${(roles[idx] || []).slice(0, 2).map(r => `<span class="role-badge">${r}</span>`).join('')}
-            <span class="vgc-bench-slot__reason">${reason}</span>
-        </div>`;
-    }).join('');
-
-    return `
-        <div class="vgc-analysis-panel__head">
-            <span class="vgc-analysis-panel__title">Singles Lineup Prediction</span>
-        </div>
-        <div class="vgc-analysis-grid">
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Predicted Lead / Ace</h4>
-                <div class="vgc-lead-row">
-                    <div class="vgc-lead-slot">
-                        <span class="vgc-bench-slot__name">${formatAnalysisSpecies(lead?.species || 'Lead')}</span>
-                        <span class="vgc-bench-slot__reason">${leadReason}</span>
-                    </div>
-                </div>
-            </div>
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Revenge &amp; Pivot Options</h4>
-                <div class="vgc-bench-row">${backHtml || '<span class="analysis-section-note">Fill remaining slots for bench analysis.</span>'}</div>
-            </div>
-        </div>`;
-}
-
-function renderVgcAnalysis(ctx, activeMons, roles) {
-    const panel = ensureVgcPanel();
-    if (!panel) return;
-
-    if (ctx.format !== 'Doubles') {
-        panel.innerHTML = renderSinglesLineupPanel(ctx, activeMons, roles);
-        panel.style.display = activeMons.length ? 'block' : 'none';
-        return;
-    }
-    panel.style.display = 'block';
-
-    const lead = describeLeadPair(ctx, activeMons, roles);
-    const playbook = buildTurnOnePlaybook(ctx, activeMons);
-    const winCons = identifyWinConditions(ctx);
-    const tools = [
-        { ok: ctx.utils.fakeout, label: 'Fake Out', tip: 'Early-turn flinch pressure' },
-        { ok: ctx.utils.protect, label: 'Protect', tip: 'Scout and block double-targets' },
-        { ok: ctx.utils.tailwind, label: 'Tailwind', tip: 'Double speed for 4 turns' },
-        { ok: ctx.utils.tr, label: 'Trick Room', tip: 'Reverse speed order' },
-        { ok: ctx.utils.redirection, label: 'Redirection', tip: 'Follow Me / Rage Powder' },
-        { ok: ctx.utils.helpinghand, label: 'Helping Hand', tip: '+50% ally damage' },
-        { ok: ctx.utils.spread, label: 'Spread', tip: 'Hit both opponents' },
-        { ok: ctx.utils.wideguard, label: 'Wide Guard', tip: 'Block spread moves' },
-        { ok: ctx.utils.quickguard, label: 'Quick Guard', tip: 'Block priority' },
-        { ok: ctx.utils.icywind, label: 'Speed Drop', tip: 'Icy Wind / Electroweb' },
-        { ok: ctx.utils.intimidate, label: 'Intimidate', tip: 'Physical Attack drop' },
-        { ok: ctx.utils.sleep, label: 'Sleep', tip: 'Spore / Sleep Powder pressure' }
-    ];
-    const toolActive = tools.filter(t => t.ok).length;
-    const toolScore = Math.round((toolActive / tools.length) * 100);
-
-    const speedBars = [
-        { label: 'Fast (100+)', count: ctx.speedTiers.fast, color: '#4caf50' },
-        { label: 'Mid (55–99)', count: ctx.speedTiers.mid, color: '#ff9800' },
-        { label: 'Slow (<55)', count: ctx.speedTiers.slow, color: '#ef5350' },
-        { label: 'TR Abusers', count: ctx.speedTiers.trAbuser, color: '#9c27b0' }
-    ];
-
-    const backBench = (ctx.backIndices || []).map((idx) => {
-        const p = activeMons[idx];
-        const monRoles = (roles[idx] || []).slice(0, 2);
-        const reason = explainLeadReason(p, roles[idx] || [], ctx, ctx.format);
-        return `<div class="vgc-bench-slot">
-            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Slot')}</span>
-            ${monRoles.map(r => `<span class="role-badge">${r}</span>`).join('')}
-            <span class="vgc-bench-slot__reason">${reason}</span>
-        </div>`;
-    }).join('') || '<span class="analysis-section-note">No back-line slots filled.</span>';
-
-    const leadSlots = (ctx.leadIndices || []).map((idx, li) => {
-        const p = activeMons[idx];
-        const reason = (ctx.leadReasons && ctx.leadReasons[li]) || explainLeadReason(p, roles[idx] || [], ctx, ctx.format);
-        return `<div class="vgc-lead-slot">
-            <span class="vgc-bench-slot__name">${formatAnalysisSpecies(p?.species || 'Lead')}</span>
-            <span class="vgc-bench-slot__reason">${reason}</span>
-        </div>`;
-    }).join('');
-
-    panel.innerHTML = `
-        <div class="vgc-analysis-panel__head">
-            <span class="vgc-analysis-panel__title">VGC Doubles Breakdown</span>
-            <span class="vgc-analysis-panel__score">Toolkit ${toolScore}%</span>
-        </div>
-        <div class="vgc-analysis-grid">
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Doubles Toolkit</h4>
-                <p class="vgc-analysis-block__desc">${toolActive} of ${tools.length} core VGC tools present. ${toolScore >= 65 ? 'Solid doubles fundamentals.' : toolScore >= 40 ? 'Some gaps — consider Protect, speed control, or redirection.' : 'Missing key doubles support — add Fake Out, Tailwind/TR, or Protect.'}</p>
-                <div class="vgc-tool-row">${tools.map(t => vgcToolStatus(t.ok, t.label, t.tip)).join('')}</div>
-            </div>
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Speed Profile</h4>
-                <p class="vgc-analysis-block__desc">${ctx.utils.tr ? 'Trick Room available — slow mons become fast under TR.' : ctx.utils.tailwind ? 'Tailwind compensates for slower Pokémon.' : ctx.speedTiers.fast >= ctx.teamSize - 1 ? 'Mostly fast — vulnerable to Trick Room and Tailwind.' : 'Mixed speed tiers — mind turn order and speed control wars.'}</p>
-                <div class="vgc-speed-bars">
-                    ${speedBars.map(b => {
-        const pct = ctx.teamSize ? Math.round((b.count / ctx.teamSize) * 100) : 0;
-        return `<div class="vgc-speed-bar"><span class="vgc-speed-bar__label">${b.label}</span><div class="vgc-speed-bar__track"><div class="vgc-speed-bar__fill" style="width:${pct}%;background:${b.color}"></div></div><span class="vgc-speed-bar__count">${b.count}</span></div>`;
-    }).join('')}
-                </div>
-            </div>
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Lead Pair — ${lead.label}</h4>
-                <p class="vgc-analysis-block__desc">${lead.summary}</p>
-                <div class="vgc-lead-row">${leadSlots}</div>
-            </div>
-            <div class="vgc-analysis-block">
-                <h4 class="vgc-analysis-block__title">Predicted Back Line</h4>
-                <div class="vgc-bench-row">${backBench}</div>
-            </div>
-            <div class="vgc-analysis-block vgc-analysis-block--wide">
-                <h4 class="vgc-analysis-block__title">Turn 1 Playbook</h4>
-                <ul class="vgc-playbook">${playbook.map(p => `<li>${p}</li>`).join('')}</ul>
-            </div>
-            <div class="vgc-analysis-block vgc-analysis-block--wide">
-                <h4 class="vgc-analysis-block__title">Win Conditions</h4>
-                <ul class="vgc-wincons">${winCons.map(w => `<li>${w}</li>`).join('')}</ul>
-            </div>
-        </div>`;
-}
-
-function ensureScoreboard() {
-    let el = document.getElementById('analysis-scoreboard');
-    if (el) return el;
-    const dashboard = document.getElementById('analysis-dashboard') || document.getElementById('analysis-view');
-    const grid = dashboard?.querySelector('.analysis-grid');
-    if (!dashboard || !grid) return null;
-    el = document.createElement('div');
-    el.id = 'analysis-scoreboard';
-    el.className = 'analysis-scoreboard';
-    dashboard.insertBefore(el, grid);
-    return el;
-}
-
-function metricTone(value, good = 70, warn = 45) {
-    if (value >= good) return 'good';
-    if (value >= warn) return 'warn';
-    return 'bad';
-}
-
-function renderScoreboard(ctx, activeMons) {
-    const board = ensureScoreboard();
-    if (!board) return;
-
-    const coverageCount = Object.values(ctx.coverage).filter(c => c > 0).length;
-    const offenseScore = Math.round((coverageCount / 18) * 100);
-    const maxWeak = Math.max(0, ...Object.values(ctx.weaknesses));
-    const defenseScore = Math.max(0, Math.min(100, 100 - maxWeak * 18));
-    const supportRoles = ['Fake Out Pressure', 'Redirection', 'Speed Control', 'Trick Room Setter', 'Screener', 'Damage Mitigation', 'Cleric/Healer', 'Hazard Control'];
-    const supportCount = ctx.flatRoles.filter(r => supportRoles.includes(r)).length;
-    const supportScore = Math.min(100, Math.round((supportCount / Math.max(1, ctx.teamSize)) * 100) + (ctx.utils.protect ? 15 : 0));
-    const vgcScore = ctx.format === 'Doubles'
-        ? Math.min(100, Math.round(
-            (ctx.utils.fakeout ? 18 : 0) + (ctx.utils.tailwind || ctx.utils.tr ? 18 : 0) +
-            (ctx.utils.redirection ? 14 : 0) + (ctx.utils.spread ? 12 : 0) +
-            (ctx.utils.protect ? 14 : 0) + (ctx.utils.helpinghand ? 8 : 0) +
-            (ctx.utils.wideguard || ctx.utils.quickguard ? 6 : 0) +
-            (ctx.utils.icywind ? 5 : 0) + (ctx.utils.intimidate ? 5 : 0) +
-            Math.min(20, offenseScore * 0.2)
-        ))
-        : Math.min(100, (ctx.utils.hazards ? 20 : 0) + (ctx.utils.removal ? 20 : 0) + (ctx.utils.priority ? 20 : 0) + offenseScore * 0.4);
-    const champScore = ctx.teamSize ? Math.round((ctx.championsEligible / ctx.teamSize) * 100) : 0;
-
-    const fmtClass = ctx.format === 'Doubles' ? 'analysis-format-pill analysis-format-pill--doubles' : 'analysis-format-pill';
-    const champChips = activeMons.map((p, i) => {
-        const check = ctx.championsChecks[i];
-        const cls = check.eligible ? 'analysis-champ-chip--ok' : 'analysis-champ-chip--bad';
-        const title = check.eligible ? 'Champions legal' : check.reasons.join('; ');
-        const reasonHint = check.eligible ? '' : `<span class="analysis-champ-chip__reason">${escapeAnalysisHtml(check.reasons[0] || 'Not legal')}</span>`;
-        return `<span class="analysis-champ-chip ${cls}" title="${escapeAnalysisHtml(title)}">${escapeAnalysisHtml(formatAnalysisSpecies(p.species || 'Slot'))}${reasonHint}</span>`;
-    }).join('');
-
-    const championsDetail = renderChampionsCompliancePanel(activeMons, ctx.championsChecks);
-
-    board.innerHTML = `
-        <div class="analysis-scoreboard__head">
-            <span class="analysis-scoreboard__title">Team Composition Report</span>
-            <span class="${fmtClass}">${ctx.format === 'Doubles' ? 'VGC Doubles' : 'Singles'}</span>
-        </div>
-        <div class="analysis-metrics">
-            <div class="analysis-metric analysis-metric--${metricTone(offenseScore)}">
-                <span class="analysis-metric__label">Offensive Coverage</span>
-                <span class="analysis-metric__value">${offenseScore}%</span>
-                <div class="analysis-metric__bar"><div style="width:${offenseScore}%"></div></div>
-            </div>
-            <div class="analysis-metric analysis-metric--${metricTone(defenseScore)}">
-                <span class="analysis-metric__label">Defensive Integrity</span>
-                <span class="analysis-metric__value">${defenseScore}%</span>
-                <div class="analysis-metric__bar"><div style="width:${defenseScore}%"></div></div>
-            </div>
-            <div class="analysis-metric analysis-metric--${metricTone(supportScore, 60, 30)}">
-                <span class="analysis-metric__label">Support Index</span>
-                <span class="analysis-metric__value">${supportScore}%</span>
-                <div class="analysis-metric__bar"><div style="width:${supportScore}%"></div></div>
-            </div>
-            <div class="analysis-metric analysis-metric--${metricTone(vgcScore, 65, 35)}">
-                <span class="analysis-metric__label">${ctx.format === 'Doubles' ? 'VGC Synergy' : 'Competitive Readiness'}</span>
-                <span class="analysis-metric__value">${vgcScore}%</span>
-                <div class="analysis-metric__bar"><div style="width:${vgcScore}%"></div></div>
-            </div>
-            <div class="analysis-metric analysis-metric--${metricTone(champScore, 100, 50)}">
-                <span class="analysis-metric__label">Champions Legal</span>
-                <span class="analysis-metric__value">${ctx.championsEligible}/${ctx.teamSize}</span>
-                <div class="analysis-metric__bar"><div style="width:${champScore}%"></div></div>
-            </div>
-        </div>
-        <div class="analysis-champions-strip">
-            <span class="analysis-champions-strip__label">Champions Roster</span>
-            ${champChips}
-            ${ctx.duplicateItems.length ? `<span class="analysis-champ-chip analysis-champ-chip--warn" title="Duplicate held items">⚠ Duplicate items</span>` : ''}
-            ${ctx.restrictedCount > 2 ? `<span class="analysis-champ-chip analysis-champ-chip--warn" title="${ctx.restrictedCount} restricted-level Pokémon">⚠ ${ctx.restrictedCount} Restricted</span>` : ''}
-        </div>
-        ${championsDetail}`;
-}
-
-function renderInsightCard(issue) {
-    const palette = { synergy: '#4CAF50', high: '#f44336', medium: '#FFC107', low: 'rgb(var(--ink-rgb) / 0.2)', champions: '#ffb74d' };
-    const defaultIcons = { synergy: '⭐', high: '⚠️', medium: '⚡', low: '🔍', champions: '🏆' };
-    const type = issue.type || 'low';
-    const iconVal = issue.icon || defaultIcons[type];
-    const isImageIcon = /\.(png|jpg|gif|svg|webp)/i.test(iconVal) || iconVal.startsWith('http');
-    const color = issue.color || palette[type];
-
-    return `
-        <div class="analysis-insight analysis-insight--${type}">
-            <div class="analysis-insight__icon ${!isImageIcon ? 'text-glow' : ''}" style="--glow-color:${color}">
-                ${isImageIcon ? `<img src="${iconVal}" alt="">` : iconVal}
-            </div>
-            <div>
-                <div class="analysis-insight__title">${issue.text}</div>
-                <div class="analysis-insight__body">${issue.tip}</div>
-            </div>
-        </div>`;
-}
-
 function detectRole(p, dbList) {
     const allRoles = new Set();
     const dbs = Array.isArray(dbList) ? dbList : [dbList];
@@ -809,35 +424,41 @@ function detectRole(p, dbList) {
     return result.length > 0 ? result : ['Generalist'];
 }
 
-function clearAnalysisUI(message = 'Add Pokemon to see analysis.') {
-    const placeholder = `<p class="analysis-section-note analysis-empty-note">${message}</p>`;
-    const offBox = document.getElementById('offensive-coverage');
-    const defBox = document.getElementById('defensive-coverage');
-    const roleBox = document.getElementById('pokemon-roles');
-    const synergyBox = document.getElementById('synergy-insights');
-    const moveBox = document.getElementById('move-diversity');
-    const metaBox = document.getElementById('meta-threat-insights');
-    const threatBox = document.getElementById('threat-matchup');
-    const strategyCard = document.getElementById('strategy-overview-card');
-    const strategyText = document.getElementById('strategy-overview-text');
-    const scoreboard = document.getElementById('analysis-scoreboard');
-    const vgcPanel = document.getElementById('vgc-analysis-panel');
+function linkMon(name) {
+    const label = typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
+        ? MegaSprites.formatPokemonName(name)
+        : (name || 'Pokémon');
+    return `<span class="build-prose-link">${escapeAnalysisHtml(label)}</span>`;
+}
 
-    if (scoreboard) scoreboard.innerHTML = '';
-    if (vgcPanel) { vgcPanel.innerHTML = ''; vgcPanel.style.display = 'none'; }
-    if (offBox) offBox.innerHTML = placeholder;
-    if (defBox) defBox.innerHTML = placeholder;
-    if (roleBox) roleBox.innerHTML = '';
-    if (synergyBox) synergyBox.innerHTML = '';
-    if (moveBox) moveBox.innerHTML = '';
-    if (metaBox) metaBox.innerHTML = '';
-    if (threatBox) threatBox.innerHTML = `<p class="analysis-section-note analysis-empty-note">${message}</p>`;
-    if (strategyCard) strategyCard.style.display = 'none';
-    if (strategyText) strategyText.innerHTML = '';
+function clearAnalysisUI(message = 'Add Pokemon to see analysis.') {
+    if (typeof TeamReport !== 'undefined') TeamReport.clear(message);
     const prosePanel = document.getElementById('build-prose-panel');
     if (prosePanel) prosePanel.style.display = 'none';
-    const dashboard = document.getElementById('analysis-dashboard');
-    if (dashboard) dashboard.classList.remove('synergy-analysis-active');
+}
+
+function renderBuildProseAnalysis(mainMon, activeMons, format, ctx, roles) {
+    if (typeof BuildNarrative !== 'undefined' && BuildNarrative.renderFullAnalysis) {
+        BuildNarrative.renderFullAnalysis(mainMon, activeMons, format, ctx, roles, {
+            buildId: typeof window !== 'undefined' ? window._currentMainBuildId : null
+        });
+        window._lastProseRoles = roles;
+    }
+}
+
+function renderAnalysis(coverage, weaknesses, resistances, roles, activeMons, format = 'Singles') {
+    if (typeof TeamReport !== 'undefined') TeamReport.render(activeMons, format);
+    window._lastProseMainMon = activeMons[0];
+    window._lastProseActiveMons = activeMons;
+
+    // The Builds page also shows set-level notes for the main build.
+    const panel = document.getElementById('build-prose-panel');
+    if (panel && panel.dataset.analysisMode === 'build') {
+        const ctx = buildTeamContext(activeMons, format, coverage, weaknesses, resistances, roles);
+        renderBuildProseAnalysis(activeMons[0], activeMons, format, ctx, roles);
+    } else if (panel) {
+        panel.style.display = 'none';
+    }
 }
 
 function sharedAnalyzeTeam(activeMons, format = 'Singles') {
@@ -892,200 +513,6 @@ function sharedAnalyzeTeam(activeMons, format = 'Singles') {
     analyzeMetaThreats(activeMons, format);
 }
 
-const SYNERGY_RULES = [
-    {
-        id: 'rain-core', text: 'Rain Offense Core', type: 'synergy', icon: getAssetPrefix() + 'assets/rain.png',
-        check: c => (c.utils.drizzle || c.hasSpecies(['pelipper'])) && (c.hasSpecies(['archaludon', 'basculegion', 'palafin', 'overqwil', 'pelipper']) || c.flatRoles.includes('Weather Abuser')),
-        tip: 'Rain setter paired with abusers — classic VGC tempo. Pelipper + Swift Swim or Thunder synergy maximizes turns.'
-    },
-    {
-        id: 'sun-core', text: 'Sun / Trick Room Sun', type: 'synergy', icon: getAssetPrefix() + 'assets/sun.png',
-        check: c => (c.utils.drought || c.hasSpecies(['torkoal', 'ninetalesalola'])) && (c.flatRoles.includes('Weather Abuser') || c.utils.tr),
-        tip: 'Sun engine detected. Chlorophyll, Protosynthesis, or Trick Room abusers capitalize on reduced Water damage and boosted Fire.'
-    },
-    {
-        id: 'intimidate-support', text: 'Intimidate Cycle', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/dark_type.png',
-        check: c => c.utils.intimidate && c.flatRoles.some(r => ['Physical Sweeper', 'Wallbreaker', 'Setup Sweeper'].includes(r)),
-        tip: 'Intimidate softens physical hits for your sweepers — a staple of balanced VGC teams.'
-    },
-    {
-        id: 'psychic-terrain', text: 'Psychic Terrain Core', type: 'synergy', icon: getAssetPrefix() + 'assets/psychic.png',
-        check: c => (c.utils.psychicterrain || c.hasSpecies(['indeedee', 'farigiraf'])) && (c.utils.expandingforce || c.hasSpecies(['armarouge', 'hatterene', 'espathra'])),
-        tip: 'Terrain blocks priority and powers Expanding Force — dominant doubles archetype when paired correctly.'
-    },
-    {
-        id: 'trick-room-engine', text: 'Trick Room Engine', type: 'synergy', icon: getAssetPrefix() + 'assets/trick_room.png',
-        check: c => c.utils.tr && c.roleCount('Trick Room Abuser') >= 1,
-        tip: 'Trick Room setter with slow sweepers. Ensure allies can function under reversed speed tiers.'
-    },
-    {
-        id: 'tailwind-offense', text: 'Tailwind Hyper Offense', type: 'synergy', icon: getAssetPrefix() + 'assets/tailwind.png',
-        check: c => c.utils.tailwind && c.flatRoles.some(r => ['Physical Sweeper', 'Special Sweeper', 'Wallbreaker'].includes(r)),
-        tip: 'Tailwind doubles speed for four turns — pair with Protect users and spread moves for maximum pressure.'
-    },
-    {
-        id: 'fakeout-pressure', text: 'Fake Out + Protect Core', type: 'synergy', icon: '⚡',
-        check: c => c.utils.fakeout && c.utils.protect,
-        tip: 'Fake Out buys free turns while Protect scouts and blocks double-targets — VGC fundamentals.'
-    },
-    {
-        id: 'redirection-setup', text: 'Redirection Support', type: 'synergy', icon: '🎯',
-        check: c => c.utils.redirection && (c.flatRoles.includes('Setup Sweeper') || c.utils.helpinghand),
-        tip: 'Follow Me / Rage Powder redirects attacks so partners can set up, Terastallize, or fire spread moves.'
-    },
-    {
-        id: 'commander', text: 'Commander Core', type: 'synergy', icon: 'https://play.pokemonshowdown.com/sprites/ani/tatsugiri.gif',
-        check: c => c.hasSpecies(['dondozo']) && c.hasSpecies(['tatsugiri']),
-        tip: 'Dondozo + Tatsugiri Commander boosts stats to overwhelming levels. Protect the pair early.'
-    },
-    {
-        id: 'grimmsnarl-screens', text: 'Screen Support', type: 'synergy', icon: '🛡️',
-        check: c => c.utils.screens && c.flatRoles.some(r => ['Screener', 'Damage Mitigation'].includes(r)),
-        tip: 'Reflect/Light Screen halve damage — pair with bulky attackers or setup sweepers for win conditions.'
-    },
-    {
-        id: 'spread-coverage', text: 'Spread Move Coverage', type: 'synergy', icon: '💥',
-        check: c => c.format === 'Doubles' && c.utils.spread,
-        tip: 'Spread moves hit both opponents — essential for doubles damage output. Mind ally damage in Earthquake/Blizzard.'
-    },
-    {
-        id: 'helping-hand', text: 'Helping Hand Support', type: 'synergy', icon: '🤝',
-        check: c => c.utils.helpinghand && c.flatRoles.some(r => ['Wallbreaker', 'Physical Sweeper', 'Special Sweeper'].includes(r)),
-        tip: 'Helping Hand boosts ally damage 50% — common on Whimsicott, Tornadus, or support slots.'
-    },
-    {
-        id: 'fantasy-core', text: 'Fantasy Core', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/dragon_type.png',
-        check: c => c.activeTypes.has('Steel') && c.activeTypes.has('Fairy') && c.activeTypes.has('Dragon'),
-        tip: 'Steel/Fairy/Dragon defensive backbone — resists most common offensive typings.'
-    },
-    {
-        id: 'ghost-normal', text: 'Ghost-Normal Immunity Core', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/ghost_type.png',
-        check: c => c.activeTypes.has('Ghost') && c.activeTypes.has('Normal'),
-        tip: 'Ghost and Normal cover each other\'s Fighting/Ghost immunities — strong defensive pairing.'
-    },
-    {
-        id: 'weather-engine', text: 'Weather Engine', type: 'synergy', icon: '☀️',
-        check: c => c.flatRoles.includes('Weather Setter') && c.flatRoles.includes('Weather Abuser'),
-        tip: 'Dedicated weather setter plus abusers — synchronize ability and move types for maximum value.'
-    },
-    {
-        id: 'terrain-engine', text: 'Terrain Engine', type: 'synergy', icon: '🌿',
-        check: c => c.flatRoles.includes('Terrain Setter') && c.flatRoles.includes('Terrain Abuser'),
-        tip: 'Terrain setter with Expanding Force, Grassy Glide, or Rising Voltage users — terrain wars decide games.'
-    },
-    {
-        id: 'champions-full', text: 'Champions Roster Ready', type: 'champions', icon: '🏆',
-        check: c => c.teamSize > 0 && c.championsEligible === c.teamSize,
-        tip: 'All Pokémon, items, and moves are Champions-legal. Ready for Champions format play.'
-    },
-    {
-        id: 'champions-partial', text: 'Champions Compliance Gap', type: 'high', icon: '🏆',
-        check: c => c.teamSize > 0 && c.championsEligible < c.teamSize,
-        tip: 'One or more slots use illegal Pokémon, items, or moves for Champions. Review the roster strip above.'
-    },
-    {
-        id: 'duplicate-items', text: 'Duplicate Held Items', type: 'medium', icon: '⚠️',
-        check: c => c.duplicateItems.length > 0,
-        tip: 'VGC rules prohibit duplicate items. Each Pokémon must hold a different item.'
-    },
-    {
-        id: 'too-many-restricted', text: 'Restricted Overload', type: 'medium', icon: '⚠️',
-        check: c => c.restrictedCount > 2,
-        tip: 'More than two 670+ BST Pokémon detected. Standard VGC allows max 2 restricted per team.'
-    },
-    {
-        id: 'no-speed-doubles', text: 'No Speed Control', type: 'high', icon: '⚠️',
-        check: c => c.format === 'Doubles' && !c.utils.tailwind && !c.utils.tr && !c.utils.icywind,
-        tip: 'Doubles requires Tailwind, Trick Room, or speed drops (Icy Wind/Electroweb). Add a speed-control option.'
-    },
-    {
-        id: 'no-fakeout-doubles', text: 'No Early Pressure', type: 'medium', icon: '⚡',
-        check: c => c.format === 'Doubles' && !c.utils.fakeout && !c.utils.sleep && c.teamSize >= 4,
-        tip: 'No Fake Out or sleep pressure. Early-turn disruption helps secure setup and prevents opposing snowball.'
-    },
-    {
-        id: 'no-protect-doubles', text: 'Low Protect Coverage', type: 'medium', icon: '🛡️',
-        check: c => c.format === 'Doubles' && !c.utils.protect && c.teamSize >= 4,
-        tip: 'Protect is near-mandatory in VGC doubles. At least one slot should scout and block double targets.'
-    },
-    {
-        id: 'no-redirection-doubles', text: 'No Redirection', type: 'low', icon: '🎯',
-        check: c => c.format === 'Doubles' && !c.utils.redirection && c.flatRoles.includes('Setup Sweeper'),
-        tip: 'Setup sweepers benefit from Follow Me or Rage Powder to absorb hits during setup turns.'
-    },
-    {
-        id: 'physical-heavy', text: 'Physical-Heavy Offense', type: 'low', icon: '👊',
-        check: c => c.physicalMoveCount >= 8 && c.specialMoveCount <= 3,
-        tip: 'Team leans physical. Intimidate from opponents will reduce damage — consider special coverage or mixed attackers.'
-    },
-    {
-        id: 'special-heavy', text: 'Special-Heavy Offense', type: 'low', icon: '✨',
-        check: c => c.specialMoveCount >= 8 && c.physicalMoveCount <= 3,
-        tip: 'Team leans special. Amoonguss, Assault Vest walls, and Lightning Rod can wall you — diversify damage types.'
-    },
-    {
-        id: 'no-hazard-control', text: 'No Hazard Control', type: 'medium', icon: '🧹',
-        check: c => c.format !== 'Doubles' && !c.utils.removal && c.utils.hazards,
-        tip: 'You set hazards but lack removal. Defog or Rapid Spin is needed to control the field.'
-    },
-    {
-        id: 'no-hazards-singles', text: 'No Entry Hazards', type: 'low', icon: '🪨',
-        check: c => c.format !== 'Doubles' && !c.utils.hazards && c.teamSize >= 4,
-        tip: 'No Stealth Rock or Spikes. Entry hazards wear down switches and secure KOs on fragile threats.'
-    },
-    {
-        id: 'tera-diversity', text: 'Strong Tera Diversity', type: 'synergy', icon: '💎',
-        check: c => new Set(c.teraTypes).size >= Math.min(4, c.teamSize),
-        tip: 'Varied Tera types let you adapt mid-game — offensive, defensive, and STAB Terastallization options.'
-    },
-    {
-        id: 'tera-overlap', text: 'Tera Type Overlap', type: 'low', icon: '💎',
-        check: c => c.teamSize >= 3 && new Set(c.teraTypes).size <= 2,
-        tip: 'Multiple Pokémon share Tera types. Diversify Terastallization targets to avoid predictable plays.'
-    },
-    {
-        id: 'wide-guard-core', text: 'Wide Guard Support', type: 'synergy', icon: '🛡️',
-        check: c => c.format === 'Doubles' && c.utils.wideguard && c.utils.spread,
-        tip: 'Wide Guard blocks opposing spread while your team fires Earthquake or Rock Slide — classic doubles tech.'
-    },
-    {
-        id: 'priority-stack', text: 'Priority Stack', type: 'synergy', icon: '⚡',
-        check: c => c.format === 'Doubles' && c.utils.priority && c.utils.tailwind,
-        tip: 'Tailwind plus priority moves closes games after speed control — hard for opponents to revenge-KO.'
-    },
-    {
-        id: 'snow-core', text: 'Snow / Ice Offense', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/ice_type.png',
-        check: c => (c.utils.snow || c.hasSpecies(['ninetalesalola', 'abomasnow'])) && c.flatRoles.includes('Weather Abuser'),
-        tip: 'Snow boosts Ice-type Defense and enables Slush Rush sweepers — pair setter with fast Ice attackers.'
-    },
-    {
-        id: 'sand-core', text: 'Sand Rush Core', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/sandstorm.png',
-        check: c => c.utils.sand && (c.hasAbility(['sandrush', 'sandrush']) || c.flatRoles.includes('Weather Abuser')),
-        tip: 'Sand doubles Sand Rush Speed and chips non-immune foes — Excadrill and Ground types thrive.'
-    },
-    {
-        id: 'electric-terrain', text: 'Electric Terrain Offense', type: 'synergy', icon: getAssetPrefix() + 'assets/type-icons/electricterrain.png',
-        check: c => c.utils.electricterrain && (c.hasSpecies(['miraidon', 'regieleki']) || c.flatRoles.includes('Terrain Abuser')),
-        tip: 'Electric Terrain boosts Electric moves and prevents sleep — pair with fast special attackers.'
-    },
-    {
-        id: 'no-spread-doubles', text: 'No Spread Moves', type: 'medium', icon: '💥',
-        check: c => c.format === 'Doubles' && !c.utils.spread && c.teamSize >= 4,
-        tip: 'Doubles rewards spread damage (Earthquake, Heat Wave, Dazzling Gleam). Single-target only limits KO potential.'
-    },
-    {
-        id: 'double-restricted', text: 'Double Restricted Core', type: 'synergy', icon: '🐉',
-        check: c => c.format === 'Doubles' && c.restrictedCount === 2,
-        tip: 'Two restricted Pokémon — standard VGC limit. Build support around enabling both to attack.'
-    }
-];
-
-function linkMon(name) {
-    const label = typeof MegaSprites !== 'undefined' && MegaSprites.formatPokemonName
-        ? MegaSprites.formatPokemonName(name)
-        : (name || 'Pokémon');
-    return `<span class="build-prose-link">${escapeAnalysisHtml(label)}</span>`;
-}
 
 function formatEvLine(evs) {
     const labels = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
@@ -1095,306 +522,19 @@ function formatEvLine(evs) {
     return parts.join(' / ') || 'No EVs listed';
 }
 
-function renderBuildProseAnalysis(mainMon, activeMons, format, ctx, roles) {
-    const matchedSynergy = SYNERGY_RULES.filter(r => r.check(ctx));
-    const buildId = typeof window !== 'undefined' ? window._currentMainBuildId : null;
-
-    if (typeof BuildNarrative !== 'undefined' && BuildNarrative.renderFullAnalysis) {
-        BuildNarrative.renderFullAnalysis(mainMon, activeMons, format, ctx, roles, {
-            matchedSynergy,
-            buildId
-        });
-        window._lastProseRoles = roles;
-        return;
-    }
-
-    const panel = document.getElementById('build-prose-panel');
-    if (!panel || !mainMon?.species) return;
-    panel.style.display = 'block';
-    if (document.getElementById('build-prose-overview')) {
-        document.getElementById('build-prose-overview').innerHTML = `<p>${linkMon(mainMon.species)} analysis loading…</p>`;
-    }
-}
-
 function updateBuildProseMeta(threatResults, format) {
-    const mainMon = window._lastProseMainMon;
-    const activeMons = window._lastProseActiveMons;
-    const roles = window._lastProseRoles || [];
-
     if (typeof BuildNarrative !== 'undefined' && BuildNarrative.updateMetaSection) {
-        BuildNarrative.updateMetaSection(threatResults, format, mainMon, activeMons, roles);
-        return;
-    }
-
-    const metaEl = document.getElementById('build-prose-meta');
-    if (!metaEl) return;
-    if (!threatResults?.length) {
-        metaEl.innerHTML = '<p>No ranked meta data available for this format.</p>';
-        return;
-    }
-    const critical = threatResults.filter(t => t.dangerLevel === 'critical');
-    const covered = threatResults.filter(t => t.dangerLevel === 'covered');
-    const topThreats = threatResults.slice(0, 6);
-
-    let html = `<p>Against the current ${format} meta, this team `;
-    if (critical.length) {
-        html += `has <strong class="analysis-highlight analysis-highlight--danger">${critical.length} critical gap${critical.length > 1 ? 's' : ''}</strong> versus staples such as ${critical.slice(0, 3).map(t => linkMon(t.name)).join(', ')}. Address these before tournament prep.</p>`;
-    } else if (covered.length >= 3) {
-        html += `handles several top threats well, including ${covered.slice(0, 3).map(t => linkMon(t.name)).join(', ')}.</p>`;
-    } else {
-        html += `shows mixed matchup spread — no single gap dominates, but positioning and Tera timing matter.</p>`;
-    }
-
-    html += '<p><strong>Key meta interactions:</strong></p><ul style="margin:0.5rem 0 0;padding-left:1.2rem;line-height:1.65;">';
-    topThreats.forEach(t => {
-        const status = t.dangerLevel === 'critical' ? '⚠ gap' : t.dangerLevel === 'covered' ? '✓ covered' : t.dangerLevel === 'warning' ? '△ caution' : '— neutral';
-        const check = t.bestTeamAnswer
-            ? `${formatAnalysisSpecies(t.bestTeamAnswer.species)} — ${t.bestTeamAnswer.move} (${t.bestTeamAnswer.maxPercent}%)`
-            : 'type coverage only';
-        html += `<li>${linkMon(t.name)} (#${t.rank + 1}): ${status}. Best team answer: ${check}.</li>`;
-    });
-    html += '</ul>';
-    metaEl.innerHTML = html;
-}
-
-function renderAnalysis(coverage, weaknesses, resistances, roles, activeMons, format = 'Singles') {
-    const offBox = document.getElementById('offensive-coverage');
-    const defBox = document.getElementById('defensive-coverage');
-    const roleBox = document.getElementById('pokemon-roles');
-    const synergyBox = document.getElementById('synergy-insights');
-    const moveBox = document.getElementById('move-diversity');
-
-    if (!offBox || !defBox || !roleBox || !synergyBox || !moveBox) return;
-
-    const metaBox = document.getElementById('meta-threat-insights');
-    if (metaBox) metaBox.innerHTML = '';
-
-    const strategyTextEl = document.getElementById('strategy-overview-text');
-    if (strategyTextEl) {
-        const metaPara = strategyTextEl.querySelector('[data-meta-threat-summary]');
-        if (metaPara) metaPara.remove();
-    }
-
-    offBox.innerHTML = '';
-    defBox.innerHTML = '';
-    roleBox.innerHTML = '';
-    synergyBox.innerHTML = '';
-    moveBox.innerHTML = '';
-
-    const ctx = buildTeamContext(activeMons, format, coverage, weaknesses, resistances, roles);
-    renderScoreboard(ctx, activeMons);
-    renderVgcAnalysis(ctx, activeMons, roles);
-    renderBuildProseAnalysis(activeMons[0], activeMons, format, ctx, roles);
-    window._lastProseMainMon = activeMons[0];
-    window._lastProseActiveMons = activeMons;
-
-    // Offensive coverage
-    Object.entries(coverage).sort((a, b) => b[1] - a[1]).forEach(([type, count]) => {
-        const badge = document.createElement('div');
-        badge.className = 'analysis-type-badge';
-        badge.style.opacity = count > 0 ? '1' : '0.35';
-        badge.title = `${type}: ${count} Pokémon hit this type super effectively`;
-        badge.innerHTML = `
-            <img src="${typeIconSrc(type)}" alt="${type}">
-            ${count > 0 ? `<div class="type-score-bubble">${count}</div>` : ''}`;
-        offBox.appendChild(badge);
-    });
-
-    // Defensive weaknesses
-    Object.entries(weaknesses).sort((a, b) => b[1] - a[1]).forEach(([type, count]) => {
-        const badge = document.createElement('div');
-        badge.className = 'analysis-type-badge' + (count >= 3 ? ' critical-weakness' : '');
-        badge.style.opacity = count > 0 ? '1' : '0.35';
-        badge.title = `${type}: ${count} weakness weight — ${resistances[type] || 0} resistances`;
-        badge.innerHTML = `
-            <img src="${typeIconSrc(type)}" alt="${type}">
-            ${count > 0 ? `<div class="type-score-bubble">${count}</div>` : ''}`;
-        defBox.appendChild(badge);
-    });
-
-    // Role map — detailed mon cards
-    activeMons.forEach((p, i) => {
-        const db = getMonDb(p);
-        const t1 = (db?.Type_1 || 'Normal').toLowerCase();
-        const t2 = db?.Type_2?.toLowerCase();
-        const speed = getMonSpeed(p, db, format);
-        const champ = ctx.championsChecks[i];
-        const spriteUrl = (typeof getSpriteUrl === 'function') ? getSpriteUrl(p) : '';
-        const speciesJs = (p.species || '').replace(/'/g, "\\'");
-        const monRoles = (roles[i] || []).slice(0, 4);
-
-        const card = document.createElement('div');
-        card.className = 'analysis-mon-card' + (champ.eligible ? '' : ' analysis-mon-card--illegal');
-        card.innerHTML = `
-            <div class="analysis-mon-card__sprite">
-                <img src="${spriteUrl}" alt="${formatAnalysisSpecies(p.species || '')}"
-                     onerror="if(typeof handleSpriteError!=='undefined')handleSpriteError(this,'${speciesJs}',${p.shiny || false})">
-            </div>
-            <div class="analysis-mon-card__body">
-                <div class="analysis-mon-card__name">
-                    ${formatAnalysisSpecies(p.species || 'Unknown').toUpperCase()}
-                    ${champ.eligible ? '<span class="analysis-champ-chip analysis-champ-chip--ok">CHAMP</span>' : '<span class="analysis-champ-chip analysis-champ-chip--bad">NOT LEGAL</span>'}
-                </div>
-                ${champ.eligible ? '' : `<div class="analysis-mon-card__champ-block"><span class="analysis-mon-card__champ-label">Why not Champions?</span>${renderChampionsReasonsHtml(champ.reasons)}</div>`}
-                <div class="analysis-mon-card__meta">
-                    <span class="analysis-mon-card__types">
-                        <img src="${typeIconSrc(t1)}" alt="${t1}">
-                        ${t2 ? `<img src="${typeIconSrc(t2)}" alt="${t2}">` : ''}
-                    </span>
-                    ${p.tera ? `<img src="${getAssetPrefix()}assets/type-icons/tera_type_${p.tera.toLowerCase()}.png" alt="Tera ${p.tera}" style="height:16px;" title="Tera: ${p.tera}">` : ''}
-                    ${speed != null ? `<span class="analysis-mon-card__speed">Spe ${speed}</span>` : ''}
-                    ${p.item && p.item.toLowerCase() !== 'none' ? `<span class="analysis-mon-card__speed">${p.item}</span>` : ''}
-                </div>
-                <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">
-                    ${monRoles.map(r => `<span class="role-badge" title="${roleDescriptions[r] || ''}">${r}</span>`).join('')}
-                </div>
-            </div>`;
-        roleBox.appendChild(card);
-    });
-
-    // Synergy insights
-    const activeIssues = SYNERGY_RULES.filter(rule => rule.check(ctx)).map(rule => ({ ...rule }));
-
-    Object.entries(weaknesses).forEach(([type, count]) => {
-        if (count >= 2 && (resistances[type] || 0) === 0) {
-            activeIssues.push({
-                type: 'high',
-                text: `Critical ${type} Weakness`,
-                tip: `${count} team members are weak to ${type} with no resistances. A single ${type} attacker can sweep.`,
-                icon: typeIconSrc(type)
-            });
-        }
-    });
-
-    if (ctx.format === 'Doubles' && ctx.speeds.length >= 2) {
-        const fast = ctx.speeds.filter(s => s >= 100).length;
-        const slow = ctx.speeds.filter(s => s < 60).length;
-        if (fast === ctx.speeds.length) {
-            activeIssues.push({ type: 'medium', text: 'Uniform Fast Tier', tip: 'All Pokémon are fast. You may lose tiebreaks and struggle under Trick Room.', icon: '🏃' });
-        }
-        if (slow >= ctx.speeds.length - 1 && !ctx.utils.tr) {
-            activeIssues.push({ type: 'medium', text: 'Slow Team Without TR', tip: 'Mostly slow Pokémon without Trick Room — opponents will move first every turn.', icon: '🐢' });
-        }
-    }
-
-    activeMons.forEach((p, i) => {
-        const check = ctx.championsChecks[i];
-        if (!check.eligible) {
-            activeIssues.push({
-                type: 'champions',
-                text: `${formatAnalysisSpecies(p.species || 'Slot')} — Champions Blocked`,
-                tip: check.reasons.join(' · ') + '. Replace species, item, or moves to qualify for Champions format.',
-                icon: '🏆'
-            });
-        }
-    });
-
-    const order = { synergy: 0, champions: 1, high: 2, medium: 3, low: 4 };
-    activeIssues.sort((a, b) => (order[a.type] ?? 5) - (order[b.type] ?? 5));
-
-    if (!activeIssues.length) {
-        synergyBox.innerHTML = renderInsightCard({ type: 'synergy', text: 'Balanced Foundation', tip: 'No critical structural flaws detected. Team shows solid VGC fundamentals.', icon: '🛡️' });
-    } else {
-        synergyBox.innerHTML = activeIssues.map(renderInsightCard).join('');
-    }
-
-    // Move diversity & tactical toolkit
-    const coverageCount = Object.values(coverage).filter(c => c > 0).length;
-    const diversityPerc = Math.round((coverageCount / 18) * 100);
-    const uniqueTera = new Set(ctx.teraTypes).size;
-    const protectUsers = ctx.utils.protect ? activeMons.filter(p => (p.moves || []).some(m => normalizeMoveKey(m) === 'protect')).length : 0;
-
-    moveBox.innerHTML = `
-        <div class="analysis-diversity-header">
-            <span class="analysis-diversity-header__label">Type Coverage Index</span>
-            <span class="analysis-diversity-header__value">${diversityPerc}%</span>
-        </div>
-        <div class="coverage-meter"><div class="coverage-fill" style="width:${diversityPerc}%"></div></div>
-        <div class="analysis-diversity-grid">
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${coverageCount}/18</span><span class="analysis-diversity-stat__lbl">Types Hit</span></div>
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${ctx.physicalMoveCount}</span><span class="analysis-diversity-stat__lbl">Physical</span></div>
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${ctx.specialMoveCount}</span><span class="analysis-diversity-stat__lbl">Special</span></div>
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${uniqueTera}</span><span class="analysis-diversity-stat__lbl">Tera Types</span></div>
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${protectUsers}</span><span class="analysis-diversity-stat__lbl">Protect</span></div>
-            <div class="analysis-diversity-stat"><span class="analysis-diversity-stat__val">${ctx.utils.spread ? 'Yes' : 'No'}</span><span class="analysis-diversity-stat__lbl">Spread</span></div>
-        </div>
-        <div class="analysis-role-bars">
-            ${['Speed Control', 'Fake Out Pressure', 'Redirection', 'Trick Room Setter', 'Setup Sweeper', 'Damage Mitigation', 'Physical Sweeper', 'Special Sweeper']
-            .map(role => {
-                const n = ctx.roleCount(role);
-                if (!n) return '';
-                const pct = Math.min(100, (n / ctx.teamSize) * 100);
-                return `<div class="analysis-role-bar"><span class="analysis-role-bar__label">${role}</span><div class="analysis-role-bar__track"><div class="analysis-role-bar__fill" style="width:${pct}%"></div></div><span class="analysis-role-bar__count">${n}</span></div>`;
-            }).filter(Boolean).join('') || '<span class="analysis-section-note">No specialized roles detected — team may be balanced/generalist.</span>'}
-        </div>`;
-
-    // Strategy overview
-    const strategyCard = document.getElementById('strategy-overview-card');
-    const strategyText = document.getElementById('strategy-overview-text');
-
-    if (strategyCard && strategyText && activeMons.length > 0) {
-        strategyCard.style.display = 'block';
-
-        const hasHO = ctx.flatRoles.some(r => ['Setup Sweeper', 'Wallbreaker', 'Revenge Killer'].includes(r));
-        const hasStall = ctx.flatRoles.some(r => ['Physical Wall', 'Special Wall', 'Cleric/Healer'].includes(r));
-        let playstyle = 'Balanced';
-        if (format === 'Doubles' && ctx.utils.tailwind && hasHO) playstyle = 'Tailwind Offense';
-        else if (format === 'Doubles' && ctx.utils.tr) playstyle = 'Trick Room';
-        else if (hasHO && !hasStall) playstyle = 'Hyper Offense';
-        else if (hasHO && hasStall) playstyle = 'Bulky Offense';
-        else if (!hasHO && hasStall) playstyle = 'Stall';
-
-        const leadSpecies = (ctx.leadMons?.[0]?.species || activeMons[0].species || 'the lead');
-        const leadPair = describeLeadPair(ctx, activeMons, roles);
-        const highCov = Object.entries(coverage).filter(e => e[1] > 0).length;
-        const highWeak = Object.entries(weaknesses).filter(e => e[1] >= 2 && !(resistances[e[0]]));
-        const synergyCores = activeIssues.filter(i => i.type === 'synergy').map(i => i.text);
-        const vgcTools = [
-            ctx.utils.fakeout && 'Fake Out',
-            ctx.utils.tailwind && 'Tailwind',
-            ctx.utils.tr && 'Trick Room',
-            ctx.utils.redirection && 'Redirection',
-            ctx.utils.helpinghand && 'Helping Hand',
-            ctx.utils.wideguard && 'Wide Guard',
-            ctx.utils.spread && 'Spread moves'
-        ].filter(Boolean);
-
-        const blocks = [
-            { title: 'Team Identity', body: `This is a <strong class="analysis-highlight">${playstyle}</strong> ${format} composition anchored by <strong>${leadSpecies}</strong>. Champions legality: <strong>${ctx.championsEligible}/${ctx.teamSize}</strong> slots. ${ctx.restrictedCount ? `${ctx.restrictedCount} restricted-level Pokémon on roster.` : 'No restricted BST concerns.'}` },
-            { title: 'Offensive Plan', body: `Super-effective coverage spans <strong>${highCov}/18</strong> types (${diversityPerc}% index). ${ctx.physicalMoveCount > ctx.specialMoveCount ? 'Physical-biased' : ctx.specialMoveCount > ctx.physicalMoveCount ? 'Special-biased' : 'Balanced'} damage profile. ${ctx.utils.priority ? 'Priority moves provide late-game cleanup.' : ''} ${ctx.utils.spread && format === 'Doubles' ? 'Spread coverage threatens both opponents simultaneously.' : ''} ${format === 'Doubles' && ctx.utils.helpinghand ? 'Helping Hand amplifies partner KOs.' : ''}` },
-            {
-                title: 'Defensive Structure', body: highWeak.length
-                    ? `Shared weaknesses in <strong class="analysis-highlight analysis-highlight--danger">${highWeak.map(w => w[0]).join(', ')}</strong> — add immunities, redirection, or Tera pivots. ${ctx.utils.intimidate ? 'Intimidate provides physical damage reduction.' : ''} ${ctx.utils.wideguard ? 'Wide Guard blocks opposing spread.' : ''}`
-                    : `No critical shared type gaps. ${ctx.utils.screens ? 'Screens reduce incoming damage.' : ''} ${ctx.utils.protect ? 'Protect users scout and block double-targets.' : format === 'Doubles' ? 'Consider adding Protect for doubles safety.' : ''}`
-            },
-            {
-                title: format === 'Doubles' ? 'VGC Game Plan' : 'Singles Game Plan', body: format === 'Doubles'
-                    ? `Doubles toolkit: ${vgcTools.length ? vgcTools.join(', ') : 'limited support tools'}. ${synergyCores.length ? `Active cores: ${synergyCores.join(', ')}.` : 'Build explicit win conditions via speed control + redirection.'} ${leadPair.label ? `Recommended lead: ${leadPair.label}.` : ''} Terastallize on the winning turn and protect your restricted Pokémon.`
-                    : `Singles focus: ${ctx.utils.hazards ? 'hazard stacking' : 'no hazards'} ${ctx.utils.removal ? 'with removal' : ''}. ${ctx.flatRoles.includes('Pivot') ? 'Pivot chains maintain momentum.' : 'Use switches to preserve win conditions.'}`
-            }
-        ];
-
-        strategyText.innerHTML = blocks.map(b => `
-            <div class="analysis-strategy-block">
-                <strong>${b.title}</strong>
-                <p>${b.body}</p>
-            </div>`).join('');
-    } else if (strategyCard) {
-        strategyCard.style.display = 'none';
+        BuildNarrative.updateMetaSection(threatResults, format, window._lastProseMainMon, window._lastProseActiveMons, window._lastProseRoles || []);
     }
 }
-
-// =============================================
-// META THREAT MATCHUP ANALYSIS
-// =============================================
-
-// Live ladder rankings (ChampionsAPI -> /api/rankings), cached so we only ask the API once per page
-let _topPokemonsCache = null;
-let _metaThreatRequestId = 0;
 
 function normalizeSpeciesKey(name) {
     return (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
+
+// Live ladder rankings (ChampionsAPI -> /api/rankings), cached so we only ask the API once per page
+let _topPokemonsCache = null;
+let _metaThreatRequestId = 0;
 
 async function loadTopPokemonsForFormat(format) {
     if (!_topPokemonsCache && typeof globalThis !== 'undefined' && globalThis._topPokemonsCache) {
@@ -1560,25 +700,19 @@ function parseAnalysisBuild(text) {
  * and renders matchup analysis against the player's team.
  */
 async function analyzeMetaThreats(activeMons, format = 'Singles') {
-    const threatBox = document.getElementById('threat-matchup');
     const requestId = ++_metaThreatRequestId;
 
-    if (!threatBox) return;
 
     if (!activeMons || activeMons.length === 0) {
-        threatBox.innerHTML = '<p style="opacity:0.3; text-align:center; padding: 20px;">Add Pokemon to see meta threat analysis.</p>';
-        injectMetaThreatInsights([], format);
         return;
     }
 
-    threatBox.innerHTML = '<p style="opacity:0.4; text-align:center; padding: 20px;">Loading meta threat analysis…</p>';
 
     const topList = await loadTopPokemonsForFormat(format);
     if (requestId !== _metaThreatRequestId) return;
 
     if (topList.length === 0) {
-        threatBox.innerHTML = '<p style="opacity:0.3; text-align:center; padding: 20px;">No meta threats data available for this format.</p>';
-        injectMetaThreatInsights([], format);
+        if (typeof TeamReport !== 'undefined') TeamReport.setThreats([]);
         return;
     }
 
@@ -1850,239 +984,16 @@ async function analyzeMetaThreats(activeMons, format = 'Singles') {
     const dangerOrder = { critical: 0, warning: 1, safe: 2, covered: 3 };
     threatResults.sort((a, b) => dangerOrder[a.dangerLevel] - dangerOrder[b.dangerLevel] || a.rank - b.rank);
 
-    renderThreatMatchup(threatBox, threatResults, activeMons.length, format);
-    injectMetaThreatInsights(threatResults, format);
+    if (typeof TeamReport !== 'undefined') TeamReport.setThreats(threatResults);
     updateBuildProseMeta(threatResults, format);
 }
 
 /**
  * Inject top-meta threat warnings into synergy insights and strategy overview.
  */
-function injectMetaThreatInsights(threatResults, format) {
-    const metaBox = document.getElementById('meta-threat-insights');
-    if (metaBox) {
-        const critical = threatResults.filter(t => t.dangerLevel === 'critical');
-        const warnings = threatResults.filter(t => t.dangerLevel === 'warning');
-
-        if (critical.length === 0 && warnings.length === 0) {
-            metaBox.innerHTML = '';
-        } else {
-            let html = '';
-            critical.slice(0, 5).forEach(t => {
-                const buildNote = t.buildId ? ` (Build #${t.buildId})` : '';
-                const checkNames = t.offensiveChecks?.length
-                    ? t.offensiveChecks.map(c => c.species).join(', ')
-                    : 'none';
-                const speedNote = t.threatSpeed != null
-                    ? ` Outsplits ${t.speedOutpacesCount}/${t.speedOutpacesCount + t.speedLosesToCount} of your team.`
-                    : '';
-                const counterNote = t.teammateCounters?.filter(c => c.neutralizesCheck).length
-                    ? ` Can remove your checks: ${t.teammateCounters.filter(c => c.neutralizesCheck).map(c => c.victim).join(', ')}.`
-                    : '';
-                html += renderInsightCard({
-                    type: 'high',
-                    text: `Meta Gap: ${t.name} #${t.rank}`,
-                    tip: `No reliable calc answer vs this ${format} staple${buildNote}. Checks: ${checkNames}. Threatens ${t.threatCanHitSE} slot(s) by type.${speedNote}${counterNote}`,
-                    icon: '⚔️'
-                });
-            });
-            warnings.slice(0, 3).forEach(t => {
-                const answer = t.bestTeamAnswer
-                    ? `${formatAnalysisSpecies(t.bestTeamAnswer.species)} (${t.bestTeamAnswer.move}, ${t.bestTeamAnswer.maxPercent}%${t.bestTeamAnswer.outspeedsThreat ? ', faster' : t.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})`
-                    : `${t.teamCanHitSE} type match(es)`;
-                html += renderInsightCard({
-                    type: 'medium',
-                    text: `Meta Caution: ${t.name} #${t.rank}`,
-                    tip: `Best answer: ${answer}. ${t.defensiveHits?.length || 0} teammate(s) take meaningful damage.${t.teammateCounters?.length ? ` Pressure on: ${t.teammateCounters.map(c => c.victim).join(', ')}.` : ''}`,
-                    icon: '⚔️'
-                });
-            });
-            metaBox.innerHTML = html;
-        }
-    }
-
-    const strategyText = document.getElementById('strategy-overview-text');
-    if (!strategyText) return;
-
-    const metaPara = strategyText.querySelector('[data-meta-threat-summary]');
-    if (metaPara) metaPara.remove();
-
-    if (threatResults.length === 0) return;
-
-    const critCount = threatResults.filter(t => t.dangerLevel === 'critical').length;
-    const coveredCount = threatResults.filter(t => t.dangerLevel === 'covered').length;
-    const topGaps = threatResults.filter(t => t.dangerLevel === 'critical').slice(0, 3).map(t => t.name);
-    const calcNote = threatResults.some(t => t.hasDamageCalc) ? ' using damage calc vs latest meta builds' : '';
-
-    let metaLine = `<strong>META MATCHUP:</strong> Compared against the top ${format} threats${calcNote}`;
-    if (critCount > 0) {
-        metaLine += ` — <span style="color:#ff453a">${critCount} critical gap${critCount > 1 ? 's' : ''}</span>`;
-        if (topGaps.length) metaLine += ` (${topGaps.join(', ')})`;
-        metaLine += '. Consider adding checks or coverage moves.';
-    } else if (coveredCount >= Math.ceil(threatResults.length * 0.5)) {
-        metaLine += ` — solid coverage with ${coveredCount} threats well answered.`;
-    } else {
-        metaLine += ' — no critical gaps, but some ranked threats need careful positioning.';
-    }
-
-    const p = document.createElement('p');
-    p.setAttribute('data-meta-threat-summary', 'true');
-    p.style.marginBottom = '12px';
-    p.innerHTML = metaLine;
-    strategyText.appendChild(p);
-}
-
 /**
  * Render the threat matchup results into the container.
  */
-function renderThreatMatchup(container, threats, teamSize, format = 'Singles') {
-    if (threats.length === 0) {
-        container.innerHTML = '<p style="opacity:0.3; text-align:center; padding: 20px;">All meta threats are on your team or no data available.</p>';
-        return;
-    }
-
-    const dangerStyles = {
-        critical: { bg: 'rgba(244, 67, 54, 0.12)', border: '#f44336', label: 'CRITICAL', labelBg: '#f44336' },
-        warning: { bg: 'rgba(255, 152, 0, 0.08)', border: '#FF9800', label: 'CAUTION', labelBg: '#FF9800' },
-        safe: { bg: 'rgb(var(--ink-rgb) / 0.02)', border: 'rgb(var(--ink-rgb) / 0.08)', label: 'NEUTRAL', labelBg: 'rgb(var(--ink-rgb) / 0.15)' },
-        covered: { bg: 'rgba(76, 175, 80, 0.08)', border: '#4CAF50', label: 'COVERED', labelBg: '#4CAF50' }
-    };
-
-    // Summary stats
-    const critCount = threats.filter(t => t.dangerLevel === 'critical').length;
-    const warnCount = threats.filter(t => t.dangerLevel === 'warning').length;
-    const coveredCount = threats.filter(t => t.dangerLevel === 'covered').length;
-
-    let html = `
-        <p class="analysis-section-note">Ranked ${format} meta · isMeta build per species (else latest id) · full-team damage &amp; speed calc</p>
-        <div class="threat-summary-row">
-            <div class="threat-summary-pill threat-summary-pill--critical"><span>CRITICAL</span><span>${critCount}</span></div>
-            <div class="threat-summary-pill threat-summary-pill--warning"><span>CAUTION</span><span>${warnCount}</span></div>
-            <div class="threat-summary-pill threat-summary-pill--covered"><span>COVERED</span><span>${coveredCount}</span></div>
-        </div>
-    `;
-
-    threats.forEach(threat => {
-        const style = dangerStyles[threat.dangerLevel];
-        const spriteClean = threat.name.toLowerCase().replace(/ /g, '-').replace(/\./g, '');
-        const spriteUrl = `https://play.pokemonshowdown.com/sprites/ani/${spriteClean}.gif`;
-
-        // Offensive bar (how many on team can hit it)
-        const offPct = Math.min(100, (threat.teamCanHitSE / teamSize) * 100);
-        const offColor = offPct >= 50 ? '#4CAF50' : offPct > 0 ? '#FF9800' : '#f44336';
-
-        // Defensive bar (how many on team it can hit)
-        const defPct = Math.min(100, (threat.threatCanHitSE / teamSize) * 100);
-        const defColor = defPct <= 20 ? '#4CAF50' : defPct < 50 ? '#FF9800' : '#f44336';
-
-        const typeImgs = threat.types.map(t =>
-            `<img src="${typeIconSrc(t)}" alt="${t}" style="height:16px; border-radius:3px; filter:drop-shadow(0 1px 2px rgba(0,0,0,0.4));">`
-        ).join('');
-
-        const movesStr = threat.threatMoves.length > 0
-            ? threat.threatMoves.slice(0, 4).map(m => `<span class="threat-move-pill">${m}</span>`).join(' ')
-            : '<span class="threat-move-pill" style="opacity:0.55;">No build data — using STAB types</span>';
-
-        const buildBadge = threat.buildId
-            ? `<span style="font-size:0.55rem; font-weight:700; color:rgb(var(--ink-rgb) / 0.35);">Build #${threat.buildId}</span>`
-            : '';
-
-        const renderCheckChip = (entry, kind) => {
-            const cls = kind === 'check' ? 'check' : 'threat';
-            const ko = entry.koLabel ? ` · ${entry.koLabel.replace('Guaranteed ', '')}` : '';
-            let speedTag = '';
-            if (entry.outspeedsThreat) speedTag = ' ⚡';
-            else if (entry.underspeedsThreat || entry.threatOutspeeds) speedTag = ' 🐢';
-            else if (entry.speedTier === 'tie') speedTag = ' =';
-            return `<span class="matchup-chip ${cls}" title="${entry.move}: ${entry.minPercent}%–${entry.maxPercent}%${entry.teamSpeed != null ? ` · Spe ${entry.teamSpeed}${entry.threatSpeed != null ? ' vs ' + entry.threatSpeed : ''}` : ''}">${escapeAnalysisHtml(formatAnalysisSpecies(entry.species))}: ${entry.move} (${entry.maxPercent}%)${speedTag}${ko}</span>`;
-        };
-
-        const checksHtml = threat.offensiveChecks?.length
-            ? threat.offensiveChecks.map(c => renderCheckChip(c, 'check')).join('')
-            : (threat.typeOnlyChecks?.length
-                ? threat.typeOnlyChecks.map(s => `<span class="matchup-chip gap">${s}: type only</span>`).join('')
-                : '<span class="matchup-chip gap">No coverage</span>');
-
-        const threatensHtml = threat.defensiveHits?.length
-            ? threat.defensiveHits.map(d => renderCheckChip(d, 'threat')).join('')
-            : '<span style="font-size:0.58rem; color:rgb(var(--ink-rgb) / 0.35);">Minimal offensive pressure</span>';
-
-        const teammateCounterHtml = threat.teammateCounters?.length
-            ? `<div style="margin-top:8px;">
-                <div style="font-size:0.55rem; font-weight:700; color:rgb(var(--ink-rgb) / 0.4); text-transform:uppercase; margin-bottom:4px;">Counters Your Teammates</div>
-                <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                    ${threat.teammateCounters.map(c => {
-                const label = c.neutralizesCheck ? 'removes check' : (c.removesCoverage ? 'breaks coverage' : 'pressure');
-                return `<span class="matchup-chip threat" title="${c.move}: ${c.maxPercent}%">${c.victim}: ${c.move} (${c.maxPercent}%) · ${label}</span>`;
-            }).join('')}
-                </div>
-            </div>`
-            : '';
-
-        const speedSummary = threat.threatSpeed != null
-            ? `<span class="threat-calc-note">Speed ${threat.threatSpeed} · outsplits ${threat.speedOutpacesCount}/${teamSize} · ${threat.fastAnswers?.length || 0} fast answer(s)</span>`
-            : '';
-
-        const calcSummary = threat.bestTeamAnswer
-            ? `<span class="threat-calc-best">Best: ${formatAnalysisSpecies(threat.bestTeamAnswer.species)} ${threat.bestTeamAnswer.move} (${threat.bestTeamAnswer.maxPercent}%${threat.bestTeamAnswer.koLabel ? ', ' + threat.bestTeamAnswer.koLabel.replace('Guaranteed ', '') : ''}${threat.bestTeamAnswer.outspeedsThreat ? ', faster' : threat.bestTeamAnswer.underspeedsThreat ? ', slower' : ''})</span>`
-            : '';
-
-        html += `
-            <div class="threat-row" style="background:${style.bg};border-color:${style.border};">
-                <div style="display:flex; gap:10px; align-items:center; min-width:0;">
-                    <img src="${spriteUrl}" alt="${threat.name}"
-                         style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5)); flex-shrink:0;"
-                         onerror="this.src='https://play.pokemonshowdown.com/sprites/gen5/${spriteClean}.png'; this.onerror=null;">
-                    <div style="min-width:0; flex:1;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <span class="threat-name">${threat.name}</span>
-                            <span class="threat-rank">#${threat.rank}</span>
-                            ${buildBadge}
-                            ${typeImgs}
-                            <span style="font-size:0.55rem; font-weight:700; padding:2px 6px; border-radius:4px; background:${style.labelBg}; color:white; letter-spacing:0.5px;">${style.label}</span>
-                        </div>
-                        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">${movesStr}</div>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
-                            <div>
-                                <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-                                    <span class="threat-meta-label">Your Coverage</span>
-                                    <span class="threat-meta-value" style="color:${offColor};">${threat.teamCanHitSE}/${teamSize}</span>
-                                </div>
-                                <div style="height:4px; background:rgb(var(--ink-rgb) / 0.05); border-radius:2px; overflow:hidden;">
-                                    <div style="height:100%; width:${offPct}%; background:${offColor}; border-radius:2px; transition:width 0.5s ease;"></div>
-                                </div>
-                            </div>
-                            <div>
-                                <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-                                    <span class="threat-meta-label">Threat Level</span>
-                                    <span class="threat-meta-value" style="color:${defColor};">${threat.threatCanHitSE}/${teamSize}</span>
-                                </div>
-                                <div style="height:4px; background:rgb(var(--ink-rgb) / 0.05); border-radius:2px; overflow:hidden;">
-                                    <div style="height:100%; width:${defPct}%; background:${defColor}; border-radius:2px; transition:width 0.5s ease;"></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div style="margin-top:8px;">
-                            <div class="threat-meta-label" style="margin-bottom:4px;">Your Checks</div>
-                            <div style="display:flex; gap:4px; flex-wrap:wrap;">${checksHtml}</div>
-                        </div>
-                        <div style="margin-top:8px;">
-                            <div class="threat-meta-label" style="margin-bottom:4px;">Threatens Your Team</div>
-                            <div style="display:flex; gap:4px; flex-wrap:wrap;">${threatensHtml}</div>
-                            ${teammateCounterHtml}
-                            ${speedSummary ? `<div style="margin-top:6px;">${speedSummary}</div>` : ''}
-                            ${calcSummary ? `<div style="margin-top:6px;">${calcSummary}</div>` : ''}
-                        </div>
-                    </div>
-                </div>
-                ${threat.hasImmunity ? '<div style="font-size:0.6rem; font-weight:700; color:#4CAF50; text-align:right; white-space:nowrap;">🛡️ IMMUNE</div>' : ''}
-            </div>
-        `;
-    });
-
-    container.innerHTML = html;
-}
-
 // =============================================
 // PAGE ENTRY POINTS (teambuilder + builds)
 // =============================================

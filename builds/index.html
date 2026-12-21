@@ -352,18 +352,6 @@
             flex-shrink: 0;
         }
 
-        /* Synergy view: prose-first layout, hide duplicate dashboard blocks */
-        #analysis-dashboard.synergy-analysis-active #strategy-overview-card,
-        #analysis-dashboard.synergy-analysis-active .analysis-dashboard-grid,
-        #analysis-dashboard.synergy-analysis-active > .analysis-card:last-of-type {
-            display: none !important;
-        }
-
-        #analysis-dashboard.synergy-analysis-active .build-prose-panel {
-            display: block !important;
-            margin-bottom: 1rem;
-        }
-
         #build-prose-panel .build-prose-section {
             margin-bottom: 0.55rem;
             padding-bottom: 0.5rem;
@@ -616,110 +604,25 @@
 
             <!-- Analysis Dashboard -->
             <div id="analysis-dashboard" style="margin-bottom: 1.5rem;">
+                <div id="team-report" class="tr-mount"></div>
                 <div class="analysis-card build-prose-panel" id="build-prose-panel" data-analysis-mode="build" style="display:none;">
                     <div class="build-prose-panel__head">
                         <h3 class="build-prose-panel__title">Build Analysis</h3>
                         <span class="build-prose-panel__format" id="build-prose-format"></span>
                     </div>
-                    <nav class="build-prose-nav" aria-label="Analysis sections">
-                        <a href="#build-prose-section-strategy"><img src="../assets/tailwind.png" alt="">Strategy</a>
-                        <a href="#build-prose-section-teammates"><img src="../assets/move-status.png" alt="">Teammates</a>
-                        <a href="#build-prose-section-overview"><img src="../assets/move-special.png" alt="">Overview</a>
-                        <a href="#build-prose-section-set"><img src="../assets/move-physical.png" alt="">Set</a>
-                        <a href="#build-prose-section-checks"><img src="../assets/move-status.png" alt="">Checks</a>
-                        <a href="#build-prose-section-meta"><img src="../assets/trick_room.png" alt="">Meta</a>
-                    </nav>
-                    <section class="build-prose-section build-prose-section--strategy" id="build-prose-section-strategy">
-                        <h4 class="build-prose-section__title">In-Depth Team Strategy</h4>
-                        <div id="build-prose-strategy" class="build-prose-body"></div>
-                    </section>
-                    <section class="build-prose-section build-prose-section--visual" id="build-prose-section-teammates">
-                        <h4 class="build-prose-section__title"><img src="../assets/move-status.png" alt="">Recommended Teammates &amp; Synergy</h4>
-                        <div id="build-prose-teammates" class="build-prose-body"></div>
-                    </section>
-                    <section class="build-prose-section build-prose-section--visual" id="build-prose-section-overview">
-                        <h4 class="build-prose-section__title"><img src="../assets/move-special.png" alt="">Overview</h4>
-                        <div id="build-prose-overview" class="build-prose-body"></div>
-                    </section>
-                    <section class="build-prose-section build-prose-section--visual" id="build-prose-section-set">
-                        <h4 class="build-prose-section__title" id="build-prose-set-title"><img src="../assets/move-physical.png" alt="">Set</h4>
+                    <section class="build-prose-section" id="build-prose-section-overview"><div id="build-prose-overview" class="build-prose-body"></div></section>
+                    <section class="build-prose-section" id="build-prose-section-set">
+                        <h4 class="build-prose-section__title" id="build-prose-set-title">Set</h4>
                         <div id="build-prose-set" class="build-prose-body"></div>
                     </section>
-                    <section class="build-prose-section build-prose-section--visual" id="build-prose-section-checks">
-                        <h4 class="build-prose-section__title"><img src="../assets/move-status.png" alt="">Checks &amp; Counters</h4>
+                    <section class="build-prose-section" id="build-prose-section-checks">
+                        <h4 class="build-prose-section__title">Checks</h4>
                         <div id="build-prose-checks" class="build-prose-body"></div>
                     </section>
-                    <section class="build-prose-section build-prose-section--visual" id="build-prose-section-meta">
-                        <h4 class="build-prose-section__title"><img src="../assets/trick_room.png" alt="">Meta Matchups</h4>
-                        <div id="build-prose-meta" class="build-prose-body"></div>
-                    </section>
-                    <section class="build-prose-section build-prose-section--compact" id="build-prose-section-alternates" style="display:none;">
-                        <h4 class="build-prose-section__title"><img src="../assets/move-special.png" alt="">Other Options</h4>
+                    <section class="build-prose-section" id="build-prose-section-alternates" style="display:none;">
+                        <h4 class="build-prose-section__title">Other sets</h4>
                         <div id="build-prose-alternates" class="build-prose-body"></div>
                     </section>
-                </div>
-                <div class="analysis-card" id="strategy-overview-card"
-                    style="margin-bottom: 25px; border-color: rgb(var(--ink-rgb) / 0.2); background: linear-gradient(135deg, rgb(var(--surface-rgb) / 0.7), rgb(var(--surface-rgb) / 0.9)); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.1);">
-                    <h3
-                        style="font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; color: var(--text-strong);">
-                        <span style="font-size: 1.2rem;">🧠</span> Build Strategy Summary
-                    </h3>
-                    <p id="strategy-overview-text"
-                        style="font-size: 0.9rem; color: #ddd; line-height: 1.7; margin-top: 15px; font-weight: 400;">
-                    </p>
-                </div>
-
-                <div class="analysis-grid analysis-dashboard-grid">
-                    <div style="display: flex; flex-direction: column; gap: 25px;">
-                        <div class="analysis-card"
-                            style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                            <h3
-                                style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: var(--primary-red); margin-bottom: 15px;">
-                                Offensive Coverage</h3>
-                            <div class="type-badge-grid" id="offensive-coverage"
-                                style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
-                            </div>
-                        </div>
-                        <div class="analysis-card"
-                            style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                            <h3
-                                style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #2196F3; margin-bottom: 15px;">
-                                Defensive Weaknesses</h3>
-                            <div class="type-badge-grid" id="defensive-coverage"
-                                style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
-                            </div>
-                        </div>
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 25px;">
-                        <div class="analysis-card"
-                            style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                            <h3
-                                style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #FF9800; margin-bottom: 15px;">
-                                Synergy Role Map</h3>
-                            <div id="pokemon-roles" style="display: flex; flex-direction: column; gap: 12px;"></div>
-                        </div>
-                        <div class="analysis-card"
-                            style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                            <h3
-                                style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #4CAF50; margin-bottom: 15px;">
-                                Synergy Insights</h3>
-                            <div id="meta-threat-insights"></div>
-                            <div id="synergy-insights"></div>
-                            <div id="move-diversity"
-                                style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="analysis-card"
-                    style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05); margin-top: 25px;">
-                    <h3
-                        style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #E91E63; margin-bottom: 15px;">
-                        ⚔️ Meta Threat Matchup</h3>
-                    <p style="font-size: 0.7rem; color: rgb(var(--ink-rgb) / 0.4); margin-bottom: 15px;">How your team
-                        stacks up against the top-ranked meta threats for this format.</p>
-                    <div id="threat-matchup" style="max-height: 600px; overflow-y: auto; padding-right: 4px;"></div>
                 </div>
             </div>
 
@@ -812,8 +715,9 @@
     <script src="../js/battle/ko-chance.js"></script>
     <script src="../js/battle/pokemon-state.js"></script>
     <script src="../js/damage-calc.js"></script>
-    <script src="../js/analysis.js?v=10"></script>
-    <script src="../js/build-narrative.js?v=15"></script>
+    <script src="../js/analysis.js?v=11"></script>
+    <script src="../js/team-report.js?v=1"></script>
+    <script src="../js/build-narrative.js?v=16"></script>
     <script>
         let allPokemon = [];
         let pokemonMap = {};
@@ -1202,6 +1106,12 @@
                 setupInfiniteScroll();
 
                 const urlParams = new URLSearchParams(window.location.search);
+                const formatParam = urlParams.get('format');
+                if (formatParam) {
+                    const formatSel = document.getElementById('format-filter');
+                    const match = formatSel && Array.from(formatSel.options).find(o => o.value && o.value.toLowerCase() === formatParam.toLowerCase());
+                    if (match) formatSel.value = match.value;   // from the home page metric card
+                }
                 const searchParam = urlParams.get('search');
                 if (searchParam) {
                     const searchInput = document.getElementById('build-search');

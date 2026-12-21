@@ -1730,85 +1730,7 @@
                     your team's coverage, roles, and synergy.</p>
 
                 <div id="analysis-dashboard" style="margin-bottom: 1.5rem;">
-                    <div class="analysis-card build-prose-panel" id="build-prose-panel" data-analysis-mode="team"
-                        style="display:none;">
-                        <div class="build-prose-panel__head">
-                            <h3 class="build-prose-panel__title">Team Analysis</h3>
-                            <span class="build-prose-panel__format" id="build-prose-format"></span>
-                        </div>
-                        <nav class="build-prose-nav" aria-label="Analysis sections">
-                            <a href="#build-prose-section-strategy">Strategy</a>
-                        </nav>
-                        <section class="build-prose-section build-prose-section--strategy"
-                            id="build-prose-section-strategy">
-                            <h4 class="build-prose-section__title">In-Depth Team Strategy</h4>
-                            <div id="build-prose-strategy" class="build-prose-body"></div>
-                        </section>
-                    </div>
-
-                    <div class="analysis-card" id="strategy-overview-card"
-                        style="margin-bottom: 25px; border-color: rgb(var(--ink-rgb) / 0.2); background: linear-gradient(135deg, rgb(var(--surface-rgb) / 0.7), rgb(var(--surface-rgb) / 0.9)); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.1);">
-                        <h3
-                            style="font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; color: var(--text-strong);">
-                            <span style="font-size: 1.2rem;">🧠</span> Build Strategy Summary
-                        </h3>
-                        <p id="strategy-overview-text"
-                            style="font-size: 0.9rem; color: #ddd; line-height: 1.7; margin-top: 15px; font-weight: 400;">
-                        </p>
-                    </div>
-
-                    <div class="analysis-grid analysis-dashboard-grid">
-                        <div style="display: flex; flex-direction: column; gap: 25px;">
-                            <div class="analysis-card"
-                                style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                                <h3
-                                    style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: var(--primary-red); margin-bottom: 15px;">
-                                    Offensive Coverage</h3>
-                                <div class="type-badge-grid" id="offensive-coverage"
-                                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
-                                </div>
-                            </div>
-                            <div class="analysis-card"
-                                style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                                <h3
-                                    style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #2196F3; margin-bottom: 15px;">
-                                    Defensive Weaknesses</h3>
-                                <div class="type-badge-grid" id="defensive-coverage"
-                                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
-                                </div>
-                            </div>
-                        </div>
-                        <div style="display: flex; flex-direction: column; gap: 25px;">
-                            <div class="analysis-card"
-                                style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                                <h3
-                                    style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #FF9800; margin-bottom: 15px;">
-                                    Synergy Role Map</h3>
-                                <div id="pokemon-roles" style="display: flex; flex-direction: column; gap: 12px;"></div>
-                            </div>
-                            <div class="analysis-card"
-                                style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                                <h3
-                                    style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #4CAF50; margin-bottom: 15px;">
-                                    Synergy Insights</h3>
-                                <div id="meta-threat-insights"></div>
-                                <div id="synergy-insights"></div>
-                                <div id="move-diversity"
-                                    style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgb(var(--ink-rgb) / 0.05);">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="analysis-card"
-                        style="background: rgb(var(--ink-rgb) / 0.03); padding: 25px; border-radius: 20px; border: 1px solid rgb(var(--ink-rgb) / 0.05); margin-top: 25px;">
-                        <h3
-                            style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: #E91E63; margin-bottom: 15px;">
-                            ⚔️ Meta Threat Matchup</h3>
-                        <p style="font-size: 0.7rem; color: rgb(var(--ink-rgb) / 0.4); margin-bottom: 15px;">How your team
-                            stacks up against the top-ranked meta threats for this format.</p>
-                        <div id="threat-matchup" style="max-height: 600px; overflow-y: auto; padding-right: 4px;"></div>
-                    </div>
+                    <div id="team-report" class="tr-mount"></div>
                 </div>
             </div>
 
@@ -2181,8 +2103,9 @@
     <script src="../js/battle/ko-chance.js"></script>
     <script src="../js/battle/pokemon-state.js"></script>
     <script src="../js/damage-calc.js"></script>
-    <script src="../js/analysis.js?v=10"></script>
-    <script src="../js/build-narrative.js?v=15"></script>
+    <script src="../js/analysis.js?v=11"></script>
+    <script src="../js/team-report.js?v=1"></script>
+    <script src="../js/build-narrative.js?v=16"></script>
     <script src="../js/opponent-interactions.js?v=3"></script>
     <script src="../js/opponent-analysis.js?v=10"></script>
     <script src="../js/teambuilder/ability-utils.js"></script>
