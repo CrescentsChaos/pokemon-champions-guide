@@ -36,6 +36,8 @@
     <script src="../js/profile/ui/sections-battles.js"></script>
     <script src="../js/profile/ui/sections-competitive.js"></script>
     <script src="../js/profile/ui/sections-social.js"></script>
+    <!-- Loaded here (not left to main.js, which adds it after page load) so the profile can wait for the account core before it decides whether accounts are set up -->
+    <script src="../js/account/account-ui.js?v=1"></script>
     <script>PCGProfileApp.start(document.getElementById('pf-root'));</script>
 </body>
 
