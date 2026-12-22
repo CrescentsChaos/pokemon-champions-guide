@@ -291,7 +291,7 @@
 
         /* Optional accounts: a small script adds the Sign in button; the Firebase SDK itself loads only when someone signs in. */
         if (!window.PCGAccountUI && !document.querySelector('script[data-pcg-account]')) {
-            var acct = document.createElement('script'); acct.src = prefix + 'js/account/account-ui.js?v=1'; acct.defer = true; acct.setAttribute('data-pcg-account', '1'); document.body.appendChild(acct);
+            var acct = document.createElement('script'); acct.src = prefix + 'js/account/account-ui.js?v=2'; acct.defer = true; acct.setAttribute('data-pcg-account', '1'); document.body.appendChild(acct);
         }
 
         /* Skip-link target */

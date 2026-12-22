@@ -17,8 +17,10 @@
     function cta() {
         return h('section', { class: 'pf-cta', 'aria-label': 'Play' }, [
             h('a', { class: 'pf-btn primary pf-findranked', href: '../simulator/?mode=online&kind=ranked' }, [h('strong', { text: 'Find Ranked Match' }), h('small', { text: 'Online ladder \u00b7 rating changes' })]),
-            h('div', { class: 'pf-cta-side' }, [U.link('Casual battle', '../simulator/?mode=online&kind=casual'), U.link('Private challenge', '../simulator/?mode=online&kind=create'), U.link('Join with a code', '../simulator/?mode=online&kind=join'), U.link('Ranked vs AI', '../simulator/?mode=ranked')])]);
+            h('div', { class: 'pf-cta-side' }, [U.link('Casual battle', '../simulator/?mode=online&kind=casual'), U.link('Private match', '../simulator/?mode=online&kind=create'), U.link('Join with a code', '../simulator/?mode=online&kind=join'), U.link('Ranked vs AI', '../simulator/?mode=ranked')])]);
     }
+
+    var RANK_MIN = 5; // ranked games before a leaderboard position is shown (with a tiny board, a 0-win player can be '#1')
 
     function competitive(ctx, d) {
         var pvp = d.ladder.pvp, s = d.summary || An.emptySummary(), t = d.trainer;
@@ -26,11 +28,13 @@
         var tier = U.tier(pvp.rating), pctNext = tier.next ? Math.round((pvp.rating - tier.min) / (tier.next.min - tier.min) * 100) : 100;
         var rankBox = h('div', { class: 'pf-ranks' }, [U.stat('Global rank', '\u2026'), U.stat('Regional rank', t && t.region ? '\u2026' : 'Set a region in Settings')]);
         var fill = function (i, v) { var n = U.stat(i ? 'Regional rank' : 'Global rank', v === null ? '\u2013' : '#' + v, i ? App.regionName(t.region) : 'All players'); rankBox.replaceChild(n, rankBox.children[i]); };
-        ctx.store.rankIn('all', 'rating', pvp.rating).then(function (v) { fill(0, v); }, function () { fill(0, null); });
-        if (t && t.region) ctx.store.rankIn('all', 'rating', pvp.rating, t.region).then(function (v) { fill(1, v); }, function () { fill(1, null); });
+        var placed = pvp.games >= RANK_MIN;
+        if (!placed) { var need = 'After ' + U.plural(RANK_MIN - pvp.games, 'more ranked game'); rankBox.replaceChild(U.stat('Global rank', 'Unranked', need), rankBox.children[0]); if (t && t.region) rankBox.replaceChild(U.stat('Regional rank', 'Unranked', need), rankBox.children[1]); }
+        if (placed) ctx.store.rankIn('all', 'rating', pvp.rating).then(function (v) { fill(0, v); }, function () { fill(0, null); });
+        if (placed && t && t.region) ctx.store.rankIn('all', 'rating', pvp.rating, t.region).then(function (v) { fill(1, v); }, function () { fill(1, null); });
         var sid = ctx.season().id, se = s.seasons && s.seasons[sid];
-        var top = h('div', { class: 'pf-comp-top' }, [U.crest(pvp.rating, 96), h('div', { class: 'pf-comp-r' }, [h('strong', { class: 'pf-big', text: String(pvp.rating) }), U.tierBadge(pvp.rating), h('div', { class: 'pf-progress', role: 'progressbar', 'aria-valuenow': pctNext, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': tier.next ? 'Progress to ' + tier.next.name : 'Top tier' }, h('i', { style: 'width:' + pctNext + '%;background:' + tier.color })), h('small', { text: tier.next ? (tier.next.min - pvp.rating) + ' points to ' + tier.next.name : 'Highest tier reached' })])]);
-        var stats = h('div', { class: 'pf-stats' }, [U.stat('Peak rating', U.num(pvp.peak)), U.stat('Online games', U.num(pvp.games), pvp.wins + '-' + pvp.losses + '-' + (pvp.ties || 0)), U.stat('Current streak', s.streak > 0 ? s.streak + ' wins' : s.streak < 0 ? Math.abs(s.streak) + ' losses' : '\u2013', 'Longest win streak ' + (s.best || 0)),
+        var top = h('div', { class: 'pf-comp-top' }, [U.crest(pvp.rating, 96), h('div', { class: 'pf-comp-r' }, [h('strong', { class: 'pf-big', text: String(pvp.rating) }), U.tierBadge(pvp.rating), h('div', { class: 'pf-progress', role: 'progressbar', 'aria-valuenow': pctNext, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': tier.next ? 'Progress to ' + tier.next.name : 'Top tier' }, h('i', { style: 'width:' + pctNext + '%;background:' + tier.color })), h('small', { text: tier.next ? tier.name + ' is ' + tier.min + '\u2013' + (tier.next.min - 1) + ' \u00b7 ' + (tier.next.min - pvp.rating) + ' points to ' + tier.next.name : 'Highest tier reached' })])]);
+        var stats = h('div', { class: 'pf-stats' }, [U.stat('Peak rating', U.num(pvp.peak)), U.stat('Ranked online', U.num(pvp.games), pvp.wins + 'W ' + pvp.losses + 'L ' + (pvp.ties || 0) + 'D'), U.stat('Current streak', s.streak > 0 ? s.streak + ' wins' : s.streak < 0 ? Math.abs(s.streak) + ' losses' : '\u2013', 'Longest win streak ' + (s.best || 0)),
             U.stat('Season ' + sid, se ? se.w + '-' + se.l + '-' + se.d : 'No games yet', se ? U.signed(se.end - se.lo) + ' rating this season' : null)]);
         return U.card('Competitive overview', h('div', {}, [top, rankBox, stats]));
     }
@@ -45,7 +49,7 @@
     function battleSummary(d) {
         var s = d.summary || An.emptySummary(), x = An.derive(s);
         if (!s.n) return U.card('Battle record', U.empty('No battles recorded yet', 'Every battle you finish, against players or the AI, is recorded here automatically.', U.link('Start a battle', '../simulator/', 'primary')));
-        return U.card('Battle record', h('div', { class: 'pf-rec' }, [U.donut(s.w, s.l, s.d, 120), h('div', { class: 'pf-stats' }, [U.stat('Win rate', U.pct(x.winPct), x.wins + 'W ' + x.losses + 'L ' + x.draws + 'D'), U.stat('Battles', U.num(x.total)), U.stat('Win/loss ratio', String(x.ratio)), U.stat('Avg turns', String(x.avgTurns))])]));
+        return U.card('Battle record', h('div', { class: 'pf-rec' }, [U.donut(s.w, s.l, s.d, 120), h('div', { class: 'pf-stats' }, [U.stat('Win rate', U.pct(x.winPct), x.wins + 'W ' + x.losses + 'L ' + x.draws + 'D'), U.stat('All battles', U.num(x.total), 'Ranked, casual and vs AI'), U.stat('Win/loss ratio', String(x.ratio)), U.stat('Avg turns', String(x.avgTurns))])]));
     }
     function recent(ctx) {
         return lazy('Recent battles', function () { return ctx.store.loadRecords(ctx.uid, 6).catch(function (e) { if (App.isDenied(e)) return null; throw e; }); }, function (rs) {
@@ -59,7 +63,7 @@
     }
     function seasonCard(ctx, d) {
         var se = ctx.season(), s = d.summary, mine = s && s.seasons && s.seasons[se.id]; var pos = h('span', { text: '\u2026' });
-        if (d.ladder.pvp) ctx.store.rankIn('s-' + se.id, 'rating', d.ladder.pvp.rating).then(function (v) { pos.textContent = mine ? '#' + v : '\u2013'; }, function () { pos.textContent = '\u2013'; });
+        if (d.ladder.pvp) ctx.store.rankIn('s-' + se.id, 'rating', d.ladder.pvp.rating).then(function (v) { pos.textContent = mine && mine.n >= RANK_MIN ? '#' + v : '\u2013'; }, function () { pos.textContent = '\u2013'; });
         var pct = Math.round((Date.now() - se.start) / (se.end - se.start) * 100);
         return U.card('Active season', h('div', {}, [h('p', {}, [h('strong', { text: 'Season ' + se.id }), ' \u00b7 ' + U.plural(se.daysLeft, 'day') + ' left']), h('div', { class: 'pf-progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Season progress' }, h('i', { style: 'width:' + pct + '%' })),
             h('div', { class: 'pf-stats' }, [U.stat('Season record', mine ? mine.w + '-' + mine.l + '-' + mine.d : '\u2013', mine ? U.plural(mine.n, 'game') : 'Play ranked to enter'), U.stat('Season peak', mine ? String(mine.hi) : '\u2013', mine ? U.tier(mine.hi).name : null), h('div', { class: 'pf-stat' }, [h('span', { class: 'pf-stat-l', text: 'Season position' }), h('strong', {}, pos)])]),

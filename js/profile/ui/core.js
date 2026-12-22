@@ -117,7 +117,7 @@
 
     // ------------------------------------------------------------------ states
     UI.skeleton = function (n) { var l = []; for (var i = 0; i < (n || 3); i++) l.push(h('div', { class: 'pf-skel', style: 'height:' + (i ? 70 : 110) + 'px' })); return h('div', { class: 'pf-skels', role: 'status', 'aria-label': 'Loading' }, l); };
-    UI.empty = function (title, text, action) { return h('div', { class: 'pf-empty' }, [h('div', { class: 'pf-empty-ico', 'aria-hidden': 'true', text: '\u25cc' }), h('strong', { text: title }), text ? h('p', { text: text }) : null, action || null]); };
+    UI.empty = function (title, text, action) { return h('div', { class: 'pf-empty' }, [h('div', { class: 'pf-empty-ico', 'aria-hidden': 'true' }, svg('svg', { viewBox: '0 0 24 24', width: 32, height: 32, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [svg('path', { d: 'M3 13l3-8h12l3 8v6H3z' }), svg('path', { d: 'M3 13h5l1.5 3h5l1.5-3h5' })])), h('strong', { text: title }), text ? h('p', { text: text }) : null, action || null]); };
     UI.error = function (msg, retry) { return h('div', { class: 'pf-error', role: 'alert' }, [h('strong', { text: 'Something went wrong' }), h('p', { text: msg }), retry ? UI.btn('Try again', retry) : null]); };
     UI.btn = function (text, fn, cls, attrs) { return h('button', Object.assign({ type: 'button', class: 'pf-btn' + (cls ? ' ' + cls : ''), on: { click: fn } }, attrs || {}), text); };
     UI.link = function (text, href, cls) { return h('a', { class: 'pf-btn' + (cls ? ' ' + cls : ''), href: href }, text); };

@@ -58,11 +58,15 @@
             chip.className = 'acct-chip is-in'; chip.setAttribute('aria-label', 'Account menu for ' + u.name);
             chip.appendChild(el('span', { class: 'acct-avatar', 'aria-hidden': 'true' }, u.photo ? el('img', { src: u.photo, alt: '', referrerpolicy: 'no-referrer' }) : initials(u.name)));
             chip.appendChild(el('span', { class: 'acct-chip-name', text: u.name }));
+        } else if (state.status === 'loading' && hasHint()) {
+            chip.className = 'acct-chip'; chip.setAttribute('aria-label', 'Checking sign-in');
+            chip.appendChild(el('span', { class: 'acct-chip-label', text: '\u2026' }));
         } else {
             chip.className = 'acct-chip'; chip.setAttribute('aria-label', 'Sign in or create an account');
             chip.appendChild(el('span', { class: 'acct-chip-label', text: 'Sign in' }));
         }
     }
+    function hasHint() { try { return !!root.localStorage.getItem('pcg_acct_hint'); } catch (e) { return false; } }
     function onChip(e) {
         e.stopPropagation();
         if (state.status === 'in' && state.user) toggleMenu(); else open({ tab: 'in' });

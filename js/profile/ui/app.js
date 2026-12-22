@@ -82,8 +82,8 @@
             h('div', { class: 'pf-banner pf-banner-' + (Ach.BANNERS[t.banner] ? t.banner : 'dusk'), 'aria-hidden': 'true' }),
             h('div', { class: 'pf-hero-main' }, [avatar, h('div', { class: 'pf-id' }, [
                 h('h1', {}, [name || 'Trainer', ' ', online ? h('span', { class: 'pf-online', title: 'Online now' }, 'Online') : null]), h('p', { class: 'pf-title', text: title }),
-                h('p', { class: 'pf-meta' }, [h('span', { title: 'Trainer ID' }, 'ID ' + root.PCGProfileStore.fmtTid(t.tid)), ' ', t.tid ? U.btn('Copy', function () { U.copy(root.PCGProfileStore.fmtTid(t.tid), 'Trainer ID copied.'); }, 'pf-mini') : null,
-                    ' \u00b7 Joined ' + U.date(t.joined), t.region ? ' \u00b7 ' + regionName(t.region) : '', ' \u00b7 ' + (online ? 'Online' : (d.presence && d.presence.t ? 'Seen ' + U.ago(d.presence.t) : t.seen ? 'Seen ' + U.ago(t.seen) : 'Offline'))]),
+                h('p', { class: 'pf-meta' }, [h('span', { class: 'pf-tid', title: 'Trainer ID' }, 'ID ' + root.PCGProfileStore.fmtTid(t.tid)), ' ', t.tid ? U.btn('Copy', function () { U.copy(root.PCGProfileStore.fmtTid(t.tid), 'Trainer ID copied.'); }, 'pf-mini') : null,
+                    ' \u00b7 Joined ' + U.date(t.joined), t.region ? ' \u00b7 ' + regionName(t.region) : '', online ? '' : ' \u00b7 ' + (d.presence && d.presence.t ? 'Seen ' + U.ago(d.presence.t) : t.seen ? 'Seen ' + U.ago(t.seen) : 'Offline')]),
                 t.bio ? h('p', { class: 'pf-bio', text: t.bio }) : null,
                 h('p', { class: 'pf-meta' }, ['Favorite format: ' + U.formatName((t.fav && t.fav.format) || 'champions-doubles')]),
                 badges.length ? h('ul', { class: 'pf-badges', 'aria-label': 'Achievement badges' }, badges.map(function (b) { return h('li', { class: 'pf-badge', title: b.name + ': ' + b.desc }, b.name); })) : null]),
@@ -107,7 +107,9 @@
         };
         if (Acc && Acc.core) Acc.core().then(boot, function () { gate('Could not load sign-in', 'Check your connection and reload.', [U.btn('Reload', function () { root.location.reload(); })]); }); else boot();
         function route(acct) {
-            var st = acct.state(); App._routing = true;
+            var st = acct.state();
+            if (st.status === 'loading') return; // session still being restored: keep the skeleton, not the sign-in gate
+            App._routing = true;
             var done = function () { App._routing = false; };
             if (st.status !== 'in') {
                 done(); App.ctx = null;
