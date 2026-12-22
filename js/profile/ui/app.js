@@ -68,27 +68,68 @@
     }
 
     // ------------------------------------------------------------------ the trainer card (used on Overview and public profiles)
+    var ICONS = {
+        copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'], check: ['M5 12.5l4.5 4.5L19 7.5'],
+        battles: ['M4 4l11 11M13 17l4-4M16 16l4 4', 'M20 4L9 15M7 13l4 4M8 16l-4 4'],
+        rating: ['M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z', 'M9 12l3-3 3 3'],
+        wins: ['M8 4h8v5a4 4 0 0 1-8 0z', 'M8 6H5c0 3 1 4 3 4M16 6h3c0 3-1 4-3 4M12 13v4M8 20h8'],
+        streak: ['M12 3c1 4 6 5 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 2 3 2 3 2-2 3-5 2-8z'],
+        other: ['M12 4l2.4 5 5.6.7-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.7z']
+    };
+    function icon(name) {
+        return U.svg('svg', { viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+            (ICONS[name] || ICONS.other).map(function (d) { return U.svg('path', { d: d }); }));
+    }
+    function badgeChip(b) {
+        var kind = b.id.split('-')[0];
+        var tone = kind === 'rating' ? b.id.split('-')[1] : kind === 'battles' ? 'amber' : kind === 'streak' ? 'crimson' : kind === 'wins' || kind === 'tour' ? 'gold' : 'steel';
+        return h('li', { class: 'pf-badge pf-tone-' + tone, title: b.name + ': ' + b.desc, tabindex: '0' }, [icon(kind === 'tour' ? 'wins' : kind), b.name]);
+    }
+    function copyButton(text) {
+        var timer, live = h('span', { class: 'pf-sr', role: 'status' });
+        var btn = h('button', { type: 'button', class: 'pf-copy', 'aria-label': 'Copy trainer ID', title: 'Copy trainer ID' }, icon('copy'));
+        function show(name) { U.clear(btn); btn.appendChild(icon(name)); btn.classList.toggle('done', name === 'check'); live.textContent = name === 'check' ? 'Trainer ID copied.' : ''; }
+        btn.addEventListener('click', function () {
+            var n = root.navigator, manual = function () { root.prompt('Copy this:', text); };
+            if (!n || !n.clipboard || !n.clipboard.writeText) return manual();
+            n.clipboard.writeText(text).then(function () { clearTimeout(timer); show('check'); timer = setTimeout(function () { show('copy'); }, 1600); }, manual);
+        });
+        return [btn, live];
+    }
+    function rankPod(rating, seasonTier) {
+        var E = root.PCGElo, tier = U.tier(rating), next = E ? E.TIERS[E.TIERS.map(function (x) { return x.name; }).indexOf(tier.name) + 1] : null;
+        var pct = next ? Math.max(0, Math.min(100, Math.round((rating - tier.min) / (next.min - tier.min) * 100))) : 100;
+        var goal = next ? (next.min - rating) + ' to ' + next.name : 'Top tier reached';
+        return h('div', { class: 'pf-hero-rank', style: '--tier:' + tier.color + (next ? ';--next:' + next.color : ';--next:' + tier.color) }, [
+            h('div', { class: 'pf-rank-top' }, [U.crest(rating, 62), h('div', {}, [h('strong', { class: 'pf-rating', text: String(rating) }), h('small', { text: 'Online rating' })])]),
+            h('div', { class: 'pf-rank-bar', role: 'progressbar', 'aria-label': next ? 'Progress toward ' + next.name : 'Rank progress', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, h('i', { style: 'width:' + pct + '%' })),
+            h('div', { class: 'pf-rank-foot' }, [h('span', { text: tier.name }), h('span', { text: goal })]),
+            seasonTier && seasonTier.name !== tier.name ? h('small', { class: 'pf-rank-peak', text: 'Season peak: ' + seasonTier.name }) : null]);
+    }
+
     App.hero = function (ctx, d) {
         var t = d.trainer || {}, a = d.ach, name = d.name, pvp = d.ladder && d.ladder.pvp, s = d.summary;
         var ent = function (k, id, fallback) { return a && id && Ach.entitled(a.ctx, k, id) ? id : fallback; };
         var title = ent('title', t.title, 'Trainer'), frame = ent('frame', t.frame, 'plain'), deco = ent('deco', t.deco, 'none');
         var sid = ctx.season().id, se = s && s.seasons && s.seasons[sid]; var seasonTier = se ? U.tier(se.hi) : null;
         var online = d.presence && d.presence.on;
-        var badges = a ? a.list.filter(function (x) { return x.done; }).slice(-5).reverse() : [];
+        var seen = online ? null : d.presence && d.presence.t ? 'Seen ' + U.ago(d.presence.t) : t.seen ? 'Seen ' + U.ago(t.seen) : 'Offline';
+        var badges = a ? a.list.filter(function (x) { return x.done; }).slice(-5) : [];
         var themeCls = t.theme && t.theme !== 'default' ? ' pf-theme-' + t.theme : '';
-        var avatar = h('div', { class: 'pf-avwrap pf-frame-' + frame }, [U.avatar(name, t.avatar, 92, ctx.uid), deco !== 'none' ? h('span', { class: 'pf-deco pf-deco-' + deco, title: Ach.DECOS[deco] ? Ach.DECOS[deco].name : '' }) : null]);
+        var avatar = h('div', { class: 'pf-avwrap pf-frame-' + frame }, [U.avatar(name, t.avatar, 88, ctx.uid), deco !== 'none' ? h('span', { class: 'pf-deco pf-deco-' + deco, title: Ach.DECOS[deco] ? Ach.DECOS[deco].name : '' }) : null]);
         var fav = t.fav && t.fav.mon ? h('div', { class: 'pf-fav', title: 'Favorite Pok\u00e9mon' }, [U.sprite(t.fav.mon, 'pf-fav-spr'), h('small', { text: t.fav.mon })]) : null;
+        var tid = root.PCGProfileStore.fmtTid(t.tid);
+        var meta = ['Joined ' + U.date(t.joined), t.region ? regionName(t.region) : null, seen].filter(Boolean);
         return h('section', { class: 'pf-hero' + themeCls }, [
             h('div', { class: 'pf-banner pf-banner-' + (Ach.BANNERS[t.banner] ? t.banner : 'dusk'), 'aria-hidden': 'true' }),
             h('div', { class: 'pf-hero-main' }, [avatar, h('div', { class: 'pf-id' }, [
-                h('h1', {}, [name || 'Trainer', ' ', online ? h('span', { class: 'pf-online', title: 'Online now' }, 'Online') : null]), h('p', { class: 'pf-title', text: title }),
-                h('p', { class: 'pf-meta' }, [h('span', { class: 'pf-tid', title: 'Trainer ID' }, 'ID ' + root.PCGProfileStore.fmtTid(t.tid)), ' ', t.tid ? U.btn('Copy', function () { U.copy(root.PCGProfileStore.fmtTid(t.tid), 'Trainer ID copied.'); }, 'pf-mini') : null,
-                    ' \u00b7 Joined ' + U.date(t.joined), t.region ? ' \u00b7 ' + regionName(t.region) : '', online ? '' : ' \u00b7 ' + (d.presence && d.presence.t ? 'Seen ' + U.ago(d.presence.t) : t.seen ? 'Seen ' + U.ago(t.seen) : 'Offline')]),
+                h('div', { class: 'pf-name' }, [h('h1', { text: name || 'Trainer' }), online ? h('span', { class: 'pf-online', title: 'Online now' }, 'Online') : null, h('span', { class: 'pf-title', text: title })]),
+                h('div', { class: 'pf-tidchip' }, [h('span', { class: 'pf-tid', title: 'Trainer ID' }, 'ID ' + tid), t.tid ? copyButton(tid) : null]),
+                h('p', { class: 'pf-meta' }, meta.join(' \u00b7 ')),
                 t.bio ? h('p', { class: 'pf-bio', text: t.bio }) : null,
-                h('p', { class: 'pf-meta' }, ['Favorite format: ' + U.formatName((t.fav && t.fav.format) || 'champions-doubles')]),
-                badges.length ? h('ul', { class: 'pf-badges', 'aria-label': 'Achievement badges' }, badges.map(function (b) { return h('li', { class: 'pf-badge', title: b.name + ': ' + b.desc }, b.name); })) : null]),
-                fav,
-                pvp ? h('div', { class: 'pf-hero-rank' }, [U.crest(pvp.rating, 78), h('div', {}, [h('strong', { class: 'pf-rating', text: String(pvp.rating) }), h('small', { text: seasonTier ? 'Season peak: ' + seasonTier.name : 'Online rating' })])]) : null])]);
+                h('p', { class: 'pf-meta pf-format' }, ['Favorite format: ', h('b', { text: U.formatName((t.fav && t.fav.format) || 'champions-doubles') })]),
+                badges.length ? h('ul', { class: 'pf-badges', 'aria-label': 'Achievement badges' }, badges.map(badgeChip)) : null]),
+                pvp || fav ? h('div', { class: 'pf-hero-side' }, [fav, pvp ? rankPod(pvp.rating, seasonTier) : null]) : null])]);
     };
 
     // ------------------------------------------------------------------ boot
