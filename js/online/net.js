@@ -108,7 +108,9 @@
             const side = String(meta.players[0]) === this.uid ? 0 : String(meta.players[1]) === this.uid ? 1 : -1;
             if (side < 0) { await this.ref('users/' + this.uid + '/active').remove().catch(() => {}); return null; }
             const reports = meta.reports || {};
-            const done = !!(reports[this.uid]) && !!(reports[meta.players[1 - side]]);
+            let done = !!(reports[this.uid]) && !!(reports[meta.players[1 - side]]);
+            // server-run ranked matches are over once the server has ruled, whoever reported
+            if (meta.server) done = !!val(await this.ref('ranked/results/' + mid).once('value').catch(() => null));
             if (done || meta.status === 'abandoned') { await this.ref('users/' + this.uid + '/active').remove().catch(() => {}); return null; }
             return { mid, side, mode: meta.mode, opponent: (meta.names || {})[1 - side] || 'Opponent' };
         }
@@ -199,15 +201,38 @@
             } catch (e) { this._busy = false; this.emit('error', e); }
         }
         async _requeue() { if (this.mode) { try { await this.ref('queue/' + this.mode + '/' + this.uid).set({ name: this.name, rating: this.rating, ts: this.serverTs }); this.since = this._serverNow(); } catch (e) { this.emit('error', e); } } }
-        async _cleanupQueue() { if (this.mode) await this.ref('queue/' + this.mode + '/' + this.uid).remove().catch(() => {}); }
+        _queuePath(mode) { return this.format ? 'ranked/queue/' + this.format + '/' + this.uid : 'queue/' + mode + '/' + this.uid; }
+        async _cleanupQueue() { if (this.mode) await this.ref(this._queuePath(this.mode)).remove().catch(() => {}); }
         _finishMatched(mid) { this._stop(); this.emit('matched', { mid }); }
         _stop() { this._closed = true; this._unsubs.splice(0).forEach((f) => { try { f(); } catch (e) { /* ignore */ } }); if (this._timer) { clearInterval(this._timer); this._timer = null; } }
         /** Leave the queue / close the room. Safe to call at any time. */
         async cancel() {
             const mode = this.mode; const code = this._roomCode; this._stop();
-            if (mode) await this.ref('queue/' + mode + '/' + this.uid).remove().catch(() => {});
+            if (mode) await this.ref(this._queuePath(mode)).remove().catch(() => {});
             if (code) await this.ref('rooms/' + code).remove().catch(() => {});
             await this.ref('invites/' + this.uid).remove().catch(() => {});
+        }
+
+        /**
+         * Server-run ranked queue (see server/ranked). We only say "I am waiting"; the server picks the opponent,
+         * the seed and the rules, then delivers the match through invites/<uid>. The entry is refreshed as a heartbeat.
+         */
+        async queueRanked(format, everyMs) {
+            await this._loadOffset();
+            this.mode = 'ranked'; this.format = format; this._closed = false; this.since = this._serverNow();
+            const qref = this.ref('ranked/queue/' + format + '/' + this.uid);
+            await this.ref('invites/' + this.uid).remove().catch(() => {});
+            const beat = () => qref.set({ ts: this.serverTs }).catch((e) => this.emit('error', e));
+            await qref.set({ ts: this.serverTs });
+            try { qref.onDisconnect().remove(); } catch (e) { /* mock */ }
+            const inv = this.ref('invites/' + this.uid);
+            const onInvite = (snap) => { const mid = val(snap); if (mid && !this._busy && !this._closed) this._acceptInvite(String(mid)); };
+            inv.on('value', onInvite); this._unsubs.push(() => inv.off('value', onInvite));
+            const tick = () => this.emit('status', { state: 'searching', ranked: true, waited: (this._serverNow() - this.since) / 1000 });
+            let n = 0;
+            this._timer = setInterval(() => { tick(); if (++n % Math.max(1, Math.round((everyMs || 10000) / 1000)) === 0 && !this._busy) beat(); }, 1000);
+            if (this._timer.unref) this._timer.unref();
+            tick();
         }
 
         // ----- private rooms
@@ -488,6 +513,7 @@
 
         /** Applies the Elo change for a finished ranked match (once). Resolves with the summary, or null if nothing to count. */
         async settle(extra) {
+            if (this.meta && this.meta.server) return null; // the server rates these matches; clients never write ratings
             if (this._settled || !this.finished || this.finished.score === null || !this.ranked) return null;
             this._settled = true;
             const uid = this.uid; const oppRating = this.ratings[1 - this.side];

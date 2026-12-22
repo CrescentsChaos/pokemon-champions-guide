@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms, what) { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > (ms || 5000)) throw new Error('timed out waiting for ' + what); await sleep(15); } }
 
 const html = fs.readFileSync(path.join(root, 'profile/index.html'), 'utf8');
-const scripts = Array.from(html.matchAll(/<script src="\.\.\/(js\/[^"]+)"><\/script>/g)).map((m) => m[1]).filter((s) => s !== 'js/main.js' && s !== 'js/theme-boot.js');
+const scripts = Array.from(html.matchAll(/<script src="\.\.\/(js\/[^"]+)"><\/script>/g)).map((m) => m[1].split('?')[0]).filter((s) => s !== 'js/main.js' && s !== 'js/theme-boot.js' && s !== 'js/account/account-ui.js');
 
 function page(server, uid, name, opts) {
     opts = opts || {};

@@ -44,8 +44,8 @@
                 var sum = o.rating && !o.rating.already ? o.rating : null; var side = m.side;
                 var startedAt = (m.meta && m.meta.created) || (started && started.get(s)) || Date.now();
                 return root.PCGRecorder.record({ id: m.mid, session: s, side: side, result: r.tie ? 'draw' : r.win ? 'win' : 'loss', why: r.reason || 'normal', forfeit: !r.win && !r.tie && r.reason === 'resign', startedAt: startedAt,
-                    mode: m.mode === 'ranked' ? 'ranked' : m.mode === 'private' ? 'private' : 'casual', fmt: 'champions-doubles',
-                    opp: { name: m.oppName, uid: m.oppUid, rating: m.ratings ? m.ratings[1 - side] : null }, rating: sum ? { kind: 'pvp', before: sum.before, after: sum.after } : null, teamName: (o.team && o.team.name) || mineName(app) });
+                    mode: m.mode === 'ranked' ? 'ranked' : m.mode === 'private' ? 'private' : 'casual', fmt: (m.meta && m.meta.server) ? (m.meta.format === 'open' ? 'anything-goes' : m.meta.format === 'vgc' ? 'champions-doubles' : 'singles') : 'champions-doubles',
+                    opp: { name: m.oppName, uid: m.oppUid, rating: m.ratings ? m.ratings[1 - side] : null }, rating: sum ? { kind: sum.server ? 'rp' : 'pvp', before: sum.before, after: sum.after } : null, teamName: (o.team && o.team.name) || mineName(app) });
             }).catch(function (e) { console.warn('[profile]', e); });
         }
         return out;

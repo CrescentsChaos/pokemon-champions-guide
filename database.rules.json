@@ -25,7 +25,7 @@
           "rating"
         ],
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous'",
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('ranked/config/live').val() !== true",
           ".validate": "newData.hasChildren(['name','rating','games','wins','losses','ties','peak','last','updated']) && newData.child('wins').val() + newData.child('losses').val() + newData.child('ties').val() === newData.child('games').val() && ((data.exists() && newData.child('last').val() === data.child('last').val() && newData.child('rating').val() === data.child('rating').val() && newData.child('games').val() === data.child('games').val()) || (root.child('matches/'+newData.child('last').val()+'/mode').val() === 'ranked' && (root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid || root.child('matches/'+newData.child('last').val()+'/players/1').val() === $uid) && root.child('matches/'+newData.child('last').val()+'/reports/'+$uid).exists() && (!root.child('matches/'+newData.child('last').val()+'/reports/'+(root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid ? root.child('matches/'+newData.child('last').val()+'/players/1').val() : root.child('matches/'+newData.child('last').val()+'/players/0').val())).exists() || root.child('matches/'+newData.child('last').val()+'/reports/'+(root.child('matches/'+newData.child('last').val()+'/players/0').val() === $uid ? root.child('matches/'+newData.child('last').val()+'/players/1').val() : root.child('matches/'+newData.child('last').val()+'/players/0').val())+'/winner').val() === root.child('matches/'+newData.child('last').val()+'/reports/'+$uid+'/winner').val()) && root.child('matches/'+newData.child('last').val()+'/reports/'+$uid+'/winner').val() !== null && !root.child('applied/'+$uid+'/'+newData.child('last').val()).exists() && newData.parent().parent().parent().child('applied/'+$uid+'/'+newData.child('last').val()).val() === true))",
           "rating": {
             ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000 && ((data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() >= 1150 && newData.val() <= 1250) || (data.exists() && newData.val() - data.val() <= 40 && data.val() - newData.val() <= 40))"
@@ -128,7 +128,7 @@
       "$mode": {
         ".validate": "$mode === 'ranked' || $mode === 'casual'",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && ($mode === 'casual' || auth.token.firebase.sign_in_provider != 'anonymous')",
+          ".write": "auth != null && auth.uid === $uid && ($mode === 'casual' || (auth.token.firebase.sign_in_provider != 'anonymous' && root.child('ranked/config/live').val() !== true))",
           ".validate": "!newData.exists() || (newData.hasChildren(['name','rating','ts']) && ($mode === 'casual' || newData.child('rating').val() === (root.child('ladder/pvp/'+$uid+'/rating').exists() ? root.child('ladder/pvp/'+$uid+'/rating').val() : 1200)))",
           "name": {
             ".validate": "newData.isString() && newData.val().length <= 20"
@@ -189,8 +189,8 @@
     "matches": {
       "$mid": {
         ".read": "auth != null && (data.child('players/0').val() === auth.uid || data.child('players/1').val() === auth.uid) || (root.child('spectate/'+$mid+'/'+data.child('players/0').val()).val() === true && root.child('spectate/'+$mid+'/'+data.child('players/1').val()).val() === true)",
-        ".write": "auth != null && !data.exists() && (newData.child('players/0').val() === auth.uid || newData.child('players/1').val() === auth.uid)",
-        ".validate": "newData.hasChildren(['players','names','ratings','seed','mode','rules','created']) && newData.child('players/0').val() !== newData.child('players/1').val() && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/0').val() === (root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').val() : 1200)) && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/1').val() === (root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').val() : 1200))",
+        ".write": "auth != null && !data.exists() && (newData.child('players/0').val() === auth.uid || newData.child('players/1').val() === auth.uid) && (newData.child('mode').val() !== 'ranked' || root.child('ranked/config/live').val() !== true) && !newData.child('server').exists()",
+        ".validate": "newData.child('server').val() === true || (newData.hasChildren(['players','names','ratings','seed','mode','rules','created']) && newData.child('players/0').val() !== newData.child('players/1').val() && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/0').val() === (root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').val() : 1200)) && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/1').val() === (root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').val() : 1200)))",
         "players": {
           "$i": {
             ".validate": "($i === '0' || $i === '1') && newData.isString()"
@@ -243,7 +243,7 @@
           "$round": {
             "$u": {
               ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
-              ".validate": "$round.matches(/^[0-9]{1,4}$/) && newData.hasChildren(['h','t']) && newData.child('h').isString() && newData.child('h').val().length === 64"
+              ".validate": "$round.matches(/^[0-9]{1,4}$/) && newData.hasChildren(['h','t']) && newData.child('h').isString() && newData.child('h').val().length === 64 && newData.child('t').val() === now"
             }
           }
         },
@@ -258,17 +258,43 @@
         "presence": {
           "$u": {
             ".write": "auth != null && $u === auth.uid && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
-            ".validate": "newData.hasChildren(['on','t'])"
+            ".validate": "newData.hasChildren(['on','t']) && newData.child('t').val() === now"
           }
         },
         "reports": {
           "$u": {
             ".write": "auth != null && $u === auth.uid && !data.exists() && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
-            ".validate": "newData.hasChildren(['winner','reason','t']) && newData.child('winner').isNumber() && newData.child('winner').val() >= -1 && newData.child('winner').val() <= 1 && newData.child('reason').isString() && newData.child('reason').val().length <= 24"
+            ".validate": "newData.hasChildren(['winner','reason','t']) && newData.child('winner').isNumber() && newData.child('winner').val() >= -1 && newData.child('winner').val() <= 1 && newData.child('reason').isString() && newData.child('reason').val().length <= 24 && newData.child('t').val() === now"
           }
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "ranked": {
+      "config": { ".read": true },
+      "totals": { ".read": true },
+      "boards": { "$format": { ".read": true, ".indexOn": ["rp", "region"] } },
+      "seasonBoards": { "$season": { "$format": { ".read": true, ".indexOn": ["rp", "region"] } } },
+      "seasonArchive": { "$uid": { ".read": true } },
+      "position": { "$format": { "$uid": { ".read": true } } },
+      "players": { "$format": { "$uid": { ".read": "auth != null && auth.uid === $uid" } } },
+      "history": { "$format": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".indexOn": ["ts"] } } },
+      "notices": { "$uid": { ".read": "auth != null && auth.uid === $uid" } },
+      "cooldown": { "$uid": { ".read": "auth != null && auth.uid === $uid" } },
+      "bans": { "$uid": { ".read": "auth != null && auth.uid === $uid" } },
+      "serverMatches": { ".indexOn": ["open"] },
+      "results": { "$mid": { ".read": "auth != null && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)" } },
+      "queue": {
+        "$format": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('ranked/config/live').val() === true",
+            ".validate": "newData.hasChildren(['ts']) && $format.matches(/^[a-z0-9-]{1,20}$/)",
+            "ts": { ".validate": "newData.isNumber() && newData.val() === now" },
+            "$other": { ".validate": false }
+          }
         }
       }
     },
@@ -557,7 +583,7 @@
         ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/achievements').val() === 'public' || (root.child('trainer/'+$uid+'/vis/achievements').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
         ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
         "$id": {
-          ".validate": "$id.matches(/^[a-z0-9-]{3,30}$/) && newData.isNumber()"
+          ".validate": "$id.matches(/^[a-z0-9-]{3,30}$/) && !$id.matches(/^(rank|season)-/) && newData.isNumber()"
         }
       }
     },

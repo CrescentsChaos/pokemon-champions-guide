@@ -152,15 +152,20 @@
 
         // ------------------------------------------------------------ achievements
         self.loadLadder = async (u) => ({ pvp: await get('ladder/pvp/' + (u || uid)), ai: await get('ladder/ai/' + (u || uid)) });
+        /** Highest ranked-ladder rank ever held in any format (index into the rank list, -1 if unplaced). Server-written data. */
+        self.bestRank = async function (u) {
+            const rows0 = await Promise.all(['vgc', 'singles', 'open'].map((f) => get('ranked/boards/' + f + '/' + (u || uid)).catch(() => null)));
+            return rows0.reduce((m, r) => (r && r.best > m ? r.best : m), -1);
+        };
         /** Everything the achievement rules need, read from the database. friends is only readable for yourself (or when public). */
         self.achievementContext = async function (u) {
-            u = u || uid; const [summary, lad, trophies, fr] = await Promise.all([self.loadSummary(u), self.loadLadder(u), self.loadTrophies(u), get('friends/' + u).catch(() => null)]);
-            return { summary, peak: lad.pvp ? lad.pvp.peak : 0, pvp: lad.pvp, trophies, friends: Object.keys(fr || {}).length };
+            u = u || uid; const [summary, lad, trophies, fr, best] = await Promise.all([self.loadSummary(u), self.loadLadder(u), self.loadTrophies(u), get('friends/' + u).catch(() => null), self.bestRank(u)]);
+            return { bestRank: best, summary, peak: lad.pvp ? lad.pvp.peak : 0, pvp: lad.pvp, trophies, friends: Object.keys(fr || {}).length };
         };
         /** Works out which achievements are earned, stamps the new ones with the time they were first seen, and returns { list, fresh, times }. */
         self.syncAchievements = async function () {
             const ctx = await self.achievementContext(uid); const list = Ach.evaluate(ctx); const have = (await get('achievements/' + uid)) || {};
-            const fresh = list.filter((a) => a.done && !have[a.id]); const times = Object.assign({}, have);
+            const fresh = list.filter((a) => a.done && !have[a.id] && !/^(rank|season)-/.test(a.id)); /* rank and season awards are written by the server only */ const times = Object.assign({}, have);
             if (fresh.length) { const up = {}; fresh.forEach((a) => { up['achievements/' + uid + '/' + a.id] = TS; times[a.id] = Date.now(); }); await ref().update(up); }
             return { list, fresh, times, ctx };
         };

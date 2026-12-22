@@ -177,6 +177,7 @@ MockServer.defaultRules = function (uid, parts, old, value, server) {
         if (!exists && (value.rating < 1150 || value.rating > 1250)) return 'bad first rating';
         return null;
     }
+    if (a === 'ranked') return b === 'queue' && parts[3] === uid ? null : 'ranked data is server-only';
     if (a === 'applied') return b === uid ? null : 'applied/<uid> is owner-only';
     if (a === 'profiles') return b === uid ? null : 'profiles are owner-only';
     return 'no rule for /' + parts.join('/');

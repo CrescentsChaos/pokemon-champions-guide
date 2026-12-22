@@ -2,4 +2,7 @@ training/
 node_modules/
 runs/
 *.zip
-training-v2/
+training-v2/server/functions/app/
+server/functions/node_modules/
+*serviceAccount*.json
+key.json

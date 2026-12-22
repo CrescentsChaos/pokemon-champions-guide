@@ -1,3 +1,9 @@
+# Ranked Seasons (server-rated ladder)
+
+- **New:** `js/ranked/`, `server/`, `ranked/`, `css/ranked.css`, `js/sim/ui/ranked-ui.js`, `js/profile/ui/sections-ranked.js`, `tests/ranked/`, `docs/ranked.md`, `firebase.json`.
+- **Changed:** `database.rules.json`, `js/online/net.js`, `js/profile/{store,achievements}.js`, `js/sim/ui/profile-hooks.js`, `simulator/index.html`, `profile/index.html`, `ladder/index.html`, `js/main.js`.
+- Off until the server is deployed and `node server/admin.js enable` is run. Setup: `docs/ranked.md`.
+
 # Accounts, online play and the Elo ladder
 
 Unzip over the project root (overwrites existing files). Everything is optional: without a Firebase config the site behaves as before. Setup: `docs/online-setup.md`.

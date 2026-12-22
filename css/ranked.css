@@ -1,0 +1,52 @@
+/* Ranked ladder: emblems, progress, result cards, dashboard. Uses the site's theme variables with fallbacks. */
+.rk-emblem { fill: var(--rk); flex: none; }
+.rk-emblem .ink { fill: none; stroke: #10141c; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.rk-emblem.rk-elite, .rk-emblem.rk-champion, .rk-emblem.rk-legend { filter: drop-shadow(0 0 8px var(--rk)); }
+.rk-emblem.rk-legend { animation: rk-glow 2.4s ease-in-out infinite; }
+.rk-bar { width: 100%; height: 10px; border-radius: 99px; background: rgba(127,127,127,.25); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: inherit; transition: width .8s ease; }
+.rk-box { display: grid; gap: .6rem; margin: .8rem 0; }
+.rk-strip { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.rk-strip small, .rk-result small { display: block; opacity: .75; }
+.rk-link { margin-left: auto; }
+.rk-result { display: grid; justify-items: center; gap: .4rem; text-align: center; padding: 1rem; margin: .8rem 0; border: 1px solid rgba(127,127,127,.3); border-radius: 14px; }
+.rk-banner { font-size: 1.3rem; font-weight: 800; }
+.rk-promo { animation: rk-rise .7s ease-out both; }
+.rk-promo .rk-emblem { animation: rk-pop 1s cubic-bezier(.2,1.6,.4,1) both; }
+.rk-demo { animation: rk-shake .5s ease; border-color: #e5484d; }
+.rk-tier-elite, .rk-tier-champion, .rk-tier-legend { border-width: 2px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rkc) 35%, transparent), transparent 70%); border-color: var(--rkc); }
+.rk-tier-elite { --rkc: #9b7bff; } .rk-tier-champion { --rkc: #ff5c7a; } .rk-tier-legend { --rkc: #ffb02e; }
+/* trainer card decorations, by highest rank ever reached */
+.rk-deco-elite { box-shadow: 0 0 0 2px #9b7bff, 0 0 22px rgba(155,123,255,.45) !important; }
+.rk-deco-champion { box-shadow: 0 0 0 3px #ff5c7a, 0 0 28px rgba(255,92,122,.55) !important; }
+.rk-deco-legend { box-shadow: 0 0 0 3px #ffb02e, 0 0 34px rgba(255,176,46,.65) !important; animation: rk-glow 3s ease-in-out infinite; }
+
+.rk-wrap { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.rk-tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: .6rem 0; }
+.rk-tabs button { min-height: 40px; padding: .4rem .9rem; border-radius: 99px; border: 1px solid rgba(127,127,127,.4); background: none; color: inherit; cursor: pointer; }
+.rk-tabs button[aria-selected="true"] { background: var(--primary-red, #e5484d); color: #fff; border-color: transparent; }
+.rk-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.rk-card { border: 1px solid rgba(127,127,127,.28); border-radius: 16px; padding: 1rem; min-width: 0; }
+.rk-hero { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.rk-hero > div { flex: 1; min-width: 200px; }
+.rk-big { font-size: 2rem; display: block; }
+.rk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .6rem; margin-top: .8rem; }
+.rk-stats b { display: block; font-size: 1.15rem; } .rk-stats span { font-size: .8rem; opacity: .7; }
+.rk-chart { width: 100%; height: auto; }
+.rk-list { list-style: none; margin: 0; padding: 0; }
+.rk-list li { display: flex; justify-content: space-between; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+.rk-up { color: #30a46c; } .rk-down { color: #e5484d; }
+.rk-scroll { overflow-x: auto; }
+.rk-table { width: 100%; border-collapse: collapse; }
+.rk-table th, .rk-table td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid rgba(127,127,127,.18); }
+.rk-table tr.me { outline: 2px solid var(--primary-red, #e5484d); }
+.rk-table tr.top10 td:first-child { font-weight: 800; color: #ffb02e; }
+@keyframes rk-glow { 50% { filter: drop-shadow(0 0 16px var(--rk, #ffb02e)) brightness(1.1); } }
+@keyframes rk-pop { from { transform: scale(.2) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rk-rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rk-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .rk-promo, .rk-promo .rk-emblem, .rk-demo, .rk-emblem.rk-legend, .rk-deco-legend { animation: none; } .rk-bar i { transition: none; } }
+/* trainer-card frames unlocked by ranked milestones (profile.css draws the ring from these variables) */
+.pf-frame-rank-elite { --ring: #9b7bff; --glow: #9b7bff88; }
+.pf-frame-rank-champion { --ring: #ff5c7a; --glow: #ff5c7a99; }
+.pf-frame-rank-legend { --ring: #ffb02e; --glow: #ffb02eaa; }

@@ -19,6 +19,7 @@
         const played = (k) => (modes[k] ? modes[k].n : 0);
         const trophies = ctx.trophies || [];
         return {
+            rankReached: (Number.isFinite(ctx.bestRank) ? ctx.bestRank : -1) + 1,
             battles: s.n || 0, wins: s.w || 0, streak: s.best || 0, peak: ctx.peak || 0,
             higherWins: s.hi ? s.hi.w : 0, comebacks: s.cb || 0,
             ranked: played('ranked'), casual: played('casual'), privateMatches: played('private'), aiRanked: played('ai-ranked'), practice: played('practice'),
@@ -37,6 +38,10 @@
     [[3, 'Hot Streak', 'Win 3 battles in a row.', null], [5, 'On Fire', 'Win 5 battles in a row.', { deco: 'flame' }], [10, 'Unstoppable', 'Win 10 battles in a row.', { title: 'Unstoppable' }], [20, 'Untouchable', 'Win 20 battles in a row.', { title: 'Untouchable', frame: 'blaze' }]].forEach((x) => add('streak-' + x[0], 'Win streaks', x[1], x[2], 'streak', x[0], x[3]));
     // rating thresholds (by best verified online rating)
     Object.keys(TIER_MIN).forEach((t) => add('rating-' + t.toLowerCase(), 'Rating', 'Reach ' + t, 'Reach ' + TIER_MIN[t] + ' rating on the online ladder.', 'peak', TIER_MIN[t], { title: t + ' Trainer', frame: t.toLowerCase() }));
+    // ranked season ladder: highest rank ever reached (awarded by the server)
+    [['ace', 'Ace Trainer'], ['veteran', 'Veteran'], ['gym', 'Gym Leader'], ['frontier', 'Frontier Brain'], ['elite', 'Elite Four'], ['champion', 'Champion'], ['legend', 'Legend']]
+        .forEach((x, i) => add('rank-any-' + x[0], 'Ranked', x[1] + ' rank', 'Reach ' + x[1] + ' in any ranked format.', 'rankReached', i + 2,
+            i >= 4 ? { title: 'Ranked ' + x[1], frame: 'rank-' + x[0] } : null));
     // beating stronger players
     [[1, 'Giant Slayer', 'Beat an opponent rated 50+ above you in ranked.', null], [5, 'Underdog', 'Beat higher-rated opponents 5 times.', { deco: 'bolt' }], [25, 'Upset Artist', 'Beat higher-rated opponents 25 times.', { title: 'Upset Artist' }]].forEach((x) => add('higher-' + x[0], 'Higher-rated opponents', x[1], x[2], 'higherWins', x[0], x[3]));
     [[1, 'Never Give Up', 'Win a battle after being two Pokémon behind.', null], [5, 'Comeback Kid', 'Win 5 battles after being two Pokémon behind.', { title: 'Comeback Kid' }]].forEach((x) => add('comeback-' + x[0], 'Comebacks', x[1], x[2], 'comebacks', x[0], x[3]));
@@ -63,7 +68,7 @@
     add('friends-10', 'Social', 'Popular', 'Have 10 friends.', 'friends', 10, { deco: 'heart' });
 
     const TITLES = { Trainer: { name: 'Trainer', free: true } };
-    const FRAMES = { plain: { name: 'Plain', free: true }, bronze: { name: 'Bronze' }, silver: { name: 'Silver' }, gold: { name: 'Gold' }, platinum: { name: 'Platinum' }, diamond: { name: 'Diamond' }, master: { name: 'Master' }, champion: { name: 'Champion' }, blaze: { name: 'Blaze' }, season: { name: 'Season' }, trophy: { name: 'Trophy' } };
+    const FRAMES = { plain: { name: 'Plain', free: true }, bronze: { name: 'Bronze' }, silver: { name: 'Silver' }, gold: { name: 'Gold' }, platinum: { name: 'Platinum' }, diamond: { name: 'Diamond' }, master: { name: 'Master' }, champion: { name: 'Champion' }, blaze: { name: 'Blaze' }, season: { name: 'Season' }, trophy: { name: 'Trophy' }, 'rank-elite': { name: 'Elite Four' }, 'rank-champion': { name: 'Champion (ranked)' }, 'rank-legend': { name: 'Legend' } };
     const DECOS = { none: { name: 'None', free: true }, spark: { name: 'Spark' }, laurel: { name: 'Laurel' }, star: { name: 'Star' }, flame: { name: 'Flame' }, bolt: { name: 'Bolt' }, ball: { name: 'Poké Ball' }, dex: { name: 'Dex' }, ladder: { name: 'Ladder' }, medal: { name: 'Medal' }, heart: { name: 'Heart' } };
     A.forEach((a) => { if (a.reward) { if (a.reward.title) TITLES[a.reward.title] = { name: a.reward.title, by: a.id }; if (a.reward.frame && FRAMES[a.reward.frame]) FRAMES[a.reward.frame].by = a.id; if (a.reward.deco && DECOS[a.reward.deco]) DECOS[a.reward.deco].by = a.id; } });
     const BANNERS = { dusk: 'Dusk', ember: 'Ember', ocean: 'Ocean', forest: 'Forest', violet: 'Violet', steel: 'Steel' };
