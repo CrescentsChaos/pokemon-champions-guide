@@ -108,3 +108,42 @@ npm i -D jsdom                              # optional: also runs the UI tests (
 The online tests run the real engine and the real protocol against an in-memory mock of the Realtime Database that also enforces the same
 write-once / owner-only rules in code (`tests/online/mock-rtdb.js`). They use a small synthetic dataset (`tests/online/helpers.js`), so they need no `assets/`.
 The security rules file itself can only be exercised with the Firebase emulator, so after publishing it do the two-browser quick check above.
+
+---
+
+## Player profile (`profile/`)
+
+The profile page is the signed-in player's hub: Overview (dashboard), Battle History with replays, Teams, Statistics, Competitive Intelligence, Achievements, Leaderboards, Tournaments, Friends and Settings. Other players' profiles open at `profile/?u=<uid>` and show only what that player allows.
+
+**You must publish the updated `database.rules.json`** (Realtime Database → Rules) before the profile works. It adds these nodes, all with owner-only writes and the read rules described below. Nothing in the profile is hard-coded: every number comes from them.
+
+| Node | Holds | Who can read |
+| --- | --- | --- |
+| `trainer/<uid>` | trainer card, trainer ID, privacy choices | any signed-in user |
+| `tids/<id>` | trainer ID → uid (write-once, unique) | any signed-in user |
+| `summary/<uid>` | lifetime counters (win rate, per-Pokémon, leads, matchups, rating curve, seasons) | per the owner's *statistics* setting |
+| `battles/<uid>/<id>` | one compact record per battle (last 300 kept) | per the owner's *history* setting |
+| `replays/<uid>/<id>` | gzip+base64 replay (same retention as the battle record) | owner only |
+| `teams/<uid>`, `pubteams/<uid>` | saved teams; public copies | owner / per the *teams* setting |
+| `shared/<CODE>` | team-code snapshots | any signed-in user |
+| `friends`, `requests`, `followers`, `following`, `rivals`, `challenges`, `presence` | social graph | see `database.rules.json` |
+| `live/<match>`, `spectate/<match>/<uid>` | spectating (both players must opt in) | signed-in users / match players |
+| `boards/<scope>/<uid>` | leaderboard rows: `all`, `s-YYYY-MM`, `f-<format>`, `t` | everyone |
+| `tournaments`, `trophies/<uid>` | tournaments and the trophies hosts award | signed-in users |
+| `achievements/<uid>`, `settings/<uid>` | unlock times; notification choices | per the *achievements* setting / owner |
+
+### How data gets there
+* `js/sim/ui/profile-hooks.js` records every finished battle (ranked/casual/private online, ranked and practice vs AI, forfeits) through `js/profile/recorder.js`. One atomic write stores the record, the replay and the updated summary, then the leaderboard rows and achievements are refreshed. A result that cannot be saved (offline, rules not published) waits in `localStorage` (`pcg_profile_outbox`) and is retried at the next visit. Hot-seat games, guests and signed-out players are not recorded.
+* Leaderboard ratings are tied by the rules to the verified `ladder/pvp` row, so a board entry cannot claim a rating the ladder does not hold. As with the ladder itself, the rest of a client-written row (win counts etc.) is only as trustworthy as the clients; there is no game server. Tournament results are entered by the host.
+* Seasons are calendar months (UTC). Ratings carry over; the season board and the season record start fresh.
+
+### Privacy
+Each player chooses Everyone / Friends only / Only me for statistics, battle history, public teams, friends, achievements and online status, and whether spectators may watch their matches (off by default). The rules enforce this on the server side. Replays are always private. Hidden online status publishes nothing.
+
+### Limits (by design)
+* 300 battle records and their replays are kept per player; lifetime totals in `summary` keep counting.
+* Competitive Intelligence reads those records and only reports a pattern with enough games behind it (thresholds are in `js/profile/intel.js`).
+* No Cloud Functions are used, so nothing runs while nobody is signed in.
+
+### Tests
+`npm run test:profile` runs the profile suite: analysis against the real battle engine, the real `database.rules.json` evaluated for every read and write, the data layer, replay review, the simulator UI recording a battle end to end, and the profile page itself. The UI tests need `npm i --no-save jsdom` (they skip themselves without it).

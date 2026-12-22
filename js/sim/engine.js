@@ -77,7 +77,7 @@
             this.seed = opts.seed == null ? 1 : opts.seed;
             this.rng = new PRNG(this.seed);
             this.bridge = CalcBridge.create(env, data);
-            this.log = []; this.turn = 0; this.phase = 'setup'; this.ended = false; this.winner = null;
+            this.log = []; this.hitCalcs = []; this.turn = 0; this.phase = 'setup'; this.ended = false; this.winner = null;
             this.field = { weather: null, weatherTurns: 0, terrain: null, terrainTurns: 0, trickRoom: 0, gravity: 0, wonderRoom: 0, magicRoom: 0 };
             this.unimplementedSeen = new Set(); this.unimplemented = [];
             this.choiceHistory = []; // [{ side, choice }] in submission order => replay
@@ -1721,8 +1721,11 @@
             if (crit) this.addLog('hit', 'A critical hit!', { crit: true, mon: t.uid });
             if (mod > 1) this.addLog('hit', "It's super effective on " + t.name + '!', { mult: mod, mon: t.uid }); else if (mod < 1) this.addLog('hit', "It's not very effective on " + t.name + '...', { mult: mod, mon: t.uid });
             const bond = t.volatiles.destinyBond;
+            const hpBefore = t.hp;
             const out = this._dealMoveDamage(user, t, amount, info, ctx);
             out.crit = crit; out.typeMod = mod; out.moveType = mtype;
+            // profile replay viewer: what the damage calculator allowed for this hit and which roll was drawn (does not touch the log or the random stream)
+            this.hitCalcs.push({ turn: this.turn, user: user.uid, target: t.uid, move: rec.name, min: Math.max(1, Math.round(res.rolls[0] / div)), max: Math.max(1, Math.round(res.rolls[res.rolls.length - 1] / div)), roll: idx, of: res.rolls.length, amount, dealt: out.dealt || 0, hp: hpBefore, maxHp: t.maxHp, crit: !!crit, mult: mod, hitSub: !!out.hitSub });
             if (bond && t.fainted && !user.fainted) { this.addLog('volatile', user.name + ' took its attacker down with it!'); this.faint(user); }
             const mah = Moves.AFTER_HIT[info.key]; if (mah && !user.fainted) mah(this, user, t, info, out);
             if (info.eff.drain && out.dealt > 0 && !user.fainted) {

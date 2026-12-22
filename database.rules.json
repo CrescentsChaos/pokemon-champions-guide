@@ -188,7 +188,7 @@
     },
     "matches": {
       "$mid": {
-        ".read": "auth != null && (data.child('players/0').val() === auth.uid || data.child('players/1').val() === auth.uid)",
+        ".read": "auth != null && (data.child('players/0').val() === auth.uid || data.child('players/1').val() === auth.uid) || (root.child('spectate/'+$mid+'/'+data.child('players/0').val()).val() === true && root.child('spectate/'+$mid+'/'+data.child('players/1').val()).val() === true)",
         ".write": "auth != null && !data.exists() && (newData.child('players/0').val() === auth.uid || newData.child('players/1').val() === auth.uid)",
         ".validate": "newData.hasChildren(['players','names','ratings','seed','mode','rules','created']) && newData.child('players/0').val() !== newData.child('players/1').val() && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/0').val() === (root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/0').val()+'/rating').val() : 1200)) && (newData.child('mode').val() !== 'ranked' || newData.child('ratings/1').val() === (root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').exists() ? root.child('ladder/pvp/'+newData.child('players/1').val()+'/rating').val() : 1200))",
         "players": {
@@ -269,6 +269,626 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "trainer": {
+      ".indexOn": [
+        "lname",
+        "region"
+      ],
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['tid','lname','joined','vis']) && (!data.exists() || newData.child('tid').val() === data.child('tid').val())",
+        "tid": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{10}$/)"
+        },
+        "lname": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9 _.-]{3,20}$/)"
+        },
+        "joined": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "seen": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "avatar": {
+          "t": {
+            ".validate": "newData.val() === 'mon' || newData.val() === 'trainer' || newData.val() === 'initial'"
+          },
+          "id": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "banner": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "frame": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "deco": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "theme": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "bio": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "fav": {
+          "mon": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "format": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "region": {
+          ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[A-Z]{2}$/))"
+        },
+        "vis": {
+          "stats": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "history": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "teams": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "friends": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "achievements": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "online": {
+            ".validate": "newData.val() === 'public' || newData.val() === 'friends' || newData.val() === 'private'"
+          },
+          "spectate": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tids": {
+      "$tid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && !data.exists() && newData.val() === auth.uid && newData.parent().parent().child('trainer/'+auth.uid+'/tid').val() === $tid",
+        ".validate": "$tid.matches(/^[0-9]{10}$/) && newData.isString()"
+      }
+    },
+    "settings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['notif'])",
+        "notif": {
+          "friends": {
+            ".validate": "newData.isBoolean()"
+          },
+          "challenges": {
+            ".validate": "newData.isBoolean()"
+          },
+          "tournaments": {
+            ".validate": "newData.isBoolean()"
+          },
+          "season": {
+            ".validate": "newData.isBoolean()"
+          },
+          "achievements": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "summary": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/stats').val() === 'public' || (root.child('trainer/'+$uid+'/vis/stats').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['v','n','w','l','d']) && newData.child('n').val() === newData.child('w').val() + newData.child('l').val() + newData.child('d').val()",
+        "v": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "n": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "w": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "l": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "d": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "battles": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/history').val() === 'public' || (root.child('trainer/'+$uid+'/vis/history').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
+        ".indexOn": [
+          "ts"
+        ],
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        "$bid": {
+          ".validate": "$bid.length < 64 && newData.hasChildren(['ts','res','mode','my','op','opp'])",
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "res": {
+            ".validate": "newData.val() === 'w' || newData.val() === 'l' || newData.val() === 'd'"
+          },
+          "mode": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          }
+        }
+      }
+    },
+    "replays": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        "$bid": {
+          ".validate": "$bid.length < 64 && newData.isString() && newData.val().length < 150000"
+        }
+      }
+    },
+    "teams": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".indexOn": [
+          "updated"
+        ],
+        "$tid": {
+          ".validate": "$tid.length < 40 && newData.hasChildren(['name','paste','updated'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "fmt": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "paste": {
+            ".validate": "newData.isString() && newData.val().length <= 8000"
+          },
+          "sp": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "fav": {
+            ".validate": "newData.isBoolean()"
+          },
+          "arch": {
+            ".validate": "newData.isBoolean()"
+          },
+          "public": {
+            ".validate": "newData.isBoolean()"
+          },
+          "ok": {
+            ".validate": "newData.isBoolean()"
+          },
+          "slot": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+          },
+          "created": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updated": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "pubteams": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/teams').val() === 'public' || (root.child('trainer/'+$uid+'/vis/teams').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".indexOn": [
+          "updated"
+        ],
+        "$tid": {
+          ".validate": "$tid.length < 40 && newData.hasChildren(['name','paste','updated']) && newData.child('public').val() === true",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "fmt": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "paste": {
+            ".validate": "newData.isString() && newData.val().length <= 8000"
+          },
+          "sp": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "fav": {
+            ".validate": "newData.isBoolean()"
+          },
+          "arch": {
+            ".validate": "newData.isBoolean()"
+          },
+          "public": {
+            ".validate": "newData.isBoolean()"
+          },
+          "ok": {
+            ".validate": "newData.isBoolean()"
+          },
+          "slot": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+          },
+          "created": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updated": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "achievements": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/achievements').val() === 'public' || (root.child('trainer/'+$uid+'/vis/achievements').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        "$id": {
+          ".validate": "$id.matches(/^[a-z0-9-]{3,30}$/) && newData.isNumber()"
+        }
+      }
+    },
+    "shared": {
+      "$code": {
+        ".read": "auth != null",
+        ".validate": "$code.matches(/^[A-Z0-9]{8}$/) && newData.hasChildren(['uid','name','paste','by','ts'])",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
+        "uid": {
+          ".validate": "newData.isString()"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "paste": {
+          ".validate": "newData.isString() && newData.val().length <= 8000"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "fmt": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "ts": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/friends').val() === 'public')",
+        "$other": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && ((auth.uid === $uid && (!newData.exists() || root.child('requests/'+$uid+'/'+$other).exists())) || (auth.uid === $other && (!newData.exists() || root.child('requests/'+$other+'/'+$uid).exists())))",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "requests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.uid === $from",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && ((auth.uid === $from && $from !== $to && !root.child('friends/'+$to+'/'+$from).exists()) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "newData.hasChildren(['name','ts']) && newData.child('ts').val() === now",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "followers": {
+      "$t": {
+        ".read": "auth != null",
+        "$u": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $u && $u !== $t",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "following": {
+      "$u": {
+        ".read": "auth != null",
+        "$t": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $u && $u !== $t",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "rivals": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        "$o": {
+          ".validate": "newData.hasChildren(['name','ts'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "challenges": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.uid === $from",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && ((auth.uid === $from && $from !== $to) || auth.uid === $to) && (auth.uid === $from || !newData.exists())",
+          ".validate": "newData.hasChildren(['name','code','ts']) && newData.child('ts').val() === now",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "tera": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "presence": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('trainer/'+$uid+'/vis/online').val() === 'public' || (root.child('trainer/'+$uid+'/vis/online').val() === 'friends' && root.child('friends/'+$uid+'/'+auth.uid).val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['on','t'])",
+        "on": {
+          ".validate": "newData.isBoolean()"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "live": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "ts"
+      ],
+      "$mid": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['mode','n0','n1','ts','p0','p1'])",
+        "mode": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "n0": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "n1": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "r0": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "r1": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "ts": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "p0": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "p1": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "spectate": {
+      "$mid": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid && (root.child('matches/'+$mid+'/players/0').val() === auth.uid || root.child('matches/'+$mid+'/players/1').val() === auth.uid)",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "boards": {
+      "$scope": {
+        ".read": true,
+        ".indexOn": [
+          "rating",
+          "peak",
+          "wr",
+          "wins",
+          "pts",
+          "region"
+        ],
+        ".validate": "$scope.matches(/^(all|t|s-[0-9]{4}-[0-9]{2}|f-[a-z0-9-]{1,30})$/)",
+        "$uid": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid",
+          ".validate": "newData.hasChild('name') && ($scope === 't' || newData.hasChildren(['games','wins','losses','ties']))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9 _.-]{3,20}$/)"
+          },
+          "region": {
+            ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[A-Z]{2}$/))"
+          },
+          "rating": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000 && ($scope.matches(/^f-/) || newData.val() === root.child('ladder/pvp/'+$uid+'/rating').val())"
+          },
+          "peak": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 4000 && ($scope.matches(/^f-/) || newData.val() <= root.child('ladder/pvp/'+$uid+'/peak').val())"
+          },
+          "games": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+          },
+          "wins": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "losses": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "ties": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "wr": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+          },
+          "streak": {
+            ".validate": "newData.isNumber()"
+          },
+          "pts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "first": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "played": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updated": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "tournaments": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "start",
+        "status"
+      ],
+      "$tid": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (!data.exists() ? newData.child('host').val() === auth.uid : data.child('host').val() === auth.uid)",
+        ".validate": "$tid.length < 40 && newData.hasChildren(['name','host','hostName','fmt','start','status','created','max'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 40"
+        },
+        "host": {
+          ".validate": "newData.isString()"
+        },
+        "hostName": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "fmt": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "max": {
+          ".validate": "newData.isNumber() && newData.val() >= 4 && newData.val() <= 64"
+        },
+        "start": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "created": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "desc": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "status": {
+          ".validate": "newData.val() === 'open' || newData.val() === 'live' || newData.val() === 'done'"
+        },
+        "bracket": {
+          ".validate": "newData.isString() && newData.val().length <= 30000"
+        },
+        "results": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid === $uid && root.child('tournaments/'+$tid+'/status').val() === 'open'",
+            ".validate": "newData.hasChildren(['name','ts'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "ts": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "trophies": {
+      "$uid": {
+        ".read": "auth != null",
+        "$tid": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('tournaments/'+$tid+'/host').val() === auth.uid && newData.parent().parent().parent().child('tournaments/'+$tid+'/status').val() === 'done'",
+          ".validate": "newData.hasChildren(['place','name','ts','of'])",
+          "place": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 64"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "of": {
+            ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 64"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

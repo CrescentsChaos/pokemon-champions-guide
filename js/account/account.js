@@ -151,7 +151,11 @@
             profileName[u.uid] = name;
             var up = {}; up['profiles/' + u.uid + '/name'] = name;
             ['pvp', 'ai'].forEach(function (k) { if (ratingCache[k]) up['ladder/' + k + '/' + u.uid + '/name'] = name; });
-            return Promise.all([u.updateProfile({ displayName: name }), db.ref().update(up)]).then(function () { setState({ status: 'in', user: describeWithName(auth.currentUser) }); });
+            // the player profile keeps a lower-case copy of the name for search; only touch it if the card exists
+            return db.ref('trainer/' + u.uid + '/tid').once('value').then(function (t) {
+                if (t.exists()) up['trainer/' + u.uid + '/lname'] = name.toLowerCase();
+                return Promise.all([u.updateProfile({ displayName: name }), db.ref().update(up)]);
+            }).then(function () { setState({ status: 'in', user: describeWithName(auth.currentUser) }); });
         }));
     }
 

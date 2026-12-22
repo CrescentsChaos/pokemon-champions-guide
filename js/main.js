@@ -83,7 +83,7 @@
 (function () {
     'use strict';
 
-    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/simulator/', '/ladder/', '/settings/'];
+    var SUB_DIRS = ['/guides/', '/pokemon/', '/pokedex/', '/abilitydex/', '/movedex/', '/itemdex/', '/teambuilder/', '/builds/', '/calc/', '/compare/', '/counter/', '/simulator/', '/ladder/', '/profile/', '/settings/'];
     var path = window.location.pathname.toLowerCase();
     var prefix = window.PCG_ROOT || (SUB_DIRS.some(function (d) { return path.indexOf(d) !== -1; }) ? '../' : '');
 
@@ -219,6 +219,7 @@
             '      </div>' +
             '      <a href="' + prefix + 'simulator/" class="nav-top-link" data-page="simulator">Simulator</a>' +
             '      <a href="' + prefix + 'ladder/" class="nav-top-link" data-page="ladder">Ladder</a>' +
+            '      <a href="' + prefix + 'profile/" class="nav-top-link" data-page="profile">Profile</a>' +
             '    </nav>' +
             '    <div class="header-actions">' +
             '      <button type="button" class="search-trigger" id="global-search-btn" aria-label="Search Pokémon, moves and builds" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl K)">' + ICON_SEARCH +
@@ -262,6 +263,7 @@
             '          <li><a href="' + prefix + 'counter/">Counter tool</a></li>' +
             '          <li><a href="' + prefix + 'simulator/">Battle simulator</a></li>' +
             '          <li><a href="' + prefix + 'ladder/">Ranked ladder</a></li>' +
+            '          <li><a href="' + prefix + 'profile/">Player profile</a></li>' +
             '        </ul>' +
             '      </div>' +
             '      <div>' +

@@ -121,7 +121,7 @@
                 if (this.screen === 'replay' && this._playReplay === this.replayer) return;
             }
             const view = this.screen === 'setup' ? this.viewSetup() : this.screen === 'preview' ? this.viewPreview() : this.screen === 'battle' ? this.viewBattle()
-                : this.screen === 'result' ? this.viewResult() : this.screen === 'lobby' && this.viewLobby ? this.viewLobby() : this.viewReplay();
+                : this.screen === 'result' ? this.viewResult() : this.screen === 'lobby' && this.viewLobby ? this.viewLobby() : this.screen === 'review' && this.viewReview ? this.viewReview() : this.viewReplay();
             if (this.root.replaceChildren) this.root.replaceChildren(view);
             else { this.root.textContent = ''; this.root.appendChild(view); }
             const af = this.root.querySelector ? this.root.querySelector('[data-autofocus]') : null;

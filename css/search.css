@@ -19,7 +19,7 @@
     .search-trigger__label:not(.search-trigger__label--short) { display: none; }
     .search-trigger__label--short { display: inline; }
 }
-@media (max-width: 1040px) {
+@media (max-width: 1279px) {
     .search-trigger { width: 38px; padding: 0; justify-content: center; }
     .search-trigger__label, .search-trigger__label--short, .search-trigger__kbd { display: none !important; }
 }

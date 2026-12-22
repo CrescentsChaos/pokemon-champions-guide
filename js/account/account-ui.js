@@ -85,6 +85,7 @@
             }).catch(function () { /* offline */ });
         }
         var item = function (text, fn, extra) { return el('button', { type: 'button', role: 'menuitem', class: 'acct-menu-item' + (extra ? ' ' + extra : ''), on: { click: function () { closeMenu(); fn(); } } }, text); };
+        if (!u.anonymous) rows.push(el('a', { role: 'menuitem', class: 'acct-menu-item', href: BASE + 'profile/' }, 'My profile'));
         rows.push(el('a', { role: 'menuitem', class: 'acct-menu-item', href: BASE + 'ladder/' }, 'Ladder & leaderboard'));
         if (u.anonymous) rows.push(item('Create an account / sign in', function () { open({ tab: 'up' }); }));
         else rows.push(item('Change display name', changeName));
