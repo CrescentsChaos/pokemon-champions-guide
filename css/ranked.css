@@ -21,7 +21,7 @@
 .rk-deco-champion { box-shadow: 0 0 0 3px #ff5c7a, 0 0 28px rgba(255,92,122,.55) !important; }
 .rk-deco-legend { box-shadow: 0 0 0 3px #ffb02e, 0 0 34px rgba(255,176,46,.65) !important; animation: rk-glow 3s ease-in-out infinite; }
 
-.rk-wrap { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.rk-wrap { max-width: 1100px; margin: 0 auto; padding: var(--space-page-top, 6.5rem) 1rem 3rem; }
 .rk-tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: .6rem 0; }
 .rk-tabs button { min-height: 40px; padding: .4rem .9rem; border-radius: 99px; border: 1px solid rgba(127,127,127,.4); background: none; color: inherit; cursor: pointer; }
 .rk-tabs button[aria-selected="true"] { background: var(--primary-red, #e5484d); color: #fff; border-color: transparent; }

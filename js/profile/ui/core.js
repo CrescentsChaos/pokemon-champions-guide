@@ -65,7 +65,7 @@
     UI.TRAINERS = ['red', 'blue', 'leaf', 'lance', 'steven', 'cynthia', 'n', 'iris', 'diantha', 'leon', 'blue-gen3', 'red-gen3'];
 
     // ------------------------------------------------------------------ rank
-    UI.tier = function (rating) { var E = root.PCGElo; return E ? E.tierOf(rating) : { name: 'Rookie', color: '#9aa3b2', min: 0, next: null }; };
+    UI.tier = function (rating) { var E = root.PCGElo; return E ? E.tierOf(rating) : { name: 'Youngster', color: '#9aa3b2', min: 0, next: null }; };
     UI.tierBadge = function (rating) { var t = UI.tier(rating); return h('span', { class: 'pf-tier', style: '--tier:' + t.color, text: t.name }); };
     UI.crest = function (rating, size) {
         var t = UI.tier(rating), s = size || 84;

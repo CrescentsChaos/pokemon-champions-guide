@@ -68,6 +68,17 @@
         else if (!acct) { me.textContent = ''; me.appendChild(el('p', 'ladder-note', 'Online ranked play needs accounts, which are not switched on here yet.')); }
         if (!acct) { if (kind === 'pvp') notConfigured(); else notConfigured(); return; }
         lb.textContent = ''; lb.appendChild(el('p', 'ladder-note', 'Loading leaderboard\u2026'));
+        if (kind === 'pvp') {
+            acct.handle().then(function (h) { return h.db.ref('ranked/config/live').once('value'); }).then(function (s) {
+                if (s.val() === true) seasonsNotice(); else loadBoard(acct);
+            }, function () { loadBoard(acct); });
+        } else loadBoard(acct);
+    }
+    function seasonsNotice() {
+        if (kind !== 'pvp') return;
+        [lb, me].forEach(function (box) { box.textContent = ''; var a = el('a', 'ladder-cta', 'Open Ranked Seasons'); a.href = '../ranked/'; box.appendChild(el('p', 'ladder-note', 'Online ranked play now uses Ranked Seasons.')); box.appendChild(a); });
+    }
+    function loadBoard(acct) {
         acct.init().then(function () { user = acct.state().user; return acct.leaderboard(kind, 50); }).then(function (rows) {
             renderBoard(rows);
             if (kind === 'pvp') {

@@ -51,11 +51,11 @@ test('beating a much weaker opponent is worth little, an upset is worth a lot', 
 });
 
 test('tiers', () => {
-    assert.equal(Elo.tierOf(1200).name, 'Silver');
-    assert.equal(Elo.tierOf(999).name, 'Rookie');
-    assert.equal(Elo.tierOf(2500).name, 'Champion');
+    assert.equal(Elo.tierOf(1200).name, 'Veteran');
+    assert.equal(Elo.tierOf(999).name, 'Youngster');
+    assert.equal(Elo.tierOf(2500).name, 'Legend');
     assert.equal(Elo.tierOf(2500).next, null);
-    assert.equal(Elo.tierOf(1200).next.name, 'Gold');
+    assert.equal(Elo.tierOf(1200).next.name, 'Gym Leader');
 });
 
 test('AI ratings follow the repo evaluation ordering', () => {

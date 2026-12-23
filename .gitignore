@@ -6,3 +6,4 @@ training-v2/server/functions/app/
 server/functions/node_modules/
 *serviceAccount*.json
 key.json
+.env

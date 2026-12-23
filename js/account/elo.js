@@ -20,14 +20,14 @@
     const AI_RATINGS = { hybrid: 1700, fast: 1690, heuristic: 1375, random: 870 };
     const AI_NAMES = { hybrid: 'Hybrid AI', fast: 'Hybrid AI (fast)', heuristic: 'Heuristic AI', random: 'Random bot' };
     const TIERS = [
-        { name: 'Rookie', min: 0, color: '#9aa3b2' },
-        { name: 'Bronze', min: 1000, color: '#c98a52' },
-        { name: 'Silver', min: 1150, color: '#c4cad6' },
-        { name: 'Gold', min: 1300, color: '#ffc83d' },
-        { name: 'Platinum', min: 1450, color: '#4fd1c5' },
-        { name: 'Diamond', min: 1600, color: '#6ea8ff' },
-        { name: 'Master', min: 1800, color: '#b388ff' },
-        { name: 'Champion', min: 2000, color: '#ff5c7a' }
+        { name: 'Youngster', min: 0, color: '#8fbf6a' },
+        { name: 'Ace Trainer', min: 1000, color: '#4fa8e8' },
+        { name: 'Veteran', min: 1150, color: '#c98a52' },
+        { name: 'Gym Leader', min: 1300, color: '#e0c341' },
+        { name: 'Frontier Brain', min: 1450, color: '#3fd1b0' },
+        { name: 'Elite Four', min: 1600, color: '#9b7bff' },
+        { name: 'Champion', min: 1800, color: '#ff5c7a' },
+        { name: 'Legend', min: 2000, color: '#ffb02e' }
     ];
 
     /** Chance that a player rated `a` beats one rated `b` (a tie counts as half). */
