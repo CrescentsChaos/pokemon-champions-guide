@@ -11033,5 +11033,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1319",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Focus Sash\nAbility: Adaptability\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Wave Crash\n- Last Respects\n- Aqua Jet\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1320",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Gunk Shot\n- Fake Out\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1321",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nEVs: 32 HP / 18 Def / 5 SpA / 3 SpD / 8 Spe\nModest Nature\n- Draco Meteor\n- Electro Shot\n- Snarl\n- Aura Sphere",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1322",
+        "pokemon": "Milotic",
+        "build": "Milotic @ Rindo Berry\nAbility: Competitive\nEVs: 32 HP / 10 Def / 22 SpA / 1 SpD / 1 Spe\nCalm Nature\n- Scald\n- Ice Beam\n- Icy Wind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1323",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Kasib Berry\nAbility: Hospitality\nEVs: 32 HP / 4 Def / 30 SpD\nCalm Nature\n- Matcha Gotcha\n- Strength Sap\n- Rage Powder\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

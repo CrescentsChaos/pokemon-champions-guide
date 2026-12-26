@@ -10985,5 +10985,77 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1313",
+        "pokemon": "Froslass",
+        "build": "Froslass @ Froslassite\nAbility: Snow Cloak\nEVs: 32 HP / 1 Def / 9 SpA / 24 Spe\nTimid Nature\n- Frost Breath\n- Snowscape\n- Aurora Veil\n- Blizzard",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1314",
+        "pokemon": "Meowscarada",
+        "build": "Meowscarada @ Focus Sash\nAbility: Overgrow\nEVs: 2 HP / 32 Atk / 32 Spe\nNaive Nature\n- Flower Trick\n- Trick Room\n- Taunt\n- Pollen Puff",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1315",
+        "pokemon": "Crabominable",
+        "build": "Crabominable @ Crabominite\nAbility: Anger Point\nEVs: 32 HP / 25 SpD / 9 Spe\nRelaxed Nature\n- Drain Punch\n- Ice Hammer\n- Mach Punch\n- Wide Guard",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1316",
+        "pokemon": "Talonflame",
+        "build": "Talonflame @ Sharp Beak\nAbility: Gale Wings\nEVs: 19 HP / 20 Atk / 27 Spe\nJolly Nature\n- Dual Wingbeat\n- Swords Dance\n- Tailwind\n- Upper Hand",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1317",
+        "pokemon": "Tauros-Paldea-Blaze",
+        "build": "Tauros-Paldea-Blaze @ Sitrus Berry\nAbility: Anger Point\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Earthquake\n- Rock Slide\n- Protect\n- Raging Bull",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1318",
+        "pokemon": "Clefable",
+        "build": "Clefable @ Kebia Berry\nAbility: Unaware\nEVs: 32 HP / 32 Def / 2 SpA\nBold Nature\n- Follow Me\n- Thunder Wave\n- Icy Wind\n- Helping Hand",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1319",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Focus Sash\nAbility: Adaptability\nEVs: 32 Atk / 2 Def / 32 Spe\nJolly Nature\n- Wave Crash\n- Last Respects\n- Aqua Jet\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1320",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Unburden\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Gunk Shot\n- Fake Out\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1321",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nEVs: 32 HP / 18 Def / 5 SpA / 3 SpD / 8 Spe\nModest Nature\n- Draco Meteor\n- Electro Shot\n- Snarl\n- Aura Sphere",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
