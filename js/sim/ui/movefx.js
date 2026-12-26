@@ -3814,6 +3814,219 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ foulplay(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .3}px ${(R0.top - U0.top) * .3 - 22}px`, opacity: .4, offset: .24 },
+   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.22 .84', opacity: 1, filter: 'drop-shadow(0 0 16px #a855f7)', offset: .5 },
+   { translate: '0 0', scale: '1', opacity: 1, filter: 'none' }
+  ], 1080, 0);
+  return runPixelFX(ctx, { label: 'Foul Play', col: '#7e22ce', dur: 1280, hitAt: .48, shake: 12 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .18 && p < .6) {
+    const q = D.clamp((p - .18) / .42);
+    D.tintScreen('#09040a', .26 * Math.sin(q * Math.PI));
+    D.ring(T.x, T.y, 64 * D.z * (1 - q * .35), 26 * D.z * (1 - q * .35), '#a855f7', D.u * 1.8, Math.sin(q * Math.PI));
+   }
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), fade = 1 - h;
+    D.line(T.x - 62 * D.z, T.y - 44 * D.z, T.x + 62 * D.z, T.y + 44 * D.z, '#09040a', D.u * 4.5, fade);
+    D.line(T.x - 62 * D.z, T.y - 44 * D.z, T.x + 62 * D.z, T.y + 44 * D.z, '#c084fc', D.u * 2.0, fade);
+    D.line(T.x + 62 * D.z, T.y - 44 * D.z, T.x - 62 * D.z, T.y + 44 * D.z, '#e879f9', D.u * 2.0, fade);
+    D.stamp('skull', T.x, T.y - 18 * D.z * h, 1.5, { '+': '#f5d0fe', '#': '#7e22ce', '-': '#1e1038' }, fade);
+    D.ring(T.x, T.y, (18 + 94 * h) * D.z, (12 + 54 * h) * D.z, '#9333ea', D.u * 2.2, fade);
+   }
+  });
+ },
+
+ facade(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0', filter: 'none' },
+   { scale: '1.15 .9', filter: 'brightness(1.5) drop-shadow(0 0 18px #f97316)', offset: .24 },
+   { translate: `${(R0.left - U0.left) * .8}px ${(R0.top - U0.top) * .8}px`, scale: '1.26 .82', filter: 'brightness(1.8) drop-shadow(0 0 22px #ef4444)', offset: .48 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1120, 0);
+  return runPixelFX(ctx, { label: 'Facade', col: '#fb923c', dur: 1280, hitAt: .48, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0);
+   if (p < .46) {
+    const q = p / .46;
+    for (let i = 0; i < 6; i++) {
+     const a = q * 10 + (i / 6) * Math.PI * 2;
+     D.stamp('flame', M.x + Math.cos(a) * 44 * D.z, M.y + Math.sin(a) * 26 * D.z, 1.15, { '+': '#fef08a', '#': '#f97316', '-': '#b91c1c' }, Math.sin(q * Math.PI));
+    }
+   }
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), fade = 1 - h;
+    D.ring(T.x, T.y, (20 + 102 * h) * D.z, (12 + 60 * h) * D.z, '#fdba74', D.u * 2.4, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp(i % 2 ? 'star4' : 'bang', T.x + Math.cos(a) * 72 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h, 1.35, { '+': '#fff', '#': '#fb923c' }, fade);
+    }
+   }
+  });
+ },
+
+ beatup(ctx, u, targets) {
+  const T0 = targets[0] || u;
+  return runPixelFX(ctx, { label: 'Beat Up', col: '#94a3b8', dur: 1420, hitAt: .28, shake: 9 }, (D, p) => {
+   const T = D.midOf(T0);
+   [.12, .32, .52, .72].forEach((t0, idx) => {
+    if (p < t0 || p > t0 + .28) return;
+    const h = (p - t0) / .28, fade = 1 - h;
+    const ox = (idx % 2 ? 22 : -22) * D.z, oy = (idx < 2 ? -14 : 12) * D.z;
+    D.disk(T.x + ox, T.y + oy, (14 + 28 * h) * D.z, '#1e1b4b', fade * .7);
+    D.stamp('fist', T.x + ox, T.y + oy, 1.85, { '+': '#e2e8f0', '#': idx % 2 ? '#64748b' : '#4c1d95' }, fade, idx % 2 === 1);
+    D.stamp('bang', T.x + ox * .5, T.y + oy - 16 * D.z, 1.2, { '#': '#f8fafc' }, fade);
+   });
+  });
+ },
+
+ superfang(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.2 .84', filter: 'drop-shadow(0 0 14px #f8fafc)', offset: .42 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1020, 0);
+  return runPixelFX(ctx, { label: 'Super Fang', col: '#f8fafc', dur: 1180, hitAt: .46, shake: 12 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), snap = Math.min(1, h * 3.0), fade = 1 - Math.max(0, (h - .45) / .55);
+    const gap = (1 - snap) * 44 * D.z;
+    D.stamp('fang', T.x, T.y - 24 * D.z - gap, 2.7, { '+': '#ffffff', '#': '#cbd5e1', '-': '#475569' }, fade);
+    D.stamp('fang', T.x, T.y + 24 * D.z + gap, 2.7, { '+': '#ffffff', '#': '#94a3b8', '-': '#334155' }, fade, true);
+    if (h > .3) {
+     D.line(T.x - 56 * D.z, T.y, T.x + 56 * D.z, T.y, '#ef4444', D.u * 2.2, fade);
+     D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 52 * h) * D.z, '#f8fafc', D.u * 2.2, fade);
+    }
+   }
+  });
+ },
+
+ recover(ctx, u, targets) {
+  fxMoveAnim(ctx, u, [
+   { scale: '1', filter: 'none' },
+   { scale: '1.08 .94', filter: 'brightness(1.4) drop-shadow(0 0 16px #4ade80)', offset: .5 },
+   { scale: '1', filter: 'none' }
+  ], 1160, 0);
+  return runPixelFX(ctx, { label: 'Recover', col: '#4ade80', dur: 1260, hitAt: .5 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   for (let k = 0; k < 3; k++) {
+    const r = ((p * 2 + k * .33) % 1) * 76 * D.z;
+    D.ring(M.x, M.y + 22 * D.z, r, r * .4, k === 1 ? '#fef9c3' : '#4ade80', D.u * 1.8, (1 - r / (76 * D.z)) * env);
+   }
+   for (let i = 0; i < 6; i++) {
+    const a = p * 4 + (i / 6) * Math.PI * 2;
+    const ry = M.y + 24 * D.z - ((p * 1.3 + i * .16) % 1) * 74 * D.z;
+    D.stamp('star4', M.x + Math.cos(a) * 38 * D.z, ry, 1.2, { '+': '#fff', '#': i % 2 ? '#86efac' : '#fde047' }, env);
+   }
+  });
+ },
+
+ bellydrum(ctx, u, targets) {
+  fxMoveAnim(ctx, u, [
+   { scale: '1' },
+   { scale: '1.18 .84', translate: '0 4px', offset: .2 },
+   { scale: '.94 1.1', translate: '0 -6px', offset: .36 },
+   { scale: '1.22 .82', translate: '0 4px', filter: 'drop-shadow(0 0 18px #ef4444)', offset: .54 },
+   { scale: '1', translate: '0 0', filter: 'none' }
+  ], 1220, 0);
+  return runPixelFX(ctx, { label: 'Belly Drum', col: '#ef4444', dur: 1380, hitAt: .5, shake: 9 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   [.18, .42, .66].forEach((t0, idx) => {
+    if (p < t0 || p > t0 + .34) return;
+    const h = (p - t0) / .34, f = 1 - h;
+    D.ring(M.x, M.y + 8 * D.z, (18 + 92 * h) * D.z, (12 + 54 * h) * D.z, idx === 2 ? '#fef08a' : '#ef4444', D.u * 2.2, f);
+    D.stamp(idx % 2 ? 'palmRight' : 'palmLeft', M.x + (idx % 2 ? 14 : -14) * D.z, M.y + 6 * D.z, 1.7, { '+': '#fecaca', '#': '#ef4444', '-': '#7f1d1d' }, f);
+   });
+   if (p >= .5) {
+    const h = D.clamp((p - .5) / .5), f = 1 - h;
+    for (let i = 0; i < 4; i++) {
+     const a = (i / 4) * Math.PI * 2 + h * 3;
+     D.stamp('flame', M.x + Math.cos(a) * 52 * D.z * h, M.y - 24 * D.z * h, 1.35, { '+': '#fef08a', '#': '#ef4444', '-': '#991b1b' }, f);
+    }
+   }
+  });
+ },
+
+ skillswap(ctx, u, targets) {
+  const T0 = targets[0] || u;
+  return runPixelFX(ctx, { label: 'Skill Swap', col: '#c084fc', dur: 1380, hitAt: .52 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   for (let i = 0; i < 6; i++) {
+    const t0 = i * .06, q = D.clamp((p - t0) / .58);
+    if (q <= 0 || q >= 1) continue;
+    const arc = Math.sin(q * Math.PI) * 48 * D.z;
+    D.disk(D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q) - arc, 7 * D.z, '#e879f9', 1);
+    D.disk(D.lerp(T.x, M.x, q), D.lerp(T.y, M.y, q) + arc, 7 * D.z, '#38bdf8', 1);
+   }
+   D.ring(M.x, M.y, 44 * D.z * env, 20 * D.z * env, '#38bdf8', D.u * 1.8, env);
+   D.ring(T.x, T.y, 44 * D.z * env, 20 * D.z * env, '#e879f9', D.u * 1.8, env);
+  });
+ },
+
+ trick(ctx, u, targets) {
+  const T0 = targets[0] || u;
+  return runPixelFX(ctx, { label: 'Trick', col: '#e879f9', dur: 1320, hitAt: .54 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   const q = D.clamp(p / .78);
+   const arc = Math.sin(q * Math.PI) * 62 * D.z;
+   D.stamp('coin', D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q) - arc, 1.5, { '+': '#fef9c3', '#': '#facc15', '-': '#a16207' }, env);
+   D.stamp('crystal', D.lerp(T.x, M.x, q), D.lerp(T.y, M.y, q) + arc, 1.4, { '+': '#fdf4ff', '#': '#e879f9', '-': '#7e22ce' }, env);
+   if (p >= .45) {
+    const h = D.clamp((p - .45) / .55), f = 1 - h;
+    D.stamp('star4', M.x, M.y - 24 * D.z * h, 1.4, { '+': '#fff', '#': '#e879f9' }, f);
+    D.stamp('star4', T.x, T.y - 24 * D.z * h, 1.4, { '+': '#fff', '#': '#facc15' }, f);
+   }
+  });
+ },
+
+ machpunch(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .84}px ${(R0.top - U0.top) * .84}px`, scale: '1.24 .82', filter: 'drop-shadow(0 0 14px #ef4444)', offset: .32 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 820, 0);
+  return runPixelFX(ctx, { label: 'Mach Punch', col: '#ef4444', dur: 980, hitAt: .34, shake: 10 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0);
+   if (p < .44) {
+    const q = D.clamp(p / .32);
+    D.line(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), '#fef08a', D.u * 2.6, 1 - q * .35);
+    D.line(M.x, M.y + 8 * D.z, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q) + 8 * D.z, '#ef4444', D.u * 1.8, 1 - q * .45);
+   }
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    D.stamp('fist', T.x, T.y, 2.5, { '+': '#fef08a', '#': '#ef4444' }, fade, T.own);
+    D.ring(T.x, T.y, (18 + 90 * h) * D.z, (12 + 54 * h) * D.z, '#fb923c', D.u * 2.2, fade);
+    D.stamp('bang', T.x + 22 * D.z, T.y - 18 * D.z * h, 1.4, { '#': '#fef08a' }, fade);
+   }
+  });
+ },
+
+ quiverdance(ctx, u, targets) {
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0', scale: '1' },
+   { translate: '-10px -8px', scale: '1.08 .94', filter: 'drop-shadow(0 0 14px #f472b6)', offset: .28 },
+   { translate: '10px -16px', scale: '1.12 .92', filter: 'drop-shadow(0 0 18px #4ade80)', offset: .6 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1240, 0);
+  return runPixelFX(ctx, { label: 'Quiver Dance', col: '#4ade80', dur: 1360, hitAt: .52 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   for (let k = 0; k < 3; k++) {
+    const r = ((p * 1.9 + k * .33) % 1) * 76 * D.z;
+    D.ring(M.x, M.y + 20 * D.z, r, r * .42, k === 0 ? '#4ade80' : k === 1 ? '#f472b6' : '#fde047', D.u * 1.6, (1 - r / (76 * D.z)) * env);
+   }
+   for (let i = 0; i < 8; i++) {
+    const a = p * 7 + (i / 8) * Math.PI * 2;
+    const ry = M.y + 20 * D.z - ((p * 1.2 + i * .12) % 1) * 84 * D.z;
+    D.stamp(i % 3 === 0 ? 'heart' : i % 3 === 1 ? 'star4' : 'feather', M.x + Math.cos(a) * 46 * D.z, ry, 1.15, { '+': '#fff', '#': i % 2 ? '#f472b6' : '#86efac' }, env);
+   }
+  });
  }
 };
 
@@ -3824,7 +4037,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
   const origImpact = ctx.onImpact;
   ctx.onImpact = () => {
    if (origImpact) origImpact();
-   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew)$/i.test(ck)) {
+   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance)$/i.test(ck)) {
     hits.forEach((el) => fxHitSprite(ctx, el, '#fff', 400));
    }
   };
