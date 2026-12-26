@@ -1793,6 +1793,22 @@
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m, k) => this.plate(m, true, k, own)), this.balls(v.sides[own])]),
                 h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'TURN ' + v.turn]), this.notes(v)]),
                 tip]);
+            const Props = (this.win && this.win.Sim && this.win.Sim.Props) || globalThis.Sim && globalThis.Sim.Props;
+            if (Props && Props.loadStadium) {
+                const applyBg = (url) => {
+                    if (!url || !scene || !scene.querySelector) return;
+                    let bg = scene.querySelector('.bx-bg-img');
+                    if (!bg) {
+                        bg = h('img', { class: 'bx-bg-img', alt: '', 'aria-hidden': 'true' });
+                        scene.insertBefore(bg, scene.firstChild);
+                    }
+                    bg.src = url;
+                    if (scene.classList) scene.classList.add('has-custom-bg');
+                };
+                const cached = Props.stadiumLoaded ? Props.stadiumLoaded(sc) : undefined;
+                if (cached) applyBg(cached);
+                else if (cached === undefined) Props.loadStadium(sc).then(applyBg);
+            }
             return scene;
         }
         lastLine(bt) { for (let i = bt.log.length - 1; i >= 0; i--) { const e = bt.log[i]; if (e.kind !== 'rng' && e.kind !== 'turn' && e.kind !== 'start') return e.text; } return ''; }

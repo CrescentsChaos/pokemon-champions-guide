@@ -1122,8 +1122,8 @@
         _useMove(user, rec, targetSpec, ctx) {
             const info = this.moveInfo(rec);
             const ttype = ctx.struggle ? 'randomNormal' : this.targetTypeFor(user, info);
-            this._moveEntry = null;
             if (!ctx.skipLog) this._moveEntry = this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
+            else if (!ctx.charged) this._moveEntry = null;
             const ah = Abilities.HOOKS[this.abilityKey(user)];
             if (ah && ah.onBeforeMove && !ctx.struggle) ah.onBeforeMove(this, user, info);
             if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) &&

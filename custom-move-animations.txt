@@ -1,193 +1,196 @@
-Custom Move Animations (js/sim/ui/movefx.js)
-Total: 187
-
-  1. Acrobatics (acrobatics)
-  2. After You (afteryou)
-  3. Ally Switch (allyswitch)
-  4. Aqua Jet (aquajet)
-  5. Armor Cannon (armorcannon)
-  6. Astral Barrage (astralbarrage)
-  7. Aura Sphere (aurasphere)
-  8. Aurora Veil (auroraveil)
-  9. Beat Up (beatup)
- 10. Belly Drum (bellydrum)
- 11. Bitter Blade (bitterblade)
- 12. Bleakwind Storm (bleakwindstorm)
- 13. Blizzard (blizzard)
- 14. Blood Moon (bloodmoon)
- 15. Body Press (bodypress)
- 16. Body Slam (bodyslam)
- 17. Brave Bird (bravebird)
- 18. Breaking Swipe (breakingswipe)
- 19. Bulk Up (bulkup)
- 20. Bullet Punch (bulletpunch)
- 21. Calm Mind (calmmind)
- 22. Clanging Scales (clangingscales)
- 23. Clangorous Soul (clangoroussoul)
- 24. Clear Smog (clearsmog)
- 25. Close Combat (closecombat)
- 26. Collision Course (collisioncourse)
- 27. Crunch (crunch)
- 28. Curse (curse)
- 29. Darkest Lariat (darkestlariat)
- 30. Dazzling Gleam (dazzlinggleam)
- 31. Detect (detect)
- 32. Dire Claw (direclaw)
- 33. Draco Meteor (dracometeor)
- 34. Dragon Claw (dragonclaw)
- 35. Dragon Dance (dragondance)
- 36. Dragon Darts (dragondarts)
- 37. Dragon Energy (dragonenergy)
- 38. Dragon Pulse (dragonpulse)
- 39. Drain Punch (drainpunch)
- 40. Drill Run (drillrun)
- 41. Dual Wingbeat (dualwingbeat)
- 42. Earth Power (earthpower)
- 43. Earthquake (earthquake)
- 44. Electro Drift (electrodrift)
- 45. Electro Shot (electroshot)
- 46. Electroweb (electroweb)
- 47. Encore (encore)
- 48. Energy Ball (energyball)
- 49. Expanding Force (expandingforce)
- 50. Extreme Speed (extremespeed)
- 51. Facade (facade)
- 52. Fake Out (fakeout)
- 53. Fake Tears (faketears)
- 54. Feint (feint)
- 55. Final Gambit (finalgambit)
- 56. Fire Blast (fireblast)
- 57. Fire Punch (firepunch)
- 58. Flamethrower (flamethrower)
- 59. Flare Blitz (flareblitz)
- 60. Flash Cannon (flashcannon)
- 61. Focus Blast (focusblast)
- 62. Follow Me (followme)
- 63. Foul Play (foulplay)
- 64. Freeze-Dry (freezedry)
- 65. Giga Drain (gigadrain)
- 66. Giga Impact (gigaimpact)
- 67. Glacial Lance (glaciallance)
- 68. Grassy Glide (grassyglide)
- 69. Hammer Arm (hammerarm)
- 70. Haze (haze)
- 71. Head Smash (headsmash)
- 72. Heat Wave (heatwave)
- 73. Heavy Slam (heavyslam)
- 74. Helping Hand (helpinghand)
- 75. High Horsepower (highhorsepower)
- 76. Hurricane (hurricane)
- 77. Hydro Pump (hydropump)
- 78. Hydro Steam (hydrosteam)
- 79. Hyper Beam (hyperbeam)
- 80. Hyper Voice (hypervoice)
- 81. Ice Beam (icebeam)
- 82. Ice Hammer (icehammer)
- 83. Ice Punch (icepunch)
- 84. Ice Shard (iceshard)
- 85. Ice Spinner (icespinner)
- 86. Icy Wind (icywind)
- 87. Imprison (imprison)
- 88. Iron Defense (irondefense)
- 89. Iron Head (ironhead)
- 90. Ivy Cudgel (ivycudgel)
- 91. Jet Punch (jetpunch)
- 92. Knock Off (knockoff)
- 93. Kowtow Cleave (kowtowcleave)
- 94. Last Respects (lastrespects)
- 95. Leaf Blade (leafblade)
- 96. Leaf Storm (leafstorm)
- 97. Leech Life (leechlife)
- 98. Life Dew (lifedew)
- 99. Light Screen (lightscreen)
-100. Liquidation (liquidation)
-101. Low Kick (lowkick)
-102. Mach Punch (machpunch)
-103. Magma Storm (magmastorm)
-104. Make It Rain (makeitrain)
-105. Matcha Gotcha (matchagotcha)
-106. Megahorn (megahorn)
-107. Moonblast (moonblast)
-108. Muddy Water (muddywater)
-109. Mystical Fire (mysticalfire)
-110. Nasty Plot (nastyplot)
-111. Night Slash (nightslash)
-112. Order Up (orderup)
-113. Overheat (overheat)
-114. Parting Shot (partingshot)
-115. Perish Song (perishsong)
-116. Phantom Force (phantomforce)
-117. Play Rough (playrough)
-118. Poison Jab (poisonjab)
-119. Pollen Puff (pollenpuff)
-120. Power Gem (powergem)
-121. Protect (protect)
-122. Psychic (psychic)
-123. Psychic Fangs (psychicfangs)
-124. Psyshock (psyshock)
-125. Quash (quash)
-126. Quick Attack (quickattack)
-127. Quiver Dance (quiverdance)
-128. Rage Fist (ragefist)
-129. Rage Powder (ragepowder)
-130. Recover (recover)
-131. Reflect (reflect)
-132. Rock Slide (rockslide)
-133. Rock Tomb (rocktomb)
-134. Roost (roost)
-135. Sacred Sword (sacredsword)
-136. Sandsear Storm (sandsearstorm)
-137. Scald (scald)
-138. Scale Shot (scaleshot)
-139. Shadow Ball (shadowball)
-140. Shadow Claw (shadowclaw)
-141. Shadow Sneak (shadowsneak)
-142. Shell Smash (shellsmash)
-143. Skill Swap (skillswap)
-144. Slack Off (slackoff)
-145. Sleep Powder (sleeppowder)
-146. Sludge Bomb (sludgebomb)
-147. Snarl (snarl)
-148. Solar Beam (solarbeam)
-149. Spiky Shield (spikyshield)
-150. Spirit Break (spiritbreak)
-151. Spore (spore)
-152. Springtide Storm (springtidestorm)
-153. Stomping Tantrum (stompingtantrum)
-154. Stone Edge (stoneedge)
-155. Stored Power (storedpower)
-156. Strength Sap (strengthsap)
-157. Struggle Bug (strugglebug)
-158. Substitute (substitute)
-159. Sucker Punch (suckerpunch)
-160. Super Fang (superfang)
-161. Surf (surf)
-162. Surging Strikes (surgingstrikes)
-163. Swords Dance (swordsdance)
-164. Tachyon Cutter (tachyoncutter)
-165. Tailwind (tailwind)
-166. Taunt (taunt)
-167. Throat Chop (throatchop)
-168. Thunder (thunder)
-169. Thunder Wave (thunderwave)
-170. Thunderbolt (thunderbolt)
-171. Thunderclap (thunderclap)
-172. Toxic (toxic)
-173. Trick (trick)
-174. Trick Room (trickroom)
-175. U-turn (uturn)
-176. Upper Hand (upperhand)
-177. Volt Switch (voltswitch)
-178. Water Spout (waterspout)
-179. Wave Crash (wavecrash)
-180. Weather Ball (weatherball)
-181. Wicked Blow (wickedblow)
-182. Wide Guard (wideguard)
-183. Wild Charge (wildcharge)
-184. Wildbolt Storm (wildboltstorm)
-185. Will-O-Wisp (willowisp)
-186. Wood Hammer (woodhammer)
-187. Yawn (yawn)
-
-Note: King's Shield, Baneful Bunker, Silk Trap, Burning Bulwark, and Quick Guard
-also route to customProtect via fx.protect() in js/sim/ui/app.js.
+Custom Move Animations (194 total)
+====================================
+Acrobatics
+After You
+Ally Switch
+Aqua Jet
+Armor Cannon
+Astral Barrage
+Aura Sphere
+Aurora Veil
+Beat Up
+Belly Drum
+Bitter Blade
+Bleakwind Storm
+Blizzard
+Blood Moon
+Body Press
+Body Slam
+Brave Bird
+Breaking Swipe
+Bulk Up
+Bullet Punch
+Calm Mind
+Clanging Scales
+Clangorous Soul
+Clear Smog
+Close Combat
+collisioncourse
+Crunch
+Curse
+Darkest Lariat
+Dazzling Gleam
+Detect
+Dire Claw
+Double-Edge
+Draco Meteor
+Dragon Claw
+Dragon Dance
+Dragon Darts
+Dragon Energy
+Dragon Pulse
+Drain Punch
+Drill Run
+Dual Wingbeat
+Earth Power
+Earthquake
+Electro Drift
+Electro Shot
+Electroweb
+Encore
+Energy Ball
+Eruption
+Expanding Force
+Extreme Speed
+Facade
+Fake Out
+Fake Tears
+Feint
+Final Gambit
+Fire Blast
+Fire Punch
+Flamethrower
+Flare Blitz
+Flash Cannon
+Focus Blast
+Follow Me
+Foul Play
+Freeze Dry
+Giga Drain
+Giga Impact
+Glacial Lance
+Grassy Glide
+Gunk Shot
+Hammer Arm
+Haze
+Head Smash
+Heat Wave
+Heavy Slam
+Helping Hand
+High Horsepower
+Hurricane
+Hydro Pump
+hydrosteam
+Hyper Beam
+Hyper Voice
+Ice Beam
+Ice Hammer
+Ice Punch
+Ice Shard
+Ice Spinner
+Icy Wind
+Imprison
+Iron Defense
+Iron Head
+Ivy Cudgel
+Jet Punch
+Knock Off
+Kowtow Cleave
+Last Respects
+Leaf Blade
+Leaf Storm
+Leech Life
+Life Dew
+Light Of Ruin
+Light Screen
+Liquidation
+Low Kick
+Luster Purge
+Mach Punch
+Magma Storm
+Make It Rain
+Matcha Gotcha
+Megahorn
+Mist Ball
+Moonblast
+Muddy Water
+Mystical Fire
+Nasty Plot
+Night Slash
+Order Up
+Origin Pulse
+Overheat
+Parting Shot
+Perish Song
+Phantom Force
+Play Rough
+Poison Jab
+Pollen Puff
+Power Gem
+Protect
+Psychic
+Psychic Fangs
+Psyshock
+Quash
+Quick Attack
+Quiver Dance
+Rage Fist
+Rage Powder
+Recover
+Reflect
+Rock Slide
+Rock Tomb
+Roost
+Sacred Sword
+Sandsear Storm
+Scald
+Scale Shot
+Shadow Ball
+Shadow Claw
+Shadow Sneak
+Shell Smash
+Skill Swap
+Slack Off
+Sleep Powder
+Sludge Bomb
+Snarl
+Solar Beam
+Spiky Shield
+Spirit Break
+Spore
+Springtide Storm
+Stomping Tantrum
+Stone Edge
+Stored Power
+Strength Sap
+Struggle Bug
+Substitute
+Sucker Punch
+Super Fang
+Surf
+Surging Strikes
+Swords Dance
+tachyoncutter
+Tailwind
+Taunt
+Throat Chop
+Thunder
+Thunder Wave
+Thunderbolt
+Thunderclap
+Toxic
+Trick
+Trick Room
+U-turn
+Upper Hand
+Volt Switch
+Water Spout
+Wave Crash
+Weather Ball
+Wicked Blow
+Wide Guard
+Wild Charge
+Wildbolt Storm
+Will-O-Wisp
+Wood Hammer
+Yawn

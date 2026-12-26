@@ -90,7 +90,7 @@
         S('side-stickyWeb', 'stickyWeb', 'floor', { x: 6, y: 86, w: 12 }, { x: 80, y: 46, w: 9 })
     ];
 
-    const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true, balls: BALLS.slice(), ball: null, fxSprites: {}, fxMoves: {} };
+    const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true, balls: BALLS.slice(), ball: null, fxSprites: {}, fxMoves: {}, stadium: null };
 
     /** Merge a user config (assets/props/props.json or window.SIM_PROPS). Safe to call several times; later calls win. */
     function configure(cfg) {
@@ -104,13 +104,15 @@
             const key = String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
             if (key) state.fxMoves[key] = cfg.fxMoves[k];
         });
+        if (typeof cfg.stadium === 'string' && cfg.stadium) state.stadium = cfg.stadium;
+        else if (cfg.stadium && typeof cfg.stadium === 'object') state.stadium = Object.assign({}, (typeof state.stadium === 'object' && state.stadium) || {}, cfg.stadium);
         (Array.isArray(cfg.disable) ? cfg.disable : []).forEach((k) => state.disabled.add(String(k)));
         (Array.isArray(cfg.enable) ? cfg.enable : []).forEach((k) => state.disabled.delete(String(k)));
         if (cfg.overrides && typeof cfg.overrides === 'object') Object.keys(cfg.overrides).forEach((k) => { state.overrides[k] = Object.assign({}, state.overrides[k], cfg.overrides[k]); });
         (Array.isArray(cfg.props) ? cfg.props : []).forEach((d) => { if (d && typeof d.key === 'string') state.extra = state.extra.filter((x) => x.key !== d.key).concat([Object.assign({ layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, d)]); });
         return api;
     }
-    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; state.fxSprites = {}; state.fxMoves = {}; ballCache.clear(); ballPending.clear(); fxSpriteCache.clear(); fxSpritePending.clear(); fxMoveCache.clear(); fxMovePending.clear(); return api; }
+    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; state.fxSprites = {}; state.fxMoves = {}; state.stadium = null; ballCache.clear(); ballPending.clear(); fxSpriteCache.clear(); fxSpritePending.clear(); fxMoveCache.clear(); fxMovePending.clear(); stadiumCache.clear(); stadiumPending.clear(); return api; }
 
     /** All prop definitions after overrides, with the extra (user-added) ones last. */
     function definitions() {
@@ -282,8 +284,42 @@
         return p;
     }
 
+    // ---- custom stadium background override (assets/props/stadium.png or stadium-<scene>.png or props.json "stadium")
+    const stadiumCache = new Map();
+    const stadiumPending = new Map();
+    const STADIUM_EXT = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'svg'];
+    function stadiumCandidates(sceneName) {
+        const s = String(sceneName || 'meadow').toLowerCase().replace(/[^a-z0-9-]/g, '');
+        const out = [];
+        const add = (f) => { const u = resolveAssetUrl(f); if (!out.includes(u)) out.push(u); };
+        if (typeof state.stadium === 'string' && state.stadium) add(state.stadium);
+        else if (state.stadium && typeof state.stadium === 'object') {
+            if (state.stadium[s]) add(state.stadium[s]);
+            if (state.stadium.default) add(state.stadium.default);
+        }
+        STADIUM_EXT.forEach((e) => add('stadium-' + s + '.' + e));
+        STADIUM_EXT.forEach((e) => add('stadium.' + e));
+        return out;
+    }
+    function stadiumLoaded(sceneName) { return stadiumCache.get(String(sceneName || 'meadow').toLowerCase()); }
+    function loadStadium(sceneName) {
+        const s = String(sceneName || 'meadow').toLowerCase();
+        if (stadiumCache.has(s)) return Promise.resolve(stadiumCache.get(s));
+        if (stadiumPending.has(s)) return stadiumPending.get(s);
+        const Img = typeof Image === 'function' ? Image : null; if (!Img) { stadiumCache.set(s, null); return Promise.resolve(null); }
+        const list = stadiumCandidates(s);
+        const next = (i) => (i >= list.length ? Promise.resolve(null) : new Promise((res) => {
+            const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? list[i] : false); } };
+            im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2000); im.src = list[i];
+        }).then((r) => (r === false ? next(i + 1) : r)));
+        const p = next(0).then((u) => { stadiumPending.delete(s); stadiumCache.set(s, u); return u; }, () => { stadiumPending.delete(s); stadiumCache.set(s, null); return null; });
+        stadiumPending.set(s, p);
+        return p;
+    }
+
     const api = { DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall,
         fxSpriteCandidates, fxSpriteLoaded, loadFxSprite, fxMoveConfig, fxMoveCandidates, fxMoveLoaded, loadFxMove,
+        stadiumCandidates, stadiumLoaded, loadStadium,
         LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };
     return api;
 });

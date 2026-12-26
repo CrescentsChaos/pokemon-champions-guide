@@ -4554,6 +4554,256 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ doubleedge(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Double-Edge', col: '#f8fafc', dur: 1220, hitAt: .46, shake: 16 }, (D, p, tick) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   const dx = T.x - M.x, dy = T.y - M.y;
+   if (p < .32) {
+    const q = p / .32;
+    D.ring(M.x, M.y, (18 + 38 * (1 - q)) * D.z, (12 + 24 * (1 - q)) * D.z, '#fde047', D.u * 2, .75);
+    D.disk(M.x, M.y, 18 * D.z * q, '#ffffff', .8 * q);
+   } else if (p < .56) {
+    const q = D.clamp((p - .32) / .16);
+    const px = D.lerp(M.x, T.x, q), py = D.lerp(M.y, T.y, q);
+    for (let i = 0; i < 5; i++) {
+     const back = q - i * .07; if (back < 0) continue;
+     const tx = D.lerp(M.x, T.x, back), ty = D.lerp(M.y, T.y, back);
+     D.line(tx - dx * .06, ty - dy * .06, tx, ty, i % 2 ? '#fb923c' : '#f8fafc', D.u * (5 - i * .7), 1 - i * .16);
+    }
+    D.disk(px, py, 22 * D.z, '#fef08a', .9);
+    D.disk(px, py, 12 * D.z, '#ffffff', 1);
+   }
+   if (p >= .44) {
+    const h = D.clamp((p - .44) / .56), fade = 1 - h;
+    D.tintScreen('#fff7ed', .35 * (1 - Math.min(1, h * 2.5)));
+    D.ring(T.x, T.y, (20 + 110 * h) * D.z, (14 + 68 * h) * D.z, '#f8fafc', D.u * 3, fade);
+    D.ring(T.x, T.y, (12 + 78 * h) * D.z, (8 + 50 * h) * D.z, '#fb923c', D.u * 2, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + .2, r = (18 + 86 * h) * D.z;
+     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .72, 1.4, { '+': '#fff', '#': i % 2 ? '#fde047' : '#fb923c' }, fade);
+    }
+    // Recoil flash back at the user
+    if (h > .22 && h < .7) {
+     const rq = (h - .22) / .48, rf = Math.sin(rq * Math.PI);
+     D.ring(M.x, M.y, (14 + 34 * rq) * D.z, (10 + 22 * rq) * D.z, '#f87171', D.u * 1.8, rf * .9);
+     D.stamp('star4', M.x + ((tick % 3) - 1) * 14 * D.z, M.y - 8 * D.z, 1.1, { '+': '#fff', '#': '#ef4444' }, rf);
+    }
+   }
+  });
+ },
+
+ gunkshot(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Gunk Shot', col: '#a855f7', dur: 1420, hitAt: .56, shake: 12 }, (D, p, tick) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .58) {
+    const q = D.clamp(p / .56);
+    const arcY = -Math.sin(q * Math.PI) * 115 * D.z;
+    const gx = D.lerp(M.x, T.x, q), gy = D.lerp(M.y, T.y, q) + arcY;
+    // Trailing sludge droplets
+    for (let i = 1; i <= 5; i++) {
+     const bq = Math.max(0, q - i * .06);
+     const bx = D.lerp(M.x, T.x, bq), by = D.lerp(M.y, T.y, bq) - Math.sin(bq * Math.PI) * 115 * D.z;
+     D.disk(bx, by + (i % 2 ? 6 : -4) * D.z, (9 - i) * D.z, i % 2 ? '#7e22ce' : '#84cc16', .8);
+    }
+    // Chunky toxic barrel/sludge ball
+    D.disk(gx, gy, 24 * D.z, '#581c87', 1);
+    D.disk(gx - 3 * D.z, gy - 2 * D.z, 18 * D.z, '#9333ea', 1);
+    D.disk(gx + 6 * D.z, gy - 5 * D.z, 7 * D.z, '#a3e635', .95);
+    D.disk(gx - 7 * D.z, gy + 7 * D.z, 5 * D.z, '#4d7c0f', .95);
+   }
+   if (p >= .54) {
+    const h = D.clamp((p - .54) / .46), fade = 1 - h;
+    D.tintScreen('#3b0764', .26 * Math.sin(h * Math.PI));
+    D.disk(T.x, T.y, (18 + 52 * h) * D.z, '#7e22ce', fade * .72);
+    D.ring(T.x, T.y, (22 + 92 * h) * D.z, (12 + 48 * h) * D.z, '#a3e635', D.u * 2.5, fade);
+    for (let i = 0; i < 12; i++) {
+     const a = (i / 12) * Math.PI * 2 + (tick % 2) * .05;
+     const dist = (16 + 78 * h) * D.z;
+     const dy = dist * .52 + h * h * 36 * D.z;
+     D.disk(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dy, (5 + (i % 3) * 2) * D.z, i % 3 === 0 ? '#a3e635' : '#c084fc', fade);
+    }
+    D.stamp('skull', T.x, T.y - 24 * D.z * h, 1.35, { '+': '#e9d5ff', '#': '#7e22ce' }, fade * .95);
+   }
+  });
+ },
+
+ lightofruin(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Light of Ruin', col: '#f9a8d4', dur: 1580, hitAt: .56, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .34) {
+    const q = p / .34;
+    D.tintScreen('#4c0519', .22 * q);
+    D.ring(M.x, M.y, (86 - 58 * q) * D.z, (58 - 38 * q) * D.z, '#f472b6', D.u * 2.2, q);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2 + q * 5, r = (1 - q) * 80 * D.z;
+     D.stamp('star4', M.x + Math.cos(a) * r, M.y + Math.sin(a) * r * .7, 1.2, { '+': '#fff', '#': '#f472b6' }, q);
+    }
+    D.disk(M.x, M.y, 26 * D.z * q, '#f9a8d4', 1);
+    D.disk(M.x, M.y, 13 * D.z * q, '#ffffff', 1);
+   } else if (p < .78) {
+    const q = D.clamp((p - .34) / .22), fade = 1 - D.clamp((p - .62) / .16);
+    const ex = D.lerp(M.x, T.x, q), ey = D.lerp(M.y, T.y, q);
+    D.tintScreen('#fdf2f8', .32 * fade);
+    D.line(M.x, M.y, ex, ey, '#be185d', D.u * 9, fade * .6);
+    D.line(M.x, M.y, ex, ey, '#f472b6', D.u * 5.2, fade * .9);
+    D.line(M.x, M.y, ex, ey, '#ffffff', D.u * 2.2, fade);
+   }
+   if (p >= .54) {
+    const h = D.clamp((p - .54) / .46), fade = 1 - h;
+    D.ring(T.x, T.y, (22 + 135 * h) * D.z, (14 + 88 * h) * D.z, '#f472b6', D.u * 3, fade);
+    D.ring(T.x, T.y, (12 + 92 * h) * D.z, (8 + 60 * h) * D.z, '#ffffff', D.u * 2, fade);
+    for (let i = 0; i < 12; i++) {
+     const a = (i / 12) * Math.PI * 2;
+     D.stamp('star4', T.x + Math.cos(a) * 102 * D.z * h, T.y + Math.sin(a) * 70 * D.z * h, 1.5, { '+': '#fff', '#': i % 2 ? '#f472b6' : '#fde047' }, fade);
+    }
+    if (h > .28 && h < .78) {
+     const rq = (h - .28) / .5, rf = Math.sin(rq * Math.PI);
+     D.ring(M.x, M.y, (16 + 38 * rq) * D.z, (10 + 24 * rq) * D.z, '#fb7185', D.u * 2, rf * .85);
+    }
+   }
+  });
+ },
+
+ originpulse(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Origin Pulse', col: '#38bdf8', dur: 1580, hitAt: .54, shake: 16 }, (D, p) => {
+   const M = D.midOf(u), ts = targets.length ? targets.map((t) => D.midOf(t)) : [M];
+   D.tintScreen('#0c4a6e', .34 * Math.sin(p * Math.PI));
+   if (p < .34) {
+    const q = p / .34;
+    D.disk(M.x, M.y, (16 + 26 * q) * D.z, '#0284c7', .85 * q);
+    D.ring(M.x, M.y, (20 + 60 * q) * D.z, (10 + 28 * q) * D.z, '#7dd3fc', D.u * 2.4, q);
+   }
+   ts.forEach((T, ti) => {
+    const st = .2 + ti * .08;
+    if (p >= st && p < .88) {
+     const q = D.clamp((p - st) / .34), fade = 1 - D.clamp((p - st - .34) / .32);
+     const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q);
+     D.line(M.x, M.y, bx, by, '#0369a1', D.u * 8, fade * .65);
+     D.line(M.x, M.y, bx, by, '#38bdf8', D.u * 4.2, fade * .95);
+     D.line(M.x, M.y, bx, by, '#e0f2fe', D.u * 1.8, fade);
+     D.disk(bx, by, 18 * D.z * fade, '#7dd3fc', fade);
+     D.disk(bx, by, 9 * D.z * fade, '#ffffff', fade);
+    }
+    if (p >= st + .28) {
+     const h = D.clamp((p - st - .28) / .44), fade = 1 - h;
+     D.ring(T.x, T.y, (16 + 104 * h) * D.z, (10 + 54 * h) * D.z, '#38bdf8', D.u * 2.6, fade);
+     D.ring(T.x, T.y, (10 + 70 * h) * D.z, (6 + 34 * h) * D.z, '#e0f2fe', D.u * 1.8, fade);
+     for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      D.disk(T.x + Math.cos(a) * 66 * D.z * h, T.y + Math.sin(a) * 40 * D.z * h, (6 + (i % 2) * 3) * D.z, i % 2 ? '#e0f2fe' : '#0ea5e9', fade);
+     }
+    }
+   });
+  });
+ },
+
+ eruption(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Eruption', col: '#f97316', dur: 1620, hitAt: .56, shake: 18 }, (D, p, tick) => {
+   const M = D.midOf(u), ts = targets.length ? targets.map((t) => D.midOf(t)) : [M];
+   D.tintScreen('#431407', .38 * Math.sin(p * Math.PI));
+   if (p < .38) {
+    const q = p / .38;
+    const h = 150 * D.z * q;
+    D.rect(M.x - 24 * D.z, M.y - h, 48 * D.z, h + 16 * D.z, '#dc2626', .88);
+    D.rect(M.x - 14 * D.z, M.y - h, 28 * D.z, h + 12 * D.z, '#f97316', .95);
+    D.rect(M.x - 6 * D.z, M.y - h, 12 * D.z, h + 8 * D.z, '#fef08a', 1);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2 + q * 2;
+     D.disk(M.x + Math.cos(a) * 32 * D.z * q, M.y - h - 18 * D.z * q, 7 * D.z, i % 2 ? '#f97316' : '#fef08a', .95);
+    }
+   }
+   if (p >= .28) {
+    const q = D.clamp((p - .28) / .38);
+    ts.forEach((T, ti) => {
+     for (let i = 0; i < 5; i++) {
+      const lq = D.clamp((q - i * .08 - ti * .06) / .52);
+      if (lq <= 0 || lq >= 1) continue;
+      const sx = M.x + (i - 2) * 18 * D.z;
+      const px = D.lerp(sx, T.x + (i - 2) * 14 * D.z, lq);
+      const py = D.lerp(M.y - 95 * D.z, T.y, lq) - Math.sin(lq * Math.PI) * (58 + i * 10) * D.z;
+      D.disk(px, py, (11 + (i % 2) * 3) * D.z, '#7c2d12', 1);
+      D.disk(px, py, (8 + (i % 2) * 2) * D.z, '#f97316', 1);
+      D.disk(px - 2 * D.z, py - 2 * D.z, 4 * D.z, '#fef08a', 1);
+     }
+    });
+   }
+   if (p >= .52) {
+    const h = D.clamp((p - .52) / .48), fade = 1 - h;
+    ts.forEach((T) => {
+     D.ring(T.x, T.y, (18 + 96 * h) * D.z, (12 + 58 * h) * D.z, '#f97316', D.u * 2.6, fade);
+     D.stamp('flame', T.x + ((tick % 3) - 1) * 10 * D.z, T.y - 24 * D.z * h, 1.8, { '+': '#fef08a', '#': '#ea580c' }, fade);
+     for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      D.disk(T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 38 * D.z * h, 6 * D.z, i % 2 ? '#ef4444' : '#fde047', fade);
+     }
+    });
+   }
+  });
+ },
+
+ mistball(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Mist Ball', col: '#e2e8f0', dur: 1380, hitAt: .56, shake: 10 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .34) {
+    const q = p / .34;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + q * 4;
+     D.disk(M.x + Math.cos(a) * 44 * D.z * (1 - q), M.y + Math.sin(a) * 32 * D.z * (1 - q), 9 * D.z, '#f1f5f9', q * .75);
+    }
+    D.disk(M.x, M.y, 18 * D.z * q, '#f5d0fe', .9);
+    D.disk(M.x, M.y, 11 * D.z * q, '#ffffff', 1);
+   } else if (p < .62) {
+    const q = D.clamp((p - .34) / .24);
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 24 * D.z;
+    for (let i = 1; i <= 4; i++) {
+     const bq = Math.max(0, q - i * .07);
+     D.disk(D.lerp(M.x, T.x, bq), D.lerp(M.y, T.y, bq) - Math.sin(bq * Math.PI) * 24 * D.z, (14 - i * 2) * D.z, i % 2 ? '#e9d5ff' : '#f8fafc', .55);
+    }
+    D.disk(bx, by, 20 * D.z, '#f0abfc', .9);
+    D.disk(bx, by, 13 * D.z, '#ffffff', 1);
+   }
+   if (p >= .54) {
+    const h = D.clamp((p - .54) / .46), fade = 1 - h;
+    D.tintScreen('#f8fafc', .24 * Math.sin(h * Math.PI));
+    D.disk(T.x, T.y, (18 + 68 * h) * D.z, '#f1f5f9', fade * .72);
+    D.ring(T.x, T.y, (18 + 92 * h) * D.z, (12 + 60 * h) * D.z, '#e879f9', D.u * 2, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2;
+     D.disk(T.x + Math.cos(a) * 68 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, (8 + (i % 3) * 3) * D.z, i % 2 ? '#e2e8f0' : '#f5d0fe', fade * .85);
+    }
+   }
+  });
+ },
+
+ lusterpurge(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Luster Purge', col: '#fde047', dur: 1460, hitAt: .54, shake: 13 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .32) {
+    const q = p / .32;
+    D.tintScreen('#fef9c3', .2 * q);
+    D.disk(M.x, M.y, 24 * D.z * q, '#fde047', .9);
+    D.disk(M.x, M.y, 12 * D.z * q, '#ffffff', 1);
+    D.stamp('star4', M.x, M.y, 1.5 * q, { '+': '#fff', '#': '#facc15' }, q);
+   } else if (p < .76) {
+    const q = D.clamp((p - .32) / .22), fade = 1 - D.clamp((p - .58) / .18);
+    const ex = D.lerp(M.x, T.x, q), ey = D.lerp(M.y, T.y, q);
+    D.line(M.x, M.y, ex, ey, '#38bdf8', D.u * 7.5, fade * .55);
+    D.line(M.x, M.y, ex, ey, '#fde047', D.u * 4.4, fade * .9);
+    D.line(M.x, M.y, ex, ey, '#ffffff', D.u * 2, fade);
+   }
+   if (p >= .5) {
+    const h = D.clamp((p - .5) / .5), fade = 1 - h;
+    D.tintScreen('#ffffff', .34 * (1 - Math.min(1, h * 2.2)));
+    D.ring(T.x, T.y, (18 + 118 * h) * D.z, (12 + 74 * h) * D.z, '#fde047', D.u * 2.6, fade);
+    D.ring(T.x, T.y, (10 + 82 * h) * D.z, (7 + 52 * h) * D.z, '#7dd3fc', D.u * 2, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2;
+     D.stamp('star4', T.x + Math.cos(a) * 88 * D.z * h, T.y + Math.sin(a) * 60 * D.z * h, 1.4, { '+': '#fff', '#': i % 2 ? '#fde047' : '#38bdf8' }, fade);
+    }
+   }
+  });
  }
 };
 
@@ -4854,7 +5104,7 @@ function ending(scene, kind, own) {
   else if (mine) img.animate([{ translate: '0 0', filter: 'none' }, { translate: '0 16px', filter: 'grayscale(1) brightness(.45)' }], { duration: 1100, easing: 'ease-in', fill: 'forwards' });
  });
  const end = scene.querySelector('.bx-end'); if (!end) return;
- end.style.zIndex = 5; const title = end.querySelector('h2'); if (!title) return;
+ end.style.zIndex = 20; const title = end.querySelector('h2'); if (!title) return;
  if (kind === 'win') { title.style.color = '#fef9c3'; title.style.textShadow = '0 0 18px #facc15'; title.animate([{ scale: '0', rotate: '-8deg' }, { scale: '1.2', rotate: '3deg', offset: .7 }, { scale: '1', rotate: '0deg' }], { duration: 700, easing: 'ease-out' }); }
  else if (kind === 'loss') { title.style.color = '#fecdd3'; title.style.textShadow = '0 8px 18px #7f1d1d'; title.animate([{ translate: '0 -36px', opacity: 0 }, { translate: '0 4px', opacity: 1, offset: .8 }, { translate: '0 0', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
