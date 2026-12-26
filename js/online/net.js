@@ -33,7 +33,9 @@
     const CONST = {
         PREVIEW_SECONDS: 150, MOVE_SECONDS: 90, SWITCH_SECONDS: 60,
         OPP_GRACE: 45,          // seconds the opponent gets on top of the decision time before a timeout win can be claimed
-        DISCONNECT_SECONDS: 90, // opponent offline this long while we are waiting for them => claim the win
+        DISCONNECT_SECONDS: 30, // rejoin window: opponent offline this long while we are waiting for them => claim the win
+        DISCONNECT_MARGIN: 2,   // extra seconds before claiming, so the server's clock agrees
+        QUEUE_BEAT: 10000, QUEUE_STALE: 35000, SERVER_STALE: 12 * 60000,
         REPORT_GRACE: 12000, REVEAL_WAIT: 60, JOIN_TIMEOUT: 20000,    // ms the match creator waits for the other player to accept
         QUEUE_TICK: 2000, ROOM_TTL: 15 * 60 * 1000, MAX_NAME: 20,
         RANK_WINDOW_START: 100, RANK_WINDOW_STEP: 50, RANK_WINDOW_EVERY: 10, RANK_WINDOW_MAX: 800
@@ -129,13 +131,19 @@
             const onQueue = (snap) => { this.queue = val(snap) || {}; this._evaluate(); };
             inv.on('value', onInvite); qall.on('value', onQueue);
             this._unsubs.push(() => inv.off('value', onInvite), () => qall.off('value', onQueue));
-            this._timer = setInterval(() => this._evaluate(), CONST.QUEUE_TICK); if (this._timer.unref) this._timer.unref();
+            this._seen = {}; let lastBeat = this.now();
+            this._timer = setInterval(() => {
+                if (!this._busy && !this._closed && this.now() - lastBeat >= CONST.QUEUE_BEAT) { lastBeat = this.now(); qref.set({ name: this.name, rating: this.rating, ts: this.serverTs }).catch(() => {}); }
+                this._evaluate();
+            }, CONST.QUEUE_TICK); if (this._timer.unref) this._timer.unref();
             this.emit('status', { state: 'searching', waited: 0, queued: 1, window: rankWindow(0) });
         }
         _evaluate() {
             if (this._closed || this._busy || this._creating || !this.mode) return;
             const nowMs = this._serverNow(); const waited = Math.max(0, (nowMs - this.since) / 1000);
-            const entries = Object.keys(this.queue).map((uid) => Object.assign({ uid }, this.queue[uid])).filter((e) => e && typeof e === 'object' && !(this._skip && this._skip[e.uid] > nowMs));
+            const entries = Object.keys(this.queue).map((uid) => Object.assign({ uid }, this.queue[uid])).filter((e) => e && typeof e === 'object' && !(this._skip && this._skip[e.uid] > nowMs)
+                // an entry that stopped refreshing is a closed or crashed tab: pairing with it would block the queue
+                && (e.uid === this.uid || typeof e.ts !== 'number' || nowMs - e.ts < CONST.QUEUE_STALE));
             this.emit('status', { state: 'searching', waited, queued: entries.length, window: rankWindow(waited) });
             // Every player runs the same greedy pairing over the same queue (closest ratings first), so they agree on who plays whom.
             // Only the player with the smaller uid of a pair creates the match.
@@ -145,8 +153,8 @@
                 if (!Number.isFinite(x.rating) || !Number.isFinite(y.rating)) continue;
                 const gap = Math.abs(x.rating - y.rating);
                 if (this.mode === 'ranked') {
-                    const wx = x.uid === this.uid ? waited : (typeof x.ts === 'number' ? Math.max(0, (nowMs - x.ts) / 1000) : 0);
-                    const wy = y.uid === this.uid ? waited : (typeof y.ts === 'number' ? Math.max(0, (nowMs - y.ts) / 1000) : 0);
+                    const wx = this._waitedFor(x, waited, nowMs);
+                    const wy = this._waitedFor(y, waited, nowMs);
                     if (gap > Math.max(rankWindow(wx), rankWindow(wy))) continue;
                 }
                 const lo = x.uid < y.uid ? x : y, hi = x.uid < y.uid ? y : x;
@@ -160,6 +168,13 @@
                 if (pr.lo.uid === this.uid) mine = pr.hi;
             }
             if (mine) this._create(mine);
+        }
+        /** ts is refreshed by the heartbeat, so remember when each player was first seen to widen their rating range. */
+        _waitedFor(e, mine, nowMs) {
+            if (e.uid === this.uid) return mine;
+            const seen = this._seen || (this._seen = {});
+            if (seen[e.uid] === undefined) seen[e.uid] = typeof e.ts === 'number' ? e.ts : nowMs;
+            return Math.max(0, (nowMs - seen[e.uid]) / 1000);
         }
         async _create(opp) {
             if (this._creating || this._busy || this._closed) return;
@@ -229,10 +244,22 @@
             const onInvite = (snap) => { const mid = val(snap); if (mid && !this._busy && !this._closed) this._acceptInvite(String(mid)); };
             inv.on('value', onInvite); this._unsubs.push(() => inv.off('value', onInvite));
             const tick = () => this.emit('status', { state: 'searching', ranked: true, waited: (this._serverNow() - this.since) / 1000 });
+            const check = () => this._checkServer();
+            check();
             let n = 0;
-            this._timer = setInterval(() => { tick(); if (++n % Math.max(1, Math.round((everyMs || 10000) / 1000)) === 0 && !this._busy) beat(); }, 1000);
+            this._timer = setInterval(() => { tick(); if (n % 15 === 14) check(); if (++n % Math.max(1, Math.round((everyMs || 10000) / 1000)) === 0 && !this._busy) beat(); }, 1000);
             if (this._timer.unref) this._timer.unref();
             tick();
+        }
+
+        /** Emits 'server' false when the ranked server has stopped writing its heartbeat. Silent if it cannot be read. */
+        async _checkServer() {
+            try {
+                const [beat, slow] = await Promise.all(['ranked/config/heartbeat', 'ranked/config/lastSlow'].map((p) => this.ref(p).once('value').then(val, () => undefined)));
+                if (beat === undefined && slow === undefined) return; // not allowed to read: unknown
+                const last = Math.max(Number(beat) || 0, Number(slow) || 0);
+                if (!this._closed) this.emit('server', this._serverNow() - last < CONST.SERVER_STALE);
+            } catch (e) { /* unknown */ }
         }
 
         // ----- private rooms
@@ -303,7 +330,7 @@
             this.meta = null; this.side = null; this.oppUid = null; this.session = null; this.disposed = false;
             this.c = {}; this.r = {}; this.mine = {}; this.round = 0; this._lastPending = null; this.roundStart = 0;
             this.reports = {}; this.finished = null; this._reported = false; this._q = Promise.resolve(); this._unsubs = []; this._tick = null;
-            this.ready = false; this.oppOnline = true; this.oppOfflineSince = 0; this._settled = false; this.limitOverride = null; this._autoDone = {};
+            this.ready = false; this.selfOnline = true; this.oppOnline = true; this.oppOfflineSince = 0; this._settled = false; this.limitOverride = null; this._autoDone = {};
         }
         ref(p) { return this.db.ref('matches/' + this.mid + (p ? '/' + p : '')); }
 
@@ -349,7 +376,7 @@
             // presence
             const pref = this.ref('presence/' + this.uid);
             const conn = this.db.ref('.info/connected');
-            const connCb = (snap) => { if (val(snap) === true) { try { pref.onDisconnect().set({ on: false, t: this.serverTs }); } catch (e) { /* mock */ } pref.set({ on: true, t: this.serverTs }).catch(() => {}); } };
+            const connCb = (snap) => { this.selfOnline = val(snap) !== false; if (val(snap) === true) { try { pref.onDisconnect().set({ on: false, t: this.serverTs }); } catch (e) { /* mock */ } pref.set({ on: true, t: this.serverTs }).catch(() => {}); } };
             conn.on('value', connCb); this._unsubs.push(() => conn.off('value', connCb));
             const oppPref = this.ref('presence/' + this.oppUid);
             const oppCb = (snap) => { const p = val(snap); const on = !p || p.on !== false; if (on !== this.oppOnline) { this.oppOnline = on; this.oppOfflineSince = on ? 0 : this.now(); this.emit('presence', { online: on }); } };
@@ -367,11 +394,20 @@
             this.reports = val(await repRef.once('value')) || {};
             this._syncRound();
             await this._enqueue(() => this._pump());
+            await this._resumeClock();
             this.ready = true; // from here on the local player may choose (until now a resumed battle is still being rebuilt)
             await this._enqueue(() => this._checkReports());
             this._notify();
             if (this.timersOn) { this._tick = setInterval(() => this._onTick(), 1000); if (this._tick.unref) this._tick.unref(); }
             return this;
+        }
+        /** After a rejoin the turn clock continues from when the turn really began (never less than 15s left). */
+        async _resumeClock() {
+            const prev = this.c[this.round - 1]; if (!prev) return;
+            const t = Math.max(0, ...Object.keys(prev).map((u) => Number(prev[u].t) || 0)); if (!t) return;
+            let off = 0; try { off = Number(val(await this.db.ref('.info/serverTimeOffset').once('value'))) || 0; } catch (e) { /* local clock */ }
+            const now = this.now();
+            this.roundStart = Math.max(now - (this.limitSeconds() - 15) * 1000, Math.min(now, t - off));
         }
         _enqueue(fn) { this._q = this._q.then(() => (this.disposed ? null : fn())).catch((e) => { this.emit('error', e); }); return this._q; }
 
@@ -537,9 +573,17 @@
             const p = b.pending; const elapsed = (this.now() - this.roundStart) / 1000; const lim = this.limitSeconds();
             const iNeed = p.sides.includes(this.side) && p.got[this.side] === undefined;
             const oppNeed = p.sides.includes(1 - this.side) && p.got[1 - this.side] === undefined && !((this.c[this.round] || {})[this.oppUid]);
-            const info = { round: this.round, elapsed, limit: lim, mine: iNeed ? Math.max(0, Math.ceil(lim - elapsed)) : null, opp: oppNeed ? Math.max(0, Math.ceil(lim + CONST.OPP_GRACE - elapsed)) : null, oppOnline: this.oppOnline };
+            const info = { round: this.round, elapsed, limit: lim, mine: iNeed ? Math.max(0, Math.ceil(lim - elapsed)) : null, opp: oppNeed ? Math.max(0, Math.ceil(lim + CONST.OPP_GRACE - elapsed)) : null, oppOnline: this.oppOnline,
+                selfOnline: this.selfOnline, oppClock: oppNeed ? Math.max(0, Math.ceil(lim - elapsed)) : null,
+                rejoin: !this.oppOnline && this.oppOfflineSince ? Math.max(0, Math.ceil(CONST.DISCONNECT_SECONDS - (this.now() - this.oppOfflineSince) / 1000)) : null };
             this.emit('tick', info);
             if (iNeed && elapsed >= lim && !this._autoDone[this.round]) { this._autoDone[this.round] = true; this.emit('my-timeout', { round: this.round }); }
+            if (!this.selfOnline) return; // I am the one offline: never claim a win against the other player
+            const oppOwes = p.sides.includes(1 - this.side) && p.got[1 - this.side] === undefined; // a move or its reveal
+            if (!this.oppOnline && this.oppOfflineSince) { // the rejoin window replaces every other claim while they are away
+                if (oppOwes && (this.now() - this.oppOfflineSince) / 1000 >= CONST.DISCONNECT_SECONDS + CONST.DISCONNECT_MARGIN && !this._reported) this._enqueue(() => this._report(this.side, 'disconnect'));
+                return;
+            }
             if (oppNeed && elapsed >= lim + CONST.OPP_GRACE && !this.finished && !this._reported) { this._enqueue(() => this._report(this.side, 'timeout')); return; }
             // both committed but the other player never reveals: they cannot gain anything by waiting, so treat it as a stall
             const cs = this.c[this.round] || {}; const allCommitted = p.sides.every((sd) => cs[this._uidOf(sd)] && cs[this._uidOf(sd)].h);
@@ -547,7 +591,6 @@
                 if (!this._allInAt || this._allInAt.round !== this.round) this._allInAt = { round: this.round, t: this.now() };
                 if ((this.now() - this._allInAt.t) / 1000 >= CONST.REVEAL_WAIT && !this._reported) { this._enqueue(() => this._report(this.side, 'timeout')); return; }
             }
-            if (oppNeed && !this.oppOnline && this.oppOfflineSince && (this.now() - this.oppOfflineSince) / 1000 >= CONST.DISCONNECT_SECONDS && !this._reported) this._enqueue(() => this._report(this.side, 'disconnect'));
         }
 
         // ----- persistence of my own pending choices (so a reload can still reveal)

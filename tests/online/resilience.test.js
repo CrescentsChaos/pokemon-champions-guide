@@ -38,16 +38,16 @@ test('resigning ends the match for both and ranked Elo moves the right way', asy
     assert.deepEqual(server.denied, []);
 });
 
-test('a player who stops answering loses on time; when they come back the loss is accepted and counted', async () => {
-    Online.CONST.OPP_GRACE = 0.2;
+test('a player who stops answering and does not rejoin in time loses; when they come back the loss is accepted and counted', async () => {
+    Online.CONST.OPP_GRACE = 0.2; Online.CONST.DISCONNECT_SECONDS = 0.5; Online.CONST.DISCONNECT_MARGIN = 0;
     const server = new MockServer();
     const a = new Client(server, 'uidA', 'Alice'); const b = new Client(server, 'uidB', 'Bob', { teamOffset: 3, autoplay: false });
     const mid = await matchTwo(server, a, b, 'ranked', 1200, 1200);
     await Promise.all([a.openMatch(mid, { timers: true }), b.openMatch(mid)]);
     a.match.limitOverride = 0.2;
     b.match.dispose(); server.disconnect('uidB'); // Bob's tab goes to sleep before Alice's clock runs out
-    await until(() => a.match.finished, 8000, 'timeout win');
-    assert.equal(a.match.finished.reason, 'timeout'); assert.equal(a.match.finished.win, true);
+    await until(() => a.match.finished, 8000, 'disconnect win');
+    assert.equal(a.match.finished.reason, 'disconnect'); assert.equal(a.match.finished.win, true);
     const ra = await a.match.settle(); assert.equal(ra.delta, 20);
     // Bob never saw it (his tab was asleep). He returns:
     const b2 = new Client(server, 'uidB', 'Bob', { teamOffset: 3, autoplay: false, storage: b.storage });

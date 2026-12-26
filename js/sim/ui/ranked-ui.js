@@ -64,6 +64,7 @@
                 var here = function () { return self.online && self.online.lobby === lobby; };
                 lobby.on('status', function (s) { if (here()) { self.online.state = s.state; self.online.info = s; self.updateLobby(); } });
                 lobby.on('error', function (e) { if (here()) { self.online.error = A.friendly(e); self.updateLobby(); } });
+                lobby.on('server', function (ok) { if (here()) { self.online.serverDown = !ok; self.updateLobby(); } });
                 lobby.on('matched', function (x) { if (here()) self.enterMatch(x.mid); });
                 return lobby.findActive().then(function (act) {
                     if (act) { self._active = act; self.online.state = 'resume'; self.render(); return; }
@@ -79,6 +80,7 @@
         var h = this.h.bind(this), w = Math.floor(o.info.waited || 0); host.textContent = '';
         host.appendChild(h('p', { class: 'lobby-big' }, [h('span', { class: 'lobby-spin', 'aria-hidden': 'true' }), ' Searching for a ranked opponent\u2026']));
         host.appendChild(h('p', { class: 'sim-muted', text: 'Waiting ' + Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') + '. The server widens the rating range the longer you wait.' }));
+        if (o.serverDown) host.appendChild(h('p', { class: 'sim-error', role: 'alert', text: 'The ranked server is not responding, so no match can be made right now. You stay in the queue; casual matches and private rooms still work.' }));
     }; });
 
     wrap('onOnlineResult', function (orig) { return function (r) {

@@ -177,7 +177,9 @@
 
     // ------------------------------------------------------------------ online: setup panel
     P.refreshOnlineInfo = function () {
-        var self = this; var UI = root.PCGAccountUI; if (!UI || !root.PCGAccount || !root.PCGAccount.configured()) return;
+        var self = this; var UI = root.PCGAccountUI;
+        if (UI && UI.core && !root.PCGAccount) { UI.core().then(function () { if (root.PCGAccount) self.refreshOnlineInfo(); }, function () { /* offline */ }); return; }
+        if (!UI || !root.PCGAccount || !root.PCGAccount.configured()) return;
         var hint = null; try { hint = root.localStorage.getItem('pcg_acct_hint'); } catch (e) { /* ignore */ }
         if (!hint) return;
         root.PCGAccount.init().then(function () {
@@ -185,7 +187,13 @@
             var tasks = [];
             if (!st.user.anonymous) tasks.push(root.PCGAccount.loadRating('pvp').then(function (r) { self._pvpRec = r || null; }));
             if (Online) tasks.push(self.withLobby().then(function (lob) { return lob.findActive(); }).then(function (a) { self._active = a; }));
-            return Promise.all(tasks).then(function () { if (self.screen === 'setup' && self.playMode === 'online') self.render(); });
+            return Promise.all(tasks).then(function () {
+                if (self.screen !== 'setup' || self.playMode !== 'online') return;
+                self.render();
+                var live = null; try { live = root.localStorage.getItem('pcg_online_live'); } catch (e) { /* ignore */ }
+                if (live && self._active && self._active.mid === live && !self.online) self.resumeOnline();
+                else if (live && !self._active) { try { root.localStorage.removeItem('pcg_online_live'); } catch (e) { /* ignore */ } }
+            });
         }).catch(function () { /* offline: the panel still works for casual/private */ });
     };
     P.withLobby = function () {
@@ -331,11 +339,12 @@
             self.session = session; self.coach = null; self.coachHintOpen = false; self.draft = null; self.previewPick = []; self.pass = null; self.passed1 = false; self.flash = null; self.ranked = null; self.ratingResult = null; self.sheet = 'closed';
             o.rating = null; o.result = null; o.bar = null; o.opp = { name: match.oppName, rating: match.ratings[1 - match.side], online: true };
             match.on('tick', function (t) { o.bar = t; self.paintBar(); });
-            match.on('presence', function (p) { o.opp.online = p.online; self.paintBar(); if (!p.online) self.say('Your opponent lost their connection. They have ' + Online.CONST.DISCONNECT_SECONDS + ' seconds to come back.'); else self.say('Your opponent is back.'); });
+            match.on('presence', function (p) { o.opp.online = p.online; self.paintBar(); if (!p.online) self.say('Your opponent lost their connection. They have ' + Online.CONST.DISCONNECT_SECONDS + ' seconds to rejoin.'); else self.say('Your opponent is back.'); });
             match.on('my-timeout', function () { var r = session.autoChoose(); if (r && r.ok) { self.say('Time ran out, so a random choice was made for you.'); if (root.PCGAccountUI) root.PCGAccountUI.toast('Time ran out: a random choice was made for you.', true); self.afterChange(); } });
             match.on('cheat', function (e) { if (root.PCGAccountUI) root.PCGAccountUI.toast(e.message, true); });
             match.on('error', function (e) { if (root.console) console.warn('[online]', e); });
             match.on('result', function (r) { self.onOnlineResult(r); });
+            try { LS().setItem('pcg_online_live', mid); } catch (e) { /* ignore */ }
             return match.attach(session).then(function () {
                 session.onBot = function () { self.afterChange(); };
                 self.lastLogLen = session.battle.log.length; // a resumed battle does not replay its animations
@@ -350,17 +359,26 @@
         var o = this.online; if (!o || !o.match || !this.session || this.session.mode !== 'online') return null;
         var h = this.h.bind(this); var el = h('span', { class: 'on-bar' }); this._barEl = el; this.fillBar(el); return el;
     };
-    P.paintBar = function () { var el = this._barEl; if (el && el.isConnected) this.fillBar(el); };
+    P.paintBar = function () {
+        var self = this, doc = root.document; var all = doc && doc.querySelectorAll ? doc.querySelectorAll('.on-bar') : [];
+        if (all.length) Array.prototype.forEach.call(all, function (el) { self.fillBar(el); });
+        else if (this._barEl) this.fillBar(this._barEl);
+    };
     P.fillBar = function (el) {
         var o = this.online; if (!o || !o.match) return;
         var t = o.bar || {}; var m = o.match; el.textContent = '';
         var add = function (cls, text) { var s = el.ownerDocument.createElement('span'); s.className = cls; s.textContent = text; el.appendChild(s); };
         add('on-tag ' + (m.ranked ? 'ranked' : 'casual'), m.ranked ? 'RANKED' : m.mode === 'private' ? 'PRIVATE' : 'CASUAL');
         add('on-vs', 'vs ' + o.opp.name + (m.ranked ? ' (' + o.opp.rating + ')' : ''));
-        if (!o.opp.online) add('on-warn', 'disconnected');
-        if (t.mine != null) add('on-clock' + (t.mine <= 15 ? ' low' : ''), 'Your time ' + fmtTime(t.mine));
-        else if (t.opp != null) add('on-clock opp', 'Waiting for ' + o.opp.name);
-        else if (this.session && !this.session.ended) { var p = this.session.battle.pending; add('on-clock', 'Your time ' + fmtTime(p ? Online.limitFor(p) : Online.CONST.MOVE_SECONDS)); }
+        if (t.selfOnline === false) add('on-warn', 'You are offline, reconnecting\u2026');
+        if (!o.opp.online) add('on-warn', t.rejoin != null ? o.opp.name + ' disconnected, rejoin ' + t.rejoin + 's' : 'disconnected');
+        var s = this.session; if (!s || s.ended || m.finished) return;
+        var p = s.battle.pending; var full = p ? Online.limitFor(p) : Online.CONST.MOVE_SECONDS;
+        // both clocks, on both screens
+        var mine = t.mine, opp = t.oppClock;
+        if (t.round == null) { mine = full; opp = full; }
+        add('on-clock' + (mine != null && mine <= 15 ? ' low' : ''), mine != null ? 'You ' + fmtTime(mine) : 'You: locked in');
+        add('on-clock opp' + (opp != null && opp <= 15 ? ' low' : ''), opp != null ? o.opp.name + ' ' + fmtTime(opp) : o.opp.name + ': locked in');
     };
     P.waitingPanel = function () {
         var h = this.h.bind(this); var o = this.online;
@@ -375,6 +393,7 @@
     };
     P.onOnlineResult = function (r) {
         var self = this; var o = this.online; if (!o || !o.match || o.result) return; o.result = r;
+        try { LS().removeItem('pcg_online_live'); } catch (e) { /* ignore */ }
         var m = o.match; var A = root.PCGAccount;
         if (m.ranked && !r.disputed) {
             m.settle({ name: o.name }).then(function (sum) {
@@ -410,5 +429,5 @@
     };
 
     // restore the last play mode
-    try { var saved = LS() && LS().getItem('sim_play_mode'); var origCtor = P.viewSetup; void origCtor; if (saved === 'ranked' || saved === 'online') { var origRender = P.render; var applied = false; P.render = function () { if (!applied && this.playMode === undefined) { applied = true; this.playMode = saved; if (saved === 'online') this.refreshOnlineInfo(); } return origRender.apply(this, arguments); }; } } catch (e) { /* ignore */ }
+    try { var saved = LS() && (LS().getItem('pcg_online_live') ? 'online' : LS().getItem('sim_play_mode')); var origCtor = P.viewSetup; void origCtor; if (saved === 'ranked' || saved === 'online') { var origRender = P.render; var applied = false; P.render = function () { if (!applied && this.playMode === undefined) { applied = true; this.playMode = saved; if (saved === 'online') this.refreshOnlineInfo(); } return origRender.apply(this, arguments); }; } } catch (e) { /* ignore */ }
 })(window);

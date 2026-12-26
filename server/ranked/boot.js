@@ -12,7 +12,10 @@ function boot(options) {
     if (!getApps().length) initializeApp(options || (process.env.FIREBASE_DATABASE_URL ? { databaseURL: process.env.FIREBASE_DATABASE_URL } : undefined));
     const db = getDatabase();
     const referee = createReferee(Object.assign({ config }, loadEngine()));
-    const service = createService({ store: createAdminStore(db), referee, config, log: (m) => console.log(m) });
+    // follow the database clock: a PC clock that is off would make every queue entry look stale
+    let offset = 0;
+    db.ref('.info/serverTimeOffset').on('value', (s) => { offset = Number(s.val()) || 0; });
+    const service = createService({ now: () => Date.now() + offset, store: createAdminStore(db), referee, config, log: (m) => console.log(m) });
     return { db, service, config };
 }
 module.exports = { boot };

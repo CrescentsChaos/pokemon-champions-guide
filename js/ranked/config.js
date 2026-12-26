@@ -45,7 +45,7 @@
         },
         match: {
             previewSeconds: 150, moveSeconds: 90, switchSeconds: 60, deadlineGrace: 30, teamWaitSeconds: 120,
-            reconnectSeconds: 90, staleSeconds: 600, abandonSeconds: 1800, afkStreak: 3
+            reconnectSeconds: 30, staleSeconds: 600, abandonSeconds: 1800, afkStreak: 3
         },
         queue: { windowStart: 100, windowStep: 50, windowEverySeconds: 10, windowMax: 600, heartbeatSeconds: 10, staleSeconds: 35 }
     };

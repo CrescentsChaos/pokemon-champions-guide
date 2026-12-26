@@ -187,7 +187,8 @@ function createService({ store, referee, config, now, log, lockMs, sleep }) {
     async function sweep() {
         const all = (await get('ranked/serverMatches')) || {}; let n = 0;
         for (const mid of keys(all)) {
-            const r = await processMatch(mid);
+            let r; // one broken match must not stop the others
+            try { r = await processMatch(mid); } catch (e) { say('match ' + mid + ' failed: ' + e.message); r = { status: 'pending' }; }
             if (r.status !== 'pending') { n++; continue; }
             if (clock() - all[mid].created > 6 * 3600000) { // nothing decidable after hours: release both players, no rating change
                 const up = { ['ranked/serverMatches/' + mid]: null, ['ranked/results/' + mid]: { status: 'void', reason: 'expired', ts: clock(), format: all[mid].format, players: all[mid].players } };
@@ -288,9 +289,10 @@ function createService({ store, referee, config, now, log, lockMs, sleep }) {
     }
 
     async function maintenance() {
+        await store.update({ 'ranked/config/heartbeat': clock() }); // browsers use this to tell that the server is up
         await rollover();
+        for (const f of keys(cfg.formats)) await matchmake(f); // first: players are waiting
         await sweep();
-        for (const f of keys(cfg.formats)) await matchmake(f);
         const last = (await get('ranked/config/lastSlow')) || 0;
         if (clock() - last >= 5 * 60000) { await runDecay(); await standings(); await store.update({ 'ranked/config/lastSlow': clock() }); }
     }

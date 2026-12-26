@@ -103,8 +103,10 @@ function createReferee({ Engine, Team, env, data, config }) {
         const p = battle.pending, commits = (match.c || {})[round] || {}, reveals = (match.r || {})[round] || {};
         const committed = p.sides.every((s) => commits[uids[s]]);
         const owes = p.sides.filter((s) => (committed ? !reveals[uids[s]] : !commits[uids[s]]));
-        if (now < roundStart + (limitOf(p) + M.deadlineGrace) * 1000) return pending();
         const offlineFor = (s) => { const x = presence[uids[s]]; return x && x.on === false ? now - (x.t || 0) : -1; };
+        // one player left and did not rejoin in time: no need to wait for the turn clock as well
+        if (claim && owes.length === 1 && offlineFor(owes[0]) >= M.reconnectSeconds * 1000) return lose(owes[0], 'disconnect');
+        if (now < roundStart + (limitOf(p) + M.deadlineGrace) * 1000) return pending();
         const gone = owes.filter((s) => offlineFor(s) >= M.reconnectSeconds * 1000);
         if (owes.some((s) => offlineFor(s) >= 0 && offlineFor(s) < M.reconnectSeconds * 1000)) return pending(); // reconnection window
         if (owes.length === 1) return lose(owes[0], gone.length ? 'disconnect' : 'timeout');
