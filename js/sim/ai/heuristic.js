@@ -2813,8 +2813,32 @@
             });
             return { cs: best[best.length > 1 ? ctx.rand(best.length) : 0].cs, score: bestV };
         };
-        const scenarios = mine.filter((u) => u.req.canMega && u.req.megaForme).map((u) => u.slot);
-        if (!scenarios.length) scenarios.push(-1);
+        const megaCandidates = mine.filter((u) => u.req.canMega && u.req.megaForme);
+        const scenarios = megaCandidates.map((u) => u.slot);
+        // Check healthy bench Pokemon that can also Mega Evolve (by Mega Stone or Dragon Ascent).
+        const benchMegas = ctx.battle.sides[ctx.me].bring.filter((bm) => {
+            if (!bm || bm.fainted || bm.slot !== null || bm.mega || bm.primal) return false;
+            return !!(bm.item && ctx.data.megaFormeFor(bm.baseRec.Name, bm.item))
+                || !!(ctx.data.moveMegaFormeFor && ctx.data.moveMegaFormeFor(bm.baseRec.Name, bm.moves));
+        });
+        const megaCandidateValue = (mon, formeName) => {
+            const fm = makeMegaPreview(ctx, mon, formeName);
+            const st = fm.stats || mon.stats;
+            const off = Math.max(st.atk, st.spa);
+            const spe = st.spe;
+            const ab = norm(fm.ability || '');
+            const abBonus = (SETTER_ABILITY[ab] ? 18 : 0) + (['hugepower', 'purepower', 'parentalbond', 'toughclaws', 'sheerforce', 'adaptability', 'aerilate', 'pixilate', 'refrigerate', 'speedboost', 'magicbounce', 'intimidate', 'shadowtag'].includes(ab) ? 20 : 0);
+            const hp = hpFrac(mon);
+            const opp = ctx.foes.length ? ctx.foes.reduce((s, f) => s + Math.max(...fm.moves.filter((m) => isDamaging(m.rec)).map((m) => eff(ctx, ctx.pb.moveTypeOf(fm, m.rec), f.def.types)).concat([1])), 0) / ctx.foes.length : 1;
+            return (0.45 * off + 0.35 * spe + abBonus + 18 * opp) * (0.45 + 0.55 * hp);
+        };
+        const bestBenchMegaVal = benchMegas.reduce((best, bm) => {
+            const f = (bm.item && ctx.data.megaFormeFor(bm.baseRec.Name, bm.item))
+                || (ctx.data.moveMegaFormeFor && ctx.data.moveMegaFormeFor(bm.baseRec.Name, bm.moves));
+            return f ? Math.max(best, megaCandidateValue(bm, f.Name)) : best;
+        }, 0);
+        // Always consider holding Mega (-1) when a bench Mega exists so the AI doesn't blindly burn Mega on the first lead.
+        if (!scenarios.length || benchMegas.length) scenarios.push(-1);
         let selected = null;
         scenarios.forEach((slot) => {
             primaryMegaSlot = slot;
@@ -2824,7 +2848,13 @@
             const megaWx = megaMon ? SETTER_ABILITY[norm(megaMon.evalMon.ability || '')] : null;
             const result = megaWx && megaWx !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
                 ? inWeather(ctx, megaWx, evalFn) : evalFn();
-            if (!selected || result.score > selected.score) selected = { ...result, slot };
+            let adjScore = result.score;
+            if (slot >= 0 && megaMon && bestBenchMegaVal > 0) {
+                const thisVal = megaCandidateValue(megaMon.mon, megaMon.req.megaForme);
+                // Penalize burning the team's only Mega slot on a weaker / low-HP candidate while a stronger bench Mega is waiting.
+                if (bestBenchMegaVal > thisVal + 6) adjScore -= Math.min(48, (bestBenchMegaVal - thisVal) * 1.15);
+            }
+            if (!selected || adjScore > selected.adjScore) selected = { ...result, adjScore, slot };
         });
         primaryMegaSlot = selected ? selected.slot : -1;
         mine.forEach((u) => { u.evalMon = u.slot === primaryMegaSlot ? makeMegaPreview(ctx, u.mon, u.req.megaForme) : u.mon; });
@@ -2844,7 +2874,7 @@
             else if (c.kind === 'switch') d = { kind: 'switch', teamIdx: c.teamIdx };
             else {
                 d = { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: false, tera: false };
-                if (u.req.canMega && !megaDone) { d.mega = true; megaDone = true; }
+                if (u.req.canMega && u.slot === primaryMegaSlot && !megaDone) { d.mega = true; megaDone = true; }
                 else if (u.req.canTera && !teraDone && !d.mega && wantTera(ctx, u, c)) { d.tera = true; teraDone = true; }
             }
             decisions[u.slot] = d;

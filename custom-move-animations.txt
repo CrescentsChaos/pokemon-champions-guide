@@ -1,4 +1,4 @@
-Custom Move Animations (197 total)
+Custom Move Animations (205 total)
 ====================================
 Acrobatics
 After You
@@ -76,6 +76,7 @@ Gunk Shot
 Hammer Arm
 Haze
 Head Smash
+Headlong Rush
 Heat Wave
 Heavy Slam
 Helping Hand
@@ -96,6 +97,7 @@ Iron Defense
 Iron Head
 Ivy Cudgel
 Jet Punch
+Judgment
 Knock Off
 Kowtow Cleave
 Last Respects
@@ -116,6 +118,7 @@ Megahorn
 Mist Ball
 Moonblast
 Muddy Water
+Multi Attack
 Mystical Fire
 Nasty Plot
 Night Slash
@@ -140,6 +143,7 @@ Rage Fist
 Rage Powder
 Recover
 Reflect
+Roar Of Time
 Rock Slide
 Rock Tomb
 Roost
@@ -149,6 +153,7 @@ Scald
 Scale Shot
 Shadow Ball
 Shadow Claw
+Shadow Force
 Shadow Sneak
 Shell Smash
 Skill Swap
@@ -157,6 +162,7 @@ Sleep Powder
 Sludge Bomb
 Snarl
 Solar Beam
+Spacial Rend
 Spiky Shield
 Spirit Break
 Spore
@@ -175,6 +181,7 @@ Swords Dance
 tachyoncutter
 Tailwind
 Taunt
+Techno Blast
 Throat Chop
 Thunder
 Thunder Wave
@@ -186,6 +193,7 @@ Trick Room
 U-turn
 Upper Hand
 Volt Switch
+Volt Tackle
 Water Shuriken
 Water Spout
 Wave Crash

@@ -510,8 +510,75 @@ html[data-theme="light"] .theme-toggle .i-moon { transform: rotate(90deg) scale(
     .nav-pill { display: none; }
     html header#main-header .nav-links:not(.has-pill) a.is-active { background: transparent; color: var(--primary-red); }
     html header#main-header .nav-links a.is-active { color: var(--primary-red); }
-    html header#main-header .header-actions { margin-left: auto; }
-    html header#main-header .nav-container { padding: 0 1rem; }
+    html header#main-header .header-actions { margin-left: auto; flex-shrink: 0; gap: 0.35rem; }
+    html header#main-header .nav-container { padding: 0 0.9rem; gap: 0.65rem; }
+    html header#main-header .logo { flex-shrink: 1; min-width: 0; gap: 0.45rem; font-size: 1.02rem; }
+    html header#main-header .logo img { height: 32px; flex-shrink: 0; }
+    html header#main-header .logo-text { overflow: hidden; text-overflow: ellipsis; }
+}
+
+@media (max-width: 640px) {
+    html header#main-header .nav-container { padding: 0 0.65rem; gap: 0.45rem; }
+    html header#main-header .logo { font-size: 0.94rem; gap: 0.38rem; }
+    html header#main-header .logo img { height: 28px; }
+    html header#main-header .header-actions { gap: 0.3rem; }
+    html header#main-header .icon-btn,
+    html header#main-header .search-trigger,
+    html header#main-header .menu-btn { width: 34px; height: 34px; }
+    html header#main-header .menu-btn { padding: 0 8px; }
+    /* Keep Search, Sign in, and Menu comfortably visible on narrow phones; Theme/Settings live in the drawer */
+    html header#main-header #theme-toggle,
+    html header#main-header #quick-settings { display: none; }
+    html header#main-header .nav-links {
+        padding: calc(var(--header-h) + 0.75rem) 1.1rem 2rem;
+    }
+    html header#main-header .nav-links a {
+        font-size: 1.25rem;
+        padding: 0.65rem 0.4rem;
+    }
+    html header#main-header .nav-dropdown {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 0.2rem 0 0.4rem 0.65rem;
+    }
+    html header#main-header .nav-dropdown a {
+        font-size: 0.92rem;
+        padding: 0.42rem 0.4rem;
+    }
+}
+
+@media (max-width: 420px) {
+    html header#main-header .logo-text__accent { display: none; }
+}
+
+/* Mobile-only quick actions row inside the drawer */
+.nav-mobile-utils { display: none; }
+@media (max-width: 640px) {
+    .nav-mobile-utils {
+        display: flex;
+        gap: 0.6rem;
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--glass-border);
+    }
+    .nav-mobile-utils button,
+    .nav-mobile-utils a {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        min-height: 44px;
+        padding: 0.55rem 0.75rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--glass-border);
+        background: rgb(var(--ink-rgb) / 0.05);
+        color: var(--text-strong);
+        font: 600 0.88rem var(--font-sans);
+        text-decoration: none;
+        opacity: 1 !important;
+        transform: none !important;
+        cursor: pointer;
+    }
 }
 
 /* Skip link */

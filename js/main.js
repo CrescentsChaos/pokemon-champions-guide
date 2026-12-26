@@ -221,6 +221,10 @@
             '      <a href="' + prefix + 'ladder/" class="nav-top-link" data-page="ladder">Ladder</a>' +
             '      <a href="' + prefix + 'ranked/" class="nav-top-link" data-page="ranked">Ranked</a>' +
             '      <a href="' + prefix + 'profile/" class="nav-top-link" data-page="profile">Profile</a>' +
+            '      <div class="nav-mobile-utils">' +
+            '        <button type="button" id="mobile-theme-btn" aria-label="Switch theme">Theme</button>' +
+            '        <a href="' + prefix + 'settings/">Settings</a>' +
+            '      </div>' +
             '    </nav>' +
             '    <div class="header-actions">' +
             '      <button type="button" class="search-trigger" id="global-search-btn" aria-label="Search Pokémon, moves and builds" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl K)">' + ICON_SEARCH +
@@ -412,6 +416,11 @@
         }
         syncThemeBtn();
         themeBtn.addEventListener('click', function (e) {
+            window.PCGTheme.toggleMode(e);
+            setTimeout(syncThemeBtn, 80);
+        });
+        var mobileThemeBtn = document.getElementById('mobile-theme-btn');
+        if (mobileThemeBtn) mobileThemeBtn.addEventListener('click', function (e) {
             window.PCGTheme.toggleMode(e);
             setTimeout(syncThemeBtn, 80);
         });
