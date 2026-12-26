@@ -115,6 +115,18 @@
         if (!A || !A.configured()) { box.textContent = ''; box.appendChild(note('Accounts are not set up on this site yet.')); return; }
         var last; A.init().then(function () { A.onChange(function (s) { var id = s.user ? s.user.uid : ''; if (s.status !== 'loading' && id !== last) { last = id; draw(); } }); }).catch(function (e) { box.textContent = ''; box.appendChild(note(e.message)); });
     }
-    var go = function () { if (root.PCGAccountUI) root.PCGAccountUI.core().then(start, start); else start(); };
+    /** client.js can be missing (not published) or stale in a cache: fetch it again, and name the file if that fails too. */
+    function ensureClient() {
+        if (root.PCGRanked) return Promise.resolve();
+        return new Promise(function (ok, bad) {
+            var s = doc.createElement('script'); s.src = '../js/ranked/client.js?retry=' + Date.now();
+            var fail = function () { bad(new Error('js/ranked/client.js did not load. Check that the file is published with the site.')); };
+            s.onload = function () { if (root.PCGRanked) ok(); else fail(); };
+            s.onerror = fail;
+            doc.head.appendChild(s);
+        });
+    }
+    var boot = function () { ensureClient().then(start, function (e) { box.textContent = ''; box.appendChild(note(e.message)); }); };
+    var go = function () { if (root.PCGAccountUI) root.PCGAccountUI.core().then(boot, boot); else boot(); };
     if (root.PCGAccountUI) go(); else root.addEventListener('load', go);
 })(window);
