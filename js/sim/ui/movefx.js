@@ -246,6 +246,24 @@ function runPixelFX(ctx, opts, drawFn) {
   const h = rows.length, w = rows[0].length;
   const x0 = snap(cx - (w * pu) / 2), y0 = snap(cy - (h * pu) / 2);
   g.globalAlpha = a == null ? 1 : clamp(a);
+  const PR = root.Sim && root.Sim.Props;
+  if (PR && PR.fxSpriteLoaded && PR.loadFxSprite) {
+   const custom = PR.fxSpriteLoaded(key);
+   if (custom === undefined) PR.loadFxSprite(key);
+   else if (custom && g.drawImage) {
+    const dw = Math.max(pu, snap(w * pu)), dh = Math.max(pu, snap(h * pu));
+    if (flip && g.save && g.translate && g.scale && g.restore) {
+     g.save();
+     g.translate(snap(cx), snap(cy));
+     g.scale(-1, 1);
+     g.drawImage(custom, -dw / 2, -dh / 2, dw, dh);
+     g.restore();
+    } else {
+     g.drawImage(custom, x0, y0, dw, dh);
+    }
+    return;
+   }
+  }
   rows.forEach((row, ry) => {
    for (let rx = 0; rx < row.length; rx++) {
     const ch = row[flip ? w - 1 - rx : rx].trim();
@@ -4281,17 +4299,300 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ icehammer(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .5}px ${(R0.top - U0.top) * .5 - 64}px`, scale: '.92 1.14', offset: .26 },
+   { translate: `${(R0.left - U0.left) * .8}px ${(R0.top - U0.top) * .8}px`, scale: '1.3 .76', filter: 'drop-shadow(0 0 18px #38bdf8)', offset: .5 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1180, 0);
+  return runPixelFX(ctx, { label: 'Ice Hammer', col: '#38bdf8', dur: 1360, hitAt: .5, shake: 14 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28 && p < .68) {
+    const q = D.clamp((p - .28) / .22), fade = p < .54 ? 1 : D.clamp((.68 - p) / .14);
+    D.stamp('cudgel', T.x, D.lerp(T.y - 72 * D.z, T.y + 6 * D.z, q), 2.7, { '+': '#e0f2fe', '#': '#38bdf8', '-': '#0369a1' }, fade, T.own);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.tintScreen('#082f49', .28 * Math.sin(h * Math.PI));
+    D.ring(T.x, T.y + 20 * D.z, (24 + 120 * h) * D.z, (12 + 48 * h) * D.z, '#bae6fd', D.u * 2.5, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp(i % 2 ? 'crystal' : 'flake', T.x + Math.cos(a) * 76 * D.z * h, T.y + Math.sin(a) * 46 * D.z * h, 1.35, { '+': '#fff', '#': '#38bdf8', '-': '#0369a1' }, fade);
+    }
+   }
+  });
+ },
+
+ hammerarm(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .5}px ${(R0.top - U0.top) * .5 - 56}px`, scale: '.92 1.12', offset: .26 },
+   { translate: `${(R0.left - U0.left) * .8}px ${(R0.top - U0.top) * .8}px`, scale: '1.3 .76', filter: 'drop-shadow(0 0 16px #f97316)', offset: .5 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1160, 0);
+  return runPixelFX(ctx, { label: 'Hammer Arm', col: '#ea580c', dur: 1320, hitAt: .5, shake: 14 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28 && p < .68) {
+    const q = D.clamp((p - .28) / .22), fade = p < .54 ? 1 : D.clamp((.68 - p) / .14);
+    D.stamp('fist', T.x, D.lerp(T.y - 68 * D.z, T.y + 8 * D.z, q), 2.8, { '+': '#fed7aa', '#': '#ea580c' }, fade, T.own);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.ring(T.x, T.y + 22 * D.z, (24 + 122 * h) * D.z, (12 + 48 * h) * D.z, '#fb923c', D.u * 2.6, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.stamp('rock', T.x + Math.cos(a) * 72 * D.z * h, T.y + 16 * D.z + Math.sin(a) * 28 * D.z * h - Math.sin(h * Math.PI) * 24 * D.z, 1.25, { '+': '#fde68a', '#': '#78716c', '-': '#292524' }, fade);
+    }
+    D.stamp('bang', T.x, T.y - 16 * D.z * h, 1.5, { '#': '#fef08a' }, fade);
+   }
+  });
+ },
+
+ upperhand(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76 + 10}px`, scale: '1.16 .88', filter: 'drop-shadow(0 0 14px #facc15)', offset: .36 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 940, 0);
+  return runPixelFX(ctx, { label: 'Upper Hand', col: '#facc15', dur: 1120, hitAt: .42, shake: 10 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    D.stamp('palmRight', T.x, T.y + 28 * D.z - h * 58 * D.z, 2.3, { '+': '#fef9c3', '#': '#f97316', '-': '#9a3412' }, fade, T.own);
+    D.line(T.x, T.y + 34 * D.z, T.x, T.y - 52 * D.z * h, '#fef08a', D.u * 2.4, fade);
+    D.ring(T.x, T.y - 12 * D.z, (16 + 84 * h) * D.z, (10 + 46 * h) * D.z, '#fde047', D.u * 2, fade);
+    D.stamp('bang', T.x, T.y - 34 * D.z * h, 1.45, { '#': '#fef08a' }, fade);
+   }
+  });
+ },
+
+ poisonjab(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.2 .84', filter: 'drop-shadow(0 0 14px #a855f7)', offset: .38 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 980, 0);
+  return runPixelFX(ctx, { label: 'Poison Jab', col: '#a855f7', dur: 1180, hitAt: .42, shake: 10 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    D.stamp('fist', T.x, T.y, 2.35, { '+': '#e9d5ff', '#': '#9333ea' }, fade, T.own);
+    D.ring(T.x, T.y, (16 + 86 * h) * D.z, (12 + 52 * h) * D.z, '#c084fc', D.u * 2, fade);
+    for (let i = 0; i < 7; i++) {
+     const a = (i / 7) * Math.PI * 2;
+     D.disk(T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, (6 + (i % 2) * 3) * D.z, i % 2 ? '#d8b4fe' : '#7e22ce', fade);
+    }
+   }
+  });
+ },
+
+ slackoff(ctx, u, targets) {
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: '0 8px', scale: '1.12 .88', filter: 'drop-shadow(0 0 14px #4ade80)', offset: .45 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1160, 0);
+  return runPixelFX(ctx, { label: 'Slack Off', col: '#4ade80', dur: 1260, hitAt: .5 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   for (let k = 0; k < 2; k++) {
+    const r = ((p * 1.8 + k * .5) % 1) * 68 * D.z;
+    D.ring(M.x, M.y + 22 * D.z, r, r * .4, k ? '#fef08a' : '#4ade80', D.u * 1.8, (1 - r / (68 * D.z)) * env);
+   }
+   for (let i = 0; i < 3; i++) {
+    const q = D.clamp((p - i * .16) / .65);
+    if (q <= 0 || q >= 1) continue;
+    D.stamp('zzz', M.x + (14 + i * 12) * D.z, M.y - 18 * D.z - q * 48 * D.z, .9 + i * .2, { '#': i % 2 ? '#bbf7d0' : '#fef9c3' }, Math.sin(q * Math.PI));
+   }
+  });
+ },
+
+ drillrun(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0', rotate: '0deg' },
+   { translate: `${(R0.left - U0.left) * .82}px ${(R0.top - U0.top) * .82}px`, rotate: '720deg', scale: '1.26 .82', filter: 'drop-shadow(0 0 14px #b45309)', offset: .48 },
+   { translate: '0 0', rotate: '720deg', scale: '1', filter: 'none' }
+  ], 1120, 0);
+  return runPixelFX(ctx, { label: 'Drill Run', col: '#d97706', dur: 1280, hitAt: .48, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(T0);
+   if (p < .54) {
+    const q = D.clamp(p / .48), sx = D.lerp(M.x, T.x, q), sy = D.lerp(M.y, T.y, q);
+    D.stamp('lance', sx, sy, 2.2, { '+': '#fef3c7', '#': '#b45309', '-': '#451a03' }, .95, T.own);
+    D.ring(sx, sy, 24 * D.z, 38 * D.z, '#d97706', D.u * 1.8, .85);
+   }
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), fade = 1 - h;
+    D.ring(T.x, T.y, (18 + 94 * h) * D.z, (12 + 54 * h) * D.z, '#fbbf24', D.u * 2.2, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.stamp('rock', T.x + Math.cos(a) * 66 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.2, { '+': '#fde68a', '#': '#78716c', '-': '#292524' }, fade);
+    }
+   }
+  });
+ },
+
+ toxic(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Toxic', col: '#9333ea', dur: 1320, hitAt: .56 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .56) {
+    const q = D.clamp(p / .52);
+    for (let i = 0; i < 4; i++) {
+     const iq = D.clamp(q * 1.3 - i * .08);
+     if (iq <= 0) continue;
+     const bx = D.lerp(M.x, T.x, iq), by = D.lerp(M.y, T.y, iq) - Math.sin(iq * Math.PI) * 52 * D.z;
+     D.disk(bx, by, (11 + (i % 2) * 3) * D.z, i % 2 ? '#c084fc' : '#6b21a8', .95);
+    }
+   }
+   if (p >= .48) {
+    const h = D.clamp((p - .48) / .52), fade = 1 - h;
+    D.ring(T.x, T.y + 18 * D.z, (20 + 78 * h) * D.z, (10 + 34 * h) * D.z, '#a855f7', D.u * 2, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.disk(T.x + Math.cos(a) * 48 * D.z * h, T.y + Math.sin(a) * 28 * D.z * h - h * 26 * D.z, 8 * D.z, i % 2 ? '#e879f9' : '#7e22ce', fade);
+    }
+    D.stamp('skull', T.x, T.y - 26 * D.z * h, 1.4, { '+': '#f5d0fe', '#': '#9333ea', '-': '#3b0764' }, fade);
+   }
+  });
+ },
+
+ shadowclaw(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 14px #7c3aed)', offset: .4 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1020, 0);
+  return runPixelFX(ctx, { label: 'Shadow Claw', col: '#7c3aed', dur: 1180, hitAt: .44, shake: 11 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    D.tintScreen('#1e1038', .24 * Math.sin(h * Math.PI));
+    [-16, 0, 16].forEach((off, i) => {
+     const q = D.clamp(h * 1.8 - i * .12);
+     if (q <= 0) return;
+     D.line(T.x - 42 * D.z + off * D.z, T.y - 44 * D.z + off * D.z, D.lerp(T.x - 42 * D.z + off * D.z, T.x + 42 * D.z + off * D.z, q), D.lerp(T.y - 44 * D.z + off * D.z, T.y + 44 * D.z + off * D.z, q), '#09040a', D.u * 4, fade);
+     D.line(T.x - 42 * D.z + off * D.z, T.y - 44 * D.z + off * D.z, D.lerp(T.x - 42 * D.z + off * D.z, T.x + 42 * D.z + off * D.z, q), D.lerp(T.y - 44 * D.z + off * D.z, T.y + 44 * D.z + off * D.z, q), '#a855f7', D.u * 1.8, fade);
+    });
+    D.ring(T.x, T.y, (16 + 82 * h) * D.z, (10 + 50 * h) * D.z, '#c084fc', D.u * 1.8, fade);
+   }
+  });
+ },
+
+ leafblade(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 14px #22c55e)', offset: .4 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1020, 0);
+  return runPixelFX(ctx, { label: 'Leaf Blade', col: '#22c55e', dur: 1180, hitAt: .44, shake: 11 }, (D, p) => {
+   const T = D.midOf(T0);
+   if (p >= .26) {
+    const h = D.clamp((p - .26) / .74), fade = 1 - h;
+    D.line(T.x - 58 * D.z, T.y + 38 * D.z, T.x + 58 * D.z, T.y - 42 * D.z, '#4ade80', D.u * 3.2, fade);
+    D.line(T.x - 58 * D.z, T.y + 38 * D.z, T.x + 58 * D.z, T.y - 42 * D.z, '#fef9c3', D.u * 1.4, fade);
+    D.stamp('sword', T.x, T.y - 6 * D.z, 2.3, { '+': '#dcfce7', '#': '#22c55e', '-': '#14532d' }, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.stamp('leaf', T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.2, { '+': '#bbf7d0', '#': '#22c55e', '-': '#14532d' }, fade);
+    }
+   }
+  });
+ },
+
+ dragondarts(ctx, u, targets) {
+  const list = targets.length ? targets : [u];
+  return runPixelFX(ctx, { label: 'Dragon Darts', col: '#6366f1', dur: 1320, hitAt: .42, shake: 10 }, (D, p) => {
+   const M = D.midOf(u), ts = list.map(D.midOf);
+   [0, .28].forEach((t0, idx) => {
+    const T = ts[idx % ts.length];
+    if (p < t0) return;
+    const q = D.clamp((p - t0) / .38);
+    if (q < 1) {
+     const ox = idx ? 12 * D.z : -12 * D.z;
+     D.stamp('lance', D.lerp(M.x, T.x, q) + ox, D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 28 * D.z, 2.0, { '+': '#a5f3fc', '#': '#6366f1', '-': '#312e81' }, 1, T.own);
+    }
+    if (p >= t0 + .32 && p <= t0 + .68) {
+     const h = (p - (t0 + .32)) / .36, f = 1 - h;
+     D.ring(T.x, T.y, (16 + 78 * h) * D.z, (10 + 48 * h) * D.z, '#818cf8', D.u * 2, f);
+     D.stamp('star4', T.x, T.y, 1.7, { '+': '#fff', '#': '#38bdf8' }, f);
+    }
+   });
+  });
+ },
+
+ storedpower(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Stored Power', col: '#e879f9', dur: 1460, hitAt: .58, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .38) {
+    const q = p / .38;
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2 + q * 6;
+     D.disk(M.x + Math.cos(a) * 54 * D.z * (1 - q), M.y + Math.sin(a) * 44 * D.z * (1 - q), 5 * D.z, i % 2 ? '#f0abfc' : '#38bdf8', .95);
+    }
+    D.disk(M.x, M.y, 24 * D.z * q, '#a855f7', .95);
+    D.disk(M.x, M.y, 12 * D.z * q, '#ffffff', 1);
+   } else if (p < .64) {
+    const q = D.clamp((p - .38) / .24);
+    D.line(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), '#a855f7', D.u * 6, .88);
+    D.line(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), '#fef9c3', D.u * 2.5, 1);
+   }
+   if (p >= .54) {
+    const h = D.clamp((p - .54) / .46), fade = 1 - h;
+    D.tintScreen('#3b0764', .3 * Math.sin(h * Math.PI));
+    D.ring(T.x, T.y, (20 + 108 * h) * D.z, (12 + 64 * h) * D.z, '#e879f9', D.u * 2.4, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp('star4', T.x + Math.cos(a) * 74 * D.z * h, T.y + Math.sin(a) * 52 * D.z * h, 1.35, { '+': '#fff', '#': i % 2 ? '#f0abfc' : '#fde047' }, fade);
+    }
+   }
+  });
  }
 };
 
+async function playAssetMoveFX(ctx, userEl, hits, asset) {
+ const F = make(ctx), cfg = asset.cfg || {}, box = ctx.scene.getBoundingClientRect(), z = box.width / 640;
+ const mid = (el) => { const r = (el.querySelector && el.querySelector('.bx-sprite') || el).getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }; };
+ const mode = cfg.target || 'target';
+ const pts = mode === 'center' ? [{ x: box.width / 2, y: box.height / 2 }] : mode === 'user' ? [mid(userEl)] : hits.map(mid);
+ const size = (Number(cfg.size) || 140) * z, dur = Number(cfg.dur) || 1100;
+ pts.forEach((pt) => {
+  const im = document.createElement('img');
+  im.src = asset.url;
+  im.style.cssText = `position:absolute;left:${pt.x - size / 2}px;top:${pt.y - size / 2}px;width:${size}px;height:${size}px;object-fit:contain;image-rendering:pixelated;pointer-events:none;opacity:${cfg.opacity == null ? 1 : cfg.opacity}`;
+  F.layer.appendChild(im);
+  if (im.animate) im.animate([{ opacity: 0, scale: '.7' }, { opacity: 1, scale: '1', offset: .18 }, { opacity: 1, scale: '1', offset: .82 }, { opacity: 0, scale: '1.1' }], { duration: dur * ctx.k(), fill: 'forwards' });
+ });
+ await F.wait(dur * (cfg.hitAt == null ? .5 : cfg.hitAt));
+ if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
+ await F.wait(dur * (1 - (cfg.hitAt == null ? .5 : cfg.hitAt)));
+ F.layer.remove();
+}
+
 async function move(ctx, userEl, targetEls, type, cat) {
  const ck = customKey(ctx.name);
+ const hits = targetEls && targetEls.length ? targetEls : [userEl];
+ const PR = root.Sim && root.Sim.Props;
+ if (PR && PR.loadFxMove && PR.fxMoveLoaded && ck) {
+  const cached = PR.fxMoveLoaded(ck);
+  const customAsset = cached !== undefined ? cached : (PR.fxMoveConfig && PR.fxMoveConfig(ck) ? await PR.loadFxMove(ck) : null);
+  if (customAsset && customAsset.url) {
+   await playAssetMoveFX(ctx, userEl, hits, customAsset);
+   return;
+  }
+ }
  if (CUSTOM_MOVES[ck]) {
-  const hits = targetEls && targetEls.length ? targetEls : [userEl];
   const origImpact = ctx.onImpact;
   ctx.onImpact = () => {
    if (origImpact) origImpact();
-   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse)$/i.test(ck)) {
+   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse|slackoff|toxic)$/i.test(ck)) {
     hits.forEach((el) => fxHitSprite(ctx, el, '#fff', 400));
    }
   };
@@ -4304,7 +4605,6 @@ async function move(ctx, userEl, targetEls, type, cat) {
  ctx.type = type; ctx.motion = motion; const F = make(ctx); const { anim } = F; const box = ctx.scene.getBoundingClientRect(); const z = box.width / 640;
  const mid = (el) => { const r = (el.querySelector('.bx-sprite') || el).getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }; };
  const U = mid(userEl);
- const hits = targetEls && targetEls.length ? targetEls : [userEl];
  const tag = document.createElement('b'); tag.textContent = (ctx.name || type).toUpperCase();
  tag.style.cssText = `position:absolute;left:50%;top:8%;translate:-50% 0;color:#fff;background:#0f172acc;border:2px solid ${c};box-shadow:0 0 14px ${c};border-radius:20px;padding:3px 16px;font-size:13px;letter-spacing:1px;white-space:nowrap;opacity:0`;
  F.layer.appendChild(tag);
@@ -4560,5 +4860,5 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, berry, AIL };
+root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, berry, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);

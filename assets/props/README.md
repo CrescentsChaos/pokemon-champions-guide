@@ -31,3 +31,18 @@ Side props also take `sides: true`, `flip`, and `pos: { own: {x,y,w,hRatio}, foe
 `when` examples: `{ "weather": "rain" }` · `{ "terrain": "grassy" }` · `{ "room": "trickRoom" }` · `{ "cond": "reflect" }` (side props) · `{ "turnAtLeast": 5 }` · `{ "all": [ {"weather":"rain"}, {"terrain":"electric"} ] }` · `{ "any": [...] }` · `{ "not": {...} }`.
 
 `disable: ["side-safeguard"]` hides a prop; `enable` brings it back. `"enabled": false` turns all props off (the CSS effects stay).
+
+## Custom FX & PX_SPRITES overrides
+You can replace individual pixel-art stamp sprites (`PX_SPRITES` in `js/sim/ui/movefx.js`) or whole move animations using files inside `assets/props/`:
+
+1. **Replace a `PX_SPRITES` stamp** (e.g. `fist`, `flame`, `crystal`, `leaf`, `bolt`, `skull`, `star4`, `sword`, `fang`, etc.):
+   - Drop `fx-<key>.png` (or `.webp`, `.gif`, `.jpg`, `.svg`) into `assets/props/`, **or**
+   - Map it in `props.json`:
+     `"fxSprites": { "fist": "my-fist.png", "flame": "my-flame.webp" }`
+2. **Replace a full move animation**:
+   - Configure it in `props.json` (recommended so it knows duration/placement):
+     `"fxMoves": { "thunderbolt": { "file": "my-tbolt.gif", "dur": 1200, "target": "target", "size": 160, "hitAt": 0.5 } }`
+     - `target`: `"target"` (default), `"user"`, or `"center"`.
+     - Or shorthand string: `"fxMoves": { "thunderbolt": "my-tbolt.gif" }`.
+   - Default fallback lookup checks `fx-move-<movekey>.gif`, `.webp`, `.png`, `.svg`, `.jpg` inside `assets/props/`.
+3. Reload the simulator page. Missing files automatically fall back to the built-in pixel FX.

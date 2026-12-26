@@ -90,7 +90,7 @@
         S('side-stickyWeb', 'stickyWeb', 'floor', { x: 6, y: 86, w: 12 }, { x: 80, y: 46, w: 9 })
     ];
 
-    const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true, balls: BALLS.slice(), ball: null };
+    const state = { base: '../assets/props/', defs: [], disabled: new Set(), overrides: {}, extra: [], enabled: true, balls: BALLS.slice(), ball: null, fxSprites: {}, fxMoves: {} };
 
     /** Merge a user config (assets/props/props.json or window.SIM_PROPS). Safe to call several times; later calls win. */
     function configure(cfg) {
@@ -99,13 +99,18 @@
         if (typeof cfg.enabled === 'boolean') state.enabled = cfg.enabled;
         if (Array.isArray(cfg.balls)) { const l = cfg.balls.map(String).filter(Boolean); if (l.length) state.balls = l; }
         if (typeof cfg.ball === 'string') state.ball = cfg.ball || null;
+        if (cfg.fxSprites && typeof cfg.fxSprites === 'object') Object.keys(cfg.fxSprites).forEach((k) => { state.fxSprites[k] = cfg.fxSprites[k]; });
+        if (cfg.fxMoves && typeof cfg.fxMoves === 'object') Object.keys(cfg.fxMoves).forEach((k) => {
+            const key = String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (key) state.fxMoves[key] = cfg.fxMoves[k];
+        });
         (Array.isArray(cfg.disable) ? cfg.disable : []).forEach((k) => state.disabled.add(String(k)));
         (Array.isArray(cfg.enable) ? cfg.enable : []).forEach((k) => state.disabled.delete(String(k)));
         if (cfg.overrides && typeof cfg.overrides === 'object') Object.keys(cfg.overrides).forEach((k) => { state.overrides[k] = Object.assign({}, state.overrides[k], cfg.overrides[k]); });
         (Array.isArray(cfg.props) ? cfg.props : []).forEach((d) => { if (d && typeof d.key === 'string') state.extra = state.extra.filter((x) => x.key !== d.key).concat([Object.assign({ layer: 'floor', anim: 'none', hRatio: 1, opacity: 1 }, d)]); });
         return api;
     }
-    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; ballCache.clear(); ballPending.clear(); return api; }
+    function reset() { failed.clear(); state.base = '../assets/props/'; state.disabled = new Set(); state.overrides = {}; state.extra = []; state.enabled = true; state.balls = BALLS.slice(); state.ball = null; state.fxSprites = {}; state.fxMoves = {}; ballCache.clear(); ballPending.clear(); fxSpriteCache.clear(); fxSpritePending.clear(); fxMoveCache.clear(); fxMovePending.clear(); return api; }
 
     /** All prop definitions after overrides, with the extra (user-added) ones last. */
     function definitions() {
@@ -217,6 +222,68 @@
         return p;
     }
 
-    const api = { DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall, LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };
+    // ---- custom FX sprites & move FX assets (assets/props/fx-<key>.png or props.json "fxSprites" / "fxMoves")
+    const fxSpriteCache = new Map();
+    const fxSpritePending = new Map();
+    const fxMoveCache = new Map();
+    const fxMovePending = new Map();
+    const resolveAssetUrl = (f) => (/^(https?:|data:|\/|\.\.?\/)/.test(f) ? f : state.base + f);
+    function fxSpriteCandidates(key) {
+        const k = String(key); const out = [];
+        const add = (f) => { const u = resolveAssetUrl(f); if (!out.includes(u)) out.push(u); };
+        const ov = state.fxSprites[k];
+        if (typeof ov === 'string' && ov) add(ov);
+        BALL_EXT.forEach((e) => add('fx-' + k + '.' + e));
+        return out;
+    }
+    function fxSpriteLoaded(key) { return fxSpriteCache.get(String(key)); }
+    function loadFxSprite(key) {
+        const k = String(key);
+        if (fxSpriteCache.has(k)) return Promise.resolve(fxSpriteCache.get(k));
+        if (fxSpritePending.has(k)) return fxSpritePending.get(k);
+        const Img = typeof Image === 'function' ? Image : null; if (!Img) { fxSpriteCache.set(k, null); return Promise.resolve(null); }
+        const list = fxSpriteCandidates(k);
+        const next = (i) => (i >= list.length ? Promise.resolve(null) : new Promise((res) => {
+            const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? im : false); } };
+            im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2000); im.src = list[i];
+        }).then((r) => (r === false ? next(i + 1) : r)));
+        const p = next(0).then((im) => { fxSpritePending.delete(k); fxSpriteCache.set(k, im); return im; }, () => { fxSpritePending.delete(k); fxSpriteCache.set(k, null); return null; });
+        fxSpritePending.set(k, p);
+        return p;
+    }
+    function fxMoveConfig(key) {
+        const k = String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const raw = state.fxMoves[k];
+        if (!raw) return null;
+        return typeof raw === 'string' ? { file: raw } : (typeof raw === 'object' ? raw : null);
+    }
+    function fxMoveCandidates(key) {
+        const k = String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cfg = fxMoveConfig(k); const out = [];
+        const add = (f) => { const u = resolveAssetUrl(f); if (!out.includes(u)) out.push(u); };
+        if (cfg && cfg.file) add(cfg.file);
+        ['gif', 'webp', 'png', 'svg', 'jpg'].forEach((e) => add('fx-move-' + k + '.' + e));
+        return out;
+    }
+    function fxMoveLoaded(key) { return fxMoveCache.get(String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '')); }
+    function loadFxMove(key) {
+        const k = String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (fxMoveCache.has(k)) return Promise.resolve(fxMoveCache.get(k));
+        if (fxMovePending.has(k)) return fxMovePending.get(k);
+        const Img = typeof Image === 'function' ? Image : null; if (!Img) { fxMoveCache.set(k, null); return Promise.resolve(null); }
+        const cfg = fxMoveConfig(k) || {};
+        const list = fxMoveCandidates(k);
+        const next = (i) => (i >= list.length ? Promise.resolve(null) : new Promise((res) => {
+            const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? { url: list[i], cfg } : false); } };
+            im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2000); im.src = list[i];
+        }).then((r) => (r === false ? next(i + 1) : r)));
+        const p = next(0).then((res) => { fxMovePending.delete(k); fxMoveCache.set(k, res); return res; }, () => { fxMovePending.delete(k); fxMoveCache.set(k, null); return null; });
+        fxMovePending.set(k, p);
+        return p;
+    }
+
+    const api = { DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall,
+        fxSpriteCandidates, fxSpriteLoaded, loadFxSprite, fxMoveConfig, fxMoveCandidates, fxMoveLoaded, loadFxMove,
+        LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };
     return api;
 });
