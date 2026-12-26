@@ -14577,6 +14577,13 @@
     "generation": "Generation Viii",
     "short_descripton": "Boosts the user's Speed and lowers their Defense by one stage after inflicting damage two to five times in a row.",
     "damage_class": "Physical",
+    "battle": {
+      "multiHit": {
+        "min": 2,
+        "max": 5,
+        "variable": true
+      }
+    },
     "effects": {
       "effectChance": 100,
       "statChanges": [
