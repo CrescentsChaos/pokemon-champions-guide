@@ -66,7 +66,8 @@
     "short_descripton": "Hits 2-5 times in one turn.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "battle": {
       "multiHit": {
@@ -88,7 +89,8 @@
     "short_descripton": "Inflicts regular damage with no additional effect.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -2851,7 +2853,8 @@
     "short_descripton": "Has a 20% chance to confuse the target.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 20,
@@ -3583,7 +3586,8 @@
     "short_descripton": "Inflicts regular damage with no additional effect.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -5983,7 +5987,8 @@
     "short_descripton": "Has a 20% chance to raise the user's Attack by one stage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 20,
@@ -6383,7 +6388,8 @@
     "short_descripton": "Inflicts regular damage and can hit Bounce and Fly users.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -6999,7 +7005,8 @@
     "short_descripton": "Lowers user's Speed by one stage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 100,
@@ -8028,7 +8035,8 @@
     "short_descripton": "Inflicts regular damage with no additional effect.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -8446,7 +8454,7 @@
     "priority": 0,
     "type": "Grass",
     "generation": "Generation Iv",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks by violently lashing targets with vines, tentacles, or the like.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -11844,7 +11852,8 @@
     "short_descripton": "Raises the user's Attack by one stage after inflicting damage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 100,
@@ -12582,7 +12591,8 @@
     "short_descripton": "Lowers user's Speed by one stage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 100,
@@ -13414,7 +13424,7 @@
     "priority": 1,
     "type": "Rock",
     "generation": "Generation Vii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user smashes into the target at high speed. This move always goes first.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -13632,10 +13642,11 @@
     "priority": 0,
     "type": "Electric",
     "generation": "Generation Vii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks with electrically charged fists. This move has a heightened chance of landing a critical hit and may also make targets flinch.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -13957,7 +13968,8 @@
       }
     },
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -14545,7 +14557,7 @@
     "priority": 0,
     "type": "Psychic",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "If the user is under the effect of Psychic Terrain, this move's power is boosted by 50% and its range extends to all opponents.",
     "damage_class": "Special",
     "tags": [
       "All Opponents"
@@ -14560,7 +14572,7 @@
     "priority": 0,
     "type": "Steel",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Removes any terrain. This move fails if there is no terrain on the field.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -14613,8 +14625,20 @@
     "priority": 0,
     "type": "Rock",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
-    "damage_class": "Special"
+    "short_descripton": "The user gains the Charging status on the turn this move is used, then attacks on the following turn. The user's Sp. Atk stat is boosted by 1 stage on the turn this move is used.",
+    "damage_class": "Special",
+    "effects": {
+      "charge": {},
+      "statChanges": [
+        {
+          "target": "user",
+          "stat": "spa",
+          "stages": 1,
+          "chance": 100,
+          "timing": "on_charge"
+        }
+      ]
+    }
   },
   {
     "name": "Shell Side Arm",
@@ -14625,8 +14649,18 @@
     "priority": 0,
     "type": "Poison",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
-    "damage_class": "Special"
+    "short_descripton": "Has a 20% chance of poisoning the target. Becomes a physical move if that will deal more damage.",
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 20,
+      "status": [
+        {
+          "target": "target",
+          "status": "poison",
+          "chance": 20
+        }
+      ]
+    }
   },
   {
     "name": "Misty Explosion",
@@ -14637,7 +14671,7 @@
     "priority": 0,
     "type": "Fairy",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "If the user is under the effect of Misty Terrain, this move's power is boosted by 50%. The user faints upon using this move.",
     "damage_class": "Special",
     "tags": [
       "All Pokemon"
@@ -14652,7 +14686,7 @@
     "priority": 0,
     "type": "Grass",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "If the user is under the effect of Grassy Terrain, this move's priority becomes +1.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -14667,7 +14701,7 @@
     "priority": 0,
     "type": "Electric",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "This move's power is doubled if the target is under the effect of Electric Terrain.",
     "damage_class": "Special"
   },
   {
@@ -14679,7 +14713,7 @@
     "priority": 0,
     "type": "Normal",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "This move's power is doubled if the user is under the effect of a terrain. This move's type depends on the terrain.",
     "damage_class": "Special",
     "tags": [
       "Pulse"
@@ -14694,11 +14728,22 @@
     "priority": 0,
     "type": "Bug",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Lowers the target's Sp. Atk stat by 1 stage.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "spa",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Burning Jealousy",
@@ -14709,11 +14754,22 @@
     "priority": 0,
     "type": "Fire",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Burns targets if their stats were boosted during the turn this move is used.",
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 100,
+          "condition": "target_stats_raised"
+        }
+      ]
+    }
   },
   {
     "name": "Lash Out",
@@ -14724,7 +14780,7 @@
     "priority": 0,
     "type": "Dark",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "This move's power is doubled if the user's stats were lowered during the turn this move is used.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -14739,7 +14795,7 @@
     "priority": 0,
     "type": "Ghost",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "This move fails if the target isn't holding an item.",
     "damage_class": "Physical"
   },
   {
@@ -14751,7 +14807,7 @@
     "priority": 0,
     "type": "Poison",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Causes all other Pokémon on the field to lose their held items.",
     "damage_class": "Status",
     "tags": [
       "All Pokemon"
@@ -14766,7 +14822,7 @@
     "priority": 0,
     "type": "Fighting",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Boosts allies' Attack and Defense stats by 1 stage.",
     "damage_class": "Status"
   },
   {
@@ -14778,7 +14834,7 @@
     "priority": 0,
     "type": "Water",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "After attacking, the user switches out of battle to be replaced by another party Pokémon.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -14793,7 +14849,7 @@
     "priority": 0,
     "type": "Ice",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks 3 times in a row—first with a power of 20, then with a power of 40, then with a power of 60. The attack ends if the user misses.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
@@ -14815,7 +14871,7 @@
     "priority": 0,
     "type": "Flying",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks twice in a row.",
     "damage_class": "Physical",
     "battle": {
       "multiHit": {
@@ -14837,8 +14893,18 @@
     "priority": 0,
     "type": "Ground",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
-    "damage_class": "Special"
+    "short_descripton": "Has a 30% chance of burning the target. Cures the user and target of being frozen.",
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 30,
+      "status": [
+        {
+          "target": "target",
+          "status": "burn",
+          "chance": 30
+        }
+      ]
+    }
   },
   {
     "name": "Jungle Healing",
@@ -14849,7 +14915,7 @@
     "priority": 0,
     "type": "Grass",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user becomes one with the jungle, restoring HP and curing status conditions for itself and its ally Pokémon currently in the battle.",
     "damage_class": "Status"
   },
   {
@@ -14861,10 +14927,11 @@
     "priority": 0,
     "type": "Dark",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user, having mastered the Dark style, strikes the target with a fierce blow. This move always lands a critical hit.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -14876,7 +14943,7 @@
     "priority": 0,
     "type": "Water",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user, having mastered the Water style, strikes the target with a flowing motion three times in a row. This move always lands a critical hit.",
     "damage_class": "Physical",
     "battle": {
       "multiHit": {
@@ -14886,7 +14953,8 @@
       }
     },
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ]
   },
   {
@@ -14898,7 +14966,7 @@
     "priority": 0,
     "type": "Electric",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user traps the target inside a cage of sparking electricity that inflicts damage for four to five turns.",
     "damage_class": "Special"
   },
   {
@@ -14910,7 +14978,7 @@
     "priority": 0,
     "type": "Dragon",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "Converting its life-force into power, the user attacks opposing Pokémon. The lower the user's HP, the lower the move's power.",
     "damage_class": "Special",
     "battle": {
       "variablePower": "hp_ratio"
@@ -14928,8 +14996,18 @@
     "priority": 0,
     "type": "Psychic",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
-    "damage_class": "Special"
+    "short_descripton": "The user shoots its psychic power from its eyes to attack. This may also leave the target frozen.",
+    "damage_class": "Special",
+    "effects": {
+      "effectChance": 10,
+      "status": [
+        {
+          "target": "target",
+          "status": "freeze",
+          "chance": 10
+        }
+      ]
+    }
   },
   {
     "name": "Fiery Wrath",
@@ -14940,11 +15018,15 @@
     "priority": 0,
     "type": "Dark",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user transforms its wrath into a fire-like aura to attack. This may also make opposing Pokémon flinch.",
     "damage_class": "Special",
     "tags": [
       "All Opponents"
-    ]
+    ],
+    "effects": {
+      "effectChance": 20,
+      "flinch": 20
+    }
   },
   {
     "name": "Thunderous Kick",
@@ -14955,11 +15037,22 @@
     "priority": 0,
     "type": "Fighting",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user overwhelms the target with lightning-like movement before delivering a kick. This also lowers the target's Defense stat.",
     "damage_class": "Physical",
     "tags": [
       "Contact"
-    ]
+    ],
+    "effects": {
+      "effectChance": 100,
+      "statChanges": [
+        {
+          "target": "target",
+          "stat": "def",
+          "stages": -1,
+          "chance": 100
+        }
+      ]
+    }
   },
   {
     "name": "Glacial Lance",
@@ -14970,7 +15063,7 @@
     "priority": 0,
     "type": "Ice",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks by hurling a blizzard-cloaked icicle lance at opposing Pokémon.",
     "damage_class": "Physical",
     "tags": [
       "All Opponents"
@@ -14985,7 +15078,7 @@
     "priority": 0,
     "type": "Ghost",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks by sending a frightful amount of small ghosts at opposing Pokémon.",
     "damage_class": "Special",
     "tags": [
       "All Opponents"
@@ -15000,7 +15093,7 @@
     "priority": 0,
     "type": "Psychic",
     "generation": "Generation Viii",
-    "short_descripton": "Inflicts regular damage with no additional effect.",
+    "short_descripton": "The user attacks with its tremendous psychic power. This also drains 3 PP from the move last used by the target.",
     "damage_class": "Special",
     "tags": [
       "Sound-Based"
@@ -15047,7 +15140,8 @@
     "short_descripton": "Lowers the user's Defense and Special Defense by one stage after inflicting damage.",
     "damage_class": "Physical",
     "tags": [
-      "Contact"
+      "Contact",
+      "Punching"
     ],
     "effects": {
       "effectChance": 100,

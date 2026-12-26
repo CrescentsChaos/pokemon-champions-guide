@@ -116,6 +116,11 @@
 
         const rawKey = (m) => (m && !m.abilitySuppressed && !m.gasSuppressed ? norm(m.ability) : '');
         function moveType(battle, user, rec) {
+            const mk = norm(rec.name);
+            if (mk === 'terrainpulse' && battle.field.terrain && battle.isGrounded && battle.isGrounded(user)) {
+                const tt = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' }[battle.field.terrain];
+                if (tt) return tt;
+            }
             const r = BC.resolveMoveType(calcState(user, battle), BC.MoveIndex.createMoveState(rec.name), BC.MoveIndex.get(rec.name), (user.item || '').toLowerCase(), calcField(battle, { attacker: user }));
             const t = (r && r.moveType) || rec.type;
             // Electrify makes the user's next move Electric (applied after the -ate abilities, as in the main series)
@@ -181,6 +186,9 @@
             if (dI === 'ringtarget') ['type1', 'type2'].forEach((k) => { if (Dn[k] && Dn[k] !== 'None' && battle.env.BC.getTypeModifier(type, [Dn[k]]) === 0) Dn[k] = 'None'; });
             if (norm(rec.name) === 'thousandarrows' && battle.env.BC.getTypeModifier(type, [Dn.type1, Dn.type2].filter((x) => x && x !== 'None')) === 0) { ['type1', 'type2'].forEach((k) => { if (Dn[k] === 'Flying') Dn[k] = 'None'; }); }
             if ((type === 'Electric' && battle.field.mudSport) || (type === 'Fire' && battle.field.waterSport)) bp *= 1 / 3;
+            if (k2 === 'mistyexplosion' && battle.field.terrain === 'misty' && battle.isGrounded && battle.isGrounded(attacker)) bp *= 1.5;
+            if (k2 === 'terrainpulse' && battle.field.terrain && battle.isGrounded && battle.isGrounded(attacker)) bp *= 2;
+            if (k2 === 'lashout' && attacker.statsLoweredTurn === battle.turn) bp *= 2;
             if (bp !== 1 && mv.basePower) mv.basePower = Math.floor(mv.basePower * bp);
             let post = 1;
             if (dK === 'auraguard' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
@@ -211,6 +219,12 @@
             const field = calcField(battle, { attacker, defender });
             if ((battle.itemKey(defender) === 'utilityumbrella' || battle.itemKey(attacker) === 'utilityumbrella') && (field.weather === 'Sun' || field.weather === 'Rain')) field.weather = 'None';
             const mtype = opts.typeOverride || opts.moveType || moveType(battle, attacker, rec);
+            if (norm(rec.name) === 'shellsidearm') {
+                const stage = (b) => b >= 0 ? (2 + b) / 2 : 2 / (2 - b);
+                const physScore = (A.stats.atk * stage(A.boosts.atk)) / Math.max(1, Dn.stats.def * stage(Dn.boosts.def));
+                const specScore = (A.stats.spa * stage(A.boosts.spa)) / Math.max(1, Dn.stats.spd * stage(Dn.boosts.spd));
+                if (physScore > specScore) mv.category = 'Physical';
+            }
             const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype) * (opts.postMult || 1);
             const run = () => {
                 const r = BC.calculateDamage(A, Dn, mv, field);

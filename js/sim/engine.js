@@ -832,7 +832,7 @@
                 const next = Math.max(-6, Math.min(6, cur + ch[k]));
                 const delta = next - cur;
                 if (delta === 0) { this.addLog('boost', mon.name + "'s " + STAT_NAMES[k] + " won't go any " + (ch[k] > 0 ? 'higher' : 'lower') + '!'); return; }
-                mon.boosts[k] = next; any = true; applied[k] = delta; if (delta > 0) mon.statsRaisedTurn = this.turn;
+                mon.boosts[k] = next; any = true; applied[k] = delta; if (delta > 0) mon.statsRaisedTurn = this.turn; else if (delta < 0) mon.statsLoweredTurn = this.turn;
                 const mag = Math.abs(delta);
                 this.addLog('boost', mon.name + "'s " + STAT_NAMES[k] + ' ' + (delta > 0 ? (mag >= 3 ? 'rose drastically' : mag === 2 ? 'rose sharply' : 'rose') : (mag >= 3 ? 'fell severely' : mag === 2 ? 'harshly fell' : 'fell')) + '!', { mon: mon.uid, stat: k, delta });
             });
@@ -957,8 +957,8 @@
         _movePriority(a) {
             const info = this.moveInfo(a.rec);
             let pri = info.priority;
-            // Grassy Glide gains +1 priority while Grassy Terrain is active.
-            if (info.key === 'grassyglide' && this.field.terrain === 'grassy') pri++;
+            // Grassy Glide gains +1 priority while grounded under Grassy Terrain.
+            if (info.key === 'grassyglide' && this.field.terrain === 'grassy' && this.isGrounded(a.mon)) pri++;
             const h = Abilities.HOOKS[this.abilityKey(a.mon)];
             if (h && h.onModifyPriority) pri = h.onModifyPriority(this, a.mon, info, pri);
             const ih = Items.HOOKS[this.itemKey(a.mon)];
@@ -1749,6 +1749,10 @@
         /** One damaging hit (crit roll, damage roll, apply, secondaries). */
         _hit(user, t, info, ctx) {
             const BC = this.env.BC; const rec = info.rec;
+            if (info.key === 'poltergeist' && (!t.item || t.itemConsumed)) {
+                this.addLog('fail', 'But it failed! (' + t.name + ' is not holding an item)', { mon: t.uid });
+                return { immune: true, dealt: 0, silent: true };
+            }
             if (info.key === 'psywave') { const d = Math.max(1, Math.floor(user.level * (50 + this.random(101, 'Psywave')) / 100)); return this._dealMoveDamage(user, t, d, info, ctx); }
             if (info.key === 'present' && user.volatiles.presentRoll >= 8) { if (!this._applyHealAmount(t, Math.floor(t.maxHp / 4))) this.addLog('fail', 'But it failed!'); return { dealt: 0, hitSub: false, disguise: true }; }
             if (info.eff.fixedDamage) return this._fixedHit(user, t, info, ctx);
@@ -1815,6 +1819,18 @@
                 const th = Abilities.HOOKS[this.abilityKey(t)]; if (th && th.onKoByHit) th.onKoByHit(this, user, t, info, out);
             }
             this._runHitHooks(user, t, info, out);
+            if (!out.hitSub && info.key === 'scorchingsands') {
+                if (user.status === 'frz') this.cureStatus(user, user.name + "'s frozen status was thawed!");
+                if (!t.fainted && t.status === 'frz') this.cureStatus(t, t.name + ' thawed out!');
+            }
+            if (!out.hitSub && !t.fainted && info.key === 'eeriespell' && t.lastMove) {
+                const mv = t.moves.find((x) => x.name === t.lastMove);
+                if (mv && mv.pp > 0) {
+                    const loss = Math.min(3, mv.pp);
+                    mv.pp -= loss;
+                    this.addLog('volatile', t.name + "'s " + mv.name + ' lost ' + loss + ' PP!', { mon: t.uid });
+                }
+            }
             if (!(info.eff.heal && info.eff.heal.target === 'ally')) {
                 const sf = this.abilityKey(user) === 'sheerforce' && (info.secondaryTarget || info.secondaryUserChance);
                 this._applyEffectBlock(user, t, info, { hitSub: out.hitSub, targetKo: t.fainted, noSecondary: sf, noTargetEffects: tk === 'shielddust' });
