@@ -94,6 +94,7 @@
         snowball: { types: ['Ice'], boost: { atk: 1 } },
         luminousmoss: { types: ['Water'], boost: { spd: 1 } }
     };
+    const OHKO_MOVES = new Set(['fissure', 'sheercold', 'guillotine', 'horndrill']);
     const NO_SWAP_ABILITIES = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile', 'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     const ABILITY_VALUE = {
         hugepower: 50, purepower: 50, goodasgold: 38, multiscale: 32, shadowshield: 32, furcoat: 32, icescales: 32,
@@ -248,7 +249,13 @@
     }
     /** The ability a Pokemon will actually fight with: a Mega Stone holder Mega Evolves on turn 1, so Mega Swampert counts as Swift Swim from Team Preview on. */
     function formAbility(data, mon) {
-        if (!mon.mega && mon.item) { const f = data.megaFormeFor(mon.baseRec.Name, mon.item); const a = f && (Array.isArray(f.Ability) ? f.Ability[0] : f.Ability); if (a) return a; }
+        if (!mon.mega && !mon.primal) {
+            const f = (mon.item && data.primalFormeFor && data.primalFormeFor(mon.baseRec.Name, mon.item))
+                || (mon.item && data.megaFormeFor(mon.baseRec.Name, mon.item))
+                || (data.moveMegaFormeFor && data.moveMegaFormeFor(mon.baseRec.Name, mon.moves));
+            const a = f && (Array.isArray(f.Ability) ? f.Ability[0] : f.Ability);
+            if (a) return a;
+        }
         return mon.ability;
     }
     /** Profile of an opposing species from PUBLIC data only: ability list (each equally likely) and move pool. Never reads its real ability or moves. */
@@ -1606,6 +1613,8 @@
         else if (k === 'guts' || k === 'toxicboost') v = 26 * phys;
         else if (k === 'flareboost') v = 24 * (1 - phys);
         else if (k === 'prankster') v = holder.moves.some((m) => m.rec.damage_class === 'Status') ? 26 : 0;
+        else if (k === 'costar') v = 20;
+        else if (k === 'noguard') v = holder.moves.some((m) => OHKO_MOVES.has(norm(m.name))) ? 95 : 22;
         return v;
     }
 
@@ -1742,6 +1751,16 @@
         const hitOn = (f, solo) => {
             const priBlk = priorityBlockProb(ctx, mon, f, prio);
             if (priBlk >= 0.99) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: -12, prioBlocked: true };
+            if (inf.eff.fixedDamage && inf.eff.fixedDamage.kind === 'ohko') {
+                const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
+                const guaranteed = norm(mon.ability || '') === 'noguard' || abilityChance(f, ['noguard']) >= 0.99;
+                const im = (type === 'Ground' && !ctx.battle.isGrounded(f.def)) || (type === 'Normal' && f.def.types.includes('Ghost')) || (type === 'Ice' && f.def.types.includes('Ice')) ? 0 : 1;
+                const sturdyP = !mold ? abilityChance(f, ['sturdy']) : 0;
+                const ohkoAcc = guaranteed ? 1 : acc;
+                const protMod = bypassProt ? 1 : 1 - pProtect(ctx, f);
+                const land = ohkoAcc * protMod * (1 - priBlk) * im * (1 - sturdyP) * redirectMod(ctx, f, spread, mon, type, inf);
+                return { f, mean: im ? 1 : 0, min: im ? 1 : 0, max: im ? 1 : 0, ko: im ? 1 : 0, p: land * surv(u, rec), land, protectProb: bypassProt ? 0 : pProtect(ctx, f), rolls: [f.real.maxHp], sec: 0, before: actsBefore(ctx, mon, rec, f), breaksProtect: false, acc: ohkoAcc, multiHit: false };
+            }
             const c = calc(ctx, mon, f.def, rec, solo);
             const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
             const im = mold ? 1 : 1 - abilityImmunity(f, type, mon);
@@ -1960,7 +1979,8 @@
         // ---- speed control
         if (key === 'tailwind') {
             if (myCond.tailwind) return; const v = tailwindValue(ctx);
-            add(null, v * (1 - u.pKill * 0.7) + (b.turn <= 2 && v > 0 ? 6 : 0), 'speed', { speedFx: { mine: 2 } }); return;
+            const prankBonus = isPrank(mon, rec) && v > 0 ? 12 : 0;
+            add(null, v * (1 - u.pKill * 0.7) + (b.turn <= 2 && v > 0 ? 6 : 0) + prankBonus, 'speed', { speedFx: { mine: 2 } }); return;
         }
         if (key === 'trickroom') {
             add(null, Math.max(-20, trickRoomValue(ctx)) * (1 - u.pKillAll * 0.8) - (u.pFake > 0 ? 10 : 0), 'speed', { speedFx: { trickRoom: true } }); return;
@@ -1970,6 +1990,29 @@
         if (key === 'coaching' && allyReal) {
             const boostVal = (18 * offenseSplit(allyReal) + 8) * worth(ctx, allyReal) * s;
             add(null, boostVal, 'support', { allyBoost: { atk: 1, def: 1 } }); return;
+        }
+        if (key === 'entrainment') {
+            const myAb = norm(mon.ability || '');
+            if (NO_SWAP_ABILITIES.has(myAb)) { add(null, -20, 'noop'); return; }
+            if (allyReal) {
+                const alAb = norm(allyReal.ability || '');
+                if (!NO_SWAP_ABILITIES.has(alAb) && norm(allyReal.item || '') !== 'abilityshield') {
+                    const dv = abilityUtility(ctx, mon.ability, allyReal) - abilityUtility(ctx, allyReal.ability, allyReal);
+                    add({ side: ctx.me, slot: allyReal.slot }, dv * s, dv > 15 ? 'entrainment' : 'misc');
+                }
+            }
+            targets.filter((t) => t && t.side === ctx.foeSide).forEach((t) => {
+                const f = ctx.foes.find((x) => x.slot === t.slot); if (!f) return;
+                if (f.kn.item && norm(f.kn.item) === 'abilityshield') { add(t, -15, 'misc'); return; }
+                const list = abilityWeights(f);
+                const foeHasNoGuardBoost = myAb === 'noguard' && (mon.moves.some((m) => OHKO_MOVES.has(norm(m.name))) || (allyReal && allyReal.moves.some((m) => OHKO_MOVES.has(norm(m.name)))));
+                const dv = list.reduce((sum, [fab, probability]) => {
+                    if (NO_SWAP_ABILITIES.has(norm(fab))) return sum - 15 * probability;
+                    return sum + (abilityUtility(ctx, fab, f.atk) - abilityUtility(ctx, mon.ability, f.atk) + (foeHasNoGuardBoost ? 85 : 0)) * probability;
+                }, 0);
+                add({ side: t.side, slot: t.slot }, dv * s * (1 - pProtect(ctx, f)), dv > 15 ? 'status' : 'misc');
+            });
+            return;
         }
         if (key === 'skillswap') {
             const myAb = norm(mon.ability || '');
@@ -2143,6 +2186,26 @@
         };
         const inflicts = (e.status || []).filter((g) => g.target !== 'user'); const debuffs = sc.filter((g) => g.target === 'target' && g.stages < 0);
         if (inflicts.length || debuffs.length) {
+            if (!inflicts.length && debuffs.length && allyReal && targets.some((t) => t && t.side === ctx.me && t.slot === allyReal.slot) && !allyReal.abilitySuppressed && norm(allyReal.ability || '') === 'contrary') {
+                const physAl = offenseSplit(allyReal);
+                const appliedBoost = {};
+                let gain = 0;
+                debuffs.forEach((g) => {
+                    const inv = -g.stages;
+                    const cur = allyReal.boosts[g.stat] || 0;
+                    const d = Math.min(6 - cur, inv);
+                    if (d <= 0) return;
+                    appliedBoost[g.stat] = d;
+                    if (g.stat === 'atk') gain += d * (10 + 24 * physAl) * worth(ctx, allyReal);
+                    else if (g.stat === 'spa') gain += d * (10 + 24 * (1 - physAl)) * worth(ctx, allyReal);
+                    else if (g.stat === 'spe') gain += d * (F.trickRoom ? -6 : 12);
+                    else if (g.stat === 'def' || g.stat === 'spd') gain += d * 9;
+                });
+                if (gain > 8) {
+                    const cv = gain * accOf(ctx, rec) * s * (hpFrac(allyReal) >= 0.35 ? 1 : 0.45);
+                    add({ side: ctx.me, slot: allyReal.slot }, cv, 'allyTrigger', { allyBoost: appliedBoost });
+                }
+            }
             if (buffs.length) {
                 eachFoe((f) => {
                     const sp = f.real.speciesRec; const physF = sp.Attack >= sp['Sp.Atk'];
@@ -2405,6 +2468,19 @@
             const room = ['atk', 'spa', 'def', 'spd', 'spe'].reduce((n, st) => n + Math.min(2, 6 - (allyMon.boosts[st] || 0)), 0);
             v += 4 * room * hpFrac(allyMon) * worth(ctx, allyMon);
         }
+        if (ab === 'costar' && allyMon && !allyMon.fainted) {
+            const phys = offenseSplit(bm), tr = !!ctx.battle.field.trickRoom;
+            let boostScore = 0;
+            ['atk', 'def', 'spa', 'spd', 'spe'].forEach((st) => {
+                const b = allyMon.boosts[st] || 0;
+                if (!b) return;
+                if (st === 'atk') boostScore += b * (10 + 18 * phys);
+                else if (st === 'spa') boostScore += b * (10 + 18 * (1 - phys));
+                else if (st === 'spe') boostScore += b * (tr ? -6 : 10);
+                else boostScore += b * 8;
+            });
+            v += boostScore * hpFrac(bm) * worth(ctx, bm);
+        }
         const terr = TERRAIN_SETTER_ABILITY[ab];
         if (terr && ctx.pb.field.terrain !== terr) {
             v += 12;
@@ -2607,6 +2683,12 @@
                 total += effR * (p.tag === 'attack' ? 0.2 * attack + 8 : p.tag === 'setup' || p.tag === 'speed' ? 20 : p.tag === 'protect' ? -30 : 0);
             }
             if (c.tag === 'attack' && c.rec && norm(c.rec.name) === 'fakeout' && p && (p.tag === 'setup' || p.tag === 'speed')) total += 16;
+            if (c.tag === 'speed' && c.rec && norm(c.rec.name) === 'trickroom' && p && p.tag === 'protect') {
+                total += (ctx.trMode === 'hard' || p.u.inc >= 0.35 ? 18 : 10);
+            }
+            if (c.tag === 'entrainment' && p && p.tag === 'attack' && p.rec && OHKO_MOVES.has(norm(p.rec.name))) {
+                total += 55;
+            }
             if (c.hits) c.hits.forEach((h) => { if (h.breaksProtect && h.p > 0.3) protectBroken.add(h.f.uid); });
             if (c.allyHit && p) {
                 if (p.tag === 'protect') { /* partner Protects: 0 friendly fire */ }
@@ -2926,7 +3008,9 @@
         const types = new Set(); ALL_TYPES.forEach((t) => { if (dmg.some((m) => eff(ctx, m.rec.type, [t]) >= 2)) types.add(t); });
         const effs = mon.moves.map((m) => info(ctx, m.rec).eff);
         const ab = norm(mon.ability);
-        const mf = mon.item ? ctx.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+        const mf = (mon.item && ctx.data.primalFormeFor && ctx.data.primalFormeFor(mon.baseRec.Name, mon.item))
+            || (mon.item ? ctx.data.megaFormeFor(mon.baseRec.Name, mon.item) : null)
+            || (ctx.data.moveMegaFormeFor ? ctx.data.moveMegaFormeFor(mon.baseRec.Name, mon.moves) : null);
         const evalMon = mf ? makeMegaPreview(ctx, mon, mf.Name) : mon;
         const st = evalMon.stats; const it = norm(mon.item || '');
         const o = { mon, evalMon, off: Math.max(st.atk, st.spa), spe: st.spe, bulk: Math.sqrt(evalMon.maxHp * (st.def + st.spd) / 2), cover: types,
@@ -2938,11 +3022,15 @@
             seed: { electricseed: 'electric', grassyseed: 'grassy', mistyseed: 'misty', psychicseed: 'psychic' }[it] || null,
             expForce: keys.has('expandingforce'), grassyGlide: keys.has('grassyglide'), risingVolt: keys.has('risingvoltage'),
             commander: ab === 'commander', dondozo: /^Dondozo/.test(mon.baseRec.Name),
+            costar: ab === 'costar', contrary: ab === 'contrary', noguard: ab === 'noguard',
+            entrainment: keys.has('entrainment'), ohko: dmg.some((m) => OHKO_MOVES.has(norm(m.name))),
+            pranksterTw: ab === 'prankster' && keys.has('tailwind'),
+            contraryDrop: keys.has('tickle') || keys.has('faketears') || keys.has('charm'),
             abKey: ab, dmgTypes: new Set(dmg.map((m) => m.rec.type)),
             arch: archOf(ctx, mon), react: dropReactionOf(ctx.data, mon.ability), phys: offenseSplit(evalMon),
             mega: !!mf, prio: dmg.some((m) => (m.rec.priority || 0) > 0 && norm(m.name) !== 'fakeout') };
         o.base = 0.45 * o.off + 0.25 * o.bulk + 0.2 * o.spe;
-        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.tr ? 8 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
+        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.pranksterTw ? 12 : 0) + (o.tr ? 8 : 0) + (o.tr && o.protect ? 6 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.costar ? 8 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
         return o;
     }
     function teamScore(ctx, set) {
@@ -2983,13 +3071,18 @@
             if (o.risingVolt && terrains.has('electric')) s += 14;
         });
         if (set.some((o) => o.auroraVeil) && set.some((o) => o.arch.setter === 'snow')) s += 16;
-        // General ally-trigger & Skill Swap combos in Team Preview
+        // General ally-trigger, Skill Swap, Costar, Contrary self-drop, No Guard+Entrainment OHKO, Protect+TR combos in Team Preview
         set.forEach((x) => set.forEach((y) => {
             if (x === y) return;
             const react = ABILITY_REACT_ON_HIT[y.abKey];
             if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 26;
             if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;
+            if (x.costar && (y.dondozo || y.setup || y.contrary)) s += 22;
+            if (x.contraryDrop && y.contrary) s += 26;
+            if (x.noguard && x.entrainment && y.ohko) s += 38;
+            if (x.tr && y.protect) s += 10;
         }));
+        if (set.some((o) => o.pranksterTw)) s += 14;
         return s;
     }
     function leadScore(ctx, set) {
@@ -3004,6 +3097,11 @@
                 if (x.terrain === 'psychic' && y.expForce) s += 14;
                 if (x.terrain && y.seed === x.terrain) s += 12;
                 if (x.arch.setter === 'snow' && y.auroraVeil) s += 12;
+                if (x.pranksterTw && attacker(y)) s += 14;
+                if (x.tr && y.protect) s += 14;
+                if (x.contraryDrop && y.contrary) s += 26;
+                if (x.noguard && x.entrainment && y.ohko) s += 36;
+                if (x.dondozo && y.commander) s += 24;
                 const react = ABILITY_REACT_ON_HIT[y.abKey];
                 if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 28;
                 if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;

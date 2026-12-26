@@ -16,6 +16,14 @@
     };
 
     const MEGA_SUFFIX_RE = /-Mega(-[XYZ])?$/;
+    const PRIMAL_SUFFIX_RE = /-Primal$/;
+    const PRIMAL_ORBS = {
+        redorb: { species: 'groudon', forme: 'Groudon-Primal' },
+        blueorb: { species: 'kyogre', forme: 'Kyogre-Primal' }
+    };
+    const MOVE_MEGA_RULES = {
+        rayquaza: { move: 'dragonascent', forme: 'Rayquaza-Mega' }
+    };
     // Data problems the stone description cannot resolve (see docs/missing-moves.md, "Other data issues").
     // Drampanite's description says "Mega Diancie" (data typo); Floettite says "Mega Eternal Floette".
     const MEGA_STONE_OVERRIDES = { drampanite: 'Drampa-Mega', floettite: 'Floette-Eternal-Mega' };
@@ -32,7 +40,9 @@
         D.pokemon = pokemon;
         D.species = (name) => speciesByKey.get(norm(name)) || null;
         D.isMegaForme = (p) => !!p && MEGA_SUFFIX_RE.test(p.Name);
-        D.baseNameOfForme = (p) => p.Name.replace(MEGA_SUFFIX_RE, '');
+        D.isPrimalForme = (p) => !!p && PRIMAL_SUFFIX_RE.test(p.Name);
+        D.isMegaOrPrimalForme = (p) => D.isMegaForme(p) || D.isPrimalForme(p);
+        D.baseNameOfForme = (p) => p.Name.replace(MEGA_SUFFIX_RE, '').replace(PRIMAL_SUFFIX_RE, '');
         D.isChampionsSpecies = (p) => !!p && p.inChampions === true;
 
         // ---- moves (first row wins on duplicate names; warn) ----
@@ -90,6 +100,20 @@
             return null;
         };
         D.megaStones = stoneMap;
+        D.primalOrbs = new Set(Object.keys(PRIMAL_ORBS));
+        /** Primal forme record for a holder species + orb item, or null. */
+        D.primalFormeFor = (holderName, itemName) => {
+            const rule = PRIMAL_ORBS[norm(itemName)];
+            if (!rule || norm(holderName) !== rule.species) return null;
+            return D.species(rule.forme) || null;
+        };
+        /** Move-based Mega forme record (e.g. Rayquaza knowing Dragon Ascent), or null. */
+        D.moveMegaFormeFor = (holderName, moves) => {
+            const rule = MOVE_MEGA_RULES[norm(holderName)];
+            if (!rule || !Array.isArray(moves)) return null;
+            const hasMove = moves.some((mv) => norm(typeof mv === 'string' ? mv : (mv && (mv.name || (mv.rec && mv.rec.name)))) === rule.move);
+            return hasMove ? (D.species(rule.forme) || null) : null;
+        };
 
         // ---- builds / teams ----
         D.builds = raw.builds || [];

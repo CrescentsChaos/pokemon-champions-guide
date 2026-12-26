@@ -166,8 +166,8 @@
                 used: usedCount
             };
         });
-        const abRevealed = !!m.ability && (m.mega || monText.includes(m.ability) || entries.some((e) => e.pop && e.pop.side === m.side && e.pop.name === m.name && e.pop.ability === m.ability));
-        const itRevealed = !!m.item && (m.mega || m.itemConsumed || monText.includes(m.item));
+        const abRevealed = !!m.ability && (m.mega || m.primal || monText.includes(m.ability) || entries.some((e) => e.pop && e.pop.side === m.side && e.pop.name === m.name && e.pop.ability === m.ability));
+        const itRevealed = !!m.item && (m.mega || m.primal || m.itemConsumed || monText.includes(m.item));
         const itemRemoved = !m.item && /(knocked off|stole|incinerated|destroyed)/i.test(monText);
         return { ability: abRevealed, item: itRevealed, itemRemoved, moves };
     }
@@ -182,7 +182,7 @@
         const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
         const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter((t) => t && t !== 'None') : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal,
             level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),

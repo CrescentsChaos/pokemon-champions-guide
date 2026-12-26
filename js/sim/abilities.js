@@ -176,7 +176,7 @@
     def('stench', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && !t.movedThisTurn && (info.eff.flinch == null) && b.randomChance(10, 100, 'Stench')) t.volatiles.flinch = true; } });
     def('magician', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !user.item && t.item && !t.itemConsumed) { const it = b.takeItem(t, user); if (it) { user.item = it; user.itemConsumed = false; b.addLog('ability', user.name + ' stole ' + t.name + "'s " + it + '!'); } } } });
     def('moxie', 'engine', { onKo(b, user) { b.boost(user, { atk: 1 }, user, 'Moxie'); } });
-    def('battlebond', 'engine', { onKo(b, user) { user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'first KO: +1 Atk/SpA/Spe, as the data describes (no forme change in this ruleset)');
+    def('battlebond', 'engine', { onKo(b, user, target) { if (target && target.side === user.side) return; user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'first opposing KO: permanently +1 Atk/SpA/Spe once per battle');
     def('shielddust', 'engine', null, 'blocks the additional effects of moves (engine)');
     def('sheerforce', 'engine', null, 'removes secondary effects (engine); the x1.3 damage comes from BattleCalc (which uses a fixed list of moves)');
 
@@ -259,6 +259,8 @@
 
     // ===================== formes, copying and positional abilities (previously unimplemented) =====================
     // Abilities that cannot be copied / swapped / replaced by Receiver, Doodle, Role Play-style effects.
+    // Abilities that cannot be suppressed by Gastro Acid, Neutralizing Gas, or Mold Breaker-style effects.
+    const NO_SUPPRESS = new Set(['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode']);
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
         'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
@@ -286,8 +288,8 @@
     def('specialorder', 'engine', { onSwitchIn(b, m) { b.boost(m, { spa: 1 }, m, 'Special Order'); } }, 'the data gives no size: +1 Sp. Atk on entry is an assumption');
     def('stancechange', 'engine', { onBeforeMove(b, m, info) {
         if (!/^Aegislash/.test(m.baseRec.Name) || m.transformed) return;
-        if (info.key === 'kingsshield') { if (m.formeKey === 'blade') { b._revertForme(m); b.addLog('ability', m.name + ' changed to Shield Forme!'); } }
-        else if (!info.isStatus && m.formeKey !== 'blade' && b.changeForme(m, 'Aegislash-Blade')) { m.formeKey = 'blade'; b.addLog('ability', m.name + ' changed to Blade Forme!'); }
+        if (info.key === 'kingsshield') { if (m.formeKey === 'blade') { b._revertForme(m); b.addLog('ability', m.name + ' changed to Shield Forme!', { mon: m.uid, forme: m.baseRec.Name }); } }
+        else if (!info.isStatus && m.formeKey !== 'blade' && b.changeForme(m, 'Aegislash-Blade')) { m.formeKey = 'blade'; b.addLog('ability', m.name + ' changed to Blade Forme!', { mon: m.uid, forme: 'Aegislash-Blade' }); }
     } }, 'Blade Forme when it attacks, Shield Forme with King\'s Shield; reverts when it leaves the field');
     def('simple', 'engine', null, 'doubles its own stat stage changes (engine boost())');
 
@@ -301,7 +303,7 @@
     passive('ballfetch,honeygather', 'only matters outside battle');
     flag('teravolt,turboblaze', 'ignores BREAKABLE target abilities (engine defAbilityKey)');
     flag('airlock', 'weather suppressed (engine effectiveWeather)');
-    ['icescales', 'wonderguard', 'wellbakedbody', 'windrider', 'punkrock', 'dazzling', 'pastelveil', 'fullmetalbody', 'mindseye', 'goodasgold', 'terashell', 'iceface', 'flowergift', 'comatose', 'shieldsdown'].forEach((k) => BREAKABLE.add(k));
+    ['icescales', 'wonderguard', 'wellbakedbody', 'windrider', 'punkrock', 'dazzling', 'pastelveil', 'fullmetalbody', 'mindseye', 'goodasgold', 'terashell', 'iceface', 'flowergift', 'comatose'].forEach((k) => BREAKABLE.add(k));
     STAT_DROP_BLOCK.fullmetalbody = 'all'; STAT_DROP_BLOCK.mindseye = ['acc'];
     STATUS_IMMUNE.pastelveil = ['psn', 'tox']; STATUS_IMMUNE.comatose = 'all';
     flag('fullmetalbody', 'engine boost()'); flag('comatose', 'cannot gain other statuses (engine statusBlocker)'); flag('pastelveil', 'protects the side from poison (engine statusBlocker)');
@@ -355,12 +357,12 @@
     on('zenmode', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
     on('schooling', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
     on('shieldsdown', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
-    on('powerconstruct', { onResidual(b, m) { if (!/^Zygarde/.test(m.baseRec.Name) || m.formeKey || m.hp > m.maxHp / 2) return; const before = m.maxHp; if (b.changeForme(m, 'Zygarde-Complete', { permanent: true })) { m.formeKey = 'complete'; m.hp += Math.max(0, m.maxHp - before - (m.hp - Math.round(m.hp * before / m.maxHp))); m.hp = Math.min(m.hp, m.maxHp); b.addLog('ability', m.name + ' changed into its Complete Forme!'); } } });
+    on('powerconstruct', { onResidual(b, m) { if (!/^Zygarde/.test(m.baseRec.Name) || m.formeKey === 'complete' || m.hp > m.maxHp / 2) return; const oldHp = m.hp, oldMax = m.maxHp; if (b.changeForme(m, 'Zygarde-Complete', { permanent: true })) { m.formeKey = 'complete'; m.hp = Math.min(m.maxHp, oldHp + (m.maxHp - oldMax)); b.addLog('ability', m.name + ' changed into its Complete Forme!', { mon: m.uid, forme: 'Zygarde-Complete' }); } } });
     flag('gulpmissile', 'Surf / Dive load a prey that is spat back when Cramorant is hit (engine)');
-    on('gulpmissile', { onDamagingHit(b, user, t, info, out) { const g = t.volatiles.gulp; if (out.hitSub || !g || user.fainted) return; delete t.volatiles.gulp; b.addLog('ability', t.name + ' spat out its catch!'); b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + ' was hit by Gulp Missile', { indirect: true }); if (!user.fainted) { if (g === 'pikachu') b.setStatus(user, 'par', t, 'Gulp Missile', { quiet: true }); else b.boost(user, { def: -1 }, t, 'Gulp Missile'); } } });
+    on('gulpmissile', { onDamagingHit(b, user, t, info, out) { const g = t.volatiles.gulp; if (out.hitSub || !g || user.fainted) return; delete t.volatiles.gulp; b._revertForme(t); b.addLog('ability', t.name + ' spat out its catch!', { mon: t.uid, forme: t.baseRec.Name }); b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + ' was hit by Gulp Missile', { indirect: true }); if (!user.fainted) { if (g === 'pikachu') b.setStatus(user, 'par', t, 'Gulp Missile', { quiet: true }); else b.boost(user, { def: -1 }, t, 'Gulp Missile'); } } });
     flag('iceface', 'blocks the first physical hit; restored by snow (engine _dealMoveDamage)');
-    on('iceface', { onSwitchIn(b, m) { if (['snow', 'hail'].includes(b.effectiveWeather()) && m.once) m.once.iceBroken = false; } });
-    on('terashift', { onSwitchIn(b, m) { if (/^Terapagos/.test(m.baseRec.Name) && !m.formeKey && b.changeForme(m, 'Terapagos-Terastal', { permanent: true })) { m.formeKey = 'terastal'; m.ability = 'Tera Shell'; b.addLog('ability', m.name + ' transformed!'); } } });
+    on('iceface', { onSwitchIn(b, m) { if (['snow', 'hail'].includes(b.effectiveWeather()) && m.once && m.once.iceBroken) { m.once.iceBroken = false; b._revertForme(m); b.addLog('ability', m.name + "'s Ice Face was restored!", { mon: m.uid, forme: m.speciesRec.Name }); } } });
+    on('terashift', { onSwitchIn(b, m) { if (/^Terapagos/.test(m.baseRec.Name) && !m.formeKey && b.changeForme(m, 'Terapagos-Terastal', { permanent: true })) { m.formeKey = 'terastal'; m.ability = 'Tera Shell'; b.addLog('ability', m.name + ' transformed!', { mon: m.uid, forme: 'Terapagos-Terastal', ability: 'Tera Shell' }); } } });
     on('teraformzero', { onSwitchIn(b, m) { b.field.weather = null; b.field.terrain = null; b.field.primal = null; b.addLog('ability', m.name + ' eliminated all weather and terrain!'); } });
     on('powerofalchemy', null, "copies a fainted ally's ability (engine _receiver)");
 
@@ -384,5 +386,5 @@
         HOOKS[key] = wrapped;
     });
 
-    return { NO_COPY, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
+    return { NO_COPY, NO_SUPPRESS, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
 });

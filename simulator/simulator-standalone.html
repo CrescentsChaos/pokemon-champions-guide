@@ -7070,6 +7070,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     };
 
     const MEGA_SUFFIX_RE = /-Mega(-[XYZ])?$/;
+    const PRIMAL_SUFFIX_RE = /-Primal$/;
+    const PRIMAL_ORBS = {
+        redorb: { species: 'groudon', forme: 'Groudon-Primal' },
+        blueorb: { species: 'kyogre', forme: 'Kyogre-Primal' }
+    };
+    const MOVE_MEGA_RULES = {
+        rayquaza: { move: 'dragonascent', forme: 'Rayquaza-Mega' }
+    };
     // Data problems the stone description cannot resolve (see docs/missing-moves.md, "Other data issues").
     // Drampanite's description says "Mega Diancie" (data typo); Floettite says "Mega Eternal Floette".
     const MEGA_STONE_OVERRIDES = { drampanite: 'Drampa-Mega', floettite: 'Floette-Eternal-Mega' };
@@ -7086,7 +7094,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         D.pokemon = pokemon;
         D.species = (name) => speciesByKey.get(norm(name)) || null;
         D.isMegaForme = (p) => !!p && MEGA_SUFFIX_RE.test(p.Name);
-        D.baseNameOfForme = (p) => p.Name.replace(MEGA_SUFFIX_RE, '');
+        D.isPrimalForme = (p) => !!p && PRIMAL_SUFFIX_RE.test(p.Name);
+        D.isMegaOrPrimalForme = (p) => D.isMegaForme(p) || D.isPrimalForme(p);
+        D.baseNameOfForme = (p) => p.Name.replace(MEGA_SUFFIX_RE, '').replace(PRIMAL_SUFFIX_RE, '');
         D.isChampionsSpecies = (p) => !!p && p.inChampions === true;
 
         // ---- moves (first row wins on duplicate names; warn) ----
@@ -7144,6 +7154,20 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             return null;
         };
         D.megaStones = stoneMap;
+        D.primalOrbs = new Set(Object.keys(PRIMAL_ORBS));
+        /** Primal forme record for a holder species + orb item, or null. */
+        D.primalFormeFor = (holderName, itemName) => {
+            const rule = PRIMAL_ORBS[norm(itemName)];
+            if (!rule || norm(holderName) !== rule.species) return null;
+            return D.species(rule.forme) || null;
+        };
+        /** Move-based Mega forme record (e.g. Rayquaza knowing Dragon Ascent), or null. */
+        D.moveMegaFormeFor = (holderName, moves) => {
+            const rule = MOVE_MEGA_RULES[norm(holderName)];
+            if (!rule || !Array.isArray(moves)) return null;
+            const hasMove = moves.some((mv) => norm(typeof mv === 'string' ? mv : (mv && (mv.name || (mv.rec && mv.rec.name)))) === rule.move);
+            return hasMove ? (D.species(rule.forme) || null) : null;
+        };
 
         // ---- builds / teams ----
         D.builds = raw.builds || [];
@@ -7882,7 +7906,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     def('stench', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !t.fainted && !t.movedThisTurn && (info.eff.flinch == null) && b.randomChance(10, 100, 'Stench')) t.volatiles.flinch = true; } });
     def('magician', 'engine', { onUserHit(b, user, t, info, out) { if (!out.hitSub && !user.item && t.item && !t.itemConsumed) { const it = b.takeItem(t, user); if (it) { user.item = it; user.itemConsumed = false; b.addLog('ability', user.name + ' stole ' + t.name + "'s " + it + '!'); } } } });
     def('moxie', 'engine', { onKo(b, user) { b.boost(user, { atk: 1 }, user, 'Moxie'); } });
-    def('battlebond', 'engine', { onKo(b, user) { user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'first KO: +1 Atk/SpA/Spe, as the data describes (no forme change in this ruleset)');
+    def('battlebond', 'engine', { onKo(b, user, target) { if (target && target.side === user.side) return; user.once = user.once || {}; if (user.once.bond) return; user.once.bond = true; b.boost(user, { atk: 1, spa: 1, spe: 1 }, user, 'Battle Bond'); } }, 'first opposing KO: permanently +1 Atk/SpA/Spe once per battle');
     def('shielddust', 'engine', null, 'blocks the additional effects of moves (engine)');
     def('sheerforce', 'engine', null, 'removes secondary effects (engine); the x1.3 damage comes from BattleCalc (which uses a fixed list of moves)');
 
@@ -7965,6 +7989,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     // ===================== formes, copying and positional abilities (previously unimplemented) =====================
     // Abilities that cannot be copied / swapped / replaced by Receiver, Doodle, Role Play-style effects.
+    // Abilities that cannot be suppressed by Gastro Acid, Neutralizing Gas, or Mold Breaker-style effects.
+    const NO_SUPPRESS = new Set(['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode']);
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
         'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
@@ -7992,8 +8018,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     def('specialorder', 'engine', { onSwitchIn(b, m) { b.boost(m, { spa: 1 }, m, 'Special Order'); } }, 'the data gives no size: +1 Sp. Atk on entry is an assumption');
     def('stancechange', 'engine', { onBeforeMove(b, m, info) {
         if (!/^Aegislash/.test(m.baseRec.Name) || m.transformed) return;
-        if (info.key === 'kingsshield') { if (m.formeKey === 'blade') { b._revertForme(m); b.addLog('ability', m.name + ' changed to Shield Forme!'); } }
-        else if (!info.isStatus && m.formeKey !== 'blade' && b.changeForme(m, 'Aegislash-Blade')) { m.formeKey = 'blade'; b.addLog('ability', m.name + ' changed to Blade Forme!'); }
+        if (info.key === 'kingsshield') { if (m.formeKey === 'blade') { b._revertForme(m); b.addLog('ability', m.name + ' changed to Shield Forme!', { mon: m.uid, forme: m.baseRec.Name }); } }
+        else if (!info.isStatus && m.formeKey !== 'blade' && b.changeForme(m, 'Aegislash-Blade')) { m.formeKey = 'blade'; b.addLog('ability', m.name + ' changed to Blade Forme!', { mon: m.uid, forme: 'Aegislash-Blade' }); }
     } }, 'Blade Forme when it attacks, Shield Forme with King\'s Shield; reverts when it leaves the field');
     def('simple', 'engine', null, 'doubles its own stat stage changes (engine boost())');
 
@@ -8007,7 +8033,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     passive('ballfetch,honeygather', 'only matters outside battle');
     flag('teravolt,turboblaze', 'ignores BREAKABLE target abilities (engine defAbilityKey)');
     flag('airlock', 'weather suppressed (engine effectiveWeather)');
-    ['icescales', 'wonderguard', 'wellbakedbody', 'windrider', 'punkrock', 'dazzling', 'pastelveil', 'fullmetalbody', 'mindseye', 'goodasgold', 'terashell', 'iceface', 'flowergift', 'comatose', 'shieldsdown'].forEach((k) => BREAKABLE.add(k));
+    ['icescales', 'wonderguard', 'wellbakedbody', 'windrider', 'punkrock', 'dazzling', 'pastelveil', 'fullmetalbody', 'mindseye', 'goodasgold', 'terashell', 'iceface', 'flowergift', 'comatose'].forEach((k) => BREAKABLE.add(k));
     STAT_DROP_BLOCK.fullmetalbody = 'all'; STAT_DROP_BLOCK.mindseye = ['acc'];
     STATUS_IMMUNE.pastelveil = ['psn', 'tox']; STATUS_IMMUNE.comatose = 'all';
     flag('fullmetalbody', 'engine boost()'); flag('comatose', 'cannot gain other statuses (engine statusBlocker)'); flag('pastelveil', 'protects the side from poison (engine statusBlocker)');
@@ -8061,12 +8087,12 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     on('zenmode', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
     on('schooling', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
     on('shieldsdown', { onSwitchIn(b, m) { b._updateHpForme(m); }, onResidual(b, m) { b._updateHpForme(m); } });
-    on('powerconstruct', { onResidual(b, m) { if (!/^Zygarde/.test(m.baseRec.Name) || m.formeKey || m.hp > m.maxHp / 2) return; const before = m.maxHp; if (b.changeForme(m, 'Zygarde-Complete', { permanent: true })) { m.formeKey = 'complete'; m.hp += Math.max(0, m.maxHp - before - (m.hp - Math.round(m.hp * before / m.maxHp))); m.hp = Math.min(m.hp, m.maxHp); b.addLog('ability', m.name + ' changed into its Complete Forme!'); } } });
+    on('powerconstruct', { onResidual(b, m) { if (!/^Zygarde/.test(m.baseRec.Name) || m.formeKey === 'complete' || m.hp > m.maxHp / 2) return; const oldHp = m.hp, oldMax = m.maxHp; if (b.changeForme(m, 'Zygarde-Complete', { permanent: true })) { m.formeKey = 'complete'; m.hp = Math.min(m.maxHp, oldHp + (m.maxHp - oldMax)); b.addLog('ability', m.name + ' changed into its Complete Forme!', { mon: m.uid, forme: 'Zygarde-Complete' }); } } });
     flag('gulpmissile', 'Surf / Dive load a prey that is spat back when Cramorant is hit (engine)');
-    on('gulpmissile', { onDamagingHit(b, user, t, info, out) { const g = t.volatiles.gulp; if (out.hitSub || !g || user.fainted) return; delete t.volatiles.gulp; b.addLog('ability', t.name + ' spat out its catch!'); b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + ' was hit by Gulp Missile', { indirect: true }); if (!user.fainted) { if (g === 'pikachu') b.setStatus(user, 'par', t, 'Gulp Missile', { quiet: true }); else b.boost(user, { def: -1 }, t, 'Gulp Missile'); } } });
+    on('gulpmissile', { onDamagingHit(b, user, t, info, out) { const g = t.volatiles.gulp; if (out.hitSub || !g || user.fainted) return; delete t.volatiles.gulp; b._revertForme(t); b.addLog('ability', t.name + ' spat out its catch!', { mon: t.uid, forme: t.baseRec.Name }); b.damage(user, Math.max(1, Math.floor(user.maxHp / 4)), user.name + ' was hit by Gulp Missile', { indirect: true }); if (!user.fainted) { if (g === 'pikachu') b.setStatus(user, 'par', t, 'Gulp Missile', { quiet: true }); else b.boost(user, { def: -1 }, t, 'Gulp Missile'); } } });
     flag('iceface', 'blocks the first physical hit; restored by snow (engine _dealMoveDamage)');
-    on('iceface', { onSwitchIn(b, m) { if (['snow', 'hail'].includes(b.effectiveWeather()) && m.once) m.once.iceBroken = false; } });
-    on('terashift', { onSwitchIn(b, m) { if (/^Terapagos/.test(m.baseRec.Name) && !m.formeKey && b.changeForme(m, 'Terapagos-Terastal', { permanent: true })) { m.formeKey = 'terastal'; m.ability = 'Tera Shell'; b.addLog('ability', m.name + ' transformed!'); } } });
+    on('iceface', { onSwitchIn(b, m) { if (['snow', 'hail'].includes(b.effectiveWeather()) && m.once && m.once.iceBroken) { m.once.iceBroken = false; b._revertForme(m); b.addLog('ability', m.name + "'s Ice Face was restored!", { mon: m.uid, forme: m.speciesRec.Name }); } } });
+    on('terashift', { onSwitchIn(b, m) { if (/^Terapagos/.test(m.baseRec.Name) && !m.formeKey && b.changeForme(m, 'Terapagos-Terastal', { permanent: true })) { m.formeKey = 'terastal'; m.ability = 'Tera Shell'; b.addLog('ability', m.name + ' transformed!', { mon: m.uid, forme: 'Terapagos-Terastal', ability: 'Tera Shell' }); } } });
     on('teraformzero', { onSwitchIn(b, m) { b.field.weather = null; b.field.terrain = null; b.field.primal = null; b.addLog('ability', m.name + ' eliminated all weather and terrain!'); } });
     on('powerofalchemy', null, "copies a fainted ally's ability (engine _receiver)");
 
@@ -8090,7 +8116,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         HOOKS[key] = wrapped;
     });
 
-    return { NO_COPY, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
+    return { NO_COPY, NO_SUPPRESS, HOOKS, STATUS, STAT_DROP_BLOCK, STATUS_IMMUNE, BREAKABLE, ABSORB, POWDER, REFLECTABLE };
 });
 
 </script>
@@ -8240,6 +8266,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     const PASSIVE_REASON = [[/ z$|ium z$/i, 'Z-Moves are not a mechanic of this simulator'], [/sweet$|apple$|teapot|teacup|scroll of|alloy$|stone$|fossil|scarf$|incense$|pot$|sachet|sweet|dream$|upgrade|disc$|coat$|cloth$|scale$|reaper|protector|electirizer|magmarizer|oval/i, 'evolution / contest item'], [/./, 'no in-battle effect in this format']];
     function passiveNote(name) { return PASSIVE_REASON.find((x) => x[0].test(name))[1]; }
     'redorb,blueorb,rustedsword,rustedshield'.split(',').forEach((k) => def(k, 'passive', null, 'the alternate forme is chosen as its own species entry'));
+    many('redorb,blueorb', 'engine', 'Primal Reversion orb for Groudon / Kyogre');
     many('gengarite,gardevoirite,ampharosite,venusaurite,charizarditex,charizarditey,blastoisinite,mewtwonitex,mewtwonitey,blazikenite,medichamite,houndoominite,heracronite,aggronite,banettite,sablenite,tyranitarite,abomasite,scizorite,pinsirite,aerodactylite,lucarionite,kangaskhanite,gyaradosite,absolite,manectite,mawilite,beedrillite,garchompite,latiasite,latiosite,swampertite,sceptilite,altarianite,galladite,audinite,metagrossite,sharpedonite,slowbronite,steelixite,glalitite,pidgeotite,diancite,cameruptite,lopunnite,salamancite,clefablite,victreebelite,starminite,dragoninite,meganiumite,feraligite,skarmorite,froslassite,heatranite,darkranite,emboarite,excadrite,scolipite,scraftinite,eelektrossite,chandelurite,chesnaughtite,delphoxite,greninjite,pyroarite,floettite,malamarite,barbaracite,dragalgite,hawluchanite,zygardite,drampanite,zeraorite,falinksite,raichunitex,raichunitey,chimechite,absolitez,staraptite,garchompitez,lucarionitez,salamencite,golurkite,meowsticite,crabominite,golisopite,magearnite,scovillainite,baxcalibrite,tatsugirinite,glimmoranite,alakazite', 'passive', 'held Mega Stone: only matters if the engine resolves a Mega forme from it');
     def('aloraichiumz', 'passive', null, passiveNote("Aloraichium Z"));
     def('amuletcoin', 'passive', null, passiveNote("Amulet Coin"));
@@ -8363,7 +8390,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
     // ------------------------------------------------------------------ status moves
     S('haze', 'field', (b) => { b.allActive().forEach((m) => { Object.keys(m.boosts).forEach((k) => { m.boosts[k] = 0; }); m.critStage = 0; }); b.addLog('field', 'All stat changes were eliminated!'); return true; });
-    S('gastroacid', 'normal', (b, u, t) => { if (['multitype', 'stancechange'].includes(b.abilityKey(t)) || t.abilitySuppressed) return b._fail(u); t.abilitySuppressed = true; b.addLog('ability', t.name + "'s ability was suppressed!"); return true; });
+    S('gastroacid', 'normal', (b, u, t) => { const k = b.abilityKey(t); if (['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode'].includes(k) || t.abilitySuppressed) return b._fail(u); t.abilitySuppressed = true; b.addLog('ability', t.name + "'s ability was suppressed!"); return true; });
     S('painsplit', 'normal', (b, u, t) => { const avg = Math.floor((u.hp + t.hp) / 2); u.hp = Math.min(u.maxHp, avg); t.hp = Math.min(t.maxHp, avg); b.addLog('heal', 'The battlers shared their pain! (' + u.hp + ' / ' + t.hp + ')'); return true; });
     S('spite', 'normal', (b, u, t) => { const mv = t.lastMove && t.moves.find((m) => m.name === t.lastMove); if (!mv || mv.pp <= 0) return b._fail(u); mv.pp = Math.max(0, mv.pp - 4); b.addLog('volatile', t.name + "'s " + mv.name + ' lost PP!'); return true; });
     const swapItems = (b, u, t) => {
@@ -8827,6 +8854,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         'Aegislash-Blade': { HP: 60, Attack: 140, Defense: 50, 'Sp.Atk': 140, 'Sp.Def': 50, Speed: 60 },
         'Palafin-Hero': { HP: 100, Attack: 160, Defense: 97, 'Sp.Atk': 106, 'Sp.Def': 87, Speed: 100 },
         'Castform-Sunny': { Type_1: 'Fire', Type_2: 'None' }, 'Castform-Rainy': { Type_1: 'Water', Type_2: 'None' }, 'Castform-Snowy': { Type_1: 'Ice', Type_2: 'None' },
+        'Cherrim-Sunshine': { Type_1: 'Grass', Type_2: 'None' },
+        'Cramorant-Gulping': {}, 'Cramorant-Gorging': {},
+        'Eiscue-Noice': { HP: 75, Attack: 80, Defense: 70, 'Sp.Atk': 65, 'Sp.Def': 50, Speed: 130 },
         'Morpeko-Hangry': {},
         'Darmanitan-Zen': { HP: 105, Attack: 30, Defense: 105, 'Sp.Atk': 140, 'Sp.Def': 105, Speed: 55, Type_1: 'Fire', Type_2: 'Psychic' },
         'Darmanitan-Galar-Zen': { HP: 105, Attack: 160, Defense: 55, 'Sp.Atk': 30, 'Sp.Def': 55, Speed: 135, Type_1: 'Ice', Type_2: 'Fire' },
@@ -8888,7 +8918,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 item: slot.item && norm(slot.item) !== 'none' ? (this.data.item(slot.item) || { name: slot.item }).name : '', itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
-                fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
+                fainted: false, slot: null, mega: false, primal: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
                 moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, moveHistory: [], usedMoves: new Set(), protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
@@ -8951,7 +8981,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 speciesRec: sp, baseRec: sp, types: [sp.Type_1, sp.Type_2].filter((t) => t && t !== 'None'),
                 hp: Math.max(1, Math.round(100 * mon.hp / mon.maxHp)), maxHp: 100, level: mon.level,
                 fainted: mon.fainted, status: mon.status, boosts: { ...mon.boosts }, volatiles,
-                mega: mon.mega, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
+                mega: mon.mega, primal: mon.primal, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
                 moveActions: mon.moveActions, activeTurns: mon.activeTurns, protectCount: mon.protectCount,
                 ability: '', item: '', moves: [], once: {} };
         }
@@ -8977,6 +9007,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         /** Ability of `target` as seen by an attacker that may ignore it (Mold Breaker family). */
         defAbilityKey(target, user) {
             const k = this.abilityKey(target);
+            if (Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(k)) return k;
             const ignores = user && user !== target && (['moldbreaker', 'teravolt', 'turboblaze'].includes(this.abilityKey(user)) || this.ignoringMove);
             if (ignores && Abilities.BREAKABLE.has(k) && this.itemKey(target) !== 'abilityshield') return '';
             return k;
@@ -8984,7 +9015,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         canEatBerry(mon) { return !this.foesOf(mon).some((f) => ['unnerve', 'asoneglastrier', 'asonespectrier'].includes(this.abilityKey(f))); }
         makesContact(user, info) { return info.contact && this.abilityKey(user) !== 'longreach' && this.itemKey(user) !== 'protectivepads' && !(this.itemKey(user) === 'punchingglove' && info.tags.includes('Punching')); }
         itemKey(mon) { return this.itemActive(mon) ? norm(mon.item) : ''; }
-        abilityKey(mon) { return mon.abilitySuppressed || mon.gasSuppressed ? '' : norm(mon.ability); }
+        abilityKey(mon) {
+            const raw = norm(mon.ability);
+            if (Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(raw)) return raw;
+            return mon.abilitySuppressed || mon.gasSuppressed ? '' : raw;
+        }
         typesOf(mon) {
             if (mon.terastallized && mon.teraType && mon.teraType !== 'Stellar') return [mon.teraType];
             return mon.addedType && !mon.types.includes(mon.addedType) ? mon.types.concat(mon.addedType) : mon.types;
@@ -9152,6 +9187,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             return null;
         }
 
+        _megaFormeInfo(mon) {
+            if (!mon || mon.mega || mon.primal) return null;
+            const byStone = this.itemActive(mon) ? this.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+            if (byStone) return { forme: byStone, byMove: null };
+            const byMove = this.data.moveMegaFormeFor ? this.data.moveMegaFormeFor(mon.baseRec.Name, mon.moves) : null;
+            if (byMove) return { forme: byMove, byMove: true };
+            return null;
+        }
+
         _activeRequest(mon, slot) {
             const side = this.sides[mon.side];
             const forced = mon.volatiles.forced || (mon.volatiles.commanding ? { kind: 'commander', move: 'Commanding Dondozo' } : null);
@@ -9164,13 +9208,14 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                     pp: mv.pp, maxPp: mv.maxPp, targetType: tt, needsTarget: to.needs, targets: to.targets, disabledReason: forced ? 'Locked in' : this._moveRestriction(mon, mv) };
             });
             const struggle = !forced && moves.every((m) => m.disabledReason);
-            const megaForme = !mon.mega && !side.megaUsed && this.data.megaFormeFor(mon.baseRec.Name, mon.item) && this.itemActive(mon) ? this.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+            const megaInfo = !mon.mega && !mon.primal && !side.megaUsed ? this._megaFormeInfo(mon) : null;
+            const megaForme = megaInfo ? megaInfo.forme : null;
             return {
                 slot, teamIdx: mon.teamIdx, name: mon.name, hp: mon.hp, maxHp: mon.maxHp, forced: forced ? { kind: forced.kind, move: forced.move } : null,
                 moves, struggle: struggle ? { index: -1, name: 'Struggle', needsTarget: false, targets: [], targetType: 'randomNormal' } : null,
                 canSwitch: !forced && !this._isTrapped(mon) && bench.length > 0, trapped: this._isTrapped(mon),
                 canMega: !!megaForme, megaForme: megaForme ? megaForme.Name : null,
-                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !side.teraUsed && !mon.mega)
+                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !side.teraUsed && !mon.mega && !mon.primal)
             };
         }
 
@@ -9377,6 +9422,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (hw.healingWish && !mon.fainted) { if (hw.healingWish === 'lunar') mon.moves.forEach((m) => { m.pp = m.maxPp; }); delete hw.healingWish; mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn; mon.hp = mon.maxHp; this.addLog('heal', mon.name + ' was fully restored by the healing wish!'); }
             if (!o.skipHazards) this._applyHazards(mon);
             if (mon.fainted) return;
+            this._doPrimal(mon);
             const ab = this.abilityKey(mon);
             const ah = Abilities.HOOKS[ab]; const st = Abilities.STATUS[ab];
             if (ah && ah.onSwitchIn) ah.onSwitchIn(this, mon);
@@ -9384,7 +9430,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const ik = this.itemKey(mon);
             const ih = Items.HOOKS[ik]; const ist = Items.STATUS[ik];
             if (ih && ih.onSwitchIn) ih.onSwitchIn(this, mon);
-            if (ik && !this.data.megaStones.has(ik) && (!ist || ist.state === 'unimplemented' || ist.state === 'partial')) this.noteUnimplemented('item', mon.item, (ist && ist.note) || 'not classified');
+            if (ik && !this.data.megaStones.has(ik) && !(this.data.primalOrbs && this.data.primalOrbs.has(ik)) && (!ist || ist.state === 'unimplemented' || ist.state === 'partial')) this.noteUnimplemented('item', mon.item, (ist && ist.note) || 'not classified');
             this._itemUpdate(mon);
             this._updateFormAbilities();
         }
@@ -9460,11 +9506,26 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             return true;
         }
 
+        _doPrimal(mon) {
+            if (!mon || mon.fainted || mon.primal || mon.mega || !this.itemActive(mon)) return false;
+            const forme = this.data.primalFormeFor ? this.data.primalFormeFor(mon.baseRec.Name, mon.item) : null;
+            if (!forme) return false;
+            mon.speciesRec = forme; mon.primal = true;
+            mon.types = speciesTypes(forme);
+            const ab = Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability;
+            if (ab) { mon.ability = ab; mon.abilitySuppressed = false; }
+            this._recalcStats(mon, false);
+            this.addLog('mega', mon.name + "'s Primal Reversion! It reverted to its primal form!", { mon: mon.uid, primal: true, species: forme.Name, ability: mon.ability, types: mon.types.slice() });
+            return true;
+        }
+
         _doMega(mon) {
             const side = this.sides[mon.side];
-            const forme = this.data.megaFormeFor(mon.baseRec.Name, mon.item);
-            if (!forme || mon.mega || side.megaUsed || !this.itemActive(mon)) return;
-            this.addLog('mega', mon.name + "'s " + mon.item + ' is reacting to the Mega Ring!', { mon: mon.uid });
+            const info = !side.megaUsed ? this._megaFormeInfo(mon) : null;
+            const forme = info && info.forme;
+            if (!forme || mon.mega || mon.primal || side.megaUsed) return;
+            if (info.byMove) this.addLog('mega', mon.name + "'s fervent wish has reached its trainer!", { mon: mon.uid });
+            else this.addLog('mega', mon.name + "'s " + mon.item + ' is reacting to the Mega Ring!', { mon: mon.uid });
             mon.speciesRec = forme; mon.mega = true; side.megaUsed = true;
             mon.types = speciesTypes(forme);
             const ab = Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability;
@@ -9479,9 +9540,17 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 
         _doTera(mon) {
             const side = this.sides[mon.side];
-            if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega) return;
+            if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega || mon.primal) return;
             mon.terastallized = true; side.teraUsed = true;
             this.addLog('tera', mon.name + ' Terastallized into the ' + mon.teraType + ' type!', { mon: mon.uid, teraType: mon.teraType });
+            if (/^Terapagos/.test(mon.baseRec.Name) && mon.formeKey !== 'stellar' && this.changeForme(mon, 'Terapagos-Stellar', { permanent: true })) {
+                const oldHp = mon.hp, oldMax = mon.maxHp;
+                mon.formeKey = 'stellar';
+                mon.ability = 'Teraform Zero';
+                mon.hp = Math.min(mon.maxHp, oldHp + (mon.maxHp - oldMax));
+                this.addLog('ability', mon.name + ' transformed into Stellar Form!', { mon: mon.uid, forme: 'Terapagos-Stellar', ability: 'Teraform Zero' });
+                if (Abilities.HOOKS.teraformzero && Abilities.HOOKS.teraformzero.onSwitchIn) Abilities.HOOKS.teraformzero.onSwitchIn(this, mon);
+            }
         }
 
         // ---------------------------------------------------------------- fainting / damage / healing / boosts / status
@@ -9498,8 +9567,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             });
             mon.slot = null; mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn;
             this._refreshGas(); this._checkPrimal();
-            if (mon.mega) { // forme reverts on faint (the side keeps its used Mega Evolution)
-                mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.ability = mon.baseAbility;
+            if (mon.mega || mon.primal) { // forme reverts on faint (the side keeps its used Mega Evolution)
+                mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.primal = false; mon.ability = mon.baseAbility;
                 this._recalcStats(mon, false); mon.hp = 0;
             }
             mon.terastallized = false; mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
@@ -9612,6 +9681,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             }
             const imm = Abilities.STATUS_IMMUNE[ak];
             if (imm && (imm === 'all' || imm.includes(status))) return mon.ability + ' prevents it';
+            if (ak === 'shieldsdown' && /^Minior/.test(mon.baseRec.Name) && !mon.formeKey) return 'Shields Down protects Minior in Meteor Form';
             if (ak === 'leafguard' && this.effectiveWeather() === 'sun') return 'Leaf Guard in harsh sunlight';
             // ally-protecting abilities
             if (status === 'slp') {
@@ -9879,6 +9949,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             else ok = this._useTargeted(user, rec, info, ttype, targetSpec, ctx);
             if (info.hand.selfDestruct && !user.fainted && (ctx.resolved || ttype === 'self')) this.faint(user);
             this.ignoringMove = false;
+            if ((info.key === 'surf' || info.key === 'dive') && !user.fainted && this.abilityKey(user) === 'gulpmissile' && /^Cramorant/.test(user.baseRec.Name) && !user.volatiles.gulp) {
+                const prey = user.hp > user.maxHp / 2 ? 'arrokuda' : 'pikachu';
+                const fName = prey === 'arrokuda' ? 'Cramorant-Gulping' : 'Cramorant-Gorging';
+                user.volatiles.gulp = prey;
+                this.changeForme(user, fName);
+                this.addLog('ability', user.name + ' caught a ' + (prey === 'arrokuda' ? 'Arrokuda' : 'Pikachu') + '!', { mon: user.uid, forme: fName });
+            }
             if (ok && info.tags.includes('Dance') && !ctx.dance) this.allActive().filter((m) => m !== user && this.abilityKey(m) === 'dancer').forEach((m) => { this.addLog('ability', m.name + " joined the dance with Dancer!"); this._useMove(m, rec, null, { nested: true, dance: true }); });
             return ok;
         }
@@ -9893,6 +9970,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             }
             const TEXT = { air: ' flew up high!', underground: ' burrowed its way under the ground!', underwater: ' hid underwater!', vanished: ' vanished instantly!' };
             this.addLog('volatile', user.name + (TEXT[c.invulnerable] || ' is charging up!'));
+            if (info.key === 'dive' && !user.fainted && this.abilityKey(user) === 'gulpmissile' && /^Cramorant/.test(user.baseRec.Name) && !user.volatiles.gulp) {
+                const prey = user.hp > user.maxHp / 2 ? 'arrokuda' : 'pikachu';
+                const fName = prey === 'arrokuda' ? 'Cramorant-Gulping' : 'Cramorant-Gorging';
+                user.volatiles.gulp = prey;
+                this.changeForme(user, fName);
+                this.addLog('ability', user.name + ' caught a ' + (prey === 'arrokuda' ? 'Arrokuda' : 'Pikachu') + '!', { mon: user.uid, forme: fName });
+            }
             user.volatiles.forced = { kind: 'charge', move: rec.name, target: targetSpec || null };
             if (c.invulnerable) user.volatiles.invulnerable = c.invulnerable;
             (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); });
@@ -10086,7 +10170,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         }
         _refreshGas() {
             const gas = this.allActive().filter((m) => norm(m.ability) === 'neutralizinggas' && !m.abilitySuppressed);
-            this.allActive().forEach((m) => { m.gasSuppressed = gas.length > 0 && norm(m.ability) !== 'neutralizinggas' && !(m.item && norm(m.item) === 'abilityshield'); });
+            this.allActive().forEach((m) => {
+                const raw = norm(m.ability);
+                m.gasSuppressed = gas.length > 0 && raw !== 'neutralizinggas' && !(Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(raw)) && !(m.item && norm(m.item) === 'abilityshield');
+            });
         }
         _updateParadox(m) {
             const k = this.abilityKey(m);
@@ -10096,20 +10183,31 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (!natural && !m.volatiles[vk] && this.itemKey(m) === 'boosterenergy') { m.volatiles[vk] = true; this.consumeItem(m, 'used'); this.addLog('ability', m.name + "'s " + m.ability + ' was activated!'); }
         }
         _typeFromItem(m) {
-            const k = norm(m.item || ''); const PLATES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
-            const want = this.abilityKey(m) === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
+            const k = norm(m.item || ''); const ak = this.abilityKey(m);
+            const PLATES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
+            if (ak === 'rkssystem' && /^Silvally/.test(m.baseRec.Name)) {
+                const want = /memory$/.test(k) ? cap(k.replace('memory', '')) : 'Normal';
+                m.types = [want];
+                const fName = want === 'Normal' ? 'Silvally' : 'Silvally-' + want;
+                const rec = Object.assign({}, m.baseRec, { Name: fName, Type_1: want, Type_2: 'None' });
+                m.speciesRec = rec;
+                this.addLog('ability', m.name + ' is ' + want + ' type!', { mon: m.uid, forme: fName, types: [want] });
+                return;
+            }
+            const want = ak === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
             if (want) m.types = [want];
         }
         _updateHpForme(m) {
             const k = this.abilityKey(m); const n = m.baseRec.Name; let want = null;
             if (k === 'zenmode' && /^Darmanitan/.test(n)) want = m.hp <= m.maxHp / 2 ? (/Galar/.test(n) ? 'Darmanitan-Galar-Zen' : 'Darmanitan-Zen') : null;
-            else if (k === 'schooling' && /^Wishiwashi/.test(n)) want = m.level >= 20 && m.hp > m.maxHp / 4 ? 'Wishiwashi-School' : null;
+            else if (k === 'schooling' && /^Wishiwashi/.test(n)) want = m.level >= 20 && m.hp >= m.maxHp / 4 ? 'Wishiwashi-School' : null;
             else if (k === 'shieldsdown' && /^Minior/.test(n)) want = m.hp <= m.maxHp / 2 ? 'Minior-Core' : null;
             else return;
             if ((m.formeKey || null) === want) return;
             if (m.formeKey) this._revertForme(m);
             m.formeKey = null;
-            if (want && this.changeForme(m, want)) { m.formeKey = want; this.addLog('ability', m.name + ' changed its forme!', { mon: m.uid }); }
+            if (want && this.changeForme(m, want)) { m.formeKey = want; this.addLog('ability', m.name + ' changed its forme!', { mon: m.uid, forme: want, types: m.types.slice() }); }
+            else this.addLog('ability', m.name + ' returned to its original forme!', { mon: m.uid, forme: m.baseRec.Name, types: m.types.slice() });
         }
         _applyHealAmount(m, amt) {
             if (m.hp >= m.maxHp || m.volatiles.healBlock) return false;
@@ -10133,6 +10231,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         /** Item removed or swapped away (Knock Off, Thief...). */
         takeItem(mon, source, how) {
             if (!mon.item || mon.itemConsumed) return null;
+            if (this.data.primalFormeFor && this.data.primalFormeFor(mon.baseRec.Name, mon.item)) return null;
             if (this.abilityKey(mon) === 'stickyhold' && source && source !== mon) return null;
             const it = mon.item; mon.item = ''; mon.itemConsumed = false;
             if (this.abilityKey(mon) === 'unburden') mon.volatiles.unburden = true;
@@ -10549,7 +10648,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 return { dealt, hitSub: false, disguise: true };
             }
             if (tk === 'iceface' && amount > 0 && info.rec.damage_class === 'Physical' && /^Eiscue/.test(t.baseRec.Name) && !(t.once && t.once.iceBroken)) {
-                t.once = t.once || {}; t.once.iceBroken = true; this.addLog('ability', t.name + "'s Ice Face broke!");
+                t.once = t.once || {}; t.once.iceBroken = true;
+                this.changeForme(t, 'Eiscue-Noice');
+                this.addLog('ability', t.name + "'s Ice Face broke!", { mon: t.uid, forme: 'Eiscue-Noice' });
                 return { dealt: 0, hitSub: false, disguise: true };
             }
             const before = t.hp;
@@ -10732,7 +10833,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             mon.addedType = null;
             if (why === 'switch' && !mon.fainted && this.abilityKey(mon) === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero) {
                 mon.hero = true; this.changeForme(mon, 'Palafin-Hero', { permanent: true });
-                this.addLog('ability', mon.name + ' changed into its Hero Form!', { mon: mon.uid });
+                this.addLog('ability', mon.name + ' changed into its Hero Form!', { mon: mon.uid, forme: 'Palafin-Hero' });
             }
             if (mon.volatiles.commanding) { const d = this.allActive().find((x) => x.uid === mon.volatiles.commanding); if (d) delete d.volatiles.commanded; }
             if (mon.volatiles.commanded) { const tt = this.allActive().find((x) => x.volatiles.commanding === mon.uid); if (tt) { delete tt.volatiles.commanding; delete tt.volatiles.invulnerable; } }
@@ -10749,8 +10850,23 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                     if ((m.formeKey || null) !== want) {
                         if (m.formeKey) this._revertForme(m);
                         m.formeKey = want;
-                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into ' + m.types[0] + ' type!', { mon: m.uid });
+                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into ' + m.types[0] + ' type!', { mon: m.uid, forme: want, types: m.types.slice() });
+                        else if (!want) this.addLog('ability', m.name + ' returned to its Normal Form!', { mon: m.uid, forme: m.baseRec.Name, types: m.types.slice() });
                     }
+                }
+                if (/^Cherrim/.test(m.baseRec.Name) && !m.transformed && (k === 'flowergift' || m.formeKey)) {
+                    const want = k === 'flowergift' && this.effectiveWeather() === 'sun' ? 'Cherrim-Sunshine' : null;
+                    if ((m.formeKey || null) !== want) {
+                        if (m.formeKey) this._revertForme(m);
+                        m.formeKey = want;
+                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into Sunshine Form!', { mon: m.uid, forme: want });
+                        else if (!want) this.addLog('ability', m.name + ' returned to Overcast Form!', { mon: m.uid, forme: m.baseRec.Name });
+                    }
+                }
+                if (k === 'iceface' && /^Eiscue/.test(m.baseRec.Name) && !m.transformed && ['snow', 'hail'].includes(this.effectiveWeather()) && m.once && m.once.iceBroken) {
+                    m.once.iceBroken = false;
+                    this._revertForme(m);
+                    this.addLog('ability', m.name + "'s Ice Face was restored!", { mon: m.uid, forme: m.speciesRec.Name });
                 }
                 const TT = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' };
                 if (!m.terastallized && !m.transformed) {
@@ -10791,7 +10907,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             this.allActive().forEach((m) => {
                 if (this.abilityKey(m) !== 'symbiosis' || !m.item || m.itemConsumed) return;
                 const a = this.allyOf(m);
-                if (!a || !a.itemConsumed || a.item === '' || this.data.megaStones.has(norm(m.item))) return;
+                if (!a || !a.itemConsumed || a.item === '' || this.data.megaStones.has(norm(m.item)) || (this.data.primalOrbs && this.data.primalOrbs.has(norm(m.item)))) return;
                 const it = m.item; m.item = ''; m.itemConsumed = false; a.item = it; a.itemConsumed = false; delete a.volatiles.unburden;
                 this.addLog('ability', m.name + ' shared its ' + it + ' with ' + a.name + '!');
                 this._itemUpdate(a);
@@ -10832,7 +10948,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             // 1. weather (counts down first, deals damage only if it is still active)
             if (f.weather) {
                 if (!f.primal) f.weatherTurns--;
-                if (f.weatherTurns <= 0) { this.addLog('field', END_TEXT[f.weather]); f.weather = null; }
+                if (f.weatherTurns <= 0) { this.addLog('field', END_TEXT[f.weather]); f.weather = null; this._updateFormAbilities(); }
                 else {
                     this.addLog('field', { strongwinds: 'The strong winds blow.', sun: 'The sunlight is strong.', rain: 'Rain continues to fall.', sand: 'The sandstorm rages.', snow: 'Snow continues to fall.', hail: 'Hail continues to fall.' }[f.weather]);
                     const ew = this.effectiveWeather();
@@ -10918,7 +11034,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 if (this.abilityKey(m) === 'hungerswitch' && /^Morpeko/.test(m.baseRec.Name) && !m.terastallized) {
                     m.volatiles.abilityActive = !m.volatiles.abilityActive;
                     if (m.volatiles.abilityActive) this.changeForme(m, 'Morpeko-Hangry'); else this._revertForme(m);
-                    this.addLog('ability', m.name + ' switched to ' + (m.volatiles.abilityActive ? 'Hangry' : 'Full Belly') + ' Mode!', { mon: m.uid });
+                    const fName = m.volatiles.abilityActive ? 'Morpeko-Hangry' : 'Morpeko';
+                    this.addLog('ability', m.name + ' switched to ' + (m.volatiles.abilityActive ? 'Hangry' : 'Full Belly') + ' Mode!', { mon: m.uid, forme: fName });
                 }
                 if (m.cudChew && m.cudChew.turn < this.turn) { const it = m.cudChew.item; m.cudChew = null; if (this.abilityKey(m) === 'cudchew' && this.canEatBerry(m)) { this.addLog('ability', m.name + ' regurgitated its ' + it + '!'); this.eatBerryNow(m, it); } }
             });
@@ -11110,6 +11227,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         snowball: { types: ['Ice'], boost: { atk: 1 } },
         luminousmoss: { types: ['Water'], boost: { spd: 1 } }
     };
+    const OHKO_MOVES = new Set(['fissure', 'sheercold', 'guillotine', 'horndrill']);
     const NO_SWAP_ABILITIES = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile', 'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     const ABILITY_VALUE = {
         hugepower: 50, purepower: 50, goodasgold: 38, multiscale: 32, shadowshield: 32, furcoat: 32, icescales: 32,
@@ -11264,7 +11382,13 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
     /** The ability a Pokemon will actually fight with: a Mega Stone holder Mega Evolves on turn 1, so Mega Swampert counts as Swift Swim from Team Preview on. */
     function formAbility(data, mon) {
-        if (!mon.mega && mon.item) { const f = data.megaFormeFor(mon.baseRec.Name, mon.item); const a = f && (Array.isArray(f.Ability) ? f.Ability[0] : f.Ability); if (a) return a; }
+        if (!mon.mega && !mon.primal) {
+            const f = (mon.item && data.primalFormeFor && data.primalFormeFor(mon.baseRec.Name, mon.item))
+                || (mon.item && data.megaFormeFor(mon.baseRec.Name, mon.item))
+                || (data.moveMegaFormeFor && data.moveMegaFormeFor(mon.baseRec.Name, mon.moves));
+            const a = f && (Array.isArray(f.Ability) ? f.Ability[0] : f.Ability);
+            if (a) return a;
+        }
         return mon.ability;
     }
     /** Profile of an opposing species from PUBLIC data only: ability list (each equally likely) and move pool. Never reads its real ability or moves. */
@@ -12622,6 +12746,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         else if (k === 'guts' || k === 'toxicboost') v = 26 * phys;
         else if (k === 'flareboost') v = 24 * (1 - phys);
         else if (k === 'prankster') v = holder.moves.some((m) => m.rec.damage_class === 'Status') ? 26 : 0;
+        else if (k === 'costar') v = 20;
+        else if (k === 'noguard') v = holder.moves.some((m) => OHKO_MOVES.has(norm(m.name))) ? 95 : 22;
         return v;
     }
 
@@ -12758,6 +12884,16 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const hitOn = (f, solo) => {
             const priBlk = priorityBlockProb(ctx, mon, f, prio);
             if (priBlk >= 0.99) return { f, mean: 0, min: 0, max: 0, ko: 0, p: 0, sec: -12, prioBlocked: true };
+            if (inf.eff.fixedDamage && inf.eff.fixedDamage.kind === 'ohko') {
+                const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
+                const guaranteed = norm(mon.ability || '') === 'noguard' || abilityChance(f, ['noguard']) >= 0.99;
+                const im = (type === 'Ground' && !ctx.battle.isGrounded(f.def)) || (type === 'Normal' && f.def.types.includes('Ghost')) || (type === 'Ice' && f.def.types.includes('Ice')) ? 0 : 1;
+                const sturdyP = !mold ? abilityChance(f, ['sturdy']) : 0;
+                const ohkoAcc = guaranteed ? 1 : acc;
+                const protMod = bypassProt ? 1 : 1 - pProtect(ctx, f);
+                const land = ohkoAcc * protMod * (1 - priBlk) * im * (1 - sturdyP) * redirectMod(ctx, f, spread, mon, type, inf);
+                return { f, mean: im ? 1 : 0, min: im ? 1 : 0, max: im ? 1 : 0, ko: im ? 1 : 0, p: land * surv(u, rec), land, protectProb: bypassProt ? 0 : pProtect(ctx, f), rolls: [f.real.maxHp], sec: 0, before: actsBefore(ctx, mon, rec, f), breaksProtect: false, acc: ohkoAcc, multiHit: false };
+            }
             const c = calc(ctx, mon, f.def, rec, solo);
             const mold = MOLD_BREAKER_ABILITIES.has(norm(mon.ability || ''));
             const im = mold ? 1 : 1 - abilityImmunity(f, type, mon);
@@ -12976,7 +13112,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         // ---- speed control
         if (key === 'tailwind') {
             if (myCond.tailwind) return; const v = tailwindValue(ctx);
-            add(null, v * (1 - u.pKill * 0.7) + (b.turn <= 2 && v > 0 ? 6 : 0), 'speed', { speedFx: { mine: 2 } }); return;
+            const prankBonus = isPrank(mon, rec) && v > 0 ? 12 : 0;
+            add(null, v * (1 - u.pKill * 0.7) + (b.turn <= 2 && v > 0 ? 6 : 0) + prankBonus, 'speed', { speedFx: { mine: 2 } }); return;
         }
         if (key === 'trickroom') {
             add(null, Math.max(-20, trickRoomValue(ctx)) * (1 - u.pKillAll * 0.8) - (u.pFake > 0 ? 10 : 0), 'speed', { speedFx: { trickRoom: true } }); return;
@@ -12986,6 +13123,29 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         if (key === 'coaching' && allyReal) {
             const boostVal = (18 * offenseSplit(allyReal) + 8) * worth(ctx, allyReal) * s;
             add(null, boostVal, 'support', { allyBoost: { atk: 1, def: 1 } }); return;
+        }
+        if (key === 'entrainment') {
+            const myAb = norm(mon.ability || '');
+            if (NO_SWAP_ABILITIES.has(myAb)) { add(null, -20, 'noop'); return; }
+            if (allyReal) {
+                const alAb = norm(allyReal.ability || '');
+                if (!NO_SWAP_ABILITIES.has(alAb) && norm(allyReal.item || '') !== 'abilityshield') {
+                    const dv = abilityUtility(ctx, mon.ability, allyReal) - abilityUtility(ctx, allyReal.ability, allyReal);
+                    add({ side: ctx.me, slot: allyReal.slot }, dv * s, dv > 15 ? 'entrainment' : 'misc');
+                }
+            }
+            targets.filter((t) => t && t.side === ctx.foeSide).forEach((t) => {
+                const f = ctx.foes.find((x) => x.slot === t.slot); if (!f) return;
+                if (f.kn.item && norm(f.kn.item) === 'abilityshield') { add(t, -15, 'misc'); return; }
+                const list = abilityWeights(f);
+                const foeHasNoGuardBoost = myAb === 'noguard' && (mon.moves.some((m) => OHKO_MOVES.has(norm(m.name))) || (allyReal && allyReal.moves.some((m) => OHKO_MOVES.has(norm(m.name)))));
+                const dv = list.reduce((sum, [fab, probability]) => {
+                    if (NO_SWAP_ABILITIES.has(norm(fab))) return sum - 15 * probability;
+                    return sum + (abilityUtility(ctx, fab, f.atk) - abilityUtility(ctx, mon.ability, f.atk) + (foeHasNoGuardBoost ? 85 : 0)) * probability;
+                }, 0);
+                add({ side: t.side, slot: t.slot }, dv * s * (1 - pProtect(ctx, f)), dv > 15 ? 'status' : 'misc');
+            });
+            return;
         }
         if (key === 'skillswap') {
             const myAb = norm(mon.ability || '');
@@ -13159,6 +13319,26 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         };
         const inflicts = (e.status || []).filter((g) => g.target !== 'user'); const debuffs = sc.filter((g) => g.target === 'target' && g.stages < 0);
         if (inflicts.length || debuffs.length) {
+            if (!inflicts.length && debuffs.length && allyReal && targets.some((t) => t && t.side === ctx.me && t.slot === allyReal.slot) && !allyReal.abilitySuppressed && norm(allyReal.ability || '') === 'contrary') {
+                const physAl = offenseSplit(allyReal);
+                const appliedBoost = {};
+                let gain = 0;
+                debuffs.forEach((g) => {
+                    const inv = -g.stages;
+                    const cur = allyReal.boosts[g.stat] || 0;
+                    const d = Math.min(6 - cur, inv);
+                    if (d <= 0) return;
+                    appliedBoost[g.stat] = d;
+                    if (g.stat === 'atk') gain += d * (10 + 24 * physAl) * worth(ctx, allyReal);
+                    else if (g.stat === 'spa') gain += d * (10 + 24 * (1 - physAl)) * worth(ctx, allyReal);
+                    else if (g.stat === 'spe') gain += d * (F.trickRoom ? -6 : 12);
+                    else if (g.stat === 'def' || g.stat === 'spd') gain += d * 9;
+                });
+                if (gain > 8) {
+                    const cv = gain * accOf(ctx, rec) * s * (hpFrac(allyReal) >= 0.35 ? 1 : 0.45);
+                    add({ side: ctx.me, slot: allyReal.slot }, cv, 'allyTrigger', { allyBoost: appliedBoost });
+                }
+            }
             if (buffs.length) {
                 eachFoe((f) => {
                     const sp = f.real.speciesRec; const physF = sp.Attack >= sp['Sp.Atk'];
@@ -13421,6 +13601,19 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const room = ['atk', 'spa', 'def', 'spd', 'spe'].reduce((n, st) => n + Math.min(2, 6 - (allyMon.boosts[st] || 0)), 0);
             v += 4 * room * hpFrac(allyMon) * worth(ctx, allyMon);
         }
+        if (ab === 'costar' && allyMon && !allyMon.fainted) {
+            const phys = offenseSplit(bm), tr = !!ctx.battle.field.trickRoom;
+            let boostScore = 0;
+            ['atk', 'def', 'spa', 'spd', 'spe'].forEach((st) => {
+                const b = allyMon.boosts[st] || 0;
+                if (!b) return;
+                if (st === 'atk') boostScore += b * (10 + 18 * phys);
+                else if (st === 'spa') boostScore += b * (10 + 18 * (1 - phys));
+                else if (st === 'spe') boostScore += b * (tr ? -6 : 10);
+                else boostScore += b * 8;
+            });
+            v += boostScore * hpFrac(bm) * worth(ctx, bm);
+        }
         const terr = TERRAIN_SETTER_ABILITY[ab];
         if (terr && ctx.pb.field.terrain !== terr) {
             v += 12;
@@ -13623,6 +13816,12 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 total += effR * (p.tag === 'attack' ? 0.2 * attack + 8 : p.tag === 'setup' || p.tag === 'speed' ? 20 : p.tag === 'protect' ? -30 : 0);
             }
             if (c.tag === 'attack' && c.rec && norm(c.rec.name) === 'fakeout' && p && (p.tag === 'setup' || p.tag === 'speed')) total += 16;
+            if (c.tag === 'speed' && c.rec && norm(c.rec.name) === 'trickroom' && p && p.tag === 'protect') {
+                total += (ctx.trMode === 'hard' || p.u.inc >= 0.35 ? 18 : 10);
+            }
+            if (c.tag === 'entrainment' && p && p.tag === 'attack' && p.rec && OHKO_MOVES.has(norm(p.rec.name))) {
+                total += 55;
+            }
             if (c.hits) c.hits.forEach((h) => { if (h.breaksProtect && h.p > 0.3) protectBroken.add(h.f.uid); });
             if (c.allyHit && p) {
                 if (p.tag === 'protect') { /* partner Protects: 0 friendly fire */ }
@@ -13942,7 +14141,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const types = new Set(); ALL_TYPES.forEach((t) => { if (dmg.some((m) => eff(ctx, m.rec.type, [t]) >= 2)) types.add(t); });
         const effs = mon.moves.map((m) => info(ctx, m.rec).eff);
         const ab = norm(mon.ability);
-        const mf = mon.item ? ctx.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+        const mf = (mon.item && ctx.data.primalFormeFor && ctx.data.primalFormeFor(mon.baseRec.Name, mon.item))
+            || (mon.item ? ctx.data.megaFormeFor(mon.baseRec.Name, mon.item) : null)
+            || (ctx.data.moveMegaFormeFor ? ctx.data.moveMegaFormeFor(mon.baseRec.Name, mon.moves) : null);
         const evalMon = mf ? makeMegaPreview(ctx, mon, mf.Name) : mon;
         const st = evalMon.stats; const it = norm(mon.item || '');
         const o = { mon, evalMon, off: Math.max(st.atk, st.spa), spe: st.spe, bulk: Math.sqrt(evalMon.maxHp * (st.def + st.spd) / 2), cover: types,
@@ -13954,11 +14155,15 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             seed: { electricseed: 'electric', grassyseed: 'grassy', mistyseed: 'misty', psychicseed: 'psychic' }[it] || null,
             expForce: keys.has('expandingforce'), grassyGlide: keys.has('grassyglide'), risingVolt: keys.has('risingvoltage'),
             commander: ab === 'commander', dondozo: /^Dondozo/.test(mon.baseRec.Name),
+            costar: ab === 'costar', contrary: ab === 'contrary', noguard: ab === 'noguard',
+            entrainment: keys.has('entrainment'), ohko: dmg.some((m) => OHKO_MOVES.has(norm(m.name))),
+            pranksterTw: ab === 'prankster' && keys.has('tailwind'),
+            contraryDrop: keys.has('tickle') || keys.has('faketears') || keys.has('charm'),
             abKey: ab, dmgTypes: new Set(dmg.map((m) => m.rec.type)),
             arch: archOf(ctx, mon), react: dropReactionOf(ctx.data, mon.ability), phys: offenseSplit(evalMon),
             mega: !!mf, prio: dmg.some((m) => (m.rec.priority || 0) > 0 && norm(m.name) !== 'fakeout') };
         o.base = 0.45 * o.off + 0.25 * o.bulk + 0.2 * o.spe;
-        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.tr ? 8 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
+        o.role = (o.fakeout ? 14 : 0) + (o.tailwind ? 12 : 0) + (o.pranksterTw ? 12 : 0) + (o.tr ? 8 : 0) + (o.tr && o.protect ? 6 : 0) + (o.redirect ? 11 : 0) + (o.hh ? 4 : 0) + (o.speedDrop ? 7 : 0) + (o.intimidate ? 9 : 0) + (o.mega ? 8 : 0) + (o.setup ? 4 : 0) + (o.costar ? 8 : 0) + (o.screens ? 5 : 0) + (o.weather ? 6 : 0) + 24 * o.arch.utilExtra + (o.protect ? 4 : 0) + (o.prio ? 3 : 0);
         return o;
     }
     function teamScore(ctx, set) {
@@ -13999,13 +14204,18 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (o.risingVolt && terrains.has('electric')) s += 14;
         });
         if (set.some((o) => o.auroraVeil) && set.some((o) => o.arch.setter === 'snow')) s += 16;
-        // General ally-trigger & Skill Swap combos in Team Preview
+        // General ally-trigger, Skill Swap, Costar, Contrary self-drop, No Guard+Entrainment OHKO, Protect+TR combos in Team Preview
         set.forEach((x) => set.forEach((y) => {
             if (x === y) return;
             const react = ABILITY_REACT_ON_HIT[y.abKey];
             if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 26;
             if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;
+            if (x.costar && (y.dondozo || y.setup || y.contrary)) s += 22;
+            if (x.contraryDrop && y.contrary) s += 26;
+            if (x.noguard && x.entrainment && y.ohko) s += 38;
+            if (x.tr && y.protect) s += 10;
         }));
+        if (set.some((o) => o.pranksterTw)) s += 14;
         return s;
     }
     function leadScore(ctx, set) {
@@ -14020,6 +14230,11 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 if (x.terrain === 'psychic' && y.expForce) s += 14;
                 if (x.terrain && y.seed === x.terrain) s += 12;
                 if (x.arch.setter === 'snow' && y.auroraVeil) s += 12;
+                if (x.pranksterTw && attacker(y)) s += 14;
+                if (x.tr && y.protect) s += 14;
+                if (x.contraryDrop && y.contrary) s += 26;
+                if (x.noguard && x.entrainment && y.ohko) s += 36;
+                if (x.dondozo && y.commander) s += 24;
                 const react = ABILITY_REACT_ON_HIT[y.abKey];
                 if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 28;
                 if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;
@@ -15802,8 +16017,8 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
                 used: usedCount
             };
         });
-        const abRevealed = !!m.ability && (m.mega || monText.includes(m.ability) || entries.some((e) => e.pop && e.pop.side === m.side && e.pop.name === m.name && e.pop.ability === m.ability));
-        const itRevealed = !!m.item && (m.mega || m.itemConsumed || monText.includes(m.item));
+        const abRevealed = !!m.ability && (m.mega || m.primal || monText.includes(m.ability) || entries.some((e) => e.pop && e.pop.side === m.side && e.pop.name === m.name && e.pop.ability === m.ability));
+        const itRevealed = !!m.item && (m.mega || m.primal || m.itemConsumed || monText.includes(m.item));
         const itemRemoved = !m.item && /(knocked off|stole|incinerated|destroyed)/i.test(monText);
         return { ability: abRevealed, item: itRevealed, itemRemoved, moves };
     }
@@ -15818,7 +16033,7 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
         const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
         const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter((t) => t && t !== 'None') : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal,
             level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
@@ -21068,11 +21283,39 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
         }
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
         spriteUrl(name, back, item) {
+            const raw = String(name || '');
+            const key = slug(raw);
+            const dir = back ? 'ani-back' : 'ani';
+            if (key === 'minior' || key === 'minior-meteor') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior-meteor.gif';
+            }
+            if (key === 'minior-core') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior.gif';
+            }
+            const FORM_SLUGS = {
+                'castform-sunny': 'castform-sunny', 'castform-rainy': 'castform-rainy', 'castform-snowy': 'castform-snowy',
+                'cherrim-sunshine': 'cherrim-sunshine',
+                'cramorant-gulping': 'cramorant-gulping', 'cramorant-gorging': 'cramorant-gorging',
+                'eiscue-ice': 'eiscue', 'eiscue-noice': 'eiscue-noice',
+                'morpeko-hangry': 'morpeko-hangry',
+                'darmanitan-zen': 'darmanitan-zen', 'darmanitan-galar-zen': 'darmanitan-galarzen',
+                'wishiwashi-school': 'wishiwashi-school',
+                'aegislash-blade': 'aegislash-blade',
+                'zygarde-complete': 'zygarde-complete',
+                'palafin-hero': 'palafin-hero',
+                'terapagos-terastal': 'terapagos-terastal', 'terapagos-stellar': 'terapagos-stellar'
+            };
+            if (FORM_SLUGS[key]) {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + FORM_SLUGS[key] + '.gif';
+            }
+            if (/^silvally-/.test(key)) {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
+            }
             const MS = this.win.MegaSprites;
             if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
             if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
-            return 'https://play.pokemonshowdown.com/sprites/' + (back ? 'ani-back' : 'ani') + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
+            return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
         }
         /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
         spriteImg(name, attrs, item, back) {
@@ -22014,11 +22257,14 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             mv.slot = e.slot != null ? e.slot : mv.slot;
             mv.fainted = false; mv.boosts = {}; mv.volatiles = []; mv.terastallized = false; mv.teraType = null;
             const alreadyMega = logSlice.some((x) => x.kind === 'mega' && String(x.mon) === String(e.mon) && /Mega Evolved/.test(x.text));
-            const visName = (!mv.own && e.shown) || (alreadyMega ? btMon.speciesRec.Name : btMon.baseRec.Name);
+            const alreadyPrimal = logSlice.some((x) => x.kind === 'mega' && String(x.mon) === String(e.mon) && (x.primal || /Primal Reversion/.test(x.text)));
+            const alreadyForm = alreadyMega || alreadyPrimal;
+            const visName = (!mv.own && e.shown) || (alreadyForm ? btMon.speciesRec.Name : btMon.baseRec.Name);
             const visRec = (bt.data && bt.data.species && bt.data.species(visName)) || btMon.baseRec;
             mv.mega = alreadyMega;
+            mv.primal = alreadyPrimal;
             mv.species = visName; mv.spriteName = visName;
-            if (!alreadyMega && visRec) {
+            if (!alreadyForm && visRec) {
                 mv.ability = mv.own ? btMon.baseAbility : (VM.revealed(bt, btMon, logSlice).ability ? btMon.baseAbility : null);
                 mv.abilityDesc = (mv.ability && bt.data && bt.data.ability && bt.data.ability(mv.ability) && bt.data.ability(mv.ability).description) || '';
                 mv.visTypes = [visRec.Type_1, visRec.Type_2].filter(Boolean);
@@ -22166,6 +22412,21 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
                         refreshPlate(targetUid);
                     }
+                } else if (e.kind === 'ability' && targetUid && e.forme) {
+                    const mv = liveMons.get(String(targetUid)); const btMon = this.findBtMon(bt, targetUid);
+                    if (mv) {
+                        mv.species = e.forme; mv.spriteName = e.forme;
+                        if (e.types) { mv.types = e.types.slice(); mv.visTypes = e.types.slice(); }
+                        if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
+                        if (btMon && mv.own) mv.stats = Object.assign({ hp: btMon.maxHp }, btMon.stats);
+                        const spRec = bt.data && bt.data.species ? bt.data.species(e.forme) : null;
+                        if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
+                        if (m) {
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
+                        }
+                        refreshPlate(targetUid);
+                    }
                 } else if (e.kind === 'ability' && targetUid) {
                     const btMon = this.findBtMon(bt, targetUid);
                     if (btMon && btMon.ability && e.text && e.text.includes(btMon.ability)) revealAb(targetUid, btMon.ability);
@@ -22227,16 +22488,17 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     if (m) m.className += ' tera-flash mvt-' + slug(mv.teraType || 'Normal');
                     refreshPlate(targetUid);
                     await new Promise((r) => setTimeout(r, 450 * ctx.k()));
-                } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
+                } else if (e.kind === 'mega' && m && /Mega Evolved|Primal Reversion/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
-                    // A new image (not a new src on the old one): its load fallbacks use the Mega name and the right side. Built early so it preloads.
+                    // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
                     const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
                     const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
                     if (next) await this.ready(next);
                     await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
                     const mv = liveMons.get(String(e.mon)); const btMon = this.findBtMon(bt, e.mon);
                     if (mv) {
-                        mv.mega = true; mv.species = species || mv.species; mv.spriteName = mv.species;
+                        if (e.primal) mv.primal = true; else mv.mega = true;
+                        mv.species = species || mv.species; mv.spriteName = mv.species;
                         if (e.types) { mv.types = e.types.slice(); mv.visTypes = e.types.slice(); }
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
                         if (btMon) {
@@ -22393,7 +22655,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             return h('div', { class: 'sim-mon' + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
                 this.spriteImg(m.spriteName, { alt: m.name }, null, own),
                 h('div', { class: 'sim-mon-info' }, [
-                    h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
+                    h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.primal ? h('span', { class: 'sim-tag', text: 'Primal' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
                     h('div', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t }))),
                     h('div', { class: 'sim-hp', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, h('div', { class: 'sim-hp-fill ' + hpClass, style: 'width:' + m.hpPct + '%' })),
                     h('div', { class: 'sim-muted', text: m.hp !== undefined ? m.hp + ' / ' + m.maxHp + ' HP (' + m.hpPct + '%)' : m.hpPct + '% HP' }),
@@ -22466,6 +22728,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                             h('strong', { text: m.name }),
                             m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
                             m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
+                m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null,
                             m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).toUpperCase() }) : null,
                             m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null,
                             m.fainted ? h('span', { class: 'bx-flag', text: 'KO' }) : null
@@ -22573,7 +22836,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (sideIdx !== undefined && sideIdx !== null) attrs['data-side'] = sideIdx;
             if (slot !== undefined && slot !== null) attrs['data-slot'] = slot;
             const el = h('div', attrs, [
-                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
+                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),

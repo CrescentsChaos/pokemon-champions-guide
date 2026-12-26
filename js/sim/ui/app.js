@@ -99,11 +99,39 @@
         }
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
         spriteUrl(name, back, item) {
+            const raw = String(name || '');
+            const key = slug(raw);
+            const dir = back ? 'ani-back' : 'ani';
+            if (key === 'minior' || key === 'minior-meteor') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior-meteor.gif';
+            }
+            if (key === 'minior-core') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior.gif';
+            }
+            const FORM_SLUGS = {
+                'castform-sunny': 'castform-sunny', 'castform-rainy': 'castform-rainy', 'castform-snowy': 'castform-snowy',
+                'cherrim-sunshine': 'cherrim-sunshine',
+                'cramorant-gulping': 'cramorant-gulping', 'cramorant-gorging': 'cramorant-gorging',
+                'eiscue-ice': 'eiscue', 'eiscue-noice': 'eiscue-noice',
+                'morpeko-hangry': 'morpeko-hangry',
+                'darmanitan-zen': 'darmanitan-zen', 'darmanitan-galar-zen': 'darmanitan-galarzen',
+                'wishiwashi-school': 'wishiwashi-school',
+                'aegislash-blade': 'aegislash-blade',
+                'zygarde-complete': 'zygarde-complete',
+                'palafin-hero': 'palafin-hero',
+                'terapagos-terastal': 'terapagos-terastal', 'terapagos-stellar': 'terapagos-stellar'
+            };
+            if (FORM_SLUGS[key]) {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + FORM_SLUGS[key] + '.gif';
+            }
+            if (/^silvally-/.test(key)) {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
+            }
             const MS = this.win.MegaSprites;
             if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
             if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
-            return 'https://play.pokemonshowdown.com/sprites/' + (back ? 'ani-back' : 'ani') + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
+            return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
         }
         /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
         spriteImg(name, attrs, item, back) {
@@ -1045,11 +1073,14 @@
             mv.slot = e.slot != null ? e.slot : mv.slot;
             mv.fainted = false; mv.boosts = {}; mv.volatiles = []; mv.terastallized = false; mv.teraType = null;
             const alreadyMega = logSlice.some((x) => x.kind === 'mega' && String(x.mon) === String(e.mon) && /Mega Evolved/.test(x.text));
-            const visName = (!mv.own && e.shown) || (alreadyMega ? btMon.speciesRec.Name : btMon.baseRec.Name);
+            const alreadyPrimal = logSlice.some((x) => x.kind === 'mega' && String(x.mon) === String(e.mon) && (x.primal || /Primal Reversion/.test(x.text)));
+            const alreadyForm = alreadyMega || alreadyPrimal;
+            const visName = (!mv.own && e.shown) || (alreadyForm ? btMon.speciesRec.Name : btMon.baseRec.Name);
             const visRec = (bt.data && bt.data.species && bt.data.species(visName)) || btMon.baseRec;
             mv.mega = alreadyMega;
+            mv.primal = alreadyPrimal;
             mv.species = visName; mv.spriteName = visName;
-            if (!alreadyMega && visRec) {
+            if (!alreadyForm && visRec) {
                 mv.ability = mv.own ? btMon.baseAbility : (VM.revealed(bt, btMon, logSlice).ability ? btMon.baseAbility : null);
                 mv.abilityDesc = (mv.ability && bt.data && bt.data.ability && bt.data.ability(mv.ability) && bt.data.ability(mv.ability).description) || '';
                 mv.visTypes = [visRec.Type_1, visRec.Type_2].filter(Boolean);
@@ -1197,6 +1228,21 @@
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
                         refreshPlate(targetUid);
                     }
+                } else if (e.kind === 'ability' && targetUid && e.forme) {
+                    const mv = liveMons.get(String(targetUid)); const btMon = this.findBtMon(bt, targetUid);
+                    if (mv) {
+                        mv.species = e.forme; mv.spriteName = e.forme;
+                        if (e.types) { mv.types = e.types.slice(); mv.visTypes = e.types.slice(); }
+                        if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
+                        if (btMon && mv.own) mv.stats = Object.assign({ hp: btMon.maxHp }, btMon.stats);
+                        const spRec = bt.data && bt.data.species ? bt.data.species(e.forme) : null;
+                        if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
+                        if (m) {
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
+                        }
+                        refreshPlate(targetUid);
+                    }
                 } else if (e.kind === 'ability' && targetUid) {
                     const btMon = this.findBtMon(bt, targetUid);
                     if (btMon && btMon.ability && e.text && e.text.includes(btMon.ability)) revealAb(targetUid, btMon.ability);
@@ -1258,16 +1304,17 @@
                     if (m) m.className += ' tera-flash mvt-' + slug(mv.teraType || 'Normal');
                     refreshPlate(targetUid);
                     await new Promise((r) => setTimeout(r, 450 * ctx.k()));
-                } else if (e.kind === 'mega' && m && /Mega Evolved/.test(e.text)) {
+                } else if (e.kind === 'mega' && m && /Mega Evolved|Primal Reversion/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
-                    // A new image (not a new src on the old one): its load fallbacks use the Mega name and the right side. Built early so it preloads.
+                    // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
                     const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
                     const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
                     if (next) await this.ready(next);
                     await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
                     const mv = liveMons.get(String(e.mon)); const btMon = this.findBtMon(bt, e.mon);
                     if (mv) {
-                        mv.mega = true; mv.species = species || mv.species; mv.spriteName = mv.species;
+                        if (e.primal) mv.primal = true; else mv.mega = true;
+                        mv.species = species || mv.species; mv.spriteName = mv.species;
                         if (e.types) { mv.types = e.types.slice(); mv.visTypes = e.types.slice(); }
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
                         if (btMon) {
@@ -1424,7 +1471,7 @@
             return h('div', { class: 'sim-mon' + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
                 this.spriteImg(m.spriteName, { alt: m.name }, null, own),
                 h('div', { class: 'sim-mon-info' }, [
-                    h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
+                    h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.primal ? h('span', { class: 'sim-tag', text: 'Primal' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
                     h('div', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t }))),
                     h('div', { class: 'sim-hp', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, h('div', { class: 'sim-hp-fill ' + hpClass, style: 'width:' + m.hpPct + '%' })),
                     h('div', { class: 'sim-muted', text: m.hp !== undefined ? m.hp + ' / ' + m.maxHp + ' HP (' + m.hpPct + '%)' : m.hpPct + '% HP' }),
@@ -1497,6 +1544,7 @@
                             h('strong', { text: m.name }),
                             m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
                             m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
+                m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null,
                             m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).toUpperCase() }) : null,
                             m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null,
                             m.fainted ? h('span', { class: 'bx-flag', text: 'KO' }) : null
@@ -1604,7 +1652,7 @@
             if (sideIdx !== undefined && sideIdx !== null) attrs['data-side'] = sideIdx;
             if (slot !== undefined && slot !== null) attrs['data-slot'] = slot;
             const el = h('div', attrs, [
-                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
+                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),

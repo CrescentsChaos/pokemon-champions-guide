@@ -54,6 +54,9 @@
         'Aegislash-Blade': { HP: 60, Attack: 140, Defense: 50, 'Sp.Atk': 140, 'Sp.Def': 50, Speed: 60 },
         'Palafin-Hero': { HP: 100, Attack: 160, Defense: 97, 'Sp.Atk': 106, 'Sp.Def': 87, Speed: 100 },
         'Castform-Sunny': { Type_1: 'Fire', Type_2: 'None' }, 'Castform-Rainy': { Type_1: 'Water', Type_2: 'None' }, 'Castform-Snowy': { Type_1: 'Ice', Type_2: 'None' },
+        'Cherrim-Sunshine': { Type_1: 'Grass', Type_2: 'None' },
+        'Cramorant-Gulping': {}, 'Cramorant-Gorging': {},
+        'Eiscue-Noice': { HP: 75, Attack: 80, Defense: 70, 'Sp.Atk': 65, 'Sp.Def': 50, Speed: 130 },
         'Morpeko-Hangry': {},
         'Darmanitan-Zen': { HP: 105, Attack: 30, Defense: 105, 'Sp.Atk': 140, 'Sp.Def': 105, Speed: 55, Type_1: 'Fire', Type_2: 'Psychic' },
         'Darmanitan-Galar-Zen': { HP: 105, Attack: 160, Defense: 55, 'Sp.Atk': 30, 'Sp.Def': 55, Speed: 135, Type_1: 'Ice', Type_2: 'Fire' },
@@ -115,7 +118,7 @@
                 item: slot.item && norm(slot.item) !== 'none' ? (this.data.item(slot.item) || { name: slot.item }).name : '', itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
-                fainted: false, slot: null, mega: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
+                fainted: false, slot: null, mega: false, primal: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
                 moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, moveHistory: [], usedMoves: new Set(), protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
@@ -178,7 +181,7 @@
                 speciesRec: sp, baseRec: sp, types: [sp.Type_1, sp.Type_2].filter((t) => t && t !== 'None'),
                 hp: Math.max(1, Math.round(100 * mon.hp / mon.maxHp)), maxHp: 100, level: mon.level,
                 fainted: mon.fainted, status: mon.status, boosts: { ...mon.boosts }, volatiles,
-                mega: mon.mega, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
+                mega: mon.mega, primal: mon.primal, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
                 moveActions: mon.moveActions, activeTurns: mon.activeTurns, protectCount: mon.protectCount,
                 ability: '', item: '', moves: [], once: {} };
         }
@@ -204,6 +207,7 @@
         /** Ability of `target` as seen by an attacker that may ignore it (Mold Breaker family). */
         defAbilityKey(target, user) {
             const k = this.abilityKey(target);
+            if (Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(k)) return k;
             const ignores = user && user !== target && (['moldbreaker', 'teravolt', 'turboblaze'].includes(this.abilityKey(user)) || this.ignoringMove);
             if (ignores && Abilities.BREAKABLE.has(k) && this.itemKey(target) !== 'abilityshield') return '';
             return k;
@@ -211,7 +215,11 @@
         canEatBerry(mon) { return !this.foesOf(mon).some((f) => ['unnerve', 'asoneglastrier', 'asonespectrier'].includes(this.abilityKey(f))); }
         makesContact(user, info) { return info.contact && this.abilityKey(user) !== 'longreach' && this.itemKey(user) !== 'protectivepads' && !(this.itemKey(user) === 'punchingglove' && info.tags.includes('Punching')); }
         itemKey(mon) { return this.itemActive(mon) ? norm(mon.item) : ''; }
-        abilityKey(mon) { return mon.abilitySuppressed || mon.gasSuppressed ? '' : norm(mon.ability); }
+        abilityKey(mon) {
+            const raw = norm(mon.ability);
+            if (Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(raw)) return raw;
+            return mon.abilitySuppressed || mon.gasSuppressed ? '' : raw;
+        }
         typesOf(mon) {
             if (mon.terastallized && mon.teraType && mon.teraType !== 'Stellar') return [mon.teraType];
             return mon.addedType && !mon.types.includes(mon.addedType) ? mon.types.concat(mon.addedType) : mon.types;
@@ -379,6 +387,15 @@
             return null;
         }
 
+        _megaFormeInfo(mon) {
+            if (!mon || mon.mega || mon.primal) return null;
+            const byStone = this.itemActive(mon) ? this.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+            if (byStone) return { forme: byStone, byMove: null };
+            const byMove = this.data.moveMegaFormeFor ? this.data.moveMegaFormeFor(mon.baseRec.Name, mon.moves) : null;
+            if (byMove) return { forme: byMove, byMove: true };
+            return null;
+        }
+
         _activeRequest(mon, slot) {
             const side = this.sides[mon.side];
             const forced = mon.volatiles.forced || (mon.volatiles.commanding ? { kind: 'commander', move: 'Commanding Dondozo' } : null);
@@ -391,13 +408,14 @@
                     pp: mv.pp, maxPp: mv.maxPp, targetType: tt, needsTarget: to.needs, targets: to.targets, disabledReason: forced ? 'Locked in' : this._moveRestriction(mon, mv) };
             });
             const struggle = !forced && moves.every((m) => m.disabledReason);
-            const megaForme = !mon.mega && !side.megaUsed && this.data.megaFormeFor(mon.baseRec.Name, mon.item) && this.itemActive(mon) ? this.data.megaFormeFor(mon.baseRec.Name, mon.item) : null;
+            const megaInfo = !mon.mega && !mon.primal && !side.megaUsed ? this._megaFormeInfo(mon) : null;
+            const megaForme = megaInfo ? megaInfo.forme : null;
             return {
                 slot, teamIdx: mon.teamIdx, name: mon.name, hp: mon.hp, maxHp: mon.maxHp, forced: forced ? { kind: forced.kind, move: forced.move } : null,
                 moves, struggle: struggle ? { index: -1, name: 'Struggle', needsTarget: false, targets: [], targetType: 'randomNormal' } : null,
                 canSwitch: !forced && !this._isTrapped(mon) && bench.length > 0, trapped: this._isTrapped(mon),
                 canMega: !!megaForme, megaForme: megaForme ? megaForme.Name : null,
-                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !side.teraUsed && !mon.mega)
+                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !side.teraUsed && !mon.mega && !mon.primal)
             };
         }
 
@@ -604,6 +622,7 @@
             if (hw.healingWish && !mon.fainted) { if (hw.healingWish === 'lunar') mon.moves.forEach((m) => { m.pp = m.maxPp; }); delete hw.healingWish; mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn; mon.hp = mon.maxHp; this.addLog('heal', mon.name + ' was fully restored by the healing wish!'); }
             if (!o.skipHazards) this._applyHazards(mon);
             if (mon.fainted) return;
+            this._doPrimal(mon);
             const ab = this.abilityKey(mon);
             const ah = Abilities.HOOKS[ab]; const st = Abilities.STATUS[ab];
             if (ah && ah.onSwitchIn) ah.onSwitchIn(this, mon);
@@ -611,7 +630,7 @@
             const ik = this.itemKey(mon);
             const ih = Items.HOOKS[ik]; const ist = Items.STATUS[ik];
             if (ih && ih.onSwitchIn) ih.onSwitchIn(this, mon);
-            if (ik && !this.data.megaStones.has(ik) && (!ist || ist.state === 'unimplemented' || ist.state === 'partial')) this.noteUnimplemented('item', mon.item, (ist && ist.note) || 'not classified');
+            if (ik && !this.data.megaStones.has(ik) && !(this.data.primalOrbs && this.data.primalOrbs.has(ik)) && (!ist || ist.state === 'unimplemented' || ist.state === 'partial')) this.noteUnimplemented('item', mon.item, (ist && ist.note) || 'not classified');
             this._itemUpdate(mon);
             this._updateFormAbilities();
         }
@@ -687,11 +706,26 @@
             return true;
         }
 
+        _doPrimal(mon) {
+            if (!mon || mon.fainted || mon.primal || mon.mega || !this.itemActive(mon)) return false;
+            const forme = this.data.primalFormeFor ? this.data.primalFormeFor(mon.baseRec.Name, mon.item) : null;
+            if (!forme) return false;
+            mon.speciesRec = forme; mon.primal = true;
+            mon.types = speciesTypes(forme);
+            const ab = Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability;
+            if (ab) { mon.ability = ab; mon.abilitySuppressed = false; }
+            this._recalcStats(mon, false);
+            this.addLog('mega', mon.name + "'s Primal Reversion! It reverted to its primal form!", { mon: mon.uid, primal: true, species: forme.Name, ability: mon.ability, types: mon.types.slice() });
+            return true;
+        }
+
         _doMega(mon) {
             const side = this.sides[mon.side];
-            const forme = this.data.megaFormeFor(mon.baseRec.Name, mon.item);
-            if (!forme || mon.mega || side.megaUsed || !this.itemActive(mon)) return;
-            this.addLog('mega', mon.name + "'s " + mon.item + ' is reacting to the Mega Ring!', { mon: mon.uid });
+            const info = !side.megaUsed ? this._megaFormeInfo(mon) : null;
+            const forme = info && info.forme;
+            if (!forme || mon.mega || mon.primal || side.megaUsed) return;
+            if (info.byMove) this.addLog('mega', mon.name + "'s fervent wish has reached its trainer!", { mon: mon.uid });
+            else this.addLog('mega', mon.name + "'s " + mon.item + ' is reacting to the Mega Ring!', { mon: mon.uid });
             mon.speciesRec = forme; mon.mega = true; side.megaUsed = true;
             mon.types = speciesTypes(forme);
             const ab = Array.isArray(forme.Ability) ? forme.Ability[0] : forme.Ability;
@@ -706,9 +740,17 @@
 
         _doTera(mon) {
             const side = this.sides[mon.side];
-            if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega) return;
+            if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega || mon.primal) return;
             mon.terastallized = true; side.teraUsed = true;
             this.addLog('tera', mon.name + ' Terastallized into the ' + mon.teraType + ' type!', { mon: mon.uid, teraType: mon.teraType });
+            if (/^Terapagos/.test(mon.baseRec.Name) && mon.formeKey !== 'stellar' && this.changeForme(mon, 'Terapagos-Stellar', { permanent: true })) {
+                const oldHp = mon.hp, oldMax = mon.maxHp;
+                mon.formeKey = 'stellar';
+                mon.ability = 'Teraform Zero';
+                mon.hp = Math.min(mon.maxHp, oldHp + (mon.maxHp - oldMax));
+                this.addLog('ability', mon.name + ' transformed into Stellar Form!', { mon: mon.uid, forme: 'Terapagos-Stellar', ability: 'Teraform Zero' });
+                if (Abilities.HOOKS.teraformzero && Abilities.HOOKS.teraformzero.onSwitchIn) Abilities.HOOKS.teraformzero.onSwitchIn(this, mon);
+            }
         }
 
         // ---------------------------------------------------------------- fainting / damage / healing / boosts / status
@@ -725,8 +767,8 @@
             });
             mon.slot = null; mon.volatiles = {}; mon.boosts = NO_BOOSTS(); mon.status = null; mon.statusTurns = 0; mon.toxicN = 0; delete mon.statusStartedTurn;
             this._refreshGas(); this._checkPrimal();
-            if (mon.mega) { // forme reverts on faint (the side keeps its used Mega Evolution)
-                mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.ability = mon.baseAbility;
+            if (mon.mega || mon.primal) { // forme reverts on faint (the side keeps its used Mega Evolution)
+                mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.primal = false; mon.ability = mon.baseAbility;
                 this._recalcStats(mon, false); mon.hp = 0;
             }
             mon.terastallized = false; mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
@@ -839,6 +881,7 @@
             }
             const imm = Abilities.STATUS_IMMUNE[ak];
             if (imm && (imm === 'all' || imm.includes(status))) return mon.ability + ' prevents it';
+            if (ak === 'shieldsdown' && /^Minior/.test(mon.baseRec.Name) && !mon.formeKey) return 'Shields Down protects Minior in Meteor Form';
             if (ak === 'leafguard' && this.effectiveWeather() === 'sun') return 'Leaf Guard in harsh sunlight';
             // ally-protecting abilities
             if (status === 'slp') {
@@ -1106,6 +1149,13 @@
             else ok = this._useTargeted(user, rec, info, ttype, targetSpec, ctx);
             if (info.hand.selfDestruct && !user.fainted && (ctx.resolved || ttype === 'self')) this.faint(user);
             this.ignoringMove = false;
+            if ((info.key === 'surf' || info.key === 'dive') && !user.fainted && this.abilityKey(user) === 'gulpmissile' && /^Cramorant/.test(user.baseRec.Name) && !user.volatiles.gulp) {
+                const prey = user.hp > user.maxHp / 2 ? 'arrokuda' : 'pikachu';
+                const fName = prey === 'arrokuda' ? 'Cramorant-Gulping' : 'Cramorant-Gorging';
+                user.volatiles.gulp = prey;
+                this.changeForme(user, fName);
+                this.addLog('ability', user.name + ' caught a ' + (prey === 'arrokuda' ? 'Arrokuda' : 'Pikachu') + '!', { mon: user.uid, forme: fName });
+            }
             if (ok && info.tags.includes('Dance') && !ctx.dance) this.allActive().filter((m) => m !== user && this.abilityKey(m) === 'dancer').forEach((m) => { this.addLog('ability', m.name + " joined the dance with Dancer!"); this._useMove(m, rec, null, { nested: true, dance: true }); });
             return ok;
         }
@@ -1120,6 +1170,13 @@
             }
             const TEXT = { air: ' flew up high!', underground: ' burrowed its way under the ground!', underwater: ' hid underwater!', vanished: ' vanished instantly!' };
             this.addLog('volatile', user.name + (TEXT[c.invulnerable] || ' is charging up!'));
+            if (info.key === 'dive' && !user.fainted && this.abilityKey(user) === 'gulpmissile' && /^Cramorant/.test(user.baseRec.Name) && !user.volatiles.gulp) {
+                const prey = user.hp > user.maxHp / 2 ? 'arrokuda' : 'pikachu';
+                const fName = prey === 'arrokuda' ? 'Cramorant-Gulping' : 'Cramorant-Gorging';
+                user.volatiles.gulp = prey;
+                this.changeForme(user, fName);
+                this.addLog('ability', user.name + ' caught a ' + (prey === 'arrokuda' ? 'Arrokuda' : 'Pikachu') + '!', { mon: user.uid, forme: fName });
+            }
             user.volatiles.forced = { kind: 'charge', move: rec.name, target: targetSpec || null };
             if (c.invulnerable) user.volatiles.invulnerable = c.invulnerable;
             (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); });
@@ -1313,7 +1370,10 @@
         }
         _refreshGas() {
             const gas = this.allActive().filter((m) => norm(m.ability) === 'neutralizinggas' && !m.abilitySuppressed);
-            this.allActive().forEach((m) => { m.gasSuppressed = gas.length > 0 && norm(m.ability) !== 'neutralizinggas' && !(m.item && norm(m.item) === 'abilityshield'); });
+            this.allActive().forEach((m) => {
+                const raw = norm(m.ability);
+                m.gasSuppressed = gas.length > 0 && raw !== 'neutralizinggas' && !(Abilities.NO_SUPPRESS && Abilities.NO_SUPPRESS.has(raw)) && !(m.item && norm(m.item) === 'abilityshield');
+            });
         }
         _updateParadox(m) {
             const k = this.abilityKey(m);
@@ -1323,20 +1383,31 @@
             if (!natural && !m.volatiles[vk] && this.itemKey(m) === 'boosterenergy') { m.volatiles[vk] = true; this.consumeItem(m, 'used'); this.addLog('ability', m.name + "'s " + m.ability + ' was activated!'); }
         }
         _typeFromItem(m) {
-            const k = norm(m.item || ''); const PLATES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
-            const want = this.abilityKey(m) === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
+            const k = norm(m.item || ''); const ak = this.abilityKey(m);
+            const PLATES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
+            if (ak === 'rkssystem' && /^Silvally/.test(m.baseRec.Name)) {
+                const want = /memory$/.test(k) ? cap(k.replace('memory', '')) : 'Normal';
+                m.types = [want];
+                const fName = want === 'Normal' ? 'Silvally' : 'Silvally-' + want;
+                const rec = Object.assign({}, m.baseRec, { Name: fName, Type_1: want, Type_2: 'None' });
+                m.speciesRec = rec;
+                this.addLog('ability', m.name + ' is ' + want + ' type!', { mon: m.uid, forme: fName, types: [want] });
+                return;
+            }
+            const want = ak === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
             if (want) m.types = [want];
         }
         _updateHpForme(m) {
             const k = this.abilityKey(m); const n = m.baseRec.Name; let want = null;
             if (k === 'zenmode' && /^Darmanitan/.test(n)) want = m.hp <= m.maxHp / 2 ? (/Galar/.test(n) ? 'Darmanitan-Galar-Zen' : 'Darmanitan-Zen') : null;
-            else if (k === 'schooling' && /^Wishiwashi/.test(n)) want = m.level >= 20 && m.hp > m.maxHp / 4 ? 'Wishiwashi-School' : null;
+            else if (k === 'schooling' && /^Wishiwashi/.test(n)) want = m.level >= 20 && m.hp >= m.maxHp / 4 ? 'Wishiwashi-School' : null;
             else if (k === 'shieldsdown' && /^Minior/.test(n)) want = m.hp <= m.maxHp / 2 ? 'Minior-Core' : null;
             else return;
             if ((m.formeKey || null) === want) return;
             if (m.formeKey) this._revertForme(m);
             m.formeKey = null;
-            if (want && this.changeForme(m, want)) { m.formeKey = want; this.addLog('ability', m.name + ' changed its forme!', { mon: m.uid }); }
+            if (want && this.changeForme(m, want)) { m.formeKey = want; this.addLog('ability', m.name + ' changed its forme!', { mon: m.uid, forme: want, types: m.types.slice() }); }
+            else this.addLog('ability', m.name + ' returned to its original forme!', { mon: m.uid, forme: m.baseRec.Name, types: m.types.slice() });
         }
         _applyHealAmount(m, amt) {
             if (m.hp >= m.maxHp || m.volatiles.healBlock) return false;
@@ -1360,6 +1431,7 @@
         /** Item removed or swapped away (Knock Off, Thief...). */
         takeItem(mon, source, how) {
             if (!mon.item || mon.itemConsumed) return null;
+            if (this.data.primalFormeFor && this.data.primalFormeFor(mon.baseRec.Name, mon.item)) return null;
             if (this.abilityKey(mon) === 'stickyhold' && source && source !== mon) return null;
             const it = mon.item; mon.item = ''; mon.itemConsumed = false;
             if (this.abilityKey(mon) === 'unburden') mon.volatiles.unburden = true;
@@ -1776,7 +1848,9 @@
                 return { dealt, hitSub: false, disguise: true };
             }
             if (tk === 'iceface' && amount > 0 && info.rec.damage_class === 'Physical' && /^Eiscue/.test(t.baseRec.Name) && !(t.once && t.once.iceBroken)) {
-                t.once = t.once || {}; t.once.iceBroken = true; this.addLog('ability', t.name + "'s Ice Face broke!");
+                t.once = t.once || {}; t.once.iceBroken = true;
+                this.changeForme(t, 'Eiscue-Noice');
+                this.addLog('ability', t.name + "'s Ice Face broke!", { mon: t.uid, forme: 'Eiscue-Noice' });
                 return { dealt: 0, hitSub: false, disguise: true };
             }
             const before = t.hp;
@@ -1959,7 +2033,7 @@
             mon.addedType = null;
             if (why === 'switch' && !mon.fainted && this.abilityKey(mon) === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero) {
                 mon.hero = true; this.changeForme(mon, 'Palafin-Hero', { permanent: true });
-                this.addLog('ability', mon.name + ' changed into its Hero Form!', { mon: mon.uid });
+                this.addLog('ability', mon.name + ' changed into its Hero Form!', { mon: mon.uid, forme: 'Palafin-Hero' });
             }
             if (mon.volatiles.commanding) { const d = this.allActive().find((x) => x.uid === mon.volatiles.commanding); if (d) delete d.volatiles.commanded; }
             if (mon.volatiles.commanded) { const tt = this.allActive().find((x) => x.volatiles.commanding === mon.uid); if (tt) { delete tt.volatiles.commanding; delete tt.volatiles.invulnerable; } }
@@ -1976,8 +2050,23 @@
                     if ((m.formeKey || null) !== want) {
                         if (m.formeKey) this._revertForme(m);
                         m.formeKey = want;
-                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into ' + m.types[0] + ' type!', { mon: m.uid });
+                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into ' + m.types[0] + ' type!', { mon: m.uid, forme: want, types: m.types.slice() });
+                        else if (!want) this.addLog('ability', m.name + ' returned to its Normal Form!', { mon: m.uid, forme: m.baseRec.Name, types: m.types.slice() });
                     }
+                }
+                if (/^Cherrim/.test(m.baseRec.Name) && !m.transformed && (k === 'flowergift' || m.formeKey)) {
+                    const want = k === 'flowergift' && this.effectiveWeather() === 'sun' ? 'Cherrim-Sunshine' : null;
+                    if ((m.formeKey || null) !== want) {
+                        if (m.formeKey) this._revertForme(m);
+                        m.formeKey = want;
+                        if (want && this.changeForme(m, want)) this.addLog('ability', m.name + ' transformed into Sunshine Form!', { mon: m.uid, forme: want });
+                        else if (!want) this.addLog('ability', m.name + ' returned to Overcast Form!', { mon: m.uid, forme: m.baseRec.Name });
+                    }
+                }
+                if (k === 'iceface' && /^Eiscue/.test(m.baseRec.Name) && !m.transformed && ['snow', 'hail'].includes(this.effectiveWeather()) && m.once && m.once.iceBroken) {
+                    m.once.iceBroken = false;
+                    this._revertForme(m);
+                    this.addLog('ability', m.name + "'s Ice Face was restored!", { mon: m.uid, forme: m.speciesRec.Name });
                 }
                 const TT = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' };
                 if (!m.terastallized && !m.transformed) {
@@ -2018,7 +2107,7 @@
             this.allActive().forEach((m) => {
                 if (this.abilityKey(m) !== 'symbiosis' || !m.item || m.itemConsumed) return;
                 const a = this.allyOf(m);
-                if (!a || !a.itemConsumed || a.item === '' || this.data.megaStones.has(norm(m.item))) return;
+                if (!a || !a.itemConsumed || a.item === '' || this.data.megaStones.has(norm(m.item)) || (this.data.primalOrbs && this.data.primalOrbs.has(norm(m.item)))) return;
                 const it = m.item; m.item = ''; m.itemConsumed = false; a.item = it; a.itemConsumed = false; delete a.volatiles.unburden;
                 this.addLog('ability', m.name + ' shared its ' + it + ' with ' + a.name + '!');
                 this._itemUpdate(a);
@@ -2059,7 +2148,7 @@
             // 1. weather (counts down first, deals damage only if it is still active)
             if (f.weather) {
                 if (!f.primal) f.weatherTurns--;
-                if (f.weatherTurns <= 0) { this.addLog('field', END_TEXT[f.weather]); f.weather = null; }
+                if (f.weatherTurns <= 0) { this.addLog('field', END_TEXT[f.weather]); f.weather = null; this._updateFormAbilities(); }
                 else {
                     this.addLog('field', { strongwinds: 'The strong winds blow.', sun: 'The sunlight is strong.', rain: 'Rain continues to fall.', sand: 'The sandstorm rages.', snow: 'Snow continues to fall.', hail: 'Hail continues to fall.' }[f.weather]);
                     const ew = this.effectiveWeather();
@@ -2145,7 +2234,8 @@
                 if (this.abilityKey(m) === 'hungerswitch' && /^Morpeko/.test(m.baseRec.Name) && !m.terastallized) {
                     m.volatiles.abilityActive = !m.volatiles.abilityActive;
                     if (m.volatiles.abilityActive) this.changeForme(m, 'Morpeko-Hangry'); else this._revertForme(m);
-                    this.addLog('ability', m.name + ' switched to ' + (m.volatiles.abilityActive ? 'Hangry' : 'Full Belly') + ' Mode!', { mon: m.uid });
+                    const fName = m.volatiles.abilityActive ? 'Morpeko-Hangry' : 'Morpeko';
+                    this.addLog('ability', m.name + ' switched to ' + (m.volatiles.abilityActive ? 'Hangry' : 'Full Belly') + ' Mode!', { mon: m.uid, forme: fName });
                 }
                 if (m.cudChew && m.cudChew.turn < this.turn) { const it = m.cudChew.item; m.cudChew = null; if (this.abilityKey(m) === 'cudchew' && this.canEatBerry(m)) { this.addLog('ability', m.name + ' regurgitated its ' + it + '!'); this.eatBerryNow(m, it); } }
             });
