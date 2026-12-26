@@ -1344,11 +1344,31 @@
                     if (!e.targets) continue;
                     const hit = e.targets.map((uid) => el(uid)).filter(Boolean);
                     if (!hit.length) { const foe = /status/i.test(e.category) ? null : Array.from(scene.querySelectorAll('.bx-mon:not(.ko)')).find((x) => x.getAttribute('data-side') !== m.getAttribute('data-side')); hit.push(foe || m); }
-                    // The first damage each target takes from this move lands together with the impact.
-                    const first = new Map(); const lines = []; ctx.mult = 1;
-                    for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) { const x = entries[j]; if (x.kind === 'damage' && e.targets.includes(x.mon) && !first.has(x.mon)) first.set(x.mon, x); if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x); if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult; }
+                    // Collect damage entries per target so multi-hit moves animate every hit.
+                    const first = new Map(); const extraHits = []; const lines = []; ctx.mult = 1;
+                    for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) {
+                        const x = entries[j];
+                        if (x.kind === 'damage' && e.targets.includes(x.mon)) {
+                            if (!first.has(x.mon)) first.set(x.mon, x);
+                            else extraHits.push(x);
+                        }
+                        if (x.kind === 'hit' || (x.kind === 'damage' && e.targets.includes(x.mon))) lines.push(x);
+                        if (x.kind === 'hit' && x.mult && x.mult !== 1 && ctx.mult === 1) ctx.mult = x.mult;
+                    }
                     ctx.onImpact = () => {
                         first.forEach((x, uid) => { setHp(x); shown.add(x); const t = el(uid); if (t) fx.hit(ctx, t); });
+                        if (extraHits.length) {
+                            const stepMs = Math.max(90, 175 * ctx.k());
+                            extraHits.forEach((x, idx) => {
+                                shown.add(x);
+                                setTimeout(() => {
+                                    if (!scene.isConnected) return;
+                                    setHp(x);
+                                    const t = el(x.mon);
+                                    if (t) fx.hit(ctx, t);
+                                }, Math.round(stepMs * (idx + 1)));
+                            });
+                        }
                         // Berries triggered by this hit start at impact, while
                         // the move's remaining effects are still playing.
                         if (fx.berry) for (let j = i + 1; j < entries.length && !['move', 'turn', 'switch'].includes(entries[j].kind); j++) {
@@ -1360,6 +1380,10 @@
                         this.revealLog(bt, lines);
                     }; // damage lines appear with the HP drop
                     ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; }
+                    if (extraHits.length) {
+                        const waitMs = Math.max(120, Math.round(175 * ctx.k() * extraHits.length));
+                        await new Promise((r) => setTimeout(r, waitMs));
+                    }
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;

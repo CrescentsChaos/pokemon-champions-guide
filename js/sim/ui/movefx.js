@@ -844,29 +844,35 @@ const CUSTOM_MOVES = {
  },
 
  moonblast(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Moonblast', col: '#f472b6', dur: 1650, hitAt: .62, shake: 9 }, (D, p) => {
-   const T = D.midOf(targets[0] || u), moonX = D.W * .5, moonY = 58 * D.z, fade = Math.sin(p * Math.PI);
-   D.tintScreen('#09051a', .55 * fade);
-   // Luminous pixel full Moon in upper sky
-   const mr = 3.6 * D.clamp(p / .25);
-   D.disk(moonX, moonY, 36 * D.z * D.clamp(p / .25), '#fde68a', .22 * fade);
-   D.stamp('moon', moonX, moonY, Math.max(.5, mr), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, fade);
-   // Moonlight energy threads converging then blasting target
-   if (p >= .22 && p < .68) {
-    const q = D.clamp((p - .22) / .4);
-    const bx = D.lerp(moonX, T.x, q), by = D.lerp(moonY, T.y, q);
-    D.line(moonX, moonY, bx, by, '#f472b6', D.u * 4.5, 1);
-    D.line(moonX, moonY, bx, by, '#ffffff', D.u * 1.8, 1);
-    D.disk(bx, by, 18 * D.z, '#fbcfe8', 1);
+  return runPixelFX(ctx, { label: 'Moonblast', col: '#f472b6', dur: 1620, hitAt: .62, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), fade = Math.sin(p * Math.PI);
+   D.tintScreen('#09051a', .48 * fade);
+   if (p < .24) {
+    // Moon coalesces in front of the user
+    const q = p / .24;
+    D.disk(M.x, M.y - 18 * D.z, 34 * D.z * q, '#fde68a', .26 * q);
+    D.stamp('moon', M.x, M.y - 18 * D.z, Math.max(.6, 2.8 * q), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, q);
+   } else if (p < .66) {
+    // Glowing moon travels directly from user to target in a graceful arc
+    const q = D.clamp((p - .24) / .4);
+    const arcY = -Math.sin(q * Math.PI) * 72 * D.z;
+    const mx = D.lerp(M.x, T.x, q), my = D.lerp(M.y - 18 * D.z, T.y, q) + arcY;
+    for (let i = 1; i <= 5; i++) {
+     const bq = Math.max(0, q - i * .06);
+     const tx = D.lerp(M.x, T.x, bq), ty = D.lerp(M.y - 18 * D.z, T.y, bq) - Math.sin(bq * Math.PI) * 72 * D.z;
+     D.disk(tx, ty, (20 - i * 3) * D.z, i % 2 ? '#f472b6' : '#fef08a', .42 - i * .07);
+    }
+    D.disk(mx, my, 34 * D.z, '#fde68a', .32);
+    D.stamp('moon', mx, my, 2.6 + .6 * Math.sin(q * Math.PI), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, 1);
    }
    if (p >= .58) {
     const h = D.clamp((p - .58) / .42), hf = 1 - h;
-    if (h < .2) D.tintScreen('#fbcfe8', .35 * (1 - h / .2));
-    D.disk(T.x, T.y, 65 * D.z * (1 - h), '#fbcfe8', hf * .65);
-    D.ring(T.x, T.y, (22 + 105 * h) * D.z, (14 + 72 * h) * D.z, '#f472b6', D.u * 2, hf);
+    if (h < .22) D.tintScreen('#fbcfe8', .35 * (1 - h / .22));
+    D.disk(T.x, T.y, 68 * D.z * (1 - h * .4), '#fbcfe8', hf * .65);
+    D.ring(T.x, T.y, (22 + 112 * h) * D.z, (14 + 74 * h) * D.z, '#f472b6', D.u * 2.4, hf);
     for (let s = 0; s < 10; s++) {
-     const a = (s / 10) * Math.PI * 2 + h * 2, r = (18 + 86 * h) * D.z;
-     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .78, 1.15, { '+': '#fff', '#': s % 2 ? '#f472b6' : '#fde047' }, hf);
+     const a = (s / 10) * Math.PI * 2 + h * 2, r = (18 + 88 * h) * D.z;
+     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .78, 1.25, { '+': '#fff', '#': s % 2 ? '#f472b6' : '#fde047' }, hf);
     }
    }
   });
@@ -1981,32 +1987,54 @@ const CUSTOM_MOVES = {
  },
 
  lightscreen(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Light Screen', col: '#fde047', dur: 1220, hitAt: .48 }, (D, p) => {
-   const found = D.allMons(u.classList && u.classList.contains('own') ? '.bx-mon.own' : '.bx-mon.foe');
-   const allies = found.length ? found : [D.midOf(u)];
+  return runPixelFX(ctx, { label: 'Light Screen', col: '#fde047', dur: 1280, hitAt: .48 }, (D, p) => {
+   const isOwn = u.classList && u.classList.contains('own');
+   const slots = isOwn
+    ? [{ x: D.W * .19, y: D.H * .76 }, { x: D.W * .42, y: D.H * .76 }]
+    : [{ x: D.W * .58, y: D.H * .38 }, { x: D.W * .81, y: D.H * .38 }];
    const env = Math.sin(p * Math.PI);
-   allies.forEach((A) => {
-    for (let k = -2; k <= 2; k++) {
-     D.hexFill(A.x + k * 14 * D.z, A.y - 10 * D.z + (k % 2 ? 12 : -12) * D.z, 22 * D.z, '#facc15', env * .2);
-     D.hex(A.x + k * 14 * D.z, A.y - 10 * D.z + (k % 2 ? 12 : -12) * D.z, 22 * D.z, '#fef08a', D.u, env * .88, 0);
-    }
-    D.line(A.x - 42 * D.z, A.y + (p * 80 - 40) * D.z, A.x + 42 * D.z, A.y + (p * 80 - 40) * D.z, '#ffffff', D.u * 1.4, env * .7);
-   });
+   const cx = (slots[0].x + slots[1].x) / 2, cy = (slots[0].y + slots[1].y) / 2;
+   // Full team barrier wall spanning both Doubles slots
+   const spanW = (slots[1].x - slots[0].x) + 120 * D.z, wallH = 88 * D.z;
+   D.g.save();
+   D.g.globalAlpha = env * .22;
+   D.g.fillStyle = '#fde047';
+   D.g.fillRect(cx - spanW / 2, cy - wallH / 2, spanW, wallH);
+   D.g.restore();
+   D.line(cx - spanW / 2, cy - wallH / 2, cx + spanW / 2, cy - wallH / 2, '#fef08a', D.u * 2.2, env * .92);
+   D.line(cx - spanW / 2, cy + wallH / 2, cx + spanW / 2, cy + wallH / 2, '#facc15', D.u * 2.2, env * .92);
+   for (let k = -3; k <= 3; k++) {
+    const hx = cx + k * (spanW / 7), hy = cy + (k % 2 ? 12 : -12) * D.z;
+    D.hexFill(hx, hy, 24 * D.z, '#facc15', env * .24);
+    D.hex(hx, hy, 24 * D.z, '#fef08a', D.u * 1.1, env * .9, 0);
+   }
+   D.line(cx - spanW / 2, cy + (p * wallH - wallH / 2), cx + spanW / 2, cy + (p * wallH - wallH / 2), '#ffffff', D.u * 1.6, env * .8);
   });
  },
 
  reflect(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Reflect', col: '#fb923c', dur: 1220, hitAt: .48 }, (D, p) => {
-   const found = D.allMons(u.classList && u.classList.contains('own') ? '.bx-mon.own' : '.bx-mon.foe');
-   const allies = found.length ? found : [D.midOf(u)];
+  return runPixelFX(ctx, { label: 'Reflect', col: '#fb923c', dur: 1280, hitAt: .48 }, (D, p) => {
+   const isOwn = u.classList && u.classList.contains('own');
+   const slots = isOwn
+    ? [{ x: D.W * .19, y: D.H * .76 }, { x: D.W * .42, y: D.H * .76 }]
+    : [{ x: D.W * .58, y: D.H * .38 }, { x: D.W * .81, y: D.H * .38 }];
    const env = Math.sin(p * Math.PI);
-   allies.forEach((A) => {
-    for (let k = -2; k <= 2; k++) {
-     D.hexFill(A.x + k * 14 * D.z, A.y + (k % 2 ? 10 : -10) * D.z, 22 * D.z, '#f97316', env * .22);
-     D.hex(A.x + k * 14 * D.z, A.y + (k % 2 ? 10 : -10) * D.z, 22 * D.z, '#fed7aa', D.u * 1.2, env * .9, Math.PI / 6);
-    }
-    D.ring(A.x, A.y, 48 * D.z, 22 * D.z, '#fb923c', D.u * 1.4, env * .75);
-   });
+   const cx = (slots[0].x + slots[1].x) / 2, cy = (slots[0].y + slots[1].y) / 2;
+   // Full team barrier wall spanning both Doubles slots
+   const spanW = (slots[1].x - slots[0].x) + 120 * D.z, wallH = 88 * D.z;
+   D.g.save();
+   D.g.globalAlpha = env * .24;
+   D.g.fillStyle = '#fb923c';
+   D.g.fillRect(cx - spanW / 2, cy - wallH / 2, spanW, wallH);
+   D.g.restore();
+   D.line(cx - spanW / 2, cy - wallH / 2, cx + spanW / 2, cy - wallH / 2, '#fed7aa', D.u * 2.2, env * .92);
+   D.line(cx - spanW / 2, cy + wallH / 2, cx + spanW / 2, cy + wallH / 2, '#f97316', D.u * 2.2, env * .92);
+   for (let k = -3; k <= 3; k++) {
+    const hx = cx + k * (spanW / 7), hy = cy + (k % 2 ? 12 : -12) * D.z;
+    D.hexFill(hx, hy, 24 * D.z, '#f97316', env * .25);
+    D.hex(hx, hy, 24 * D.z, '#fed7aa', D.u * 1.2, env * .92, Math.PI / 6);
+   }
+   D.ring(cx, cy, spanW * .46, wallH * .44, '#fb923c', D.u * 1.5, env * .78);
   });
  },
 
@@ -4804,6 +4832,71 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ watershuriken(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Water Shuriken', col: '#38bdf8', dur: 1180, hitAt: .42, shake: 9 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   for (let i = 0; i < 3; i++) {
+    const st = i * .16, q = D.clamp((p - st) / .38);
+    if (q <= 0 || q >= 1) continue;
+    const sx = D.lerp(M.x, T.x, q), sy = D.lerp(M.y, T.y, q) + (i - 1) * 14 * D.z * Math.sin(q * Math.PI);
+    D.line(sx - (T.x - M.x) * .12, sy - (T.y - M.y) * .12, sx, sy, '#0ea5e9', D.u * 2.2, .7);
+    const rot = p * 28 + i * 2;
+    for (let b = 0; b < 4; b++) {
+     const a = rot + (b * Math.PI) / 2;
+     D.line(sx, sy, sx + Math.cos(a) * 18 * D.z, sy + Math.sin(a) * 18 * D.z, b % 2 ? '#e0f2fe' : '#38bdf8', D.u * 2.4, 1);
+    }
+    D.disk(sx, sy, 6 * D.z, '#ffffff', 1);
+    if (q > .78) {
+     const h = (q - .78) / .22, f = 1 - h;
+     D.ring(T.x, T.y, (12 + 54 * h) * D.z, (8 + 36 * h) * D.z, '#7dd3fc', D.u * 2, f);
+     D.stamp('star4', T.x + (i - 1) * 14 * D.z, T.y, 1.35, { '+': '#fff', '#': '#38bdf8' }, f);
+    }
+   }
+  });
+ },
+
+ brickbreak(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Brick Break', col: '#fb923c', dur: 1180, hitAt: .48, shake: 16 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   if (p < .44) {
+    const q = p / .44;
+    const fy = D.lerp(T.y - 108 * D.z, T.y - 10 * D.z, q * q);
+    D.stamp('fist', T.x, fy, 2.35, { '+': '#fff', '#': '#fb923c', '-': '#9a3412' }, 1);
+    D.line(T.x, T.y - 120 * D.z, T.x, fy, '#fde047', D.u * 3.5, .75 * q);
+   }
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), fade = 1 - h;
+    D.tintScreen('#fff7ed', .28 * (1 - Math.min(1, h * 3)));
+    // Shattering barrier shards
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + .3;
+     const dist = (14 + 86 * h) * D.z;
+     D.hexFill(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .68 + h * h * 42 * D.z, 9 * D.z, i % 2 ? '#fdba74' : '#7dd3fc', fade);
+    }
+    D.ring(T.x, T.y, (18 + 94 * h) * D.z, (12 + 56 * h) * D.z, '#f97316', D.u * 2.8, fade);
+    D.stamp('star4', T.x, T.y, 1.8, { '+': '#fff', '#': '#fde047' }, fade);
+   }
+  });
+ },
+
+ coil(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Coil', col: '#c084fc', dur: 1260, hitAt: .5 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   for (let turn = 0; turn < 3; turn++) {
+    const phase = p * 8 + turn * 2.1;
+    const ry = M.y + 38 * D.z - turn * 22 * D.z - p * 18 * D.z;
+    D.ring(M.x, ry, (46 - turn * 6) * D.z, 13 * D.z, turn % 2 ? '#c084fc' : '#a855f7', D.u * 2.6, env * .92);
+    const gx = M.x + Math.cos(phase) * (46 - turn * 6) * D.z;
+    const gy = ry + Math.sin(phase) * 13 * D.z;
+    D.disk(gx, gy, 5.5 * D.z, '#fde047', env);
+   }
+   for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + p * 5;
+    D.stamp('star4', M.x + Math.cos(a) * 38 * D.z, M.y - 36 * D.z * p, 1.1, { '+': '#fff', '#': '#d8b4fe' }, env);
+   }
+  });
  }
 };
 
@@ -4842,7 +4935,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
   const origImpact = ctx.onImpact;
   ctx.onImpact = () => {
    if (origImpact) origImpact();
-   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse|slackoff|toxic)$/i.test(ck)) {
+   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse|slackoff|toxic|coil)$/i.test(ck)) {
     hits.forEach((el) => fxHitSprite(ctx, el, '#fff', 400));
    }
   };

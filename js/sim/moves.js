@@ -301,7 +301,13 @@
     POST.gigatonhammer = () => {};  // the "not twice in a row" rule is in engine _moveRestriction
 
     // handled by the bridge adjusters (BattleCalc has no table for them): see calc-bridge.js adjust()
-    ['venoshock'].forEach((k) => CALC.add(k));
+    [
+        'venoshock', 'grassyglide', 'expandingforce', 'risingvoltage', 'terrainpulse',
+        'lashout', 'poltergeist', 'steelroller', 'eeriespell', 'scorchingsands',
+        'mistyexplosion', 'wickedblow', 'surgingstrikes', 'dualwingbeat', 'tripleaxel',
+        'dragonenergy', 'glaciallance', 'astralbarrage', 'flipturn', 'plasmafists',
+        'scaleshot', 'freezedry', 'facade'
+    ].forEach((k) => CALC.add(k));
     // ===================== full-roster pass: remaining moves from moves.json =====================
     const k9 = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
     const say = (b, t, kind) => { b.addLog(kind || 'volatile', t); return true; };

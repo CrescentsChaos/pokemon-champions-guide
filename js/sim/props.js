@@ -41,13 +41,15 @@
 
     const BALLS = ['pokeball', 'great-ball', 'master-ball', 'premier-ball', 'luxury-ball', 'dusk-ball', 'quick-ball', 'repeat-ball', 'nest-ball', 'net-ball', 'dive-ball', 'heal-ball', 'beast-ball', 'cherish-ball', 'dream-ball', 'fast-ball', 'friend-ball', 'heavy-ball', 'level-ball', 'love-ball', 'lure-ball', 'moon-ball', 'park-ball', 'safari-ball', 'sport-ball'];
     /** CSS fallback colours per ball: [top, bottom, band]. Used when no image for that ball exists in assets/props/. */
-    const BALL_LOOK = { pokeball: ['#e8453c', '#f3f3f3', '#111'], greatball: ['#2f6fe0', '#f3f3f3', '#111'], ultraball: ['#2b2b33', '#f3f3f3', '#f2c230'], masterball: ['#8b3fc7', '#f3f3f3', '#e83e8c'],
+    const BALL_LOOK = {
+        pokeball: ['#e8453c', '#f3f3f3', '#111'], greatball: ['#2f6fe0', '#f3f3f3', '#111'], ultraball: ['#2b2b33', '#f3f3f3', '#f2c230'], masterball: ['#8b3fc7', '#f3f3f3', '#e83e8c'],
         premierball: ['#f6f6f6', '#f6f6f6', '#d63a32'], luxuryball: ['#1c1c22', '#1c1c22', '#c9a227'], timerball: ['#f6f6f6', '#d63a32', '#111'], duskball: ['#2f9a4a', '#2a2a30', '#d63a32'],
         quickball: ['#2f9bde', '#f2c230', '#111'], repeatball: ['#f2c230', '#e8453c', '#111'], nestball: ['#9bd04a', '#c98a3c', '#111'], netball: ['#3aa6a0', '#1c1c22', '#111'],
         diveball: ['#2f6fe0', '#18348f', '#111'], healball: ['#f08fb4', '#f6f6f6', '#111'], beastball: ['#1d4ed8', '#0f172a', '#facc15'], cherishball: ['#dc2626', '#dc2626', '#111'],
         dreamball: ['#ec4899', '#f3f3f3', '#7e22ce'], fastball: ['#f97316', '#f3f3f3', '#facc15'], friendball: ['#16a34a', '#f3f3f3', '#ef4444'], heavyball: ['#64748b', '#f3f3f3', '#2563eb'],
         levelball: ['#eab308', '#f3f3f3', '#1c1917'], loveball: ['#f472b6', '#f3f3f3', '#be185d'], lureball: ['#0284c7', '#f3f3f3', '#ef4444'], moonball: ['#334155', '#f3f3f3', '#fde047'],
-        parkball: ['#eab308', '#f3f3f3', '#1d4ed8'], safariball: ['#65a30d', '#f3f3f3', '#78350f'], sportball: ['#ef4444', '#f3f3f3', '#ffffff'] };
+        parkball: ['#eab308', '#f3f3f3', '#1d4ed8'], safariball: ['#65a30d', '#f3f3f3', '#78350f'], sportball: ['#ef4444', '#f3f3f3', '#ffffff']
+    };
     const BALL_EXT = ['png', 'webp', 'gif', 'jpg', 'svg'];
     const LAYERED = ['spikes', 'toxicSpikes']; // side conditions where the stored number is a layer count (the others store turns left)
     const SCENE_AR = 8 / 5; // .bx-scene { aspect-ratio: 8 / 5 }: 1% of the width is 1.6% of the height
@@ -164,8 +166,10 @@
             const mk = (pos, side, count, flip) => {
                 if (!pos) return;
                 const w = pos.w !== undefined ? pos.w : d.w; const ar = pos.ar || d.ar || 0; const h = pos.h !== undefined ? pos.h : (d.h !== undefined ? d.h : (ar > 0 ? w * SCENE_AR / ar : w * (pos.hRatio !== undefined ? pos.hRatio : d.hRatio)));
-                const urls = candidates(d); out.push({ key: d.key, layer: LAYERS.includes(d.layer) ? d.layer : 'floor', url: urls[0] || '', urls, x: pos.x !== undefined ? pos.x : d.x, y: pos.y !== undefined ? pos.y : d.y, w, h,
-                    anim: ANIMS.includes(d.anim) ? d.anim : 'none', label: d.label || d.key, side: side || null, flip: !!flip, count: count || 0, opacity: d.opacity == null ? 1 : d.opacity });
+                const urls = candidates(d); out.push({
+                    key: d.key, layer: LAYERS.includes(d.layer) ? d.layer : 'floor', url: urls[0] || '', urls, x: pos.x !== undefined ? pos.x : d.x, y: pos.y !== undefined ? pos.y : d.y, w, h,
+                    anim: ANIMS.includes(d.anim) ? d.anim : 'none', label: d.label || d.key, side: side || null, flip: !!flip, count: count || 0, opacity: d.opacity == null ? 1 : d.opacity
+                });
             };
             if (d.sides) {
                 [['own', ownIdx], ['foe', 1 - ownIdx]].forEach(([name, idx]) => {
@@ -317,9 +321,11 @@
         return p;
     }
 
-    const api = { DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall,
+    const api = {
+        DEFAULTS, BALLS, BALL_LOOK, ballName, ballCandidates, ballCss, ballLoaded, loadBall,
         fxSpriteCandidates, fxSpriteLoaded, loadFxSprite, fxMoveConfig, fxMoveCandidates, fxMoveLoaded, loadFxMove,
         stadiumCandidates, stadiumLoaded, loadStadium,
-        LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; } };
+        LAYERS, ANIMS, WEATHERS, TERRAINS, ROOMS, SIDE_CONDS, configure, reset, markFailed, candidates, definitions, matches, resolve, get base() { return state.base; }
+    };
     return api;
 });
