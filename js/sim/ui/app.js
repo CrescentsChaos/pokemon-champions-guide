@@ -33,7 +33,7 @@
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
-            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
+            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.watchAi = ['heuristic', 'heuristic']; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
             const byName = (a, b) => a.localeCompare(b);
             this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
             this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
@@ -279,9 +279,24 @@
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Opponent type' }, [
-                        h('option', { value: 'random', text: 'Random legal-move bot' })].concat(this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })), [h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]));
+                        h('option', { value: 'random', text: 'Random legal-move bot' })].concat(
+                            this.aiChoices().filter((c) => c.id !== 'random').map((c) => h('option', { value: 'ai:' + c.id, text: c.name })),
+                            [h('option', { value: 'watch', text: 'Watch AI vs AI' }), h('option', { value: 'hotseat', text: 'Hot-seat (you control both sides)' })]
+                        ));
                     sel.value = this.mode === 'ai' ? 'ai:' + this.aiKind : this.mode; sel.addEventListener('change', () => { const [mode, kind] = sel.value.split(':'); this.mode = mode; if (kind) this.aiKind = kind; this.render(); }); return sel;
                 })()]),
+                this.mode === 'watch' ? h('label', { class: 'sim-field' }, ['Side 1 AI ', (() => {
+                    const sel = h('select', { class: 'sim-input', 'aria-label': 'Side 1 AI' }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
+                    sel.value = this.choice(this.watchAi[0]).id;
+                    sel.addEventListener('change', () => { this.watchAi[0] = sel.value; });
+                    return sel;
+                })()]) : null,
+                this.mode === 'watch' ? h('label', { class: 'sim-field' }, ['Side 2 AI ', (() => {
+                    const sel = h('select', { class: 'sim-input', 'aria-label': 'Side 2 AI' }, this.aiChoices().map((c) => h('option', { value: c.id, text: c.name })));
+                    sel.value = this.choice(this.watchAi[1]).id;
+                    sel.addEventListener('change', () => { this.watchAi[1] = sel.value; });
+                    return sel;
+                })()]) : null,
                 h('label', { class: 'sim-field' }, ['Live Coach ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Live Coach mode' }, [
                         h('option', { value: 'silent', text: 'Hidden (post-match analysis)' }),
@@ -329,11 +344,11 @@
                 return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
             return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, formatTools, pickers, errs,
-                h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn('Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
+                h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn(this.mode === 'watch' ? 'Watch AI vs AI' : 'Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
-            const title = i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team');
+            const title = this.mode === 'watch' ? (i === 0 ? 'Side 1 team (AI)' : 'Side 2 team (AI)') : (i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team'));
             const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
             const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => { summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i)); };
@@ -432,6 +447,43 @@
             s.best = pool[trueRandInt(pool.length, this.win)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best';
             this.say('Randomized: ' + this.best[s.best].name); this.render();
         }
+        async startWatch(setup) {
+            const c0 = this.choice(this.watchAi[0]), c1 = this.choice(this.watchAi[1]);
+            const agents = [c0.ai, c1.ai];
+            const EngineMod = (typeof module === 'object' && module.exports) ? require('../engine.js') : (this.win.Sim && this.win.Sim.Engine) || globalThis.Sim.Engine;
+            const PRNGMod = (typeof module === 'object' && module.exports) ? require('../prng.js') : (this.win.Sim && this.win.Sim.PRNG) || globalThis.Sim.PRNG;
+            const botRng = new PRNGMod('watch:' + setup.seed);
+            const bt = new EngineMod.Battle(this.env, this.data, { seed: setup.seed, rules: setup.rules || {}, teams: setup.teams });
+            let guard = 0;
+            while (!bt.ended && bt.pending && guard++ < 400) {
+                const p = bt.pending;
+                const waiting = p.sides.filter((s) => p.got[s] === undefined);
+                if (!waiting.length) break;
+                for (const s of waiting) {
+                    const ai = agents[s];
+                    let ch = ai && ai.choose ? ai.choose(bt, s, (n) => botRng.int(n)) : null;
+                    if (ch && typeof ch.then === 'function') ch = await ch;
+                    if (ch == null) ch = VM.randomAI.choose(bt, s, (n) => botRng.int(n));
+                    const r = bt.choose(s, ch);
+                    if (!r.ok) {
+                        const fallback = VM.randomAI.choose(bt, s, (n) => botRng.int(n));
+                        bt.choose(s, fallback);
+                    }
+                }
+            }
+            const replay = {
+                version: VM.REPLAY_VERSION || 1,
+                seed: setup.seed,
+                rules: setup.rules || {},
+                mode: 'ai',
+                teams: setup.teams,
+                choices: bt.choiceHistory,
+                result: bt.ended ? { winner: bt.winner, turns: bt.turn } : null,
+                unimplemented: bt.unimplemented
+            };
+            this.loadReplay(JSON.stringify(replay));
+            this.toggleReplayPlay();
+        }
         start() {
             this.errors = [];
             this.formatConfig.tera = !!this.tera;
@@ -439,6 +491,16 @@
             teams.forEach((t, i) => { if (!t.validation.ok) t.validation.errors.slice(0, 8).forEach((e) => this.errors.push((i === 0 ? 'Your team: ' : 'Opponent team: ') + e)); });
             if (this.errors.length) { this.say('Teams are not ready: ' + this.errors.length + ' problems.'); this.render(); return; }
             this.teamNames = [0, 1].map((i) => { const x = this.sel[i]; return x.mode === 'best' ? ((this.best[x.best] || {}).name || '') : x.mode === 'saved' ? ((this.saved[x.saved] || {}).name || 'Saved team') : x.mode === 'library' ? 'Library builds' : x.mode === 'paste' ? 'Pasted team' : 'Random team'; });
+            if (this.mode === 'watch') {
+                const c0 = this.choice(this.watchAi[0]), c1 = this.choice(this.watchAi[1]);
+                const n0 = (this.teamNames[0] && this.teamNames[0] !== 'Random team') ? this.trainerName(this.teamNames[0]) : c0.name;
+                const n1 = (this.teamNames[1] && this.teamNames[1] !== 'Random team') ? this.trainerName(this.teamNames[1]) : c1.name;
+                const setup = { seed: this.seed, mode: 'watch', rules: this.formatRules(), teams: [{ name: n0 + ' (' + c0.name + ')', slots: teams[0].slots }, { name: n1 + ' (' + c1.name + ')', slots: teams[1].slots }] };
+                if (this.coach) { this.coach.cancel(); this.coach = null; }
+                this.say('Starting AI vs AI match…');
+                this.startWatch(setup);
+                return;
+            }
             const setup = { seed: this.seed, mode: this.mode, rules: this.formatRules(), teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
@@ -477,7 +539,7 @@
         applyQuick(cfg) {
             if (!cfg || cfg.v !== 1 || !Array.isArray(cfg.sel) || cfg.sel.length !== 2) return false;
             if (typeof cfg.seed === 'string' && cfg.seed.trim()) this.seed = cfg.seed;
-            if (['ai', 'random', 'hotseat'].includes(cfg.mode)) this.mode = cfg.mode;
+            if (['ai', 'random', 'hotseat', 'watch'].includes(cfg.mode)) this.mode = cfg.mode;
             if (this.aiChoices().some((c) => c.id === cfg.aiKind && c.id !== 'random')) this.aiKind = cfg.aiKind; else this.aiKind = 'heuristic';
             this.tera = !!cfg.tera;
             if (cfg.formatConfig && Array.isArray(cfg.formatConfig.availablePokemon)) {
