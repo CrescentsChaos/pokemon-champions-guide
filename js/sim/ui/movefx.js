@@ -5002,46 +5002,86 @@ async function hit(ctx, el) {
  await F.wait(430); F.layer.remove();
 }
 
-/** A berry hops toward the sprite's mouth, then disappears in three bites. */
+/** A berry pops up prominently with a glowing ring, hops to the sprite's mouth in three big bites, and bursts into sparkles + label. */
 async function berry(ctx, el, name) {
  const sprites = root.BerrySprites || {}, key = customKey(name);
  const src = sprites[key] || sprites.oranberry;
- if (!src || !el) return;
+ if (!el) return;
  const F = make(ctx), p = spot(ctx, el), z = p.z;
- const dir = p.own ? 1 : -1, size = 66 * z;
- const img = document.createElement('img');
- img.src = src; img.alt = ''; img.setAttribute('aria-hidden', 'true');
- img.style.cssText = `position:absolute;left:${p.x + dir * 42 * z - size / 2}px;top:${p.y + 12 * z - size / 2}px;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 3px 3px #17203399);opacity:0`;
- F.layer.appendChild(img);
+ const dir = p.own ? 1 : -1, size = 88 * z;
+ // Berry sprite (with fallback orb if sprite missing) — created first so it sits cleanly on top
+ const img = src ? document.createElement('img') : F.part('dot', '#a3e635', '#fef08a', p.x + dir * 40 * z, p.y - 6 * z, size * .7);
+ if (src) {
+  img.src = src; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+  img.style.cssText = `position:absolute;z-index:2;left:${p.x + dir * 40 * z - size / 2}px;top:${p.y - 6 * z - size / 2}px;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 4px 4px #000b);opacity:0`;
+  F.layer.appendChild(img);
+ }
+ // Glowing aura behind the berry so it stands out immediately
+ const aura = F.part('dot', '#fde047', '#fef08a', p.x + dir * 40 * z, p.y - 6 * z, 96 * z);
+ aura.style.background = 'radial-gradient(circle, rgba(254,240,138,.85) 0%, rgba(163,230,53,.45) 45%, transparent 72%)';
+ aura.style.zIndex = '0';
+ F.anim(aura, [
+  { transform: 'scale(.2)', opacity: 0, offset: 0 },
+  { transform: 'scale(1.15)', opacity: .95, offset: .22 },
+  { transform: 'scale(.9)', opacity: .8, offset: .6 },
+  { transform: 'scale(1.55)', opacity: 0, offset: 1 }
+ ], 1050);
+ // Expanding ring cue
+ const ring = document.createElement('div');
+ ring.style.cssText = `position:absolute;z-index:1;left:${p.x + dir * 40 * z - 44 * z}px;top:${p.y - 6 * z - 44 * z}px;width:${88 * z}px;height:${88 * z}px;border-radius:50%;border:${Math.max(2, 3 * z)}px solid #fef08a;box-shadow:0 0 12px #facc15;pointer-events:none;opacity:0`;
+ F.layer.appendChild(ring);
+ F.anim(ring, [
+  { transform: 'scale(.35)', opacity: 0, offset: 0 },
+  { transform: 'scale(.95)', opacity: 1, offset: .2 },
+  { transform: 'scale(1.6)', opacity: 0, offset: .85 },
+  { opacity: 0, offset: 1 }
+ ], 900);
  const tr = (x, y, s, r, opacity, clipPath) => ({ transform: `translate(${dir * x * z}px,${y * z}px) rotate(${dir * r}deg) scale(${s})`, opacity, clipPath: clipPath || 'inset(0)' });
  const bite1 = 'polygon(0 0,100% 0,100% 35%,78% 35%,70% 46%,82% 58%,100% 60%,100% 100%,0 100%)';
  const bite2 = 'polygon(0 0,72% 0,62% 24%,72% 42%,57% 58%,72% 76%,60% 100%,0 100%)';
  F.anim(img, [
-  { ...tr(0, 8, .45, -24, 0), offset: 0 },
-  { ...tr(1, -12, 1.08, 12, 1), offset: .18 },
-  { ...tr(0, -7, 1, 0, 1), offset: .32 },
-  { ...tr(-12, -10, .88, -12, 1, bite1), offset: .48 },
-  { ...tr(-19, -12, .74, 10, 1, bite1), offset: .61 },
-  { ...tr(-25, -13, .58, -12, 1, bite2), offset: .74 },
-  { ...tr(-31, -14, .32, 8, 1, bite2), offset: .85 },
-  { ...tr(-35, -14, .08, 0, 0, bite2), offset: 1 }
- ], 820);
- [.43, .7, .84].forEach((at, n) => {
-  for (let j = 0; j < 4; j++) {
-   const a = j * 1.7 + n * .8, crumb = F.part('dot', n % 2 ? '#fbbf24' : '#a3e635', '#fff7c2',
-    p.x + dir * (34 - n * 9) * z, p.y + (4 - n * 2) * z, (4 + j % 2 * 2) * z);
-   F.anim(crumb, [F.at(0, 0, .5, 0, 0), F.at(0, 0, 1), F.at(Math.cos(a) * 21 * z, (Math.sin(a) * 16 + 9) * z, .2, 80, 0)], 260, at * 820);
+  { ...tr(0, 14, .35, -24, 0), offset: 0 },
+  { ...tr(0, -18, 1.28, 14, 1), offset: .2 },
+  { ...tr(0, -10, 1.12, 0, 1), offset: .36 },
+  { ...tr(-14, -12, .98, -14, 1, bite1), offset: .52 },
+  { ...tr(-22, -14, .82, 12, 1, bite1), offset: .64 },
+  { ...tr(-28, -15, .64, -14, 1, bite2), offset: .76 },
+  { ...tr(-34, -16, .36, 10, 1, bite2), offset: .87 },
+  { ...tr(-38, -16, .08, 0, 0, bite2), offset: 1 }
+ ], 1020);
+ [.46, .7, .85].forEach((at, n) => {
+  for (let j = 0; j < 6; j++) {
+   const a = (j / 6) * Math.PI * 2 + n * .7, crumb = F.part('dot', j % 2 ? '#fde047' : '#a3e635', '#fff7c2',
+    p.x + dir * (36 - n * 10) * z, p.y - (8 - n * 2) * z, (6 + j % 2 * 3) * z);
+   F.anim(crumb, [F.at(0, 0, .5, 0, 0), F.at(0, 0, 1.15), F.at(Math.cos(a) * 32 * z, (Math.sin(a) * 24 + 12) * z, .2, 90, 0)], 340, at * 1020);
   }
  });
- // A tiny squash sells the chewing without obscuring the sprite.
+ // Floating label showing which berry was eaten
+ if (name) {
+  const txt = document.createElement('div');
+  txt.textContent = name;
+  txt.style.cssText = `position:absolute;left:${p.x}px;top:${p.y - 54 * z}px;transform:translate(-50%,0);font:800 ${Math.max(10, Math.round(11 * z))}px ui-monospace,Menlo,monospace;color:#fef9c3;background:rgba(20,30,18,.9);border:1px solid #a3e635;border-radius:999px;padding:2px 8px;white-space:nowrap;box-shadow:0 0 10px rgba(163,230,53,.45);pointer-events:none;opacity:0`;
+  F.layer.appendChild(txt);
+  F.anim(txt, [
+   { transform: 'translate(-50%,8px) scale(.85)', opacity: 0, offset: 0 },
+   { transform: 'translate(-50%,-4px) scale(1.05)', opacity: 1, offset: .2 },
+   { transform: 'translate(-50%,-18px) scale(1)', opacity: 1, offset: .72 },
+   { transform: 'translate(-50%,-30px) scale(.92)', opacity: 0, offset: 1 }
+  ], 1050);
+ }
+ // Clear chewing squash & heal flash on the sprite
  const body = el.querySelector('.bx-sprite');
  if (body && body.animate) body.animate([
-  { scale: '1', offset: 0 }, { scale: '1', offset: .32 },
-  { scale: '1.035 .96', offset: .46 }, { scale: '1', offset: .55 },
-  { scale: '1.035 .96', offset: .71 }, { scale: '1', offset: .81 },
-  { scale: '1.02 .98', offset: .89 }, { scale: '1', offset: 1 }
- ], { duration: 820 * ctx.k(), easing: 'ease-in-out' });
- await F.wait(950); F.layer.remove();
+  { scale: '1', filter: 'none', offset: 0 },
+  { scale: '1', filter: 'brightness(1.15)', offset: .32 },
+  { scale: '1.08 .92', filter: 'brightness(1.25) drop-shadow(0 0 10px #a3e635)', offset: .48 },
+  { scale: '1', filter: 'brightness(1.1)', offset: .58 },
+  { scale: '1.08 .92', filter: 'brightness(1.25) drop-shadow(0 0 10px #fde047)', offset: .72 },
+  { scale: '1', filter: 'none', offset: .84 },
+  { scale: '1.04 .96', filter: 'none', offset: .92 },
+  { scale: '1', filter: 'none', offset: 1 }
+ ], { duration: 1020 * ctx.k(), easing: 'ease-in-out' });
+ await F.wait(1100); F.layer.remove();
 }
 async function crit(ctx, el) {
  const F = make(ctx), p = spot(ctx, el);

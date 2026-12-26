@@ -1412,8 +1412,40 @@
                         if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
                         refreshPlate(e.mon);
                     }
-                } else if (e.kind === 'field' && e.weather !== undefined && (e.weather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'))) {
-                    this.applyField(scene, v, e); await new Promise((r) => setTimeout(r, 800 * ctx.k()));
+                } else if (e.kind === 'field') {
+                    let sideChanged = false;
+                    const txt = String(e.text || '');
+                    const sideKey = /Light Screen/i.test(txt) ? 'lightScreen' : /Aurora Veil/i.test(txt) ? 'auroraVeil' : /Reflect/i.test(txt) ? 'reflect' : /Tailwind/i.test(txt) ? 'tailwind' : /Safeguard/i.test(txt) ? 'safeguard' : null;
+                    if (sideKey && v && Array.isArray(v.sides)) {
+                        const isAdd = /took effect/i.test(txt);
+                        const isRem = /shattered|wore off|removed|petered out|blew away/i.test(txt);
+                        if (isAdd || isRem) {
+                            let targetSide = null;
+                            if (/Screen Cleaner removed/i.test(txt)) {
+                                v.sides.forEach((sd) => { sd.conds = Object.assign({}, sd.conds); delete sd.conds[sideKey]; });
+                                sideChanged = true;
+                            } else {
+                                v.sides.forEach((sd, idx) => {
+                                    if (sd.name && txt.indexOf(sd.name + "'s side") >= 0) targetSide = idx;
+                                });
+                                if (targetSide === null && e.mon !== undefined) {
+                                    const bm = this.findBtMon(bt, e.mon);
+                                    if (bm) targetSide = bm.side;
+                                }
+                                if (targetSide !== null && v.sides[targetSide]) {
+                                    const nc = Object.assign({}, v.sides[targetSide].conds);
+                                    if (isAdd) nc[sideKey] = 5; else delete nc[sideKey];
+                                    v.sides[targetSide] = Object.assign({}, v.sides[targetSide], { conds: nc });
+                                    sideChanged = true;
+                                }
+                            }
+                        }
+                    }
+                    const wtChanged = e.weather !== undefined && (e.weather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'));
+                    if (wtChanged || sideChanged) {
+                        this.applyField(scene, v, { weather: e.weather !== undefined ? e.weather : scene.getAttribute('data-weather'), terrain: e.terrain !== undefined ? e.terrain : scene.getAttribute('data-terrain') });
+                        if (wtChanged) await new Promise((r) => setTimeout(r, 800 * ctx.k()));
+                    }
                 } else if (e.kind === 'boost' && e.delta && m) {
                     const mv = targetUid != null ? liveMons.get(String(targetUid)) : null;
                     if (mv && e.stat) {
