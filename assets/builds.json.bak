@@ -11057,5 +11057,21 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1322",
+        "pokemon": "Milotic",
+        "build": "Milotic @ Rindo Berry\nAbility: Competitive\nEVs: 32 HP / 10 Def / 22 SpA / 1 SpD / 1 Spe\nCalm Nature\n- Scald\n- Ice Beam\n- Icy Wind\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1323",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Kasib Berry\nAbility: Hospitality\nEVs: 32 HP / 4 Def / 30 SpD\nCalm Nature\n- Matcha Gotcha\n- Strength Sap\n- Rage Powder\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

@@ -11073,5 +11073,21 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1324",
+        "pokemon": "Pelipper",
+        "build": "Pelipper @ Damp Rock\nAbility: Drizzle\nEVs: 32 HP / 20 Def / 8 SpD / 6 Spe\nBold Nature\n- Hurricane\n- Weather Ball\n- Wide Guard\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1325",
+        "pokemon": "Archaludon",
+        "build": "Archaludon @ Assault Vest\nAbility: Stamina\nEVs: 32 HP / 20 SpD / 14 Spe\nBold Nature\n- Dragon Pulse\n- Electro Shot\n- Aura Sphere\n- Snarl",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
