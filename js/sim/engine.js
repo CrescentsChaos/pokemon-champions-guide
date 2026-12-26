@@ -1134,6 +1134,7 @@
                 this.noteUnimplemented('move', rec.name, 'no structured effect data in moves.json and no hand-written entry; description: "' + (rec.short_descripton || '') + '"');
                 if (info.isStatus) return this._fail(user, 'But nothing happened! (not implemented yet)');
             }
+            if (info.key === 'steelroller' && !this.field.terrain) return this._fail(user, 'But it failed! (no terrain active)');
             if (info.hand.selfDestruct && this.allActive().some((m) => this.abilityKey(m) === 'damp')) return this._fail(user, 'But it failed! (Damp prevents it)');
             if (Moves.DELAYED[info.key]) return this._useDelayed(user, rec, info, targetSpec, ttype);
             if (info.eff.charge && !ctx.charged) {
@@ -1771,7 +1772,7 @@
             if (tk === 'battlearmor' || tk === 'shellarmor' || this.sides[t.side].cond.luckyChant) crit = false;
             else if (forced || user.volatiles.laserFocus) crit = true;
             else {
-                let stage = info.critStage + user.critStage;
+                let stage = info.critStage + user.critStage + (info.key === 'plasmafists' ? 1 : 0);
                 if (this.abilityKey(user) === 'superluck') stage += 1;
                 const ui = this.itemKey(user);
                 if (ui === 'scopelens' || ui === 'razorclaw') stage += 1;
@@ -1819,6 +1820,12 @@
                 const th = Abilities.HOOKS[this.abilityKey(t)]; if (th && th.onKoByHit) th.onKoByHit(this, user, t, info, out);
             }
             this._runHitHooks(user, t, info, out);
+            if (!out.hitSub && info.key === 'steelroller' && this.field.terrain) {
+                const oldT = this.field.terrain;
+                this.field.terrain = null; this.field.terrainTurns = 0;
+                this._updateFormAbilities();
+                this.addLog('field', 'The ' + oldT + ' terrain disappeared!');
+            }
             if (!out.hitSub && info.key === 'scorchingsands') {
                 if (user.status === 'frz') this.cureStatus(user, user.name + "'s frozen status was thawed!");
                 if (!t.fainted && t.status === 'frz') this.cureStatus(t, t.name + ' thawed out!');
