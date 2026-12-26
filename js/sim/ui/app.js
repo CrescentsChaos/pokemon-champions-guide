@@ -989,7 +989,10 @@
             return new Promise((r) => setTimeout(r, 750 * k));
         }
         finishChange() {
-            const s = this.session; const bt = s.battle; this._hidden = null; if (this.earlyEnd && this.earlyEnd(s)) return;
+            const s = this.session; const bt = s.battle;
+            // a turn is still playing (the online result can arrive mid-animation): the playback calls this again when it is done
+            if (this.busy && this._playSession === s && this._playScene && this._playScene.isConnected) return;
+            this._hidden = null; if (this.earlyEnd && this.earlyEnd(s)) return;
             if (s.ended) {
                 if (this.onMatchEnd) this.onMatchEnd(s); this.screen = 'result';
                 if (this.coach && this.coach.enabled) this.coach.finishAll(bt);
