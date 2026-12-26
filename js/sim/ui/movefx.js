@@ -5153,6 +5153,8 @@ async function swap(ctx, el, entering) {
  /* The ball: this Pokemon's own ball (random, stable for the battle). Art comes from assets/props/<ball>.png (see js/sim/props.js); with no image it is drawn in CSS in that ball's colours. */
  const PR = root.Sim && root.Sim.Props; const bname = ctx.ball ? ctx.ball(el.getAttribute('data-uid') || el.getAttribute('data-side') + ':' + el.getAttribute('data-slot')) : 'pokeball';
  const hide = entering ? img.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }) : null; // keep the Pokemon hidden while the ball art loads
+ const shadow = el.querySelector('.bx-shadow');
+ const hideShadow = entering && shadow ? shadow.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.2)' }, { opacity: 0, transform: 'translateX(-50%) scale(.2)' }], { duration: 1, fill: 'forwards' }) : null;
  const burl = PR && PR.loadBall ? await PR.loadBall(bname) : null;
  const ball = F.part('flat', '#fff', '#fff', hx, hy, 24 * z);
  ball.style.cssText += burl ? `;background:url("${String(burl).replace(/"/g, '%22')}") center/contain no-repeat;border:0;border-radius:0;filter:drop-shadow(0 2px 2px #0008)`
@@ -5167,6 +5169,8 @@ async function swap(ctx, el, entering) {
   F.anim(col, [{ opacity: 0, transform: 'scaleX(.2)' }, { opacity: .95, transform: 'scaleX(1)' }, { opacity: 0, transform: 'scaleX(.05)' }], 450);
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; F.anim(F.part('spark', '#fde68a', '#fff', p.x, p.y, 20 * z), [F.at(0, 0, .3), F.at(Math.cos(a) * 65 * z, Math.sin(a) * 50 * z, 1, 120, 0)], 500, 100); }
   hide.cancel();
+  if (hideShadow) hideShadow.cancel();
+  if (shadow) shadow.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.2)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 420 * ctx.k(), easing: 'ease-out', fill: 'forwards' });
   dust(F, p, '#fff', 330);
   img.animate([{ scale: '.05', translate: '0 -25px', filter: 'brightness(9)' }, { scale: '1.15', translate: '0 -18px', filter: 'brightness(4)', offset: .45 }, { scale: '1.18 .85', translate: '0 4px', filter: 'none', offset: .75 }, { scale: '1', translate: '0 0', filter: 'none' }], { duration: 650 * ctx.k() });
   await F.wait(850);
@@ -5180,6 +5184,7 @@ async function swap(ctx, el, entering) {
   F.anim(beam, [{ transform: rot + ' scaleX(0)', opacity: 1 }, { transform: rot + ' scaleX(1)', opacity: 1, offset: .25 }, { transform: rot + ' scaleX(1)', opacity: 1, offset: .75 }, { transform: rot + ' scaleX(0)', opacity: 0 }], 800);
   await F.wait(220);
   for (let i = 0; i < 12; i++) F.anim(F.part('dot', '#ef4444', '#fecaca', p.x + rnd(35 * z), p.y + rnd(30 * z), 10 * z), [F.at(0, 0, 1), F.at(sx - p.x, sy - p.y, .2, 0, 0)], 350, i * 25);
+  if (shadow) F.anim(shadow, [{ opacity: 1, transform: 'translateX(-50%) scale(1)' }, { opacity: 0, transform: 'translateX(-50%) scale(.15)' }], 500);
   await img.animate([{ translate: '0 0', scale: '1', opacity: 1, filter: 'none' }, { scale: '1.08', filter: 'sepia(1) saturate(9) hue-rotate(-50deg) brightness(1.3)', offset: .3 }, { translate: `${sx - p.x}px ${sy - p.y}px`, scale: '.04', opacity: 0, filter: 'sepia(1) saturate(9) hue-rotate(-50deg)' }], { duration: 550 * ctx.k(), easing: 'ease-in', fill: 'forwards' }).finished;
   F.anim(ball, [F.at(sx - hx, sy - hy, 1.4), F.at(sx - hx, sy - hy, 1.2, -25), F.at(sx - hx, sy - hy, 1.2, 25), F.at(sx - hx, sy - hy, 1.1), F.at(0, 0, .7, -720)], 520);
   await F.wait(540);

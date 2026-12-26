@@ -3492,10 +3492,10 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
     background:
         radial-gradient(closest-side, rgba(255, 255, 255, .14) 0%, var(--pl1) 46%, var(--pl2) 84%, rgba(6, 10, 18, .95) 100%);
     border: 2px solid rgba(255, 255, 255, .22); }
-.bx-plat.foe { top: 43.5%; width: 17%; height: 8.5%; border-color: rgba(232, 39, 47, .72);
+.bx-plat.foe { top: 42.2%; width: 22%; height: 11.2%; border-color: rgba(232, 39, 47, .72);
     box-shadow: 0 4px 0 rgba(0, 0, 0, .45), inset 0 0 10px rgba(232, 39, 47, .42), 0 0 14px rgba(232, 39, 47, .28); }
 .bx-plat.foe.s0 { left: 58%; } .bx-plat.foe.s1 { left: 81%; }
-.bx-plat.own { top: 85%; width: 22.5%; height: 11%; border-color: rgba(47, 123, 255, .78);
+.bx-plat.own { top: 82.8%; width: 28%; height: 13.8%; border-color: rgba(47, 123, 255, .78);
     box-shadow: 0 5px 0 rgba(0, 0, 0, .5), inset 0 0 14px rgba(47, 123, 255, .45), 0 0 18px rgba(47, 123, 255, .3); }
 .bx-plat.own.s0 { left: 17%; } .bx-plat.own.s1 { left: 41%; }
 .bx-plat::after { content: ""; position: absolute; inset: 16% 14%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .24); pointer-events: none; }
@@ -3516,7 +3516,10 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }
 .bx-mon.foe .bx-sprite { transform: scale(calc(1.0 * var(--sc))); margin-bottom: 4px; }
 .bx-mon.own .bx-sprite { transform: scale(calc(1.32 * var(--sc))); margin-bottom: 8px; }
-.bx-shadow { position: absolute; bottom: -2px; left: 50%; width: 70%; height: 10px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .6), transparent); }
+.bx-shadow { position: absolute; bottom: 2px; left: 50%; width: 58%; height: 14px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .58) 0%, rgba(0, 0, 0, .34) 42%, rgba(0, 0, 0, .08) 72%, transparent 100%); filter: blur(1.2px); pointer-events: none; transition: opacity calc(.25s * var(--bx-spd)), transform calc(.25s * var(--bx-spd)); }
+.bx-mon.own .bx-shadow { width: 64%; height: 16px; bottom: 4px; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .36) 44%, rgba(0, 0, 0, .08) 74%, transparent 100%); }
+.bx-mon.foe .bx-shadow { width: 54%; height: 12px; bottom: 1px; }
+.bx-mon:not([data-uid]) .bx-shadow, .bx-mon.ko .bx-shadow, .bx-mon:empty .bx-shadow { opacity: 0 !important; }
 .bx-mon.ko { opacity: 0; transform: translateX(-50%) translateY(14px); transition: opacity calc(.6s * var(--bx-spd)), transform calc(.6s * var(--bx-spd)); pointer-events: none; }
 .bx-mon.hit .bx-sprite { animation: bx-hit calc(.45s * var(--bx-spd)) steps(2, end) 2; }
 @keyframes bx-hit { 0%, 100% { filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); } 50% { filter: brightness(2.6) saturate(0) drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); } }
@@ -3635,10 +3638,48 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* team sheet responsive rules */
 @media (max-width: 1000px) { .sheet-cols { grid-template-columns: 1fr; } .sheet-vs { justify-self: center; } }
-@media (max-width: 900px) { .bx-app { grid-template-columns: minmax(0, 1fr); min-height: 0; } .bx-cmd { contain: none; overflow: visible; border-left: 0; border-top: 1.5px solid #22344d; } .bx-log-body { flex: none; height: 240px; } }
-@container (max-width: 560px) { .bx-scene { --sc: .78; } .bx-plate { font-size: 9.5px; padding: 4px 6px; } .bx-name { font-size: 10.5px; } .bx-hud { width: 41%; } .bx-hpnum { font-size: 9px; } .bx-sub { display: none; } }
-@container (max-width: 420px) { .bx-scene { --sc: .6; } .bx-hud.foe { top: 2%; } .bx-notes { display: none; } .bx-ty { font-size: 7px; padding: 1px 3px; } }
-@media (max-width: 640px) { .bx-scene { min-height: 245px; aspect-ratio: 4 / 3; } .bx-moves, .bx-bench { grid-template-columns: 1fr 1fr; } .bx-msg { font-size: .95rem; height: 3.8rem; min-height: 3.8rem; } .sheet-cell { min-height: 170px; } .sd { font-size: .66rem; } .sheet-grid { grid-template-columns: 1fr; } .bx-actrow { grid-template-columns: 1fr 44px 1fr 1fr; } }
+@media (max-width: 900px) { .bx-app { grid-template-columns: minmax(0, 1fr); min-height: 0; } .bx-cmd { contain: none; overflow: visible; border-left: 0; border-top: 1.5px solid #22344d; } .bx-log-body { flex: none; height: 220px; } }
+@container (max-width: 560px) {
+    .bx-scene { --sc: .72; }
+    .bx-hud { width: 42%; gap: 3px; }
+    .bx-hud.foe { left: 1.4%; top: 1.6%; }
+    .bx-hud.own { right: 1.4%; bottom: 1.6%; }
+    .bx-plate { font-size: 9px; padding: 3px 6px; clip-path: none; border-radius: 6px; border-left-width: 3px; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
+    .bx-hud.own .bx-plate { padding: 3px 6px; clip-path: none; border-radius: 6px; border-right-width: 3px; }
+    .bx-name { font-size: 10px; line-height: 1.15; }
+    .bx-hp { height: 5px; margin-top: 2px; }
+    .bx-hpnum { font-size: 8.5px; }
+    .bx-sub, .bx-ty, .bx-flag { display: none; }
+    .bx-corner { top: 1.6%; right: 1.4%; max-width: 34%; gap: 3px; }
+    .bx-turn { font-size: 9px; padding: 2px 7px; }
+    .bx-notes { display: none; }
+    .bx-end { min-width: 0; width: 88%; padding: 12px 16px; }
+    .bx-end h2 { font-size: 1.25rem; }
+    .bx-tooltip { width: min(92%, 320px); max-height: calc(100% - 12px); font-size: 10.5px; padding: 7px 9px; }
+}
+@container (max-width: 440px) {
+    .bx-scene { --sc: .58; }
+    .bx-hud { width: 45%; gap: 2px; }
+    .bx-balls { display: none; }
+    .bx-boosts, .bx-tagrow { display: none; }
+    .bx-plate { padding: 2px 5px; }
+    .bx-hud.own .bx-plate { padding: 2px 5px; }
+    .bx-name { font-size: 9.5px; }
+    .bx-hpnum { display: none; }
+    .bx-ability { top: 28%; font-size: 11px; padding: 4px 10px; }
+}
+@media (max-width: 640px) {
+    .bx-scene { min-height: 250px; aspect-ratio: 16 / 10; }
+    .bx-moves, .bx-bench { grid-template-columns: 1fr 1fr; }
+    .bx-msg { font-size: .86rem; height: auto; min-height: 2.6rem; padding: .45rem .65rem; line-height: 1.25; }
+    .bx-ctrl { flex-wrap: wrap; gap: 4px; padding: .35rem .5rem; }
+    .bx-cbtn { font-size: .72rem; padding: .32rem .55rem; min-height: 32px; }
+    .sheet-cell { min-height: 170px; }
+    .sd { font-size: .66rem; }
+    .sheet-grid { grid-template-columns: 1fr; }
+    .bx-actrow { grid-template-columns: 1fr 44px 1fr 1fr; }
+    .bx-actrow.bx-replay { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 5px; }
+}
 @media (prefers-reduced-motion: reduce) { .bx-scene::after, .bx-mon, .bx-sprite { animation: none !important; } .bx-hp-fill { transition: none; } }
 
 /* batch simulation */
@@ -21578,6 +21619,8 @@ async function swap(ctx, el, entering) {
  /* The ball: this Pokemon's own ball (random, stable for the battle). Art comes from assets/props/<ball>.png (see js/sim/props.js); with no image it is drawn in CSS in that ball's colours. */
  const PR = root.Sim && root.Sim.Props; const bname = ctx.ball ? ctx.ball(el.getAttribute('data-uid') || el.getAttribute('data-side') + ':' + el.getAttribute('data-slot')) : 'pokeball';
  const hide = entering ? img.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }) : null; // keep the Pokemon hidden while the ball art loads
+ const shadow = el.querySelector('.bx-shadow');
+ const hideShadow = entering && shadow ? shadow.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.2)' }, { opacity: 0, transform: 'translateX(-50%) scale(.2)' }], { duration: 1, fill: 'forwards' }) : null;
  const burl = PR && PR.loadBall ? await PR.loadBall(bname) : null;
  const ball = F.part('flat', '#fff', '#fff', hx, hy, 24 * z);
  ball.style.cssText += burl ? `;background:url("${String(burl).replace(/"/g, '%22')}") center/contain no-repeat;border:0;border-radius:0;filter:drop-shadow(0 2px 2px #0008)`
@@ -21592,6 +21635,8 @@ async function swap(ctx, el, entering) {
   F.anim(col, [{ opacity: 0, transform: 'scaleX(.2)' }, { opacity: .95, transform: 'scaleX(1)' }, { opacity: 0, transform: 'scaleX(.05)' }], 450);
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; F.anim(F.part('spark', '#fde68a', '#fff', p.x, p.y, 20 * z), [F.at(0, 0, .3), F.at(Math.cos(a) * 65 * z, Math.sin(a) * 50 * z, 1, 120, 0)], 500, 100); }
   hide.cancel();
+  if (hideShadow) hideShadow.cancel();
+  if (shadow) shadow.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.2)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 420 * ctx.k(), easing: 'ease-out', fill: 'forwards' });
   dust(F, p, '#fff', 330);
   img.animate([{ scale: '.05', translate: '0 -25px', filter: 'brightness(9)' }, { scale: '1.15', translate: '0 -18px', filter: 'brightness(4)', offset: .45 }, { scale: '1.18 .85', translate: '0 4px', filter: 'none', offset: .75 }, { scale: '1', translate: '0 0', filter: 'none' }], { duration: 650 * ctx.k() });
   await F.wait(850);
@@ -21605,6 +21650,7 @@ async function swap(ctx, el, entering) {
   F.anim(beam, [{ transform: rot + ' scaleX(0)', opacity: 1 }, { transform: rot + ' scaleX(1)', opacity: 1, offset: .25 }, { transform: rot + ' scaleX(1)', opacity: 1, offset: .75 }, { transform: rot + ' scaleX(0)', opacity: 0 }], 800);
   await F.wait(220);
   for (let i = 0; i < 12; i++) F.anim(F.part('dot', '#ef4444', '#fecaca', p.x + rnd(35 * z), p.y + rnd(30 * z), 10 * z), [F.at(0, 0, 1), F.at(sx - p.x, sy - p.y, .2, 0, 0)], 350, i * 25);
+  if (shadow) F.anim(shadow, [{ opacity: 1, transform: 'translateX(-50%) scale(1)' }, { opacity: 0, transform: 'translateX(-50%) scale(.15)' }], 500);
   await img.animate([{ translate: '0 0', scale: '1', opacity: 1, filter: 'none' }, { scale: '1.08', filter: 'sepia(1) saturate(9) hue-rotate(-50deg) brightness(1.3)', offset: .3 }, { translate: `${sx - p.x}px ${sy - p.y}px`, scale: '.04', opacity: 0, filter: 'sepia(1) saturate(9) hue-rotate(-50deg)' }], { duration: 550 * ctx.k(), easing: 'ease-in', fill: 'forwards' }).finished;
   F.anim(ball, [F.at(sx - hx, sy - hy, 1.4), F.at(sx - hx, sy - hy, 1.2, -25), F.at(sx - hx, sy - hy, 1.2, 25), F.at(sx - hx, sy - hy, 1.1), F.at(0, 0, .7, -720)], 520);
   await F.wait(540);
@@ -21713,7 +21759,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
             this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
             this.availablePokemon = this.allPokemon;
-            this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = '';
+            this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = ''; this.formatEditorOpen = false;
             this.formatConfig = this.presetFormat(this.formatId);
             try {
                 const rawFormats = this.win.localStorage && this.win.localStorage.getItem('sim_formats');
@@ -21949,6 +21995,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 h('label', { class: 'sim-field' }, ['Seed ', seedInput]),
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
                 h('label', { class: 'sim-field' }, ['Format ', formatSelect]),
+                this.btn(this.formatEditorOpen ? 'Hide format editor' : 'Edit format', () => { this.formatEditorOpen = !this.formatEditorOpen; this.render(); }, { class: 'sim-btn sim-pill', 'aria-expanded': this.formatEditorOpen ? 'true' : 'false' }),
                 optionToggle('Terastallization', 'tera', 'Terastallization allowed'),
                 optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
@@ -21998,7 +22045,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     return sel;
                 })()]) : null,
             ]);
-            const formatTools = h('section', { class: 'sim-format-tools' }, [
+            const formatTools = this.formatEditorOpen ? h('section', { class: 'sim-format-tools' }, [
                 h('p', { class: 'sim-muted', text: 'Anything Goes ignores the inChampions restriction and allows every non-Mega Pokemon in the data. Non-Champions sets need an ability and moves present in the global data; no species learnset is available for them.' }),
                 h('div', { class: 'sim-format-save' }, [formatName,
                     this.btn('Save format', () => this.saveFormat(formatName.value)),
@@ -22008,7 +22055,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     this.btn('Clear', () => { this.formatConfig.availablePokemon = []; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = '0 / ' + availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' })]),
                 availableSearch, availableList,
                 this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null
-            ]);
+            ]) : (this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null);
             const pickers = h('div', { class: 'sim-grid2' }, [0, 1].map((i) => this.viewPicker(i)));
             const errs = this.errors.length ? h('div', { class: 'sim-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map((e) => h('li', { text: e })))]) : null;
             const replay = h('details', { class: 'sim-card sim-replay-card' }, [h('summary', { text: 'Load a replay' }), h('p', { class: 'sim-muted', text: 'Paste a replay JSON (exported from a finished battle) or choose a file.' }), (() => {

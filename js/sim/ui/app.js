@@ -38,7 +38,7 @@
             this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
             this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
             this.availablePokemon = this.allPokemon;
-            this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = '';
+            this.savedFormats = []; this.formatId = 'champions-doubles'; this.formatMessage = ''; this.formatPokemonFilter = ''; this.formatEditorOpen = false;
             this.formatConfig = this.presetFormat(this.formatId);
             try {
                 const rawFormats = this.win.localStorage && this.win.localStorage.getItem('sim_formats');
@@ -274,6 +274,7 @@
                 h('label', { class: 'sim-field' }, ['Seed ', seedInput]),
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
                 h('label', { class: 'sim-field' }, ['Format ', formatSelect]),
+                this.btn(this.formatEditorOpen ? 'Hide format editor' : 'Edit format', () => { this.formatEditorOpen = !this.formatEditorOpen; this.render(); }, { class: 'sim-btn sim-pill', 'aria-expanded': this.formatEditorOpen ? 'true' : 'false' }),
                 optionToggle('Terastallization', 'tera', 'Terastallization allowed'),
                 optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
@@ -323,7 +324,7 @@
                     return sel;
                 })()]) : null,
             ]);
-            const formatTools = h('section', { class: 'sim-format-tools' }, [
+            const formatTools = this.formatEditorOpen ? h('section', { class: 'sim-format-tools' }, [
                 h('p', { class: 'sim-muted', text: 'Anything Goes ignores the inChampions restriction and allows every non-Mega Pokemon in the data. Non-Champions sets need an ability and moves present in the global data; no species learnset is available for them.' }),
                 h('div', { class: 'sim-format-save' }, [formatName,
                     this.btn('Save format', () => this.saveFormat(formatName.value)),
@@ -333,7 +334,7 @@
                     this.btn('Clear', () => { this.formatConfig.availablePokemon = []; this.markFormatCustom(); formatSelect.value = 'custom'; formatName.value = this.formatConfig.name; fillAvailable(); availableCount.textContent = '0 / ' + availablePokemon.length + ' Pokemon available'; }, { class: 'sim-btn sim-pill' })]),
                 availableSearch, availableList,
                 this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null
-            ]);
+            ]) : (this.formatMessage ? h('p', { class: 'sim-muted', role: 'status', text: this.formatMessage }) : null);
             const pickers = h('div', { class: 'sim-grid2' }, [0, 1].map((i) => this.viewPicker(i)));
             const errs = this.errors.length ? h('div', { class: 'sim-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map((e) => h('li', { text: e })))]) : null;
             const replay = h('details', { class: 'sim-card sim-replay-card' }, [h('summary', { text: 'Load a replay' }), h('p', { class: 'sim-muted', text: 'Paste a replay JSON (exported from a finished battle) or choose a file.' }), (() => {
