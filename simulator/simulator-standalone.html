@@ -23286,9 +23286,39 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             return h('div', { class: 'sim-screen sim-bt bx' }, [h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(b), scene.getAttribute('data-scene'))]),
                 h('aside', { class: 'bx-cmd', 'aria-label': 'Result and battle log' }, [h('section', { class: 'bx-choices' }, [this.viewMatchExtras ? this.viewMatchExtras(b, own) : null, this.resultActions ? this.resultActions(actions) : actions, missing]), this.viewLog(b, own)])]), coachHost]);
         }
-        loadReplay(text) { const json = JSON.parse(text); this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this._endSting = null; this.go('replay'); }
+        loadReplay(text) { const json = JSON.parse(text); this.replayPlaying = false; this.replayer = new VM.ReplayPlayer(this.env, this.data, json); this.logLimit = 0; this._endSting = null; this.go('replay'); }
+        /** Stop auto-playing the replay. */
+        stopReplay() { this.replayPlaying = false; }
+        /** Toggle automatic turn-by-turn replay playback. */
+        toggleReplayPlay() {
+            const r = this.replayer;
+            if (!r || r.atEnd) { this.replayPlaying = false; this.render(); return; }
+            this.replayPlaying = !this.replayPlaying;
+            this.render();
+            if (this.replayPlaying) this.runReplayLoop();
+        }
+        async runReplayLoop() {
+            const r = this.replayer;
+            if (this._replayLoopActive || !r) return;
+            this._replayLoopActive = true;
+            try {
+                while (this.replayPlaying && this.screen === 'replay' && this.replayer === r && !r.atEnd) {
+                    if (this.busy) { await new Promise((res) => setTimeout(res, 120)); continue; }
+                    await this.advanceReplay();
+                    if (!this.replayPlaying || this.screen !== 'replay' || this.replayer !== r || r.atEnd) break;
+                    await new Promise((res) => setTimeout(res, Math.max(150, 450 / (this.speed || 1))));
+                }
+            } finally {
+                this._replayLoopActive = false;
+                if (this.replayer === r && r.atEnd && this.replayPlaying) {
+                    this.replayPlaying = false;
+                    if (this.screen === 'replay') this.render();
+                }
+            }
+        }
         /** Jump the replay without playing it (start, back, or straight to the end). */
         replayJump(fn) {
+            this.stopReplay();
             if (this.busy || !this.replayer) return;
             fn(); this.logTurn = null; this.render();
         }
@@ -23299,7 +23329,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             const bt = r.battle;
             const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
             const before = bt.log.length;
-            try { r.stepTurn(); } catch (e) { this.say(e.message); this.logTurn = null; this.render(); return; }
+            try { r.stepTurn(); } catch (e) { this.stopReplay(); this.say(e.message); this.logTurn = null; this.render(); return; }
             const entries = bt.log.slice(before).filter((e) => e.kind !== 'rng');
             const fx = this.win.MoveFX;
             const live = fx && !this.reduced && scene && scene.animate && scene.isConnected && entries.length;
@@ -23310,6 +23340,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             try { await this.playback(scene, bt, entries); } catch (e) { /* a broken effect should not freeze the replay */ }
             this.busy = false; this._hidden = null; this._playReplay = null;
             if (this.screen !== 'replay' || this.replayer !== r) return;
+            if (r.atEnd) this.replayPlaying = false;
             this.logTurn = null; this.render();
         }
         viewReplay() {
@@ -23321,9 +23352,15 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 scene.appendChild(end.node);
                 this.showEnding(scene, bt, 0, end.kind);
             }
-            const nav = h('div', { class: 'bx-actrow bx-replay' }, [this.btn('To start', () => this.replayJump(() => r.toTurn(0)), { class: 'sim-btn bx-act' }), this.btn('Previous turn', () => this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))), { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
-                this.btn('Next turn', () => this.advanceReplay(), { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'data-autofocus': '1' }), this.btn('To end', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act' })]);
-            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => this.go('setup'), { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed + (r.atEnd ? '' : ' · double-click the field to skip the animation') })]),
+            const playing = !!this.replayPlaying && !r.atEnd;
+            const nav = h('div', { class: 'bx-actrow bx-replay' }, [
+                this.btn('To start', () => this.replayJump(() => r.toTurn(0)), { class: 'sim-btn bx-act' }),
+                this.btn('Previous turn', () => this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))), { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
+                this.btn(playing ? 'Pause' : 'Play', () => this.toggleReplayPlay(), { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'aria-pressed': String(playing) }),
+                this.btn('Next turn', () => { this.stopReplay(); this.advanceReplay(); }, { disabled: r.atEnd, class: 'sim-btn bx-act', 'data-autofocus': '1' }),
+                this.btn('To end', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act' })
+            ]);
+            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => { this.stopReplay(); this.go('setup'); }, { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed + (r.atEnd ? '' : ' · double-click the field to skip the animation') })]),
                 h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(bt), scene.getAttribute('data-scene'))]), h('aside', { class: 'bx-cmd', 'aria-label': 'Replay controls and battle log' }, [h('section', { class: 'bx-choices' }, nav), this.viewLog(bt, 0)])])]);
         }
     }
