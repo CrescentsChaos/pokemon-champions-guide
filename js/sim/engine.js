@@ -1547,6 +1547,15 @@
                 this.addLog('ability', m.name + ' is ' + want + ' type!', { mon: m.uid, forme: fName, types: [want] });
                 return;
             }
+            if (ak === 'multitype' && /^Arceus/.test(m.baseRec.Name)) {
+                const want = PLATES[k] || 'Normal';
+                m.types = [want];
+                const fName = want === 'Normal' ? 'Arceus' : 'Arceus-' + want;
+                const rec = Object.assign({}, m.baseRec, { Name: fName, Type_1: want, Type_2: 'None' });
+                m.speciesRec = rec;
+                this.addLog('ability', m.name + ' is ' + want + ' type!', { mon: m.uid, forme: fName, types: [want] });
+                return;
+            }
             const want = ak === 'multitype' ? PLATES[k] : (/memory$/.test(k) ? cap(k.replace('memory', '')) : null);
             if (want) m.types = [want];
         }

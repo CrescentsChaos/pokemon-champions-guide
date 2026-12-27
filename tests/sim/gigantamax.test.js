@@ -69,3 +69,26 @@ test('G-Max spriteUrl resolves exact Showdown front/back URLs including Urshifu 
     assert.equal(app.spriteUrl('urshifu-rapidstrikegmax', true), 'https://play.pokemonshowdown.com/sprites/ani-back/urshifu-rapidstrikegmax.gif');
     assert.equal(app.spriteUrl('urshifu-rapidstrikegmax', false), 'https://play.pokemonshowdown.com/sprites/ani/urshifu-rapidstrikegmax.gif');
 });
+
+test('All 33 G-Max Moves have custom animations in MoveFX.CUSTOM_MOVES', () => {
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const src = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'js', 'sim', 'ui', 'movefx.js'), 'utf8');
+    const sandbox = { window: {}, globalThis: null, document: { createElement: () => ({ style: {}, appendChild() {}, animate() {} }) } };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(src, sandbox, { filename: 'movefx.js' });
+    const CM = sandbox.window && sandbox.window.MoveFX && sandbox.window.MoveFX.CUSTOM_MOVES;
+    assert.ok(CM, 'MoveFX.CUSTOM_MOVES missing');
+    const expected = [
+        'gmaxvinelash', 'gmaxwildfire', 'gmaxcannonade', 'gmaxbefuddle', 'gmaxvoltcrash',
+        'gmaxgoldrush', 'gmaxchistrike', 'gmaxterror', 'gmaxfoamburst', 'gmaxresonance',
+        'gmaxcuddle', 'gmaxreplenish', 'gmaxmalodor', 'gmaxmeltdown', 'gmaxdrumsolo',
+        'gmaxfireball', 'gmaxhydrosnipe', 'gmaxwindrage', 'gmaxgravitas', 'gmaxstonesurge',
+        'gmaxvolcalith', 'gmaxtartness', 'gmaxsweetness', 'gmaxsandblast', 'gmaxstunshock',
+        'gmaxcentiferno', 'gmaxsmite', 'gmaxsnooze', 'gmaxfinale', 'gmaxsteelsurge',
+        'gmaxdepletion', 'gmaxoneblow', 'gmaxrapidflow'
+    ];
+    for (const k of expected) {
+        assert.equal(typeof CM[k], 'function', `Missing custom animation for ${k}`);
+    }
+});

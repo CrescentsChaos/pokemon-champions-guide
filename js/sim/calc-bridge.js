@@ -115,8 +115,18 @@
         }
 
         const rawKey = (m) => (m && !m.abilitySuppressed && !m.gasSuppressed ? norm(m.ability) : '');
+        const PLATE_TYPES = { flameplate: 'Fire', splashplate: 'Water', zapplate: 'Electric', meadowplate: 'Grass', icicleplate: 'Ice', fistplate: 'Fighting', toxicplate: 'Poison', earthplate: 'Ground', skyplate: 'Flying', mindplate: 'Psychic', insectplate: 'Bug', stoneplate: 'Rock', spookyplate: 'Ghost', dracoplate: 'Dragon', dreadplate: 'Dark', ironplate: 'Steel', pixieplate: 'Fairy' };
         function moveType(battle, user, rec) {
             const mk = norm(rec.name);
+            const ik = battle.itemKey ? battle.itemKey(user) : norm(user.item || '');
+            if (mk === 'judgment' && PLATE_TYPES[ik]) {
+                return user.volatiles && user.volatiles.electrify ? 'Electric' : PLATE_TYPES[ik];
+            }
+            if (mk === 'multiattack' && /memory$/.test(ik)) {
+                const rawT = ik.replace('memory', '');
+                const memT = rawT.charAt(0).toUpperCase() + rawT.slice(1);
+                return user.volatiles && user.volatiles.electrify ? 'Electric' : memT;
+            }
             if (mk === 'terrainpulse' && battle.field.terrain && battle.isGrounded && battle.isGrounded(user)) {
                 const tt = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' }[battle.field.terrain];
                 if (tt) return tt;

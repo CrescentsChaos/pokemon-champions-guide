@@ -281,18 +281,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
         repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 34px),
         repeating-linear-gradient(90deg, rgba(255, 255, 255, .04) 0 2px, transparent 2px 64px); }
 
-/* 4 individual Doubles holographic battle pads aligned directly under each .bx-mon slot */
-.bx-plat { position: absolute; z-index: -1; border-radius: 50%; transform: translateX(-50%);
-    background:
-        radial-gradient(closest-side, rgba(255, 255, 255, .14) 0%, var(--pl1) 46%, var(--pl2) 84%, rgba(6, 10, 18, .95) 100%);
-    border: 2px solid rgba(255, 255, 255, .22); }
-.bx-plat.foe { top: 42.2%; width: 22%; height: 11.2%; border-color: rgba(232, 39, 47, .72);
-    box-shadow: 0 4px 0 rgba(0, 0, 0, .45), inset 0 0 10px rgba(232, 39, 47, .42), 0 0 14px rgba(232, 39, 47, .28); }
-.bx-plat.foe.s0 { left: 58%; } .bx-plat.foe.s1 { left: 81%; }
-.bx-plat.own { top: 82.8%; width: 28%; height: 13.8%; border-color: rgba(47, 123, 255, .78);
-    box-shadow: 0 5px 0 rgba(0, 0, 0, .5), inset 0 0 14px rgba(47, 123, 255, .45), 0 0 18px rgba(47, 123, 255, .3); }
-.bx-plat.own.s0 { left: 17%; } .bx-plat.own.s1 { left: 41%; }
-.bx-plat::after { content: ""; position: absolute; inset: 16% 14%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .24); pointer-events: none; }
+/* Discs removed: Pokemon stand directly on the diagonal battlefield */
+.bx-plat { display: none !important; }
 
 .bx-scene.w-rain::after, .bx-scene.w-snow::after, .bx-scene.w-sand::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; z-index: 1; }
 .bx-scene.w-rain::after { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(140, 180, 255, .3) 14px 15px); animation: bx-wx calc(.6s * var(--bx-spd)) linear infinite; }
@@ -303,8 +293,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* sprites — z-index 4 so weather/screens/rooms render strictly behind sprites and only HUDs sit above */
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
-.bx-mon.foe { bottom: 52.5%; } .bx-mon.foe.s0 { left: 58%; } .bx-mon.foe.s1 { left: 81%; }
-.bx-mon.own { bottom: 6%; } .bx-mon.own.s0 { left: 17%; } .bx-mon.own.s1 { left: 41%; }
+.bx-mon.foe { bottom: 51%; } .bx-mon.foe.s0 { left: 53%; bottom: 53%; z-index: 1; } .bx-mon.foe.s1 { left: 79%; bottom: 47%; z-index: 2; }
+.bx-mon.own { bottom: 6%; } .bx-mon.own.s0 { left: 19%; bottom: 5%; z-index: 3; } .bx-mon.own.s1 { left: 45%; bottom: 11%; z-index: 4; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }
@@ -871,8 +861,17 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-tt-unk { color: #7c8b9e; font-style: italic; }
 .bx-tera-hud { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-align: middle; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
 
-/* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds */
-.bx-mon.is-dynamax { z-index: 3; }
+/* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds (disabled on Gigantamax which already includes them) */
+.bx-mon.is-dynamax.foe.s0 { z-index: 1; }
+.bx-mon.is-dynamax.foe.s1 { z-index: 2; }
+.bx-mon.is-dynamax.own.s0 { z-index: 3; }
+.bx-mon.is-dynamax.own.s1 { z-index: 4; }
+.bx-mon.is-dynamax.is-gmax::before,
+.bx-mon.is-dynamax.is-gmax::after { content: none !important; display: none !important; }
+.bx-mon.is-dynamax.is-gmax .bx-sprite {
+    filter: none !important;
+    animation: none !important;
+}
 .bx-mon.is-dynamax .bx-sprite {
     transform-origin: center bottom;
     filter: drop-shadow(0 0 10px rgba(244, 63, 94, .9)) drop-shadow(0 0 22px rgba(190, 18, 60, .75)) saturate(1.12);

@@ -2,6 +2,7 @@
 Acrobatics
 After You
 Ally Switch
+Ancient Power
 Aqua Jet
 Armor Cannon
 Assurance
@@ -48,6 +49,7 @@ Dragon Darts
 Dragon Energy
 Dragon Pulse
 Drain Punch
+Draining Kiss
 Drill Run
 Dual Wingbeat
 Dynamic Punch
@@ -79,11 +81,46 @@ Follow Me
 Foul Play
 Freeze Dry
 Frenzy Plant
+G-Max Befuddle
+G-Max Cannonade
+G-Max Centiferno
+G-Max Chi Strike
+G-Max Cuddle
+G-Max Depletion
+G-Max Drum Solo
+G-Max Finale
+G-Max Fireball
+G-Max Foam Burst
+G-Max Gold Rush
+G-Max Gravitas
+G-Max Hydrosnipe
+G-Max Malodor
+G-Max Meltdown
+G-Max One Blow
+G-Max Rapid Flow
+G-Max Replenish
+G-Max Resonance
+G-Max Sandblast
+G-Max Smite
+G-Max Snooze
+G-Max Steelsurge
+G-Max Stonesurge
+G-Max Stun Shock
+G-Max Sweetness
+G-Max Tartness
+G-Max Terror
+G-Max Vine Lash
+G-Max Volcalith
+G-Max Volt Crash
+G-Max Wildfire
+G-Max Wind Rage
 Giga Drain
 Giga Impact
 Glacial Lance
+Glaive Rush
 Grassy Glide
 Gunk Shot
+Hail
 Hammer Arm
 Haze
 Head Smash
@@ -105,6 +142,7 @@ Ice Hammer
 Ice Punch
 Ice Shard
 Ice Spinner
+Icicle Crash
 Icy Wind
 Imprison
 Iron Defense
@@ -179,6 +217,8 @@ Quick Attack
 Quiver Dance
 Rage Fist
 Rage Powder
+Raging Bull
+Rain Dance
 Recover
 Reflect
 Roar Of Time
@@ -187,6 +227,7 @@ Rock Tomb
 Roost
 Sacred Sword
 Sandsear Storm
+Sandstorm
 Scald
 Scale Shot
 Shadow Ball
@@ -200,12 +241,14 @@ Slack Off
 Sleep Powder
 Sludge Bomb
 Snarl
+Snowscape
 Solar Beam
 Spacial Rend
 Spiky Shield
 Spirit Break
 Spore
 Springtide Storm
+Steel Roller
 Stomping Tantrum
 Stone Edge
 Stored Power
@@ -213,7 +256,9 @@ Strength Sap
 Struggle Bug
 Substitute
 Sucker Punch
+Sunny Day
 Super Fang
+Superpower
 Surf
 Surging Strikes
 Swords Dance
@@ -221,6 +266,7 @@ tachyoncutter
 Tailwind
 Taunt
 Techno Blast
+Tera Starstorm
 Throat Chop
 Thunder
 Thunder Fang

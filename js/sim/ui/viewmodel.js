@@ -209,7 +209,11 @@
     }
     function fieldBadges(bt) {
         const f = bt.field; const out = [];
-        if (f.weather) out.push({ kind: 'weather', text: f.weather + ' (' + f.weatherTurns + ')' });
+        if (f.weather) {
+            if (f.primal === 'desolateland' && f.weather === 'sun') out.push({ kind: 'weather', text: 'extremely harsh sunlight' });
+            else if (f.primal === 'primordialsea' && f.weather === 'rain') out.push({ kind: 'weather', text: 'heavy rain' });
+            else out.push({ kind: 'weather', text: f.weather + ' (' + f.weatherTurns + ')' });
+        }
         if (f.terrain) out.push({ kind: 'terrain', text: f.terrain + ' terrain (' + f.terrainTurns + ')' });
         ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'].forEach((k) => { if (f[k]) out.push({ kind: 'room', text: k.replace(/([A-Z])/g, ' $1').toLowerCase() + ' (' + f[k] + ')' }); });
         const sides = bt.sides.map((s, i) => {
@@ -223,8 +227,11 @@
     /** Raw field state for the battlefield renderer (js/sim/ui/fieldfx.js, app.js): keys, not text. */
     function fieldState(bt) {
         const f = bt.field; const ew = bt.effectiveWeather ? bt.effectiveWeather() : f.weather;
+        const visWeather = (f.primal === 'desolateland' && ew === 'sun') ? 'harshsun'
+            : (f.primal === 'primordialsea' && ew === 'rain') ? 'heavyrain'
+            : (ew || null);
         return {
-            weather: ew || null, terrain: f.terrain || null, primal: f.primal || null,
+            weather: visWeather, terrain: f.terrain || null, primal: f.primal || null,
             rooms: ['trickRoom', 'gravity', 'wonderRoom', 'magicRoom'].filter((k) => f[k]),
             sides: bt.sides.map((s) => { const c = {}; Object.keys(s.cond || {}).forEach((k) => { if (s.cond[k]) c[k] = s.cond[k]; }); return c; })
         };

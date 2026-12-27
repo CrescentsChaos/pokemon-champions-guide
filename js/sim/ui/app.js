@@ -137,7 +137,7 @@
             if (FORM_SLUGS[key]) {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + FORM_SLUGS[key] + '.gif';
             }
-            if (/^silvally-/.test(key)) {
+            if (/^(silvally|arceus)-/.test(key)) {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
             }
             const MS = this.win.MegaSprites;
@@ -1424,9 +1424,11 @@
                     if (m && fx.dynamax) {
                         await fx.dynamax(ctx, m, doSwap, !!e.gigantamax);
                         m.classList.add('is-dynamax');
+                        if (e.gigantamax) m.classList.add('is-gmax');
                     } else if (m) {
                         if (doSwap) doSwap();
                         m.classList.add('is-dynamax');
+                        if (e.gigantamax) m.classList.add('is-gmax');
                         await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                     }
                     refreshPlate(targetUid);
@@ -1440,7 +1442,7 @@
                     mv.gmaxForme = null;
                     if (wasGmax && baseSp) { mv.species = baseSp; mv.spriteName = baseSp; }
                     if (m) {
-                        m.classList.remove('is-dynamax');
+                        m.classList.remove('is-dynamax', 'is-gmax');
                         if (wasGmax && baseSp) {
                             const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
                             await this.ready(revertImg);
@@ -1573,7 +1575,7 @@
                     if (e.mon !== undefined) gone[e.mon] = 1;
                 } else if (e.kind === 'switch') {
                     let found = null; v.sides.forEach((sd, si) => sd.active.forEach((a, k) => { if (a && a.uid === e.mon) found = { a, si, k }; }));
-                    if (e.slot !== undefined && e.slot !== null) { const own = e.side === hum0; found = { si: e.side, k: e.slot, a: { name: e.name, spriteName: (!own && e.shown) || (found && found.a.spriteName) || e.species } }; }
+                    if (e.slot !== undefined && e.slot !== null) { const own = e.side === hum0; found = { si: e.side, k: e.slot, a: { name: e.name, spriteName: (!own && e.shown) || e.species || (found && found.a.spriteName) } }; }
                     let box = found && scene.querySelector('.bx-mon[data-side="' + found.si + '"][data-slot="' + found.k + '"]');
                     if (found && !box) { // the fainted Pokemon left no element behind: make one for the replacement
                         const mine = found.si === hum0;
@@ -1762,7 +1764,7 @@
                     this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false),
                     h('div', { class: 'bx-tt-title' }, [
                         h('div', { class: 'bx-tt-name-row' }, [
-                            h('strong', { text: this.displaySpeciesName(m.species || m.name) }),
+                            h('strong', { text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }),
                             m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
                             m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
                 m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null,
@@ -1839,6 +1841,7 @@
         bindMonHover(el, scene) {
             if (!el || !el.addEventListener) return;
             const show = () => {
+                if (this.draft && this.draft.pendingTarget) return;
                 const uid = el.getAttribute('data-uid');
                 const mv = uid != null && this._sceneMons ? this._sceneMons.get(String(uid)) : null;
                 if (mv) this.showMonTooltip(scene, mv);
@@ -1892,7 +1895,7 @@
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
             const picked = '';
             const teraCls = m.terastallized && m.teraType ? ' is-tera mvt-' + slug(m.teraType) : '';
-            const dmaxCls = m.dynamaxed ? ' is-dynamax' : '';
+            const dmaxCls = m.dynamaxed ? (' is-dynamax' + (m.gigantamaxed ? ' is-gmax' : '')) : '';
             const onPick = isTarget ? (ev) => {
                 if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
                 if (ev.preventDefault) ev.preventDefault();
@@ -1967,10 +1970,6 @@
                 h('span', { class: 'bx-led', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-court', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat foe s0', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat foe s1', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat own s0', 'aria-hidden': 'true' }),
-                h('span', { class: 'bx-plat own s1', 'aria-hidden': 'true' }),
                 this.fxLayer('ground', v, own),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),

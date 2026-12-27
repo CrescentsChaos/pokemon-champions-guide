@@ -118,6 +118,19 @@ const WEATHER = {
   sun(c, t) { tint(c, 'rgba(255,170,30,.10)'); glow(c, 560, 20, 260 + Math.sin(t * 1.5) * 15, '255,220,110', .75);
     each(11, (i) => { const a = i / 11 * TAU + t * .08; c.fillStyle = 'rgba(255,230,140,.11)'; c.beginPath(); c.moveTo(560, 20); c.lineTo(560 + Math.cos(a) * 800, 20 + Math.sin(a) * 800); c.lineTo(560 + Math.cos(a + .14) * 800, 20 + Math.sin(a + .14) * 800); c.fill(); });
     each(30, (i) => { const q = loop(t * .22 + r(i), 1); glow(c, r(i, 1) * W + Math.sin(t * 3 + i) * 5, H - q * 260, 5, '255,210,90', Math.sin(q * Math.PI)); }); },
+  harshsun(c, t) {
+    tint(c, 'rgba(235,70,15,.22)');
+    glow(c, 540, 12, 340 + Math.sin(t * 2.6) * 28, '255,120,40', .92);
+    glow(c, 540, 12, 180 + Math.sin(t * 3.8) * 14, '255,245,180', .95);
+    each(16, (i) => { const a = i / 16 * TAU + t * .14; c.fillStyle = i % 2 ? 'rgba(255,160,60,.16)' : 'rgba(255,235,140,.14)'; c.beginPath(); c.moveTo(540, 12); c.lineTo(540 + Math.cos(a) * 900, 12 + Math.sin(a) * 900); c.lineTo(540 + Math.cos(a + .11) * 900, 12 + Math.sin(a + .11) * 900); c.fill(); });
+    each(55, (i) => { const q = loop(t * .42 + r(i), 1); glow(c, r(i, 1) * W + Math.sin(t * 5 + i) * 12, H - q * 340, 6 + r(i, 2) * 3, i % 2 ? '255,110,40' : '255,220,90', Math.sin(q * Math.PI)); });
+  },
+  heavyrain(c, t) {
+    tint(c, 'rgba(12,28,72,.32)');
+    if (Math.sin(t * 4.7) > .985 || Math.sin(t * 9.3 + 2) > .992) tint(c, 'rgba(210,235,255,.32)');
+    each(280, (i) => { const y = loop(r(i, 1) * H + t * (920 + r(i, 2) * 340), H), x = loop(r(i) * W - y * .3, W); line(c, [[x, y], [x - 7, y + 26]], i % 3 ? 'rgba(140,195,255,.78)' : 'rgba(220,240,255,.88)', i % 4 ? 1.8 : 2.4); });
+    each(48, (i) => { const q = loop(t * 2.6 + r(i), 1); oval(c, r(i, 1) * W, floorY(i), q * 18, q * 5.2, `rgba(190,230,255,${1 - q})`, 1.4); });
+  },
   sand(c, t) { tint(c, 'rgba(195,150,75,.20)'); each(10, (i) => glow(c, loop(r(i) * W + t * 210, W + 300) - 150, 150 + r(i, 1) * 280, 110, '215,175,105', .22));
     each(260, (i) => { const x = loop(r(i) * W + t * (380 + r(i, 3) * 320), W), y = r(i, 1) * H + Math.sin(x / 45 + i) * 9; line(c, [[x, y], [x + 4 + r(i, 2) * 10, y + 1]], i % 4 ? 'rgba(235,200,130,.75)' : 'rgba(130,95,50,.8)', 1.4); }); },
   snow(c, t) { tint(c, 'rgba(190,220,255,.10)'); each(130, (i) => { const s = 1 + r(i, 2) * 2.6, y = loop(r(i, 1) * H + t * (22 + s * 16), H), x = loop(r(i) * W + Math.sin(t + i) * 22, W);

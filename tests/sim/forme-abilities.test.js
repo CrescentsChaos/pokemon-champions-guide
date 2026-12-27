@@ -248,3 +248,35 @@ test('Zero to Hero permanently transforms Palafin on first switch-out', () => {
     turn(bt, [sw(0), mv(0)], [mv(0), mv(0)]);
     assert.equal(bt.sides[0].active[0].speciesRec.Name, 'Palafin-Hero');
 });
+
+test('Arceus and Silvally dynamically change forme, sprite, type, and Judgment/Multi-Attack without renaming', () => {
+    const bt = rig(battle(
+        [
+            slot('Arceus', { ability: 'Multitype', item: 'Spooky Plate', moves: ['Judgment', 'Splash'] }),
+            slot('Arceus', { ability: 'Multitype', item: 'Mind Plate', moves: ['Judgment', 'Splash'] }),
+            slot('Silvally', { ability: 'RKS System', item: 'Fire Memory', moves: ['Multi-Attack', 'Splash'] }),
+            slot('Chansey', { moves: ['Splash'] })
+        ],
+        [slot('Blissey', { moves: ['Splash'] }), slot('Snorlax', { moves: ['Splash'] }), ...filler()]
+    ));
+    const arcGhost = bt.sides[0].active[0];
+    const arcPsy = bt.sides[0].active[1];
+    assert.equal(arcGhost.name, 'Arceus');
+    assert.equal(arcGhost.speciesRec.Name, 'Arceus-Ghost');
+    assert.deepEqual(arcGhost.types, ['Ghost']);
+    assert.equal(bt.moveTypeOf(arcGhost, bt.data.move('Judgment')), 'Ghost');
+    assert.ok(bt.log.some((e) => e.mon === arcGhost.uid && e.forme === 'Arceus-Ghost'));
+
+    assert.equal(arcPsy.name, 'Arceus');
+    assert.equal(arcPsy.speciesRec.Name, 'Arceus-Psychic');
+    assert.deepEqual(arcPsy.types, ['Psychic']);
+    assert.equal(bt.moveTypeOf(arcPsy, bt.data.move('Judgment')), 'Psychic');
+
+    turn(bt, [sw(2), mv(1)], [mv(0), mv(0)]);
+    const sil = bt.sides[0].active[0];
+    assert.equal(sil.name, 'Silvally');
+    assert.equal(sil.speciesRec.Name, 'Silvally-Fire');
+    assert.deepEqual(sil.types, ['Fire']);
+    assert.equal(bt.moveTypeOf(sil, bt.data.move('Multi-Attack')), 'Fire');
+    assert.ok(bt.log.some((e) => e.mon === sil.uid && e.forme === 'Silvally-Fire'));
+});

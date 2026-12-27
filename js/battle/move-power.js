@@ -8,7 +8,7 @@
     const PLATE_TYPES = {
         flame: 'Fire', splash: 'Water', zap: 'Electric', meadow: 'Grass',
         icicle: 'Ice', fist: 'Fighting', toxic: 'Poison', earth: 'Ground',
-        sky: 'Flying', psychic: 'Psychic', insect: 'Bug', stone: 'Rock',
+        sky: 'Flying', mind: 'Psychic', insect: 'Bug', stone: 'Rock',
         spooky: 'Ghost', draco: 'Dragon', dread: 'Dark', iron: 'Steel', pixie: 'Fairy'
     };
 
