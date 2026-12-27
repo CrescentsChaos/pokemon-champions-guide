@@ -397,10 +397,10 @@
         _moveRestriction(mon, mv, bench) {
             const v = mon.volatiles;
             if (mv.pp <= 0) return 'No PP left';
-            if (v.choiceLock && v.choiceLock.move !== mv.name && this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) return 'Locked into ' + v.choiceLock.move + ' by ' + mon.item;
-            if (v.choiceLock && v.choiceLock.move !== mv.name && this.abilityKey(mon) === 'gorillatactics') return 'Locked into ' + v.choiceLock.move + ' by Gorilla Tactics';
-            if (v.encore && v.encore.move !== mv.name) return 'Encored into ' + v.encore.move;
-            if (v.disable && v.disable.move === mv.name) return 'Disabled';
+            if (!mon.dynamaxed && v.choiceLock && v.choiceLock.move !== mv.name && this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) return 'Locked into ' + v.choiceLock.move + ' by ' + mon.item;
+            if (!mon.dynamaxed && v.choiceLock && v.choiceLock.move !== mv.name && this.abilityKey(mon) === 'gorillatactics') return 'Locked into ' + v.choiceLock.move + ' by Gorilla Tactics';
+            if (!mon.dynamaxed && v.encore && v.encore.move !== mv.name) return 'Encored into ' + v.encore.move;
+            if (!mon.dynamaxed && v.disable && v.disable.move === mv.name) return 'Disabled';
             const info = this.moveInfo(mv.rec);
             if (v.taunt && info.isStatus) return 'Taunted';
             if (v.throatChop && info.sound) return 'Throat Chop';
@@ -867,6 +867,7 @@
             mon.preDynamaxMaxHp = null;
             mon.maxHp = oldMax;
             mon.hp = mon.fainted || mon.hp <= 0 ? 0 : Math.max(1, Math.min(oldMax, Math.round(mon.hp / 2)));
+            delete mon.volatiles.choiceLock;
             this.addLog('dynamaxEnd', mon.name + ' returned to normal size!', { mon: mon.uid, gigantamax: wasGmax, baseSpecies: mon.baseRec.Name });
         }
 
@@ -1189,7 +1190,7 @@
             const struggle = !!a.struggle;
             if (mon.dynamaxed && !struggle) rec = this._maxMoveRec(mon, rec);
             const locked = !!(a.forced && (a.forced.kind === 'rampage' || a.forced.kind === 'charge'));
-            if (mon.volatiles.encore && !struggle && !locked && rec.name !== mon.volatiles.encore.move) {
+            if (!mon.dynamaxed && mon.volatiles.encore && !struggle && !locked && rec.name !== mon.volatiles.encore.move) {
                 const m2 = mon.moves.find((m) => m.name === mon.volatiles.encore.move);
                 if (m2 && m2.pp > 0) { mv = m2; rec = m2.rec; target = null; }
             }
@@ -1199,7 +1200,7 @@
             if (mv && !locked && !a.instructed) mv.pp = Math.max(0, mv.pp - 1);
             mon.moveActions++; mon.lastMove = rec.name; this.lastMoveUsed = rec.name;
             (mon.usedMoves = mon.usedMoves || new Set()).add(rec.name);
-            if (!struggle && ((this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) || this.abilityKey(mon) === 'gorillatactics')) mon.volatiles.choiceLock = { move: rec.name };
+            if (!struggle && !mon.dynamaxed && ((this.itemActive(mon) && /^choice(band|scarf|specs)$/.test(this.itemKey(mon))) || this.abilityKey(mon) === 'gorillatactics')) mon.volatiles.choiceLock = { move: rec.name };
             const chargedNow = !!(a.forced && a.forced.kind === 'charge');
             if (chargedNow) { delete mon.volatiles.forced; delete mon.volatiles.invulnerable; }
             this._itemUpdate(mon);

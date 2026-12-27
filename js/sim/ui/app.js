@@ -1432,17 +1432,20 @@
                     refreshPlate(targetUid);
                 } else if (e.kind === 'dynamaxEnd' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
+                    const btMon = this.findBtMon(bt, targetUid);
+                    const wasGmax = !!(e.gigantamax || mv.gigantamaxed || (mv.spriteName && /gmax$/i.test(mv.spriteName)));
+                    const baseSp = e.baseSpecies || (btMon && btMon.baseRec && btMon.baseRec.Name) || mv.species;
                     mv.dynamaxed = false;
                     mv.gigantamaxed = false;
                     mv.gmaxForme = null;
+                    if (wasGmax && baseSp) { mv.species = baseSp; mv.spriteName = baseSp; }
                     if (m) {
                         m.classList.remove('is-dynamax');
-                        if (e.gigantamax && e.baseSpecies) {
-                            const revertImg = this.spriteImg(e.baseSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                        if (wasGmax && baseSp) {
+                            const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
                             await this.ready(revertImg);
                             const old = m.querySelector('.bx-sprite');
                             if (old) old.replaceWith(revertImg);
-                            mv.species = e.baseSpecies; mv.spriteName = e.baseSpecies;
                         }
                     }
                     refreshPlate(targetUid);
@@ -1487,6 +1490,7 @@
                 } else if (e.kind === 'ability' && targetUid && e.forme && e._swappedInTera) {
                     refreshPlate(targetUid);
                 } else if (e.kind === 'mega' && m && /Mega Evolved|Primal Reversion/.test(e.text)) {
+                    if (e.species && msg) msg.textContent = e.text.replace(e.species, this.displaySpeciesName(e.species));
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
                     // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
                     const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
@@ -1650,7 +1654,7 @@
         sheetMon(m, back, hidden) {
             const h = this.h.bind(this);
             return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back),
-                h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : m.name }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
+                h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : this.displaySpeciesName(m.species || m.name) }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
         }
         viewPreview() {
             const h = this.h.bind(this); const s = this.session; if (!s.humanSides().length) return this.viewWaiting ? this.viewWaiting('preview') : h('p', { text: 'Waiting...' }); const side = s.humanSides()[0]; const bt = s.battle; const req = bt.getRequest(side); const foe = 1 - side;
@@ -1758,7 +1762,7 @@
                     this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false),
                     h('div', { class: 'bx-tt-title' }, [
                         h('div', { class: 'bx-tt-name-row' }, [
-                            h('strong', { text: m.name }),
+                            h('strong', { text: this.displaySpeciesName(m.species || m.name) }),
                             m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
                             m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
                 m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null,
@@ -1869,7 +1873,7 @@
             if (sideIdx !== undefined && sideIdx !== null) attrs['data-side'] = sideIdx;
             if (slot !== undefined && slot !== null) attrs['data-slot'] = slot;
             const el = h('div', attrs, [
-                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: m.name }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
+                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),
@@ -1882,12 +1886,36 @@
         fieldMon(m, isOwn, k, sideIdx, sceneRef) {
             const h = this.h.bind(this); if (!m) return null;
             if (this._sceneMons) this._sceneMons.set(String(m.uid), m);
-            const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
+            const pt = this.draft && this.draft.pendingTarget;
+            const isTarget = !!(pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k));
+            const tg = isTarget ? (isOwn ? ' tgt-ally tgt-pick' : ' tgt-foe tgt-pick') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
             const picked = '';
             const teraCls = m.terastallized && m.teraType ? ' is-tera mvt-' + slug(m.teraType) : '';
             const dmaxCls = m.dynamaxed ? ' is-dynamax' : '';
-            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + dmaxCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
+            const onPick = isTarget ? (ev) => {
+                if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+                if (ev.preventDefault) ev.preventDefault();
+                if (ev.stopPropagation) ev.stopPropagation();
+                this.flashTargets([]);
+                const d = this.draft;
+                if (!d || !d.pendingTarget) return;
+                const p = d.pendingTarget;
+                d.slots[p.slot] = { kind: 'move', moveIndex: p.move.index, target: { side: sideIdx, slot: k }, mega: !!(d.mega === p.slot), tera: !!(d.tera === p.slot), dynamax: !!(d.dynamax === p.slot) };
+                d.pendingTarget = null;
+                const btNow = this.session && this.session.battle;
+                const reqNow = btNow && btNow.getRequest ? btNow.getRequest(d.side) : null;
+                if (reqNow && reqNow.active) { const j = reqNow.active.findIndex((a, idx) => a && !d.slots[idx]); if (j >= 0) d.tab = j; }
+                this.render();
+            } : null;
+            const el = h('div', {
+                class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + dmaxCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''),
+                'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k,
+                role: isTarget ? 'button' : null,
+                'aria-label': isTarget ? ('Target ' + (isOwn ? 'ally ' : 'foe ') + m.name) : null,
+                tabindex: '0',
+                on: onPick ? { click: onPick, keydown: onPick } : null
+            },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;
@@ -2055,7 +2083,22 @@
                     const card = this.btn('Continue with ' + (a.forced.move || 'locked move'), () => { d.slots[slot] = { kind: 'forced' }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' + (dec ? ' sel' : '') });
                     if (act) kb.moves.push(card); return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, card)]);
                 }
-                const moves = a.moves.map((m) => {
+                const btMon = bt.sides[side].active[slot];
+                const dmaxPreview = d.dynamax === slot && !a.dynamaxed && btMon && bt._maxMoveRec;
+                const dmaxMon = dmaxPreview ? Object.assign({}, btMon, { dynamaxed: true, gigantamaxed: !!(bt._gmaxSpec && bt._gmaxSpec(btMon)) }) : null;
+                const effMoves = dmaxPreview ? a.moves.map((orig) => {
+                    const rm = btMon.moves && btMon.moves[orig.index];
+                    if (!rm || !rm.rec) return orig;
+                    const mr = bt._maxMoveRec(dmaxMon, rm.rec);
+                    const info = bt.moveInfo(mr);
+                    const tt = bt.targetTypeFor(dmaxMon, info);
+                    const to = bt._targetOptions(dmaxMon, tt);
+                    return Object.assign({}, orig, {
+                        name: mr.name, type: mr.type, category: mr.damage_class, power: mr.power, accuracy: mr.accuracy,
+                        targetType: tt, needsTarget: to.needs, targets: to.targets
+                    });
+                }) : a.moves;
+                const moves = effMoves.map((m) => {
                     const sel = dec && dec.kind === 'move' && dec.moveIndex === m.index;
                     const pv = previews[slot] ? previews[slot][m.index] : null;
                     const lines = pv ? pv.targets.map((t) => {
@@ -2073,27 +2116,10 @@
                 });
                 if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false, dynamax: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
                 const pt = d.pendingTarget && d.pendingTarget.slot === slot ? d.pendingTarget : null;
-                const targets = pt ? (() => {
-                    // one card per possible target: its sprite, name, HP bar and (if the damage preview is on) the damage range. Red border = foe, blue border = ally.
-                    const pvs = previews[slot] && previews[slot][pt.move.index] ? previews[slot][pt.move.index].targets : [];
-                    const order = pt.move.targets.slice().sort((x, y) => ((x.side === side ? 1 : 0) - (y.side === side ? 1 : 0)) || (x.slot - y.slot)); // foes first, then allies
-                    const cards = order.map((t, i) => {
-                        const m = bt.sides[t.side].active[t.slot]; const foeT = t.side !== side; const nm = m ? m.name : 'slot ' + (t.slot + 1);
-                        const p = (pvs.find((x) => x.side === t.side && x.slot === t.slot) || {}).preview;
-                        const pct = m && m.maxHp ? Math.max(0, Math.min(100, Math.round((m.hp / m.maxHp) * 100))) : 0;
-                        const dmg = p ? (p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%') : null;
-                        const ko = p && !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
-                        return this.h('button', { type: 'button', class: 'sim-btn target-btn target-card ' + (foeT ? 'foe' : 'ally'), 'data-autofocus': i === 0 ? '1' : null, title: (foeT ? 'Foe: ' : 'Ally: ') + nm, 'aria-label': (foeT ? 'Foe ' : 'Ally ') + nm,
-                            on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets([{ side: t.side, slot: t.slot }]), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { this.flashTargets([]); d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot), dynamax: !!(d.dynamax === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
-                            h('span', { class: 'tc-tag', text: foeT ? 'FOE' : 'ALLY' }),
-                            m ? this.spriteImg(m.displaySpecies || m.speciesRec.Name, { class: 'tc-sprite', alt: '' }, null, false) : null,
-                            h('span', { class: 'tc-name', text: nm }),
-                            h('span', { class: 'tc-hp', 'aria-hidden': 'true' }, h('i', { class: pct > 50 ? '' : pct > 20 ? 'mid' : 'low', style: 'width:' + pct + '%' })),
-                            dmg ? h('span', { class: 'tc-dmg' }, [h('span', { text: dmg }), ko]) : null]);
-                    });
-                    return h('div', { class: 'bx-targets ch-targets', role: 'group', 'aria-label': 'Choose a target' }, [h('span', { class: 'bx-tlbl', text: 'Choose a target for ' + pt.move.name }), h('div', { class: 'bx-tgrid' }, cards),
-                        this.btn('Cancel', () => { d.pendingTarget = null; this.render(); }, { class: 'sim-btn bx-tcancel' })]);
-                })() : null;
+                const targets = pt ? h('div', { class: 'bx-targets bx-targets-inline', role: 'status', 'aria-live': 'polite' }, [
+                    h('span', { class: 'bx-tlbl', text: 'Click a highlighted target on the field for ' + pt.move.name }),
+                    this.btn('Cancel', () => { d.pendingTarget = null; this.render(); }, { class: 'sim-btn bx-tcancel' })
+                ]) : null;
                 const sw = req.bench.map((b) => {
                     const chosen = dec && dec.kind === 'switch' && dec.teamIdx === b.teamIdx; const used = d.slots.some((x, j) => j !== slot && x && x.kind === 'switch' && x.teamIdx === b.teamIdx);
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',
@@ -2102,9 +2128,9 @@
                 const teraSub = a.teraType || 'Terastallize';
                 const teraBadge = a.teraType ? this.teraTypeImg(a.teraType, 'bt-tera-badge', h('span', { class: 'bx-ticon mvt-' + slug(a.teraType), title: 'Tera ' + a.teraType })) : null;
                 const toggles = (a.canMega || a.canTera || a.canDynamax) ? [
-                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
+                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', this.displaySpeciesName(a.megaForme), d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
                     a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }, teraBadge) : null,
-                    a.canDynamax ? mkBig('dynamax', 'dynamax.png', 'DYNAMAX', '3 Turns', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
+                    a.canDynamax ? mkBig('dynamax', 'dynamax.png', 'DYNAMAX', '3 Turns', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; d.pendingTarget = null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
                     toggles ? h('div', { class: 'ch-toggles', hidden: !act }, toggles) : null]);
@@ -2119,7 +2145,7 @@
             const cur = req.active[d.tab];
             const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
                 this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
-                h('span', { class: 'bx-tab-t' }, [h('strong', { text: a.name }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') + (d.dynamax === slot ? ' \u00b7 Dynamax' : '') : 'Choose an action' })])]))));
+                h('span', { class: 'bx-tab-t' }, [h('strong', { text: this.displaySpeciesName(bt.sides[side].active[slot] && bt.sides[side].active[slot].speciesRec ? bt.sides[side].active[slot].speciesRec.Name : a.name) }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') + (d.dynamax === slot ? ' \u00b7 Dynamax' : '') : 'Choose an action' })])]))));
             const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
             const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);
             const go = this.btn([h('span', { text: 'GO' }), h('kbd', { text: 'ENTER' })], () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn bx-go', disabled: !ready, 'aria-label': 'Confirm turn' });

@@ -122,3 +122,21 @@ test('All 19 Max Moves have custom animations in MoveFX.CUSTOM_MOVES', () => {
         assert.equal(typeof CM[k], 'function', `Missing custom animation for ${k}`);
     }
 });
+
+test('Choice Specs Sylveon does not get locked into Struggle while Dynamaxed', () => {
+    const bt = rig(battle(
+        [slot('Sylveon', { item: 'Choice Specs', ability: 'Pixilate', moves: ['Hyper Voice', 'Moonblast', 'Shadow Ball', 'Tera Blast'], evs: { spa: 32, hp: 32 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
+        [slot('Blissey', { moves: ['Splash'] }), slot('Chansey', { moves: ['Splash'] }), ...filler()],
+        { rules: { dynamax: true } }
+    ));
+    const syl = bt.sides[0].active[0];
+    turn(bt, [mv(0, null, { dynamax: true }), mv(0)], [mv(0), mv(0)]);
+    assert.equal(syl.dynamaxed, true);
+    assert.equal(syl.volatiles.choiceLock, undefined, 'Dynamax must not create a Choice lock on the Max Move name');
+    const req2 = bt.getRequest(0).active[0];
+    assert.equal(req2.struggle, null, 'Sylveon should not be forced into Struggle on turn 2 of Dynamax');
+    assert.ok(req2.moves.every((m) => !m.disabledReason), 'All moves should remain selectable while Dynamaxed with Choice Specs');
+    // Can freely switch to a different Max Move on turn 2
+    turn(bt, [mv(2, T(1, 0)), mv(0)], [mv(0), mv(0)]);
+    assert.equal(bt.getRequest(0).active[0].struggle, null);
+});

@@ -22,6 +22,12 @@ test('Charizard Gigantamaxes into charizard-gmax and uses G-Max Wildfire with 4-
     assert.ok(bt.sides[1].cond.gmaxDots && bt.sides[1].cond.gmaxDots.wildfire);
     assert.ok(bt.sides[1].active[0].hp < bt.sides[1].active[0].maxHp);
     assert.ok(bt.log.some((e) => e.kind === 'dynamax' && e.gigantamax === true && e.forme === 'charizard-gmax'));
+    // When Gigantamax ends, VM reverts spriteName back to original base species
+    bt._endDynamax(z);
+    assert.equal(z.gigantamaxed, false);
+    assert.equal(z.gmaxForme, null);
+    assert.equal(VM.battleView(bt, 0).sides[0].active[0].spriteName, 'Charizard');
+    assert.ok(bt.log.some((e) => e.kind === 'dynamaxEnd' && e.gigantamax === true && e.baseSpecies === 'Charizard'));
 });
 
 test('Urshifu Single Strike and Rapid Strike Gigantamax with exact formes and bypass Protect', () => {
