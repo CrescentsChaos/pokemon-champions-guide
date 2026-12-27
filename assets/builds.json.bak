@@ -15025,5 +15025,197 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1818",
+        "pokemon": "Annihilape",
+        "build": "Annihilape @ Weakness Policy\nAbility: Defiant\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Protect\n- Close Combat\n- Bulk Up\n- Rage Fist",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1819",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Air Balloon\nAbility: Friend Guard\nEVs: 6 HP / 28 Atk / 32 Spe\nJolly Nature\n- Beat Up\n- Protect\n- Follow Me\n- Population Bomb",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1820",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Focus Sash\nAbility: Adaptability\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Aqua Jet\n- Last Respects\n- Wave Crash\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1821",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Poison Touch\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Protect\n- Dire Claw\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1822",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Assault Vest\nAbility: Flash Fire\nEVs: 32 HP / 16 Def / 14 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Protect\n- Power Gem\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1823",
+        "pokemon": "Aggron",
+        "build": "Aggron @ Aggronite\nAbility: Sturdy\nEVs: 32 HP / 2 Def / 31 SpD / 1 Spe\nCareful Nature\n- Body Press\n- Iron Defense\n- Rock Slide\n- Steel Roller",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1824",
+        "pokemon": "Garchomp",
+        "build": "Garchomp @ Garchompite Z\nAbility: Rough Skin\nEVs: 18 HP / 32 SpA / 16 Spe\nTimid Nature\n- Protect\n- Earth Power\n- Draco Meteor\n- Flamethrower",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1825",
+        "pokemon": "Swalot",
+        "build": "Swalot @ Sitrus Berry\nAbility: Liquid Ooze\nRelaxed Nature\n- Stuff Cheeks\n- Belch\n- Thief\n- Body Press",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1826",
+        "pokemon": "Squawkabilly",
+        "build": "Squawkabilly @ Choice Scarf\nAbility: Intimidate\nJolly Nature\n- Final Gambit\n- Brave Bird\n- Parting Shot\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1827",
+        "pokemon": "Aurorus",
+        "build": "Aurorus @ Grassy Seed\nAbility: Snow Warning\nEVs: 32 HP / 2 Def / 32 SpA\nSassy Nature\n- Aurora Veil\n- Blizzard\n- Ancient Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1828",
+        "pokemon": "Decidueye",
+        "build": "Decidueye @ White Herb\nAbility: Overgrow\nEVs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Shadow Sneak\n- Spirit Shackle\n- Leaf Blade\n- Low Kick",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1829",
+        "pokemon": "Feraligatr",
+        "build": "Feraligatr @ Feraligite\nAbility: Sheer Force\nEVs: 32 HP / 11 Atk / 1 Def / 11 SpD / 11 Spe\nAdamant Nature\n- Iron Tail\n- Double-Edge\n- Protect\n- Liquidation",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1830",
+        "pokemon": "Swalot",
+        "build": "Swalot @ Leftovers\nAbility: Liquid Ooze\nSassy Nature\n- Stockpile\n- Body Press\n- Toxic\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1831",
+        "pokemon": "Audino",
+        "build": "Audino @ Audinite\nAbility: Regenerator\nEVs: 29 HP / 28 Def / 9 SpD\nImpish Nature\n- Trick Room\n- Simple Beam\n- Heal Pulse\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1832",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Passho Berry\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nSassy Nature\n- Fake Out\n- Throat Chop\n- Snarl\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1833",
+        "pokemon": "Volcarona",
+        "build": "Volcarona @ Sitrus Berry\nAbility: Flame Body\nEVs: 32 HP / 18 Def / 1 SpA / 1 SpD / 14 Spe\nBold Nature\n- Fiery Dance\n- Giga Drain\n- Quiver Dance\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1834",
+        "pokemon": "Slowbro",
+        "build": "Slowbro @ Slowbronite\nAbility: Oblivious\nEVs: 32 HP / 20 SpD / 14 Spe\nRelaxed Nature\n- Stored Power\n- Calm Mind\n- Iron Defense\n- Slack Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1835",
+        "pokemon": "Raichu",
+        "build": "Raichu @ Light Clay\nAbility: Lightning Rod\nEVs: 24 HP / 10 Atk / 32 Spe\nImpish Nature\n- Fake Out\n- Reflect\n- Light Screen\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1836",
+        "pokemon": "Swalot",
+        "build": "Swalot @ Leftovers\nAbility: Sticky Hold\nSassy Nature\n- Protect\n- Stockpile\n- Toxic\n- Body Press",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1837",
+        "pokemon": "Audino",
+        "build": "Audino @ Sitrus Berry\nAbility: Regenerator\nEVs: 29 HP / 28 Def / 9 SpD\nBold Nature\n- Trick Room\n- Simple Beam\n- Protect\n- Heal Pulse",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1838",
+        "pokemon": "Slowbro",
+        "build": "Slowbro @ Slowbronite\nAbility: Regenerator\nEVs: 32 HP / 20 SpD / 14 Spe\nCalm Nature\n- Calm Mind\n- Stored Power\n- Psych Up\n- Slack Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1839",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Rocky Helmet\nAbility: Intimidate\nEVs: 32 HP / 1 Def / 10 SpD / 23 Spe\nSassy Nature\n- Darkest Lariat\n- Fake Out\n- Will-O-Wisp\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1840",
+        "pokemon": "Kommo-o",
+        "build": "Kommo-o @ Dragon Fang\nAbility: Soundproof\nEVs: 32 SpA / 2 SpD / 32 Spe\nTimid Nature\n- Protect\n- Aura Sphere\n- Clanging Scales\n- Clangorous Soul",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1841",
+        "pokemon": "Drampa",
+        "build": "Drampa @ Drampanite\nAbility: Berserk\nEVs: 32 HP / 9 Def / 25 SpA\nBold Nature\n- Calm Mind\n- Hyper Voice\n- Roost\n- Dragon Pulse",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
