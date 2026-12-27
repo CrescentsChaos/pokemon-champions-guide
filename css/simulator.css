@@ -868,16 +868,18 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-tt-mv-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .bx-tt-mv-m { font: 700 9.5px ui-monospace, Menlo, Consolas, monospace; color: #94a3b8; white-space: nowrap; }
 .bx-tt-unk { color: #7c8b9e; font-style: italic; }
+.bx-tera-hud { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-align: middle; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
 
 /* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds */
 .bx-mon.is-dynamax { z-index: 3; }
 .bx-mon.is-dynamax .bx-sprite {
-    scale: 2;
     transform-origin: center bottom;
     filter: drop-shadow(0 0 10px rgba(244, 63, 94, .9)) drop-shadow(0 0 22px rgba(190, 18, 60, .75)) saturate(1.12);
     animation: bx-dmax-glow calc(2s * var(--bx-spd, 1)) ease-in-out infinite;
-    transition: scale .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
 }
+.bx-mon.is-dynamax.foe .bx-sprite { transform: scale(calc(2.0 * var(--sc))); }
+.bx-mon.is-dynamax.own .bx-sprite { transform: scale(calc(2.64 * var(--sc))); }
 .bx-mon.is-dynamax::before {
     content: "";
     position: absolute;

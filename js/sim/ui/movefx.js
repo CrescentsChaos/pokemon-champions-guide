@@ -89,8 +89,13 @@ function pixelShow(ctx, type, ci, motion, U, targets, col, z, targetEls, animFn)
     if (targetEls && animFn) {
      targetEls.forEach((el) => {
       const img = el.querySelector('.bx-sprite'); if (!img) return;
-      if (ci < 2) animFn(img, [{ translate: '0', scale: '1', filter: 'none' }, { translate: '-9px', scale: '1.18 .82', filter: `brightness(1.8) drop-shadow(0 0 16px ${c})` }, { translate: '8px', scale: '.92 1.08' }, { translate: '-4px', scale: '1.04 .97' }, { translate: '0', scale: '1', filter: 'none' }], 420, 0, { fill: 'none' });
-      else animFn(img, [{ filter: 'none', scale: '1' }, { filter: `drop-shadow(0 0 18px ${c}) brightness(1.3)`, scale: '1.07' }, { filter: 'none', scale: '1' }], 650, 0, { fill: 'none' });
+      const isDmax = !!(el && el.classList && el.classList.contains('is-dynamax'));
+      if (ci < 2) animFn(img, isDmax
+        ? [{ translate: '0', filter: 'none' }, { translate: '-9px', filter: `brightness(1.8) drop-shadow(0 0 16px ${c})` }, { translate: '8px' }, { translate: '-4px' }, { translate: '0', filter: 'none' }]
+        : [{ translate: '0', scale: '1', filter: 'none' }, { translate: '-9px', scale: '1.18 .82', filter: `brightness(1.8) drop-shadow(0 0 16px ${c})` }, { translate: '8px', scale: '.92 1.08' }, { translate: '-4px', scale: '1.04 .97' }, { translate: '0', scale: '1', filter: 'none' }], 420, 0, { fill: 'none' });
+      else animFn(img, isDmax
+        ? [{ filter: 'none' }, { filter: `drop-shadow(0 0 18px ${c}) brightness(1.3)` }, { filter: 'none' }]
+        : [{ filter: 'none', scale: '1' }, { filter: `drop-shadow(0 0 18px ${c}) brightness(1.3)`, scale: '1.07' }, { filter: 'none', scale: '1' }], 650, 0, { fill: 'none' });
      });
     }
     if (ci < 2 && targets[0] && scene.animate) {
@@ -328,12 +333,23 @@ function runPixelFX(ctx, opts, drawFn) {
 
 function fxMoveAnim(ctx, el, frames, dur, delay) {
  const img = el && el.querySelector && el.querySelector('.bx-sprite');
- if (img && img.animate) img.animate(frames, { duration: dur * ctx.k(), delay: (delay || 0) * ctx.k(), easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'none' });
+ if (!img || !img.animate) return;
+ const isDmax = !!(el && el.classList && el.classList.contains('is-dynamax'));
+ const safeFrames = isDmax ? frames.map((f) => { const c = Object.assign({}, f); delete c.scale; delete c.transform; return c; }) : frames;
+ img.animate(safeFrames, { duration: dur * ctx.k(), delay: (delay || 0) * ctx.k(), easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'none' });
 }
 
 function fxHitSprite(ctx, el, col, dur) {
  const img = el && el.querySelector && el.querySelector('.bx-sprite');
- if (img && img.animate) img.animate([
+ if (!img || !img.animate) return;
+ const isDmax = !!(el && el.classList && el.classList.contains('is-dynamax'));
+ img.animate(isDmax ? [
+  { translate: '0 0', filter: 'none' },
+  { translate: '-8px 0', filter: `brightness(1.85) drop-shadow(0 0 12px ${col})` },
+  { translate: '7px 0' },
+  { translate: '-3px 0' },
+  { translate: '0 0', filter: 'none' }
+ ] : [
   { translate: '0 0', scale: '1', filter: 'none' },
   { translate: '-8px 0', scale: '1.16 .84', filter: `brightness(1.85) drop-shadow(0 0 12px ${col})` },
   { translate: '7px 0', scale: '.92 1.08' },

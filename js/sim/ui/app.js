@@ -1766,7 +1766,7 @@
                             m.species && m.species !== m.name ? h('span', { class: 'sim-muted', text: '(' + m.species + ')' }) : null,
                             m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null,
                 m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null,
-                            m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).toUpperCase() }) : null,
+                            m.terastallized && m.teraType ? this.teraTypeImg(m.teraType, 'bx-tera-hud', h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).toUpperCase() })) : null,
                             m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null,
                             m.fainted ? h('span', { class: 'bx-flag', text: 'KO' }) : null
                         ]),
@@ -1873,7 +1873,7 @@
             if (sideIdx !== undefined && sideIdx !== null) attrs['data-side'] = sideIdx;
             if (slot !== undefined && slot !== null) attrs['data-slot'] = slot;
             const el = h('div', attrs, [
-                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized ? h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() }) : null,
+                h('div', { class: 'bx-plate-top' }, [h('strong', { class: 'bx-name', text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }), m.mega ? h('span', { class: 'bx-flag', text: 'MEGA' }) : null, m.primal ? h('span', { class: 'bx-flag', text: 'PRIMAL' }) : null, m.terastallized && m.teraType ? this.teraTypeImg(m.teraType, 'bx-tera-hud', h('span', { class: 'bx-flag', text: 'TERA ' + String(m.teraType).slice(0, 3).toUpperCase() })) : null,
                     m.status ? h('span', { class: 'bx-flag st-' + m.status, text: STATUS[m.status] }) : null, h('span', { class: 'bx-types' }, m.types.map((t) => this.tyTag(t)))]),
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),
