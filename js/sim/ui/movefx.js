@@ -354,7 +354,7 @@ function runPixelFX(ctx, opts, drawFn) {
  }
 
  const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
- const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
  let struck = false;
 
  return new Promise((resolve) => {
@@ -3515,23 +3515,46 @@ const CUSTOM_MOVES = {
 
  surf(ctx, u, targets) {
   const list = targets.length ? targets : [u];
-  return runPixelFX(ctx, { label: 'Surf', col: '#0ea5e9', dur: 1520, hitAt: .54, shake: 12 }, (D, p) => {
-   const ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
-   D.tintScreen('#0c4a6e', .3 * env);
-   const waveY = D.lerp(D.H * .92, D.H * .14, D.clamp(p / .72));
-   const fade = p < .7 ? 1 : D.clamp((1 - p) / .3);
-   for (let k = 0; k < 5; k++) {
-    const y = waveY + k * 14 * D.z;
-    D.line(0, y, D.W, y, k === 0 ? '#e0f2fe' : k % 2 ? '#38bdf8' : '#0284c7', D.u * (k === 0 ? 3.5 : 5.5), fade * (1 - k * .14));
+  return runPixelFX(ctx, { label: 'Surf', col: '#0ea5e9', dur: 1560, hitAt: .52, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
+   D.tintScreen('#0c4a6e', .34 * env);
+   // Compute average target position so the wave flows cleanly from user toward targets
+   const tx = ts.reduce((s, t) => s + t.x, 0) / ts.length;
+   const ty = ts.reduce((s, t) => s + t.y, 0) / ts.length;
+   const dx = tx - M.x, dy = ty - M.y;
+   const dist = Math.hypot(dx, dy) || 1;
+   const ux = dx / dist, uy = dy / dist;
+   const px_ = -uy, py_ = ux; // perpendicular crest axis
+   const q = D.clamp(p / .78);
+   const fade = p < .72 ? 1 : D.clamp((1 - p) / .28);
+   // Start slightly behind user, surge cleanly through the targets
+   const headX = D.lerp(M.x - ux * 60 * D.z, tx + ux * 80 * D.z, q);
+   const headY = D.lerp(M.y - uy * 60 * D.z, ty + uy * 80 * D.z, q);
+   const halfSpan = (145 + 75 * q) * D.z;
+   // Multi-layered surging wave body trailing behind the crest
+   for (let k = 4; k >= 0; k--) {
+    const bx = headX - ux * k * 18 * D.z;
+    const by = headY - uy * k * 18 * D.z;
+    const col = k === 0 ? '#e0f2fe' : k === 1 ? '#7dd3fc' : k === 2 ? '#38bdf8' : k === 3 ? '#0284c7' : '#0369a1';
+    const w = D.u * (k === 0 ? 4 : k === 1 ? 6.5 : 8);
+    D.line(bx - px_ * halfSpan, by - py_ * halfSpan, bx + px_ * halfSpan, by + py_ * halfSpan, col, w, fade * (1 - k * .14));
    }
-   for (let i = 0; i < 12; i++) {
-    const fx = ((i + .5) / 12) * D.W;
-    D.disk(fx, waveY + Math.sin(p * 12 + i) * 10 * D.z, (9 + (i % 3) * 3) * D.z, i % 2 ? '#e0f2fe' : '#bae6fd', fade * .9);
+   // Rolling whitecap foam crest along the leading edge
+   for (let i = -5; i <= 5; i++) {
+    const t = i / 5;
+    const fx = headX + px_ * t * halfSpan * .95;
+    const fy = headY + py_ * t * halfSpan * .95 + Math.sin(p * 16 + i) * 7 * D.z;
+    D.disk(fx, fy, (11 + (Math.abs(i) % 2) * 4) * D.z, i % 2 ? '#ffffff' : '#bae6fd', fade * .92);
    }
-   if (p >= .46) {
-    const h = D.clamp((p - .46) / .54), f = 1 - h;
+   // Impact splash rings & spray droplets on each target
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), f = 1 - h;
     ts.forEach((T) => {
-     D.ring(T.x, T.y + 18 * D.z, (20 + 96 * h) * D.z, (10 + 42 * h) * D.z, '#7dd3fc', D.u * 2.2, f);
+     D.ring(T.x, T.y + 18 * D.z, (22 + 104 * h) * D.z, (11 + 44 * h) * D.z, '#7dd3fc', D.u * 2.6, f);
+     for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + p * 2;
+      D.disk(T.x + Math.cos(a) * 58 * D.z * h, T.y + Math.sin(a) * 28 * D.z * h - Math.sin(h * Math.PI) * 28 * D.z, 5.5 * D.z, '#e0f2fe', f);
+     }
     });
    }
   });
@@ -6628,6 +6651,28 @@ const CUSTOM_MOVES = {
    for (let i = 0; i < shards; i++) {
     const sa = (i / shards) * Math.PI * 2 + local * 2.2;
     D.stamp('flake', T.x + Math.cos(sa) * rad * (.6 + local * .9), T.y + Math.sin(sa) * rad * .55, .9 + spinIdx * .25, { '+': '#fff', '#': '#67e8f9' }, 1 - local * .5);
+   }
+  });
+ },
+
+ struggle(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Struggle', col: '#94a3b8', dur: 1380, hitAt: .46, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e293b', .32 * Math.sin(p * Math.PI));
+   // Frantic flailing multi-angle strikes on target
+   for (let i = 0; i < 4; i++) {
+    const q = D.clamp((p - i * .09) / .34);
+    if (q <= 0 || q >= 1) continue;
+    const ox = (i % 2 ? -1 : 1) * (18 + i * 6) * D.z;
+    const oy = (i < 2 ? -14 : 12) * D.z;
+    D.stamp(i % 2 ? 'fist' : 'kick', T.x + ox * (1 - q * .5), T.y + oy, 1.55, { '+': '#f8fafc', '#': '#94a3b8', '-': '#475569' }, 1 - q * .6);
+    D.ring(T.x + ox * .4, T.y + oy * .4, (12 + 48 * q) * D.z, (8 + 28 * q) * D.z, '#e2e8f0', D.u * 2, 1 - q);
+   }
+   // Recoil jolt radiating back on the exhausted user
+   if (p >= .58) {
+    const r = (p - .58) / .42;
+    D.ring(M.x, M.y, (14 + 58 * r) * D.z, (10 + 36 * r) * D.z, '#f87171', D.u * 2.4, 1 - r);
+    D.stamp('anger', M.x + 22 * D.z, M.y - 26 * D.z, 1.25, { '#': '#ef4444' }, 1 - r * .5);
    }
   });
  }

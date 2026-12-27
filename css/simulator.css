@@ -168,7 +168,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* scene — Competitive VGC Championship Coliseum */
 .bx-scene { --sc: 1; --sk1: #050918; --sk2: #0f1a38; --sk3: #1a2d5a; --st1: #111829; --st2: #090e1a; --gr1: #152b34; --gr2: #0a141d; --pl1: #243b4d; --pl2: #101b26; --beam: rgba(145, 200, 255, .14);
-    position: relative; flex: 0 0 auto; aspect-ratio: 16 / 10; min-height: 390px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
+    position: relative; flex: 0 0 auto; aspect-ratio: 16 / 9; min-height: 360px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
 .sc-day { --sk1: #14367a; --sk2: #2d66b8; --sk3: #76b2ee; --st1: #1f2b42; --st2: #121b2d; --gr1: #1b4432; --gr2: #0d241b; --pl1: #2b6447; --pl2: #143425; --beam: rgba(255, 244, 195, .16); }
 .sc-dusk { --sk1: #1f0e38; --sk2: #72275d; --sk3: #dc774d; --st1: #261634; --st2: #130b1e; --gr1: #2a2038; --gr2: #130e1c; --pl1: #483558; --pl2: #21162c; --beam: rgba(255, 190, 140, .14); }
 .sc-cave { --sk1: #05050a; --sk2: #0e0e18; --sk3: #181826; --st1: #14141f; --st2: #090910; --gr1: #232130; --gr2: #12111b; --pl1: #3b3750; --pl2: #1b1926; --beam: rgba(165, 180, 255, .15); }
@@ -177,14 +177,33 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .sc-storm { --sk1: #070a14; --sk2: #131c2e; --sk3: #22314a; --st1: #101724; --st2: #080c14; --gr1: #14272c; --gr2: #091318; --pl1: #234248; --pl2: #0f2126; --beam: rgba(130, 195, 255, .12); }
 
 .bx-sky { position: absolute; inset: 0; z-index: -6;
-    background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(75, 130, 255, .18), transparent 72%),
-                radial-gradient(1.5px 1.5px at 11% 10%, rgba(255, 255, 255, .85), transparent),
-                radial-gradient(1px 1px at 26% 18%, rgba(200, 235, 255, .8), transparent),
-                radial-gradient(1.5px 1.5px at 41% 7%, #fff, transparent),
-                radial-gradient(1px 1px at 67% 14%, rgba(255, 255, 255, .8), transparent),
-                radial-gradient(1.5px 1.5px at 84% 9%, rgba(200, 235, 255, .9), transparent),
-                linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
-.sc-day .bx-sky, .sc-desert .bx-sky { background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(255, 255, 255, .22), transparent 70%), linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
+    background:
+        /* subtle atmospheric night clouds */
+        radial-gradient(ellipse 46% 10% at 22% 16%, rgba(120, 155, 220, .14), transparent 72%),
+        radial-gradient(ellipse 54% 11% at 74% 13%, rgba(100, 138, 210, .12), transparent 74%),
+        /* horizon arena glow */
+        radial-gradient(ellipse 92% 36% at 50% 42%, rgba(75, 135, 255, .20), transparent 72%),
+        /* soft varied starfield */
+        radial-gradient(1.5px 1.5px at 8% 8%, rgba(255, 255, 255, .9), transparent),
+        radial-gradient(1px 1px at 18% 14%, rgba(200, 230, 255, .75), transparent),
+        radial-gradient(1.5px 1.5px at 31% 6%, rgba(255, 255, 255, .85), transparent),
+        radial-gradient(1px 1px at 43% 11%, rgba(210, 235, 255, .7), transparent),
+        radial-gradient(1.5px 1.5px at 59% 7%, rgba(255, 255, 255, .85), transparent),
+        radial-gradient(1px 1px at 69% 16%, rgba(200, 235, 255, .75), transparent),
+        radial-gradient(1.5px 1.5px at 81% 9%, rgba(255, 255, 255, .9), transparent),
+        radial-gradient(1px 1px at 91% 13%, rgba(210, 235, 255, .75), transparent),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 44%, var(--sk3) 68%); }
+.sc-day .bx-sky {
+    background:
+        radial-gradient(ellipse 38% 10% at 24% 14%, rgba(255, 255, 255, .42), transparent 72%),
+        radial-gradient(ellipse 46% 12% at 68% 16%, rgba(255, 255, 255, .36), transparent 74%),
+        radial-gradient(circle 12% at 78% 10%, rgba(255, 250, 210, .85), rgba(255, 225, 140, .28) 55%, transparent 78%),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 48%, var(--sk3) 68%); }
+.sc-desert .bx-sky {
+    background:
+        radial-gradient(circle 14% at 74% 14%, rgba(255, 245, 195, .9), rgba(255, 185, 90, .35) 50%, transparent 76%),
+        radial-gradient(ellipse 80% 34% at 50% 42%, rgba(255, 195, 110, .28), transparent 72%),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 46%, var(--sk3) 68%); }
 
 /* Floodlight towers + overhead diagonal spotlight beams */
 .bx-lights { position: absolute; inset: 0; z-index: -5; pointer-events: none; }
@@ -199,15 +218,21 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-lights::before { left: 0; }
 .bx-lights::after { right: 0; transform: scaleX(-1); }
 
-/* Sun / arena dome emblem */
-.bx-moon { position: absolute; left: 50%; top: 5%; width: 6.5%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; z-index: -4;
-    background: radial-gradient(circle at 35% 35%, rgba(255, 250, 220, .95), rgba(255, 220, 140, .25) 60%, transparent 72%);
-    box-shadow: 0 0 28px 6px rgba(180, 220, 255, .28); }
-.sc-cave .bx-moon, .sc-storm .bx-moon { opacity: .25; }
-.sc-desert .bx-moon { background: #fff1b0; box-shadow: 0 0 28px 10px rgba(255, 215, 110, .6); }
+/* Subtle atmospheric crescent moon (night/dusk) & soft sun halo (day/desert) */
+.bx-moon { position: absolute; left: 74%; top: 5.5%; width: 4.8%; aspect-ratio: 1; border-radius: 50%; z-index: -4; pointer-events: none;
+    background: radial-gradient(circle at 38% 36%, rgba(248, 250, 255, .95) 0%, rgba(215, 230, 255, .75) 58%, rgba(165, 195, 245, .12) 74%, transparent 80%);
+    box-shadow: 0 0 22px 4px rgba(180, 215, 255, .24); }
+.bx-moon::after { content: ""; position: absolute; left: 26%; top: -8%; width: 92%; height: 92%; border-radius: 50%;
+    background: var(--sk1); opacity: .92; }
+.sc-cave .bx-moon, .sc-storm .bx-moon, .sc-day .bx-moon { display: none; }
+.sc-desert .bx-moon { left: 74%; top: 6%; width: 5.5%;
+    background: radial-gradient(circle, #fffbe6 0%, #fde68a 42%, rgba(251, 191, 36, .35) 68%, transparent 82%);
+    box-shadow: 0 0 38px 12px rgba(251, 191, 36, .42); }
+.sc-desert .bx-moon::after { display: none; }
+.sc-dusk .bx-moon { opacity: .65; }
 
 /* Custom replaceable stadium image (assets/props/stadium.png or stadium-<scene>.png) */
-.bx-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; z-index: -5; pointer-events: none; image-rendering: auto; }
+.bx-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; z-index: -5; pointer-events: none; image-rendering: auto; }
 .bx-scene.has-custom-bg .bx-sky,
 .bx-scene.has-custom-bg .bx-moon,
 .bx-scene.has-custom-bg .bx-lights,
@@ -293,8 +318,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* sprites — z-index 4 so weather/screens/rooms render strictly behind sprites and only HUDs sit above */
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
-.bx-mon.foe { bottom: 52%; } .bx-mon.foe.s0 { left: 55%; bottom: 52%; z-index: 1; } .bx-mon.foe.s1 { left: 79%; bottom: 52%; z-index: 2; }
-.bx-mon.own { bottom: 9%; } .bx-mon.own.s0 { left: 24%; bottom: 9%; z-index: 3; } .bx-mon.own.s1 { left: 56%; bottom: 9%; z-index: 4; }
+.bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 46%; z-index: 2; }
+.bx-mon.own { bottom: 11%; } .bx-mon.own.s0 { left: 28%; bottom: 11%; z-index: 3; } .bx-mon.own.s1 { left: 57%; bottom: 11%; z-index: 4; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }

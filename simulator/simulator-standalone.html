@@ -3441,7 +3441,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* scene — Competitive VGC Championship Coliseum */
 .bx-scene { --sc: 1; --sk1: #050918; --sk2: #0f1a38; --sk3: #1a2d5a; --st1: #111829; --st2: #090e1a; --gr1: #152b34; --gr2: #0a141d; --pl1: #243b4d; --pl2: #101b26; --beam: rgba(145, 200, 255, .14);
-    position: relative; flex: 0 0 auto; aspect-ratio: 16 / 10; min-height: 390px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
+    position: relative; flex: 0 0 auto; aspect-ratio: 16 / 9; min-height: 360px; overflow: hidden; container-type: inline-size; isolation: isolate; image-rendering: pixelated; }
 .sc-day { --sk1: #14367a; --sk2: #2d66b8; --sk3: #76b2ee; --st1: #1f2b42; --st2: #121b2d; --gr1: #1b4432; --gr2: #0d241b; --pl1: #2b6447; --pl2: #143425; --beam: rgba(255, 244, 195, .16); }
 .sc-dusk { --sk1: #1f0e38; --sk2: #72275d; --sk3: #dc774d; --st1: #261634; --st2: #130b1e; --gr1: #2a2038; --gr2: #130e1c; --pl1: #483558; --pl2: #21162c; --beam: rgba(255, 190, 140, .14); }
 .sc-cave { --sk1: #05050a; --sk2: #0e0e18; --sk3: #181826; --st1: #14141f; --st2: #090910; --gr1: #232130; --gr2: #12111b; --pl1: #3b3750; --pl2: #1b1926; --beam: rgba(165, 180, 255, .15); }
@@ -3450,14 +3450,33 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .sc-storm { --sk1: #070a14; --sk2: #131c2e; --sk3: #22314a; --st1: #101724; --st2: #080c14; --gr1: #14272c; --gr2: #091318; --pl1: #234248; --pl2: #0f2126; --beam: rgba(130, 195, 255, .12); }
 
 .bx-sky { position: absolute; inset: 0; z-index: -6;
-    background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(75, 130, 255, .18), transparent 72%),
-                radial-gradient(1.5px 1.5px at 11% 10%, rgba(255, 255, 255, .85), transparent),
-                radial-gradient(1px 1px at 26% 18%, rgba(200, 235, 255, .8), transparent),
-                radial-gradient(1.5px 1.5px at 41% 7%, #fff, transparent),
-                radial-gradient(1px 1px at 67% 14%, rgba(255, 255, 255, .8), transparent),
-                radial-gradient(1.5px 1.5px at 84% 9%, rgba(200, 235, 255, .9), transparent),
-                linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
-.sc-day .bx-sky, .sc-desert .bx-sky { background: radial-gradient(ellipse 90% 42% at 50% 40%, rgba(255, 255, 255, .22), transparent 70%), linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 45%, var(--sk3) 65%); }
+    background:
+        /* subtle atmospheric night clouds */
+        radial-gradient(ellipse 46% 10% at 22% 16%, rgba(120, 155, 220, .14), transparent 72%),
+        radial-gradient(ellipse 54% 11% at 74% 13%, rgba(100, 138, 210, .12), transparent 74%),
+        /* horizon arena glow */
+        radial-gradient(ellipse 92% 36% at 50% 42%, rgba(75, 135, 255, .20), transparent 72%),
+        /* soft varied starfield */
+        radial-gradient(1.5px 1.5px at 8% 8%, rgba(255, 255, 255, .9), transparent),
+        radial-gradient(1px 1px at 18% 14%, rgba(200, 230, 255, .75), transparent),
+        radial-gradient(1.5px 1.5px at 31% 6%, rgba(255, 255, 255, .85), transparent),
+        radial-gradient(1px 1px at 43% 11%, rgba(210, 235, 255, .7), transparent),
+        radial-gradient(1.5px 1.5px at 59% 7%, rgba(255, 255, 255, .85), transparent),
+        radial-gradient(1px 1px at 69% 16%, rgba(200, 235, 255, .75), transparent),
+        radial-gradient(1.5px 1.5px at 81% 9%, rgba(255, 255, 255, .9), transparent),
+        radial-gradient(1px 1px at 91% 13%, rgba(210, 235, 255, .75), transparent),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 44%, var(--sk3) 68%); }
+.sc-day .bx-sky {
+    background:
+        radial-gradient(ellipse 38% 10% at 24% 14%, rgba(255, 255, 255, .42), transparent 72%),
+        radial-gradient(ellipse 46% 12% at 68% 16%, rgba(255, 255, 255, .36), transparent 74%),
+        radial-gradient(circle 12% at 78% 10%, rgba(255, 250, 210, .85), rgba(255, 225, 140, .28) 55%, transparent 78%),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 48%, var(--sk3) 68%); }
+.sc-desert .bx-sky {
+    background:
+        radial-gradient(circle 14% at 74% 14%, rgba(255, 245, 195, .9), rgba(255, 185, 90, .35) 50%, transparent 76%),
+        radial-gradient(ellipse 80% 34% at 50% 42%, rgba(255, 195, 110, .28), transparent 72%),
+        linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 46%, var(--sk3) 68%); }
 
 /* Floodlight towers + overhead diagonal spotlight beams */
 .bx-lights { position: absolute; inset: 0; z-index: -5; pointer-events: none; }
@@ -3472,15 +3491,21 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-lights::before { left: 0; }
 .bx-lights::after { right: 0; transform: scaleX(-1); }
 
-/* Sun / arena dome emblem */
-.bx-moon { position: absolute; left: 50%; top: 5%; width: 6.5%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; z-index: -4;
-    background: radial-gradient(circle at 35% 35%, rgba(255, 250, 220, .95), rgba(255, 220, 140, .25) 60%, transparent 72%);
-    box-shadow: 0 0 28px 6px rgba(180, 220, 255, .28); }
-.sc-cave .bx-moon, .sc-storm .bx-moon { opacity: .25; }
-.sc-desert .bx-moon { background: #fff1b0; box-shadow: 0 0 28px 10px rgba(255, 215, 110, .6); }
+/* Subtle atmospheric crescent moon (night/dusk) & soft sun halo (day/desert) */
+.bx-moon { position: absolute; left: 74%; top: 5.5%; width: 4.8%; aspect-ratio: 1; border-radius: 50%; z-index: -4; pointer-events: none;
+    background: radial-gradient(circle at 38% 36%, rgba(248, 250, 255, .95) 0%, rgba(215, 230, 255, .75) 58%, rgba(165, 195, 245, .12) 74%, transparent 80%);
+    box-shadow: 0 0 22px 4px rgba(180, 215, 255, .24); }
+.bx-moon::after { content: ""; position: absolute; left: 26%; top: -8%; width: 92%; height: 92%; border-radius: 50%;
+    background: var(--sk1); opacity: .92; }
+.sc-cave .bx-moon, .sc-storm .bx-moon, .sc-day .bx-moon { display: none; }
+.sc-desert .bx-moon { left: 74%; top: 6%; width: 5.5%;
+    background: radial-gradient(circle, #fffbe6 0%, #fde68a 42%, rgba(251, 191, 36, .35) 68%, transparent 82%);
+    box-shadow: 0 0 38px 12px rgba(251, 191, 36, .42); }
+.sc-desert .bx-moon::after { display: none; }
+.sc-dusk .bx-moon { opacity: .65; }
 
 /* Custom replaceable stadium image (assets/props/stadium.png or stadium-<scene>.png) */
-.bx-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; z-index: -5; pointer-events: none; image-rendering: auto; }
+.bx-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; z-index: -5; pointer-events: none; image-rendering: auto; }
 .bx-scene.has-custom-bg .bx-sky,
 .bx-scene.has-custom-bg .bx-moon,
 .bx-scene.has-custom-bg .bx-lights,
@@ -3566,8 +3591,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* sprites — z-index 4 so weather/screens/rooms render strictly behind sprites and only HUDs sit above */
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
-.bx-mon.foe { bottom: 52%; } .bx-mon.foe.s0 { left: 55%; bottom: 52%; z-index: 1; } .bx-mon.foe.s1 { left: 79%; bottom: 52%; z-index: 2; }
-.bx-mon.own { bottom: 9%; } .bx-mon.own.s0 { left: 24%; bottom: 9%; z-index: 3; } .bx-mon.own.s1 { left: 56%; bottom: 9%; z-index: 4; }
+.bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 46%; z-index: 2; }
+.bx-mon.own { bottom: 11%; } .bx-mon.own.s0 { left: 28%; bottom: 11%; z-index: 3; } .bx-mon.own.s1 { left: 57%; bottom: 11%; z-index: 4; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }
@@ -16333,8 +16358,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
 /** Code-drawn field effects. Stateless: every frame is a function of time, so re-renders never restart an animation. */
 (function (root) {
 'use strict';
-const W = 700, H = 440, HZ = 172, TAU = Math.PI * 2;
-const SIDE = { own: { x: 203, y: 392, d: 1 }, foe: { x: 486, y: 208, d: -1 } };
+const W = 700, H = 394, HZ = 166, TAU = Math.PI * 2;
+const SIDE = { own: { x: 298, y: 344, d: 1 }, foe: { x: 462, y: 204, d: -1 } };
 const r = (i, k) => { const v = Math.sin(i * 127.1 + (k || 0) * 311.7) * 43758.5453; return v - Math.floor(v); };
 const loop = (v, m) => ((v % m) + m) % m;
 function line(c, pts, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
@@ -16655,9 +16680,10 @@ function stadiumAir(c, t, hasWeather) {
 }
 function paint(cv, t) {
   const c = cv.getContext('2d'), s = cv.__fx; c.clearRect(0, 0, W, H);
+  const hasCustomBg = !!(cv.parentNode && cv.parentNode.classList && cv.parentNode.classList.contains('has-custom-bg'));
   const sides = (set) => ['own', 'foe'].forEach((k) => Object.keys(s[k]).forEach((n) => set[n] && set[n](c, t, SIDE[k], Number(s[k][n]) || 1)));
-  if (s.layer === 'ground') { stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
-  stadiumAir(c, t, !!s.weather);
+  if (s.layer === 'ground') { if (!hasCustomBg) stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  if (!hasCustomBg) stadiumAir(c, t, !!s.weather);
   if (WEATHER[s.weather]) WEATHER[s.weather](c, t);
   sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
 }
@@ -17514,7 +17540,7 @@ function runPixelFX(ctx, opts, drawFn) {
  }
 
  const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
- const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
  let struck = false;
 
  return new Promise((resolve) => {
@@ -20675,23 +20701,46 @@ const CUSTOM_MOVES = {
 
  surf(ctx, u, targets) {
   const list = targets.length ? targets : [u];
-  return runPixelFX(ctx, { label: 'Surf', col: '#0ea5e9', dur: 1520, hitAt: .54, shake: 12 }, (D, p) => {
-   const ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
-   D.tintScreen('#0c4a6e', .3 * env);
-   const waveY = D.lerp(D.H * .92, D.H * .14, D.clamp(p / .72));
-   const fade = p < .7 ? 1 : D.clamp((1 - p) / .3);
-   for (let k = 0; k < 5; k++) {
-    const y = waveY + k * 14 * D.z;
-    D.line(0, y, D.W, y, k === 0 ? '#e0f2fe' : k % 2 ? '#38bdf8' : '#0284c7', D.u * (k === 0 ? 3.5 : 5.5), fade * (1 - k * .14));
+  return runPixelFX(ctx, { label: 'Surf', col: '#0ea5e9', dur: 1560, hitAt: .52, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
+   D.tintScreen('#0c4a6e', .34 * env);
+   // Compute average target position so the wave flows cleanly from user toward targets
+   const tx = ts.reduce((s, t) => s + t.x, 0) / ts.length;
+   const ty = ts.reduce((s, t) => s + t.y, 0) / ts.length;
+   const dx = tx - M.x, dy = ty - M.y;
+   const dist = Math.hypot(dx, dy) || 1;
+   const ux = dx / dist, uy = dy / dist;
+   const px_ = -uy, py_ = ux; // perpendicular crest axis
+   const q = D.clamp(p / .78);
+   const fade = p < .72 ? 1 : D.clamp((1 - p) / .28);
+   // Start slightly behind user, surge cleanly through the targets
+   const headX = D.lerp(M.x - ux * 60 * D.z, tx + ux * 80 * D.z, q);
+   const headY = D.lerp(M.y - uy * 60 * D.z, ty + uy * 80 * D.z, q);
+   const halfSpan = (145 + 75 * q) * D.z;
+   // Multi-layered surging wave body trailing behind the crest
+   for (let k = 4; k >= 0; k--) {
+    const bx = headX - ux * k * 18 * D.z;
+    const by = headY - uy * k * 18 * D.z;
+    const col = k === 0 ? '#e0f2fe' : k === 1 ? '#7dd3fc' : k === 2 ? '#38bdf8' : k === 3 ? '#0284c7' : '#0369a1';
+    const w = D.u * (k === 0 ? 4 : k === 1 ? 6.5 : 8);
+    D.line(bx - px_ * halfSpan, by - py_ * halfSpan, bx + px_ * halfSpan, by + py_ * halfSpan, col, w, fade * (1 - k * .14));
    }
-   for (let i = 0; i < 12; i++) {
-    const fx = ((i + .5) / 12) * D.W;
-    D.disk(fx, waveY + Math.sin(p * 12 + i) * 10 * D.z, (9 + (i % 3) * 3) * D.z, i % 2 ? '#e0f2fe' : '#bae6fd', fade * .9);
+   // Rolling whitecap foam crest along the leading edge
+   for (let i = -5; i <= 5; i++) {
+    const t = i / 5;
+    const fx = headX + px_ * t * halfSpan * .95;
+    const fy = headY + py_ * t * halfSpan * .95 + Math.sin(p * 16 + i) * 7 * D.z;
+    D.disk(fx, fy, (11 + (Math.abs(i) % 2) * 4) * D.z, i % 2 ? '#ffffff' : '#bae6fd', fade * .92);
    }
-   if (p >= .46) {
-    const h = D.clamp((p - .46) / .54), f = 1 - h;
+   // Impact splash rings & spray droplets on each target
+   if (p >= .42) {
+    const h = D.clamp((p - .42) / .58), f = 1 - h;
     ts.forEach((T) => {
-     D.ring(T.x, T.y + 18 * D.z, (20 + 96 * h) * D.z, (10 + 42 * h) * D.z, '#7dd3fc', D.u * 2.2, f);
+     D.ring(T.x, T.y + 18 * D.z, (22 + 104 * h) * D.z, (11 + 44 * h) * D.z, '#7dd3fc', D.u * 2.6, f);
+     for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + p * 2;
+      D.disk(T.x + Math.cos(a) * 58 * D.z * h, T.y + Math.sin(a) * 28 * D.z * h - Math.sin(h * Math.PI) * 28 * D.z, 5.5 * D.z, '#e0f2fe', f);
+     }
     });
    }
   });
@@ -23788,6 +23837,28 @@ const CUSTOM_MOVES = {
    for (let i = 0; i < shards; i++) {
     const sa = (i / shards) * Math.PI * 2 + local * 2.2;
     D.stamp('flake', T.x + Math.cos(sa) * rad * (.6 + local * .9), T.y + Math.sin(sa) * rad * .55, .9 + spinIdx * .25, { '+': '#fff', '#': '#67e8f9' }, 1 - local * .5);
+   }
+  });
+ },
+
+ struggle(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Struggle', col: '#94a3b8', dur: 1380, hitAt: .46, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e293b', .32 * Math.sin(p * Math.PI));
+   // Frantic flailing multi-angle strikes on target
+   for (let i = 0; i < 4; i++) {
+    const q = D.clamp((p - i * .09) / .34);
+    if (q <= 0 || q >= 1) continue;
+    const ox = (i % 2 ? -1 : 1) * (18 + i * 6) * D.z;
+    const oy = (i < 2 ? -14 : 12) * D.z;
+    D.stamp(i % 2 ? 'fist' : 'kick', T.x + ox * (1 - q * .5), T.y + oy, 1.55, { '+': '#f8fafc', '#': '#94a3b8', '-': '#475569' }, 1 - q * .6);
+    D.ring(T.x + ox * .4, T.y + oy * .4, (12 + 48 * q) * D.z, (8 + 28 * q) * D.z, '#e2e8f0', D.u * 2, 1 - q);
+   }
+   // Recoil jolt radiating back on the exhausted user
+   if (p >= .58) {
+    const r = (p - .58) / .42;
+    D.ring(M.x, M.y, (14 + 58 * r) * D.z, (10 + 36 * r) * D.z, '#f87171', D.u * 2.4, 1 - r);
+    D.stamp('anger', M.x + 22 * D.z, M.y - 26 * D.z, 1.25, { '#': '#ef4444' }, 1 - r * .5);
    }
   });
  }

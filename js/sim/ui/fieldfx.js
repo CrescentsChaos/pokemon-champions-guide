@@ -1,8 +1,8 @@
 /** Code-drawn field effects. Stateless: every frame is a function of time, so re-renders never restart an animation. */
 (function (root) {
 'use strict';
-const W = 700, H = 440, HZ = 172, TAU = Math.PI * 2;
-const SIDE = { own: { x: 203, y: 392, d: 1 }, foe: { x: 486, y: 208, d: -1 } };
+const W = 700, H = 394, HZ = 166, TAU = Math.PI * 2;
+const SIDE = { own: { x: 298, y: 344, d: 1 }, foe: { x: 462, y: 204, d: -1 } };
 const r = (i, k) => { const v = Math.sin(i * 127.1 + (k || 0) * 311.7) * 43758.5453; return v - Math.floor(v); };
 const loop = (v, m) => ((v % m) + m) % m;
 function line(c, pts, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
@@ -323,9 +323,10 @@ function stadiumAir(c, t, hasWeather) {
 }
 function paint(cv, t) {
   const c = cv.getContext('2d'), s = cv.__fx; c.clearRect(0, 0, W, H);
+  const hasCustomBg = !!(cv.parentNode && cv.parentNode.classList && cv.parentNode.classList.contains('has-custom-bg'));
   const sides = (set) => ['own', 'foe'].forEach((k) => Object.keys(s[k]).forEach((n) => set[n] && set[n](c, t, SIDE[k], Number(s[k][n]) || 1)));
-  if (s.layer === 'ground') { stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
-  stadiumAir(c, t, !!s.weather);
+  if (s.layer === 'ground') { if (!hasCustomBg) stadiumGround(c, t); if (TERRAIN[s.terrain]) TERRAIN[s.terrain](c, t); sides(HAZARD); return; }
+  if (!hasCustomBg) stadiumAir(c, t, !!s.weather);
   if (WEATHER[s.weather]) WEATHER[s.weather](c, t);
   sides(AIR); s.rooms.forEach((n) => ROOM[n] && ROOM[n](c, t));
 }
