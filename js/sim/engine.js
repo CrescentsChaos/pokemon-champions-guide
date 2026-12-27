@@ -323,7 +323,7 @@
                 spread: target === 'allAdjacentFoes' || target === 'allAdjacent',
                 contact: tags.includes('Contact'), sound: tags.includes('Sound-Based'),
                 priority: rec.priority || 0,
-                bypassProtect: !!(hand.bypassProtect || Effects.BYPASS_PROTECT.has(key)),
+                bypassProtect: !!(hand.bypassProtect || Effects.BYPASS_PROTECT.has(key) || key === 'gmaxoneblow' || key === 'gmaxrapidflow'),
                 ignoreImmunity: hand.ignoreImmunity !== undefined ? hand.ignoreImmunity : isStatus,
                 critStage: eff.critStage || 0, alwaysCrit: !!eff.alwaysCrit,
                 described: !Moves.UNIMPL[key] && !!(Moves.CALC.has(key) || rec.effects || Effects.HAND[key] || plain || impl || Moves.AFTER_HIT[key] || Moves.BEFORE[key] || Moves.POST[key] || Moves.POWER[key] || Moves.HITS[key] || Moves.DELAYED[key] || Moves.CALC.has(key) || (!isStatus && !(rec.short_descripton || '').trim())),
@@ -768,9 +768,61 @@
             else if (ab && !Effects.IMPLEMENTED_ABILITIES.has(key) && (!Abilities.STATUS[key] || Abilities.STATUS[key].state === 'unimplemented')) this.noteUnimplemented('ability', ab, 'non-damage effects not implemented yet (damage modifiers, if any, come from BattleCalc)');
         }
 
+        _gmaxSpec(mon) {
+            if (!mon || !mon.baseRec) return null;
+            const n = norm(mon.baseRec.Name);
+            const GMAX = {
+                venusaur: { forme: 'venusaur-gmax', type: 'Grass', move: 'G-Max Vine Lash', power: 130, desc: 'Deals 1/6 max HP per turn to non-Grass foes for 4 turns.' },
+                charizard: { forme: 'charizard-gmax', type: 'Fire', move: 'G-Max Wildfire', power: 130, desc: 'Deals 1/6 max HP per turn to non-Fire foes for 4 turns.' },
+                blastoise: { forme: 'blastoise-gmax', type: 'Water', move: 'G-Max Cannonade', power: 130, desc: 'Deals 1/6 max HP per turn to non-Water foes for 4 turns.' },
+                butterfree: { forme: 'butterfree-gmax', type: 'Bug', move: 'G-Max Befuddle', power: 130, desc: 'Poisons, paralyzes, or puts foes to sleep.' },
+                pikachu: { forme: 'pikachu-gmax', type: 'Electric', move: 'G-Max Volt Crash', power: 130, desc: 'Paralyzes both foes.' },
+                meowth: { forme: 'meowth-gmax', type: 'Normal', move: 'G-Max Gold Rush', power: 130, desc: 'Confuses both foes.' },
+                machamp: { forme: 'machamp-gmax', type: 'Fighting', move: 'G-Max Chi Strike', power: 95, desc: 'Raises user and ally critical-hit ratio.' },
+                gengar: { forme: 'gengar-gmax', type: 'Ghost', move: 'G-Max Terror', power: 130, desc: 'Traps both foes.' },
+                kingler: { forme: 'kingler-gmax', type: 'Water', move: 'G-Max Foam Burst', power: 130, desc: 'Lowers foes Speed by 2 stages.' },
+                lapras: { forme: 'lapras-gmax', type: 'Ice', move: 'G-Max Resonance', power: 130, desc: 'Sets Aurora Veil for 5 turns.' },
+                eevee: { forme: 'eevee-gmax', type: 'Normal', move: 'G-Max Cuddle', power: 130, desc: 'Infatuates opposite-gender foes.' },
+                snorlax: { forme: 'snorlax-gmax', type: 'Normal', move: 'G-Max Replenish', power: 130, desc: 'Restores consumed Berries on user side.' },
+                garbodor: { forme: 'garbodor-gmax', type: 'Poison', move: 'G-Max Malodor', power: 95, desc: 'Poisons both foes.' },
+                melmetal: { forme: 'melmetal-gmax', type: 'Steel', move: 'G-Max Meltdown', power: 130, desc: 'Torments both foes.' },
+                rillaboom: { forme: 'rillaboom-gmax', type: 'Grass', move: 'G-Max Drum Solo', power: 160, desc: 'Ignores the target ability.' },
+                cinderace: { forme: 'cinderace-gmax', type: 'Fire', move: 'G-Max Fireball', power: 160, desc: 'Ignores the target ability.' },
+                inteleon: { forme: 'inteleon-gmax', type: 'Water', move: 'G-Max Hydrosnipe', power: 160, desc: 'Ignores the target ability.' },
+                corviknight: { forme: 'corviknight-gmax', type: 'Flying', move: 'G-Max Wind Rage', power: 130, desc: 'Clears screens, terrain, and hazards.' },
+                orbeetle: { forme: 'orbeetle-gmax', type: 'Psychic', move: 'G-Max Gravitas', power: 130, desc: 'Sets Gravity for 5 turns.' },
+                drednaw: { forme: 'drednaw-gmax', type: 'Water', move: 'G-Max Stonesurge', power: 130, desc: 'Sets Stealth Rock on foe side.' },
+                coalossal: { forme: 'coalossal-gmax', type: 'Rock', move: 'G-Max Volcalith', power: 130, desc: 'Deals 1/6 max HP per turn to non-Rock foes for 4 turns.' },
+                flapple: { forme: 'flapple-gmax', type: 'Grass', move: 'G-Max Tartness', power: 130, desc: 'Lowers foes Evasiveness by 1 stage.' },
+                appletun: { forme: 'appletun-gmax', type: 'Grass', move: 'G-Max Sweetness', power: 130, desc: 'Cures status conditions of user and ally.' },
+                sandaconda: { forme: 'sandaconda-gmax', type: 'Ground', move: 'G-Max Sandblast', power: 130, desc: 'Binds both foes for 4-5 turns.' },
+                toxtricity: { forme: 'toxtricity-gmax', type: 'Electric', move: 'G-Max Stun Shock', power: 130, desc: 'Poisons or paralyzes both foes.' },
+                toxtricitylowkey: { forme: 'toxtricity-lowkeygmax', type: 'Electric', move: 'G-Max Stun Shock', power: 130, desc: 'Poisons or paralyzes both foes.' },
+                centiskorch: { forme: 'centiskorch-gmax', type: 'Fire', move: 'G-Max Centiferno', power: 130, desc: 'Binds both foes for 4-5 turns.' },
+                hatterene: { forme: 'hatterene-gmax', type: 'Fairy', move: 'G-Max Smite', power: 130, desc: 'Confuses both foes.' },
+                grimmsnarl: { forme: 'grimmsnarl-gmax', type: 'Dark', move: 'G-Max Snooze', power: 130, desc: '50% chance to make the target drowsy.' },
+                alcremie: { forme: 'alcremie-gmax', type: 'Fairy', move: 'G-Max Finale', power: 130, desc: 'Heals user and ally by 1/6 max HP.' },
+                copperajah: { forme: 'copperajah-gmax', type: 'Steel', move: 'G-Max Steelsurge', power: 130, desc: 'Scatters steel hazards on foe side.' },
+                duraludon: { forme: 'duraludon-gmax', type: 'Dragon', move: 'G-Max Depletion', power: 130, desc: 'Removes 2 PP from foes last used move.' },
+                urshifu: { forme: 'urshifu-gmax', type: 'Dark', move: 'G-Max One Blow', power: 130, desc: 'Bypasses Protect and Max Guard.' },
+                urshifurapidstrike: { forme: 'urshifu-rapidstrikegmax', type: 'Water', move: 'G-Max Rapid Flow', power: 130, desc: 'Bypasses Protect and Max Guard.' }
+            };
+            return GMAX[n] || null;
+        }
+
         _maxMoveRec(mon, rec) {
             if (!rec) return rec;
             if (rec.damage_class === 'Status') return this.data.move('Max Guard') || rec;
+            const t = this.moveTypeOf(mon, rec) || rec.type || 'Normal';
+            if (mon.gigantamaxed) {
+                const gm = this._gmaxSpec(mon);
+                if (gm && gm.type === t) {
+                    return {
+                        name: gm.move, type: gm.type, power: gm.power, accuracy: null, pp: 10, priority: 0,
+                        damage_class: rec.damage_class || 'Physical', tags: [], short_descripton: gm.desc
+                    };
+                }
+            }
             const MAP = {
                 Fire: 'Max Flare', Water: 'Max Geyser', Electric: 'Max Lightning', Grass: 'Max Overgrowth',
                 Ice: 'Max Hailstorm', Fighting: 'Max Knuckle', Poison: 'Max Ooze', Ground: 'Max Quake',
@@ -778,7 +830,6 @@
                 Ghost: 'Max Phantasm', Dragon: 'Max Wyrmwind', Dark: 'Max Darkness', Steel: 'Max Steelspike',
                 Fairy: 'Max Starfall', Normal: 'Max Strike'
             };
-            const t = this.moveTypeOf(mon, rec) || rec.type || 'Normal';
             const base = this.data.move(MAP[t] || 'Max Strike');
             if (!base) return rec;
             return Object.assign({}, base, { damage_class: rec.damage_class || base.damage_class });
@@ -794,18 +845,28 @@
             mon.maxHp = mon.maxHp * 2;
             mon.hp = mon.hp * 2;
             delete mon.volatiles.choiceLock;
-            this.addLog('dynamax', mon.name + ' Dynamaxed!', { mon: mon.uid, dynamaxTurns: mon.dynamaxTurns });
+            const gm = this._gmaxSpec(mon);
+            if (gm) {
+                mon.gigantamaxed = true;
+                mon.gmaxForme = gm.forme;
+                this.addLog('dynamax', mon.name + ' Gigantamaxed!', { mon: mon.uid, dynamaxTurns: mon.dynamaxTurns, gigantamax: true, forme: gm.forme, baseSpecies: mon.baseRec.Name });
+            } else {
+                this.addLog('dynamax', mon.name + ' Dynamaxed!', { mon: mon.uid, dynamaxTurns: mon.dynamaxTurns });
+            }
         }
 
         _endDynamax(mon) {
             if (!mon || !mon.dynamaxed) return;
             const oldMax = mon.preDynamaxMaxHp || Math.max(1, Math.round(mon.maxHp / 2));
+            const wasGmax = !!mon.gigantamaxed;
             mon.dynamaxed = false;
+            mon.gigantamaxed = false;
+            mon.gmaxForme = null;
             mon.dynamaxTurns = 0;
             mon.preDynamaxMaxHp = null;
             mon.maxHp = oldMax;
             mon.hp = mon.fainted || mon.hp <= 0 ? 0 : Math.max(1, Math.min(oldMax, Math.round(mon.hp / 2)));
-            this.addLog('dynamaxEnd', mon.name + ' returned to normal size!', { mon: mon.uid });
+            this.addLog('dynamaxEnd', mon.name + ' returned to normal size!', { mon: mon.uid, gigantamax: wasGmax, baseSpecies: mon.baseRec.Name });
         }
 
         _doTera(mon) {
@@ -2350,11 +2411,22 @@
                     if (v.perish.turns <= 0) this.faint(m);
                 }
             });
-            // Dynamax turn countdown (lasts 3 turns)
+            // Dynamax turn countdown (lasts 3 turns) + G-Max side DoT damage
             this._residualOrder().forEach((m) => {
                 if (m.fainted || !m.dynamaxed) return;
                 m.dynamaxTurns--;
                 if (m.dynamaxTurns <= 0) this._endDynamax(m);
+            });
+            [0, 1].forEach((si) => {
+                const dots = this.sides[si].cond.gmaxDots;
+                if (!dots) return;
+                Object.keys(dots).forEach((dk) => {
+                    const d = dots[dk];
+                    this.sides[si].active.filter((m) => m && !m.fainted).forEach((m) => {
+                        if (!this.hasType(m, d.immuneType)) this.damage(m, Math.max(1, Math.floor(m.maxHp / 6)), m.name + ' is hurt by ' + d.name, { indirect: true });
+                    });
+                    if (--d.turns <= 0) delete dots[dk];
+                });
             });
             // Hunger Switch / Cud Chew
             this._residualOrder().forEach((m) => {

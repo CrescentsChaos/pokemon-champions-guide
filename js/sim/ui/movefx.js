@@ -6319,9 +6319,9 @@ async function tera(ctx, el, typeName, change) {
  F.layer.remove();
 }
 
-/** Dynamax: crimson energy pillar, expanding rings, swirling Dynamax clouds, and 2x scale-up. */
-async function dynamax(ctx, el) {
- const img = el.querySelector('.bx-sprite') || el;
+/** Dynamax / Gigantamax: crimson energy pillar, expanding rings, swirling realistic Dynamax clouds, optional G-Max sprite swap, and 2x scale-up. */
+async function dynamax(ctx, el, change, isGmax) {
+ let img = el.querySelector('.bx-sprite') || el;
  const F = make(ctx), p = spot(ctx, el), z = p.z;
  // Crimson atmospheric pulse
  const dim = F.part('flat', '#000', '#000', 0, 0, 1);
@@ -6368,7 +6368,7 @@ async function dynamax(ctx, el) {
    F.at(Math.cos(a + 2.5) * (110 + layer * 24) * z, Math.sin(a + 2.5) * 28 * z - (58 + layer * 18) * z, 1.05, 0, 0)
   ], 1280, i * 28);
  }
- // Sprite grows to 2x with crimson glow
+ // Sprite grows to 2x with crimson glow (and swaps to G-Max sprite at peak flash)
  img.animate([
   { transform: 'scale(1)', transformOrigin: 'center bottom', filter: 'none' },
   { transform: 'scale(1.15)', transformOrigin: 'center bottom', filter: 'brightness(2.8) drop-shadow(0 0 22px #f43f5e)', offset: .28 },
@@ -6376,8 +6376,14 @@ async function dynamax(ctx, el) {
   { transform: 'scale(2)', transformOrigin: 'center bottom', filter: 'drop-shadow(0 0 12px #f43f5e) drop-shadow(0 0 24px #be123c)' }
  ], { duration: 1200 * ctx.k() });
  F.anim(ctx.scene, [0, -8, 8, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 520, 180, { fill: 'none' });
- label(F, p, 'DYNAMAX!', '#e11d48');
- await F.wait(1350);
+ label(F, p, isGmax ? 'GIGANTAMAX!' : 'DYNAMAX!', '#e11d48');
+ if (typeof change === 'function') {
+  await F.wait(420);
+  img = change() || img;
+  await F.wait(930);
+ } else {
+  await F.wait(1350);
+ }
  F.layer.remove();
 }
 

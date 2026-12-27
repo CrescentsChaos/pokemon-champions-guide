@@ -212,6 +212,13 @@
         function damage(battle, attacker, defender, rec, opts) {
             opts = opts || {};
             const mv = BC.MoveIndex.createMoveState(rec.name, { crit: !!opts.crit, hits: opts.hits });
+            if ((!mv.name || mv.name === 'None') && rec && rec.name) {
+                mv.name = rec.name;
+                mv.type = rec.type || mv.type;
+                mv.category = rec.damage_class || mv.category;
+                mv.priority = rec.priority || 0;
+            }
+            if (!mv.basePower && rec && rec.power) mv.basePower = rec.power;
             if (opts.typeOverride) mv.type = opts.typeOverride;
             if (attacker.volatiles && attacker.volatiles.electrify && !opts.typeOverride) mv.type = 'Electric'; // Electrify
             if (opts.basePower != null) mv.basePower = opts.basePower; // moves whose power the engine decides (Spit Up, Assurance, Beat Up...)

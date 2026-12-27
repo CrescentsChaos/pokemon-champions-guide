@@ -458,5 +458,51 @@
     AFTER_HIT.maxphantasm = maxFoeDrop({ def: -1 }, 'Max Phantasm');
     AFTER_HIT.maxdarkness = maxFoeDrop({ spd: -1 }, 'Max Darkness');
 
+    // ---------------- Gigantamax G-Max Moves
+    const gmaxSideDot = (key, immuneType, text) => (b, u) => {
+        const s = b.sides[1 - u.side];
+        s.cond.gmaxDots = s.cond.gmaxDots || {};
+        s.cond.gmaxDots[key] = { turns: 4, immuneType, name: text };
+        b.addLog('field', text + ' surrounded the opposing side!');
+    };
+    AFTER_HIT.gmaxvinelash = gmaxSideDot('vinelash', 'Grass', 'G-Max Vine Lash');
+    AFTER_HIT.gmaxwildfire = gmaxSideDot('wildfire', 'Fire', 'G-Max Wildfire');
+    AFTER_HIT.gmaxcannonade = gmaxSideDot('cannonade', 'Water', 'G-Max Cannonade');
+    AFTER_HIT.gmaxvolcalith = gmaxSideDot('volcalith', 'Rock', 'G-Max Volcalith');
+    AFTER_HIT.gmaxbefuddle = (b, u) => { const pool = ['psn', 'par', 'slp']; b.foesOf(u).forEach((f) => { if (!f.fainted && !f.status) b.setStatus(f, pool[b.random(3, 'G-Max Befuddle')], u, 'G-Max Befuddle'); }); };
+    AFTER_HIT.gmaxvoltcrash = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) b.setStatus(f, 'par', u, 'G-Max Volt Crash'); }); };
+    AFTER_HIT.gmaxgoldrush = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) b._applyConfusion(f, u, false); }); };
+    AFTER_HIT.gmaxchistrike = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted && m.critStage < 3) { m.critStage++; b.addLog('boost', m.name + ' is getting pumped!', { mon: m.uid }); } }); };
+    AFTER_HIT.gmaxterror = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) f.volatiles.trapped = { source: u }; }); b.addLog('volatile', 'Opposing Pokemon can no longer escape!'); };
+    AFTER_HIT.gmaxfoamburst = maxFoeDrop({ spe: -2 }, 'G-Max Foam Burst');
+    AFTER_HIT.gmaxresonance = (b, u) => { const c = b.sides[u.side].cond; if (!c.auroraVeil) { c.auroraVeil = 5; b.addLog('field', 'Aurora Veil made ' + b.sides[u.side].name + "'s team stronger!", { side: u.side, cond: 'auroraVeil' }); } };
+    AFTER_HIT.gmaxcuddle = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted && u.gender && f.gender && u.gender !== f.gender) f.volatiles.infatuation = { sourceName: u.name, side: u.side, slot: u.slot }; }); };
+    AFTER_HIT.gmaxreplenish = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted && !m.item && m.lastItem && /Berry$/i.test(m.lastItem)) { m.item = m.lastItem; m.itemConsumed = false; b.addLog('item', m.name + ' recovered its ' + m.item + '!'); } }); };
+    AFTER_HIT.gmaxmalodor = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) b.setStatus(f, 'psn', u, 'G-Max Malodor'); }); };
+    AFTER_HIT.gmaxmeltdown = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) { f.volatiles.torment = true; b.addLog('volatile', f.name + ' was subjected to torment!'); } }); };
+    AFTER_HIT.gmaxwindrage = (b) => {
+        b.field.terrain = null; b.field.terrainTurns = 0;
+        b.sides.forEach((s, si) => {
+            SCREENS.forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', SCREEN_NAMES[k] + ' wore off!', { side: si, cond: k, removed: true }); } });
+            ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete s.cond[k]; });
+        });
+        b.addLog('field', 'G-Max Wind Rage blew away screens, terrain, and hazards!');
+    };
+    AFTER_HIT.gmaxgravitas = (b) => { b.field.gravity = 5; b.addLog('field', 'Gravity intensified!'); };
+    AFTER_HIT.gmaxstonesurge = (b, u) => { const c = b.sides[1 - u.side].cond; if (!c.stealthRock) { c.stealthRock = true; b.addLog('field', 'Pointed stones float in the air around the opposing side!'); } };
+    AFTER_HIT.gmaxtartness = maxFoeDrop({ eva: -1 }, 'G-Max Tartness');
+    AFTER_HIT.gmaxsweetness = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted && m.status) b.cureStatus(m, m.name + ' was cured by G-Max Sweetness!'); }); };
+    const gmaxBind = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted && !f.volatiles.partialTrap) { f.volatiles.partialTrap = { turns: 4 + b.random(2, 'G-Max bind'), source: u }; b.addLog('volatile', f.name + ' was trapped in the vortex!'); } }); };
+    AFTER_HIT.gmaxsandblast = gmaxBind;
+    AFTER_HIT.gmaxcentiferno = gmaxBind;
+    AFTER_HIT.gmaxstunshock = (b, u) => { const pool = ['psn', 'par']; b.foesOf(u).forEach((f) => { if (!f.fainted && !f.status) b.setStatus(f, pool[b.random(2, 'G-Max Stun Shock')], u, 'G-Max Stun Shock'); }); };
+    AFTER_HIT.gmaxsmite = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) b._applyConfusion(f, u, false); }); };
+    AFTER_HIT.gmaxsnooze = (b, u, t) => { if (t && !t.fainted && !t.status && !t.volatiles.yawn && b.randomChance(50, 100, 'G-Max Snooze')) { t.volatiles.yawn = { turns: 2 }; b.addLog('volatile', t.name + ' grew drowsy!'); } };
+    AFTER_HIT.gmaxfinale = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted) b.heal(m, Math.max(1, Math.floor(m.maxHp / 6)), m.name + ' restored HP from G-Max Finale!'); }); };
+    AFTER_HIT.gmaxsteelsurge = (b, u) => { const c = b.sides[1 - u.side].cond; if ((c.spikes || 0) < 3) { c.spikes = (c.spikes || 0) + 1; b.addLog('field', 'Sharp steel spikes were scattered on the opposing side!'); } };
+    AFTER_HIT.gmaxdepletion = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted && f.lastMove) { const mv = f.moves.find((x) => x.name === f.lastMove); if (mv && mv.pp > 0) { mv.pp = Math.max(0, mv.pp - 2); b.addLog('volatile', f.name + "'s " + mv.name + ' lost 2 PP!'); } } }); };
+    // G-Max One Blow / Rapid Flow bypass Protect/Max Guard (handled in engine protection check)
+    // G-Max Drum Solo / Fireball / Hydrosnipe ignore target's ability (Mold Breaker style)
+
     return { IMPL, AFTER_HIT, BEFORE, POST, CALC, UNIMPL, POWER, HITS, DELAYED };
 });

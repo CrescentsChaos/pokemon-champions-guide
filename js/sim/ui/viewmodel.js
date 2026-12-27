@@ -174,7 +174,7 @@
     function monView(bt, m, viewerSide, logEntries) {
         if (!m) return null;
         const own = viewerSide == null || m.side === viewerSide; const rv = own ? { ability: true, item: true, itemRemoved: false, moves: [] } : revealed(bt, m, logEntries);
-        const visSpecies = (!own && m.displaySpecies) || m.speciesRec.Name;
+        const visSpecies = (!own && m.displaySpecies) || (m.gigantamaxed && m.gmaxForme ? m.gmaxForme : m.speciesRec.Name);
         const visRec = (bt.data && bt.data.species && bt.data.species(visSpecies)) || m.speciesRec;
         const abName = rv.ability ? m.ability : null;
         const itName = rv.item ? m.item : null;
@@ -188,7 +188,7 @@
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
             types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), visTypes,
             terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null, declaredTeraType: own ? m.teraType : null,
-            dynamaxed: !!m.dynamaxed, dynamaxTurns: m.dynamaxTurns || 0,
+            dynamaxed: !!m.dynamaxed, gigantamaxed: !!m.gigantamaxed, gmaxForme: m.gmaxForme || null, dynamaxTurns: m.dynamaxTurns || 0,
             ability: abName, abilityDesc: abRec && abRec.description ? abRec.description : '',
             item: itName ? (m.itemConsumed ? '(' + itName + ' used)' : itName) : null,
             itemDesc: itRec && itRec.description ? itRec.description : '',

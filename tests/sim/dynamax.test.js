@@ -27,7 +27,7 @@ test('Dynamax is gated by rules.dynamax and cannot be used twice per side', () =
 
 test('Dynamax doubles HP, converts moves to Max Moves (preserving category), and ends after 3 turns', () => {
     const bt = rig(battle(
-        [slot('Charizard', { moves: ['Flamethrower', 'Air Slash', 'Protect'], evs: { spa: 32, spe: 32, hp: 2 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
+        [slot('Salamence', { moves: ['Flamethrower', 'Air Slash', 'Protect'], evs: { spa: 32, spe: 32, hp: 2 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
         [slot('Blastoise', { moves: ['Splash'] }), slot('Venusaur', { moves: ['Splash'] }), ...filler()],
         { rules: { dynamax: true } }
     ));
@@ -53,8 +53,8 @@ test('Dynamax doubles HP, converts moves to Max Moves (preserving category), and
     assert.equal(req.moves[1].category, 'Special');
     assert.equal(req.moves[2].name, 'Max Guard');
 
-    // Turn 2: Max Airstream boosts user and ally Speed +1
-    turn(bt, [mv(1, T(1, 1)), mv(0)], [mv(0), mv(0)]);
+    // Turn 2: Max Airstream boosts user and ally Speed +1 (target Blastoise so it doesn't OHKO Venusaur)
+    turn(bt, [mv(1, T(1, 0)), mv(0)], [mv(0), mv(0)]);
     assert.equal(z.boosts.spe, 1);
     assert.equal(bt.sides[0].active[1].boosts.spe, 1);
     assert.equal(z.dynamaxTurns, 1);

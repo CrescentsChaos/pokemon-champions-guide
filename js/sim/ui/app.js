@@ -108,6 +108,16 @@
             if (key === 'minior-core') {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior.gif';
             }
+            // Gigantamax sprites (explicit Showdown slugs including Urshifu forms)
+            if (key === 'urshifu-rapidstrikegmax' || key === 'urshifu-rapid-strike-gmax') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/urshifu-rapidstrikegmax.gif';
+            }
+            if (key === 'urshifu-gmax') {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/urshifu-gmax.gif';
+            }
+            if (/-gmax$/.test(key) || /gmax$/.test(key)) {
+                return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
+            }
             const FORM_SLUGS = {
                 'castform-sunny': 'castform-sunny', 'castform-rainy': 'castform-rainy', 'castform-snowy': 'castform-snowy',
                 'cherrim-sunshine': 'cherrim-sunshine',
@@ -1401,10 +1411,21 @@
                 } else if (e.kind === 'dynamax' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.dynamaxed = true;
+                    mv.gigantamaxed = !!e.gigantamax;
+                    mv.gmaxForme = e.forme || null;
+                    const nextImg = (m && e.forme) ? this.spriteImg(e.forme, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    if (nextImg) await this.ready(nextImg);
+                    const doSwap = nextImg ? () => {
+                        const old = m.querySelector('.bx-sprite');
+                        if (old) old.replaceWith(nextImg);
+                        mv.species = e.forme; mv.spriteName = e.forme;
+                        return nextImg;
+                    } : null;
                     if (m && fx.dynamax) {
-                        await fx.dynamax(ctx, m);
+                        await fx.dynamax(ctx, m, doSwap, !!e.gigantamax);
                         m.classList.add('is-dynamax');
                     } else if (m) {
+                        if (doSwap) doSwap();
                         m.classList.add('is-dynamax');
                         await new Promise((r) => setTimeout(r, 450 * ctx.k()));
                     }
@@ -1412,7 +1433,18 @@
                 } else if (e.kind === 'dynamaxEnd' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     mv.dynamaxed = false;
-                    if (m) m.classList.remove('is-dynamax');
+                    mv.gigantamaxed = false;
+                    mv.gmaxForme = null;
+                    if (m) {
+                        m.classList.remove('is-dynamax');
+                        if (e.gigantamax && e.baseSpecies) {
+                            const revertImg = this.spriteImg(e.baseSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            await this.ready(revertImg);
+                            const old = m.querySelector('.bx-sprite');
+                            if (old) old.replaceWith(revertImg);
+                            mv.species = e.baseSpecies; mv.spriteName = e.baseSpecies;
+                        }
+                    }
                     refreshPlate(targetUid);
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
