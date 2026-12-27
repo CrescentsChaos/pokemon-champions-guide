@@ -29,7 +29,7 @@
             }
             return out;
         }
-        const used = new Set(); let mega = false, tera = false;
+        const used = new Set(); let mega = false, tera = false, dmax = false;
         return req.active.map((a) => {
             if (!a) return null;
             if (a.forced) return { kind: 'forced' };
@@ -39,9 +39,10 @@
             }
             const usable = a.moves.filter((m) => !m.disabledReason);
             const m = usable.length ? pick(usable) : a.struggle;
-            const d = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? pick(m.targets) : null, mega: false, tera: false };
+            const d = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? pick(m.targets) : null, mega: false, tera: false, dynamax: false };
             if (a.canMega && !mega && rand(100) < 50) { d.mega = true; mega = true; }
             else if (a.canTera && !tera && !d.mega && rand(100) < 30) { d.tera = true; tera = true; }
+            else if (a.canDynamax && !dmax && !d.mega && !d.tera && rand(100) < 30) { d.dynamax = true; dmax = true; }
             return d;
         });
     }

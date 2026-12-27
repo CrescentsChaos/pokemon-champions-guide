@@ -2807,7 +2807,8 @@
             combos.forEach((cs) => {
                 const v = pairScore(ctx, cs);
                 const teraValue = Math.max(0, ...cs.map((c) => c.u.req.canTera && !c.u.req.canMega ? teraAssessment(ctx, c.u, c) : 0));
-                const rankedValue = v + teraValue;
+                const dmaxValue = Math.max(0, ...cs.map((c) => c.u.req.canDynamax && !c.u.req.canMega ? dynamaxAssessment(ctx, c.u, c) : 0));
+                const rankedValue = v + Math.max(teraValue, dmaxValue);
                 if (ctx.collect) ctx.collect.push({ v: rankedValue, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
                 if (rankedValue > bestV + 1e-8) { bestV = rankedValue; best = [{ cs, v: rankedValue }]; }
                 else if (Math.abs(rankedValue - bestV) <= 1e-8) best.push({ cs, v: rankedValue });
@@ -2865,18 +2866,23 @@
         const selectedWeather = chosenMega ? SETTER_ABILITY[norm(chosenMega.evalMon.ability || '')] : null;
         const chosen = selectedWeather && selectedWeather !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
             ? inWeather(ctx, selectedWeather, () => selected.cs) : selected.cs;
-        // Mega / Tera
-        const decisions = [null, null]; let megaDone = false, teraDone = false;
-        const order = mine.map((u, k) => ({ u, c: chosen[k], teraValue: u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, chosen[k]) : 0 }))
-            .sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.teraValue - p.teraValue);
-        order.forEach(({ u, c }) => {
+        // Mega / Tera / Dynamax
+        const decisions = [null, null]; let megaDone = false, teraDone = false, dmaxDone = false;
+        const order = mine.map((u, k) => {
+            const c = chosen[k];
+            const teraValue = u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, c) : 0;
+            const dmaxValue = u.req.canDynamax && !u.req.canMega ? dynamaxAssessment(ctx, u, c) : 0;
+            return { u, c, teraValue, dmaxValue, bestGimmick: Math.max(teraValue, dmaxValue) };
+        }).sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.bestGimmick - p.bestGimmick);
+        order.forEach(({ u, c, teraValue, dmaxValue }) => {
             let d;
             if (c.kind === 'forced') d = { kind: 'forced' };
             else if (c.kind === 'switch') d = { kind: 'switch', teamIdx: c.teamIdx };
             else {
-                d = { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: false, tera: false };
+                d = { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: false, tera: false, dynamax: false };
                 if (u.req.canMega && u.slot === primaryMegaSlot && !megaDone) { d.mega = true; megaDone = true; }
-                else if (u.req.canTera && !teraDone && !d.mega && wantTera(ctx, u, c)) { d.tera = true; teraDone = true; }
+                else if (u.req.canTera && !teraDone && !d.mega && teraValue > 0 && teraValue >= dmaxValue) { d.tera = true; teraDone = true; }
+                else if (u.req.canDynamax && !dmaxDone && !d.mega && !d.tera && dmaxValue > 0) { d.dynamax = true; dmaxDone = true; }
             }
             decisions[u.slot] = d;
         });
@@ -2940,6 +2946,63 @@
         return value;
     }
     function wantTera(ctx, u, c) { return teraAssessment(ctx, u, c) > 0; }
+    function dynamaxAssessment(ctx, u, c) {
+        const mon = u.evalMon || u.mon;
+        if (!u.req.canDynamax || !c || !c.rec || mon.dynamaxed || mon.mega || mon.primal || mon.terastallized) return 0;
+        if (['noop', 'struggle', 'allyTrigger', 'switch'].includes(c.tag) || c.kind !== 'move') return 0;
+        const key = 'dmaxValue|' + mon.uid + '|' + c.tag + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const hp = hpFrac(mon);
+        if (hp < 0.25) { ctx.cache.set(key, 0); return 0; }
+        const maxRec = ctx.battle._maxMoveRec ? ctx.battle._maxMoveRec(mon, c.rec) : c.rec;
+        const maxName = norm(maxRec && maxRec.name || '');
+        const isStatus = c.rec.damage_class === 'Status';
+        let score = 0;
+        // Max Move offensive/effect upside
+        if (isStatus) {
+            score += c.tag === 'protect' ? 4 : -15;
+        } else {
+            const oldBp = c.rec.power || 60;
+            const newBp = maxRec.power || 130;
+            score += Math.max(0, (newBp - oldBp) * 0.45);
+            if (maxName === 'maxairstream') score += 28;
+            else if (maxName === 'maxknuckle' || maxName === 'maxooze') score += 20;
+            else if (maxName === 'maxsteelspike' || maxName === 'maxquake') score += 16;
+            else if (maxName === 'maxstrike') score += 18;
+            else if (['maxwyrmwind', 'maxflutterby', 'maxphantasm', 'maxdarkness'].includes(maxName)) score += 14;
+            else if (['maxflare', 'maxgeyser', 'maxhailstorm', 'maxrockfall'].includes(maxName)) {
+                const wantW = { maxflare: 'sun', maxgeyser: 'rain', maxhailstorm: 'snow', maxrockfall: 'sand' }[maxName];
+                score += ctx.pb.effectiveWeather() === wantW ? 6 : 22;
+            } else if (['maxlightning', 'maxovergrowth', 'maxmindstorm', 'maxstarfall'].includes(maxName)) {
+                const wantT = { maxlightning: 'electric', maxovergrowth: 'grassy', maxmindstorm: 'psychic', maxstarfall: 'misty' }[maxName];
+                score += ctx.battle.field.terrain === wantT ? 6 : 20;
+            }
+        }
+        // 2x HP survival flip value
+        const active = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+        const slot = active.findIndex((m) => m.uid === mon.uid);
+        if (slot >= 0) {
+            const lineup = active.map((m) => ({
+                mon: m, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, m)]))
+            }));
+            const inc = forecastIncoming(ctx, lineup, null, null)[slot];
+            if (inc && inc.ko >= 0.5 && hp >= 0.35) score += 28 * Math.min(1, inc.ko);
+        }
+        // Prefer strong healthy sweepers; slightly conserve on turn 1-2 if a much stronger bench option exists
+        const power = Math.min(1, Math.max(mon.stats.atk, mon.stats.spa) / 170);
+        score += 18 * hp * (0.4 + 0.6 * power);
+        // Ogerpon strongly prefers Terastallization (Embody Aspect + Tera Form)
+        if (/^Ogerpon/i.test(mon.baseRec && mon.baseRec.Name) && u.req.canTera) score -= 40;
+        const side = ctx.battle.sides[ctx.me];
+        const back = side.bring.filter((m) => !side.active.includes(m) && !m.fainted);
+        const myVal = hp * (0.5 + 0.5 * power);
+        const bestBackVal = Math.max(0, ...back.map((m) => hpFrac(m) * (0.5 + 0.5 * Math.min(1, Math.max(m.stats.atk, m.stats.spa) / 170))));
+        const early = ctx.battle.turn <= 2 ? 1 : 0.3;
+        const reserveCost = early * Math.max(0, bestBackVal - myVal) * 55;
+        const value = score - reserveCost - 10;
+        ctx.cache.set(key, value);
+        return value;
+    }
 
     // ================================================================== forced switch-in
     function chooseSwitch(ctx, req) {
@@ -3368,16 +3431,18 @@
             req.bench.forEach((b) => { if (n >= req.count || used.has(b.teamIdx)) return; const i = out.findIndex((x, ix) => x == null && ix < req.slots.length); if (i >= 0) { out[i] = b.teamIdx; used.add(b.teamIdx); n++; } });
             return out;
         }
-        const benchIds = new Set(req.bench.map((b) => b.teamIdx)); const used = new Set(); let megas = 0, teras = 0;
+        const benchIds = new Set(req.bench.map((b) => b.teamIdx)); const used = new Set(); let megas = 0, teras = 0, dmaxes = 0;
         return req.active.map((a, i) => {
             if (!a) return null; if (a.forced) return { kind: 'forced' };
             const d = Array.isArray(choice) ? choice[i] : null;
             if (d && d.kind === 'switch' && a.canSwitch && benchIds.has(d.teamIdx) && !used.has(d.teamIdx)) { used.add(d.teamIdx); return { kind: 'switch', teamIdx: d.teamIdx }; }
             let mq = d && d.kind === 'move' ? (d.moveIndex === -1 ? a.struggle : a.moves[d.moveIndex]) : null;
             if (!mq || mq.disabledReason) mq = a.moves.find((m) => !m.disabledReason) || a.struggle;
-            const out = { kind: 'move', moveIndex: mq.index === undefined ? -1 : mq.index, target: null, mega: false, tera: false };
+            const out = { kind: 'move', moveIndex: mq.index === undefined ? -1 : mq.index, target: null, mega: false, tera: false, dynamax: false };
             if (mq.needsTarget && mq.targets.length) { const want = d && d.target; out.target = mq.targets.find((t) => want && t.side === want.side && t.slot === want.slot) || mq.targets.find((t) => t.side === 1 - req.side) || mq.targets[0]; }
-            if (d && d.mega && a.canMega && megas < 1) { out.mega = true; megas++; } else if (d && d.tera && a.canTera && teras < 1) { out.tera = true; teras++; }
+            if (d && d.mega && a.canMega && megas < 1) { out.mega = true; megas++; }
+            else if (d && d.tera && a.canTera && teras < 1) { out.tera = true; teras++; }
+            else if (d && d.dynamax && a.canDynamax && dmaxes < 1) { out.dynamax = true; dmaxes++; }
             return out;
         });
     }
@@ -3465,7 +3530,7 @@
                         if (!c) return best[slot];
                         if (c.kind === 'switch') return { kind: 'switch', teamIdx: c.teamIdx };
                         const bSlot = best[slot] || {};
-                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera) };
+                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera), dynamax: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.dynamax) };
                     });
                     byKey.set(k, { key: k, v: item.v, decisions: sanitize(req, dec, ctx) });
                 }
