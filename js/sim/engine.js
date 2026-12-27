@@ -425,7 +425,8 @@
             const forced = mon.volatiles.forced || (mon.volatiles.commanding ? { kind: 'commander', move: 'Commanding Dondozo' } : null);
             const bench = this._benchOf(mon.side);
             const moves = mon.moves.map((mv, i) => {
-                const effRec = mon.dynamaxed ? this._maxMoveRec(mon, mv.rec) : mv.rec;
+                const sigRec = this._signatureMoveRec(mon, mv.rec);
+                const effRec = mon.dynamaxed ? this._maxMoveRec(mon, sigRec) : sigRec;
                 const info = this.moveInfo(effRec);
                 const tt = this.targetTypeFor(mon, info);
                 const to = this._targetOptions(mon, tt);
@@ -811,6 +812,18 @@
             return GMAX[n] || null;
         }
 
+        _signatureMoveRec(mon, rec) {
+            if (!mon || !rec || norm(rec.name) !== 'ironhead') return rec;
+            const n = norm((mon.speciesRec && mon.speciesRec.Name) || (mon.baseRec && mon.baseRec.Name) || '');
+            if (n === 'zaciancrowned') {
+                return { name: 'Behemoth Blade', type: 'Steel', power: 100, accuracy: 100, pp: rec.pp || 5, priority: 0, damage_class: 'Physical', tags: ['Contact'], short_descripton: 'Deals double damage to Dynamaxed targets.' };
+            }
+            if (n === 'zamazentacrowned') {
+                return { name: 'Behemoth Bash', type: 'Steel', power: 100, accuracy: 100, pp: rec.pp || 5, priority: 0, damage_class: 'Physical', tags: ['Contact'], short_descripton: 'Deals double damage to Dynamaxed targets.' };
+            }
+            return rec;
+        }
+
         _maxMoveRec(mon, rec) {
             if (!rec) return rec;
             if (rec.damage_class === 'Status') return this.data.move('Max Guard') || rec;
@@ -1188,6 +1201,7 @@
             }
             let rec = a.rec, mv = a.mv || null, target = a.target;
             const struggle = !!a.struggle;
+            if (!struggle) rec = this._signatureMoveRec(mon, rec);
             if (mon.dynamaxed && !struggle) rec = this._maxMoveRec(mon, rec);
             const locked = !!(a.forced && (a.forced.kind === 'rampage' || a.forced.kind === 'charge'));
             if (!mon.dynamaxed && mon.volatiles.encore && !struggle && !locked && rec.name !== mon.volatiles.encore.move) {
@@ -1274,10 +1288,15 @@
         _useMove(user, rec, targetSpec, ctx) {
             const info = this.moveInfo(rec);
             const ttype = ctx.struggle ? 'randomNormal' : this.targetTypeFor(user, info);
-            if (!ctx.skipLog) this._moveEntry = this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category });
-            else if (!ctx.charged) this._moveEntry = null;
+            if (info.eff.charge && !ctx.charged) {
+                if (this.itemKey(user) !== 'powerherb') return this._useCharge(user, rec, info, ttype, targetSpec, ctx);
+                this.consumeItem(user, 'used');
+                (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge' && g.target === 'user').forEach((g) => this.boost(user, { [g.stat]: g.stages }, user, rec.name));
+            }
             const ah = Abilities.HOOKS[this.abilityKey(user)];
             if (ah && ah.onBeforeMove && !ctx.struggle) ah.onBeforeMove(this, user, info);
+            if (!ctx.skipLog) this._moveEntry = this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category || rec.damage_class });
+            else if (!ctx.charged) this._moveEntry = null;
             if ((info.hand.firstTurnOnly || (info.eff.protection && info.eff.protection.firstTurnOnly)) &&
                 (user.enteredTurn + 1 !== this.turn || user.moveActions !== 1)) return this._fail(user);
             if (info.hand.unimplemented) { this.noteUnimplemented('move', rec.name, info.hand.unimplemented); return this._fail(user, 'But it failed! (not implemented yet)'); }
@@ -1289,10 +1308,6 @@
             if (info.key === 'steelroller' && !this.field.terrain) return this._fail(user, 'But it failed! (no terrain active)');
             if (info.hand.selfDestruct && this.allActive().some((m) => this.abilityKey(m) === 'damp')) return this._fail(user, 'But it failed! (Damp prevents it)');
             if (Moves.DELAYED[info.key]) return this._useDelayed(user, rec, info, targetSpec, ttype);
-            if (info.eff.charge && !ctx.charged) {
-                if (this.itemKey(user) !== 'powerherb') return this._useCharge(user, rec, info, ttype, targetSpec, ctx);
-                this.consumeItem(user, 'used'); (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge' && g.target === 'user').forEach((g) => this.boost(user, { [g.stat]: g.stages }, user, rec.name));
-            }
             const primal = this.field.primal, mt = info.isStatus ? '' : this.moveTypeOf(user, rec);
             if ((primal === 'desolateland' && mt === 'Water' && this.effectiveWeather() === 'sun') || (primal === 'primordialsea' && mt === 'Fire' && this.effectiveWeather() === 'rain')) { this.addLog('fail', 'The ' + mt + '-type attack fizzled out in the extreme weather!'); return false; }
             this.ignoringMove = !!(info.hand.ignoreAbility || (info.isStatus && this.abilityKey(user) === 'myceliummight'));
@@ -1319,9 +1334,10 @@
             if (c.skipWeather && w === c.skipWeather) {
                 this.addLog('volatile', user.name + ' used the weather to skip its charge turn!');
                 (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); }); // Electro Shot still raises Sp. Atk
-                return this._useMove(user, rec, targetSpec, Object.assign({}, ctx, { charged: true, skipLog: true }));
+                return this._useMove(user, rec, targetSpec, Object.assign({}, ctx, { charged: true, skipLog: false }));
             }
             const TEXT = { air: ' flew up high!', underground: ' burrowed its way under the ground!', underwater: ' hid underwater!', vanished: ' vanished instantly!' };
+            this.addLog('move', user.name + ' used ' + rec.name + '!', { mon: user.uid, move: rec.name, moveType: this.moveTypeOf(user, rec), category: rec.category || rec.damage_class });
             this.addLog('volatile', user.name + (TEXT[c.invulnerable] || ' is charging up!'));
             if (info.key === 'dive' && !user.fainted && this.abilityKey(user) === 'gulpmissile' && /^Cramorant/.test(user.baseRec.Name) && !user.volatiles.gulp) {
                 const prey = user.hp > user.maxHp / 2 ? 'arrokuda' : 'pikachu';

@@ -297,6 +297,16 @@
                 optionToggle('Dynamax', 'dynamax', 'Dynamax allowed'),
                 optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
+                (() => {
+                    const cb = h('input', { type: 'checkbox', checked: !!this.formatConfig.allowNonChampions, 'aria-label': 'Disable inChampions filter (allow all Pokemon)' });
+                    cb.addEventListener('change', () => {
+                        this.formatConfig.allowNonChampions = cb.checked;
+                        this.formatConfig.availablePokemon = this.formatRoster().slice();
+                        this.markFormatCustom();
+                        this.render();
+                    });
+                    return h('label', { class: 'sim-field sim-check' }, [cb, ' Allow non-Champions']);
+                })(),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
                     const sel = h('select', { class: 'sim-input', 'aria-label': 'Opponent type' }, [
                         h('option', { value: 'random', text: 'Random legal-move bot' })].concat(

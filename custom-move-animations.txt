@@ -11,6 +11,8 @@ Aura Sphere
 Aurora Veil
 Avalanche
 Beat Up
+Behemoth Bash
+Behemoth Blade
 Belly Drum
 Bitter Blade
 Blast Burn
@@ -187,6 +189,7 @@ Max Strike
 Max Wyrmwind
 Mega Punch
 Megahorn
+Meteor Beam
 Mist Ball
 Moonblast
 Muddy Water
@@ -211,6 +214,7 @@ Power Up Punch
 Protect
 Psychic
 Psychic Fangs
+Psychic Noise
 Psyshock
 Quash
 Quick Attack
@@ -294,3 +298,4 @@ Wildbolt Storm
 Will-O-Wisp
 Wood Hammer
 Yawn
+Zap Cannon

@@ -6675,6 +6675,117 @@ const CUSTOM_MOVES = {
     D.stamp('anger', M.x + 22 * D.z, M.y - 26 * D.z, 1.25, { '#': '#ef4444' }, 1 - r * .5);
    }
   });
+ },
+
+ zapcannon(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Zap Cannon', col: '#facc15', dur: 1580, hitAt: .56, shake: 22 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = p < .84 ? 1 : 1 - (p - .84) / .16;
+   D.tintScreen('#1e1b4b', .52 * Math.sin(p * Math.PI));
+   if (p < .32) {
+    const q = p / .32;
+    D.disk(M.x, M.y, (12 + 28 * q) * D.z, '#facc15', .8 * q);
+    D.disk(M.x, M.y, (6 + 14 * q) * D.z, '#ffffff', q);
+   } else if (p < .62) {
+    const q = (p - .32) / .3;
+    const x = D.lerp(M.x, T.x, q), y = D.lerp(M.y, T.y, q);
+    D.disk(x, y, 36 * D.z, '#eab308', .85);
+    D.disk(x, y, 22 * D.z, '#fef08a', .95);
+    D.disk(x, y, 10 * D.z, '#ffffff', 1);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + p * 18;
+     D.line(x, y, x + Math.cos(a) * 52 * D.z, y + Math.sin(a) * 44 * D.z, '#fde047', D.u * 2.4, .95, 14 * D.z, i + Math.floor(p * 20));
+    }
+   }
+   if (p >= .54) {
+    const h = (p - .54) / .46;
+    D.ring(T.x, T.y, (24 + 150 * h) * D.z, (14 + 86 * h) * D.z, '#fde047', D.u * 3.4, 1 - h);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp('bolt', T.x + Math.cos(a) * 72 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h, 1.3, { '+': '#fff', '#': '#facc15' }, env * (1 - h));
+    }
+   }
+  });
+ },
+
+ psychicnoise(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Psychic Noise', col: '#ec4899', dur: 1480, hitAt: .5, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#500724', .42 * env);
+   // Pulsing sonic magenta brainwave arcs sweeping from user to target
+   for (let i = 0; i < 6; i++) {
+    const q = D.clamp((p - i * .07) / .52);
+    if (q <= 0 || q >= 1) continue;
+    const x = D.lerp(M.x, T.x, q), y = D.lerp(M.y, T.y, q);
+    const r = (18 + q * 46) * D.z;
+    D.ring(x, y, r, r * .65, i % 2 ? '#f472b6' : '#c084fc', D.u * 2.8, (1 - q) * env);
+   }
+   if (p >= .46) {
+    const h = (p - .46) / .54;
+    D.hex(T.x, T.y, (28 + 64 * h) * D.z, '#fbcfe8', D.u * 2.2, 1 - h, h * 2.5);
+   }
+  });
+ },
+
+ meteorbeam(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Meteor Beam', col: '#a855f7', dur: 1680, hitAt: .56, shake: 24 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#1e1b4b', .58 * env);
+   if (p < .44) {
+    const q = p / .44;
+    for (let i = 0; i < 16; i++) {
+     const a = (i / 16) * Math.PI * 2 + q * 3;
+     const dist = (130 * (1 - q)) * D.z;
+     D.stamp('star4', M.x + Math.cos(a) * dist, M.y + Math.sin(a) * dist * .7, 1.3, { '+': '#fff', '#': i % 2 ? '#facc15' : '#c084fc' }, q);
+    }
+    D.disk(M.x, M.y, (16 + 26 * q) * D.z, '#fde68a', q * .9);
+   } else {
+    const h = (p - .44) / .56;
+    const f = 1 - Math.max(0, (h - .68) / .32);
+    D.line(M.x, M.y, T.x, T.y, '#9333ea', D.u * 9, f * .88, 6 * D.z, 2);
+    D.line(M.x, M.y, T.x, T.y, '#facc15', D.u * 4.5, f, 4 * D.z, 3);
+    D.line(M.x, M.y, T.x, T.y, '#ffffff', D.u * 2, f);
+    D.ring(T.x, T.y, (28 + 150 * h) * D.z, (16 + 86 * h) * D.z, '#fde047', D.u * 3.4, 1 - h);
+   }
+  });
+ },
+
+ behemothblade(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Behemoth Blade', col: '#38bdf8', dur: 1620, hitAt: .48, shake: 26 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), env = p < .84 ? 1 : 1 - (p - .84) / .16;
+   D.tintScreen('#082f49', .6 * Math.sin(p * Math.PI));
+   // Colossal radiant cyan-gold sword slash cleaving diagonally
+   const q = D.clamp(p / .48);
+   if (q > 0 && q < 1) {
+    const sx = T.x - 140 * D.z, sy = T.y - 120 * D.z;
+    const ex = D.lerp(sx, T.x + 150 * D.z, q), ey = D.lerp(sy, T.y + 115 * D.z, q);
+    D.line(sx, sy, ex, ey, '#0284c7', D.u * 10, env * .88);
+    D.line(sx, sy, ex, ey, '#fde047', D.u * 5, env);
+    D.line(sx, sy, ex, ey, '#ffffff', D.u * 2.4, env);
+    D.stamp('sword', ex - 18 * D.z, ey - 18 * D.z, 3.2, { '+': '#fff', '#': '#38bdf8', '-': '#1e3a8a' }, env);
+   }
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (30 + 175 * h) * D.z, (18 + 92 * h) * D.z, '#7dd3fc', D.u * 3.8, 1 - h);
+    D.line(T.x - 120 * D.z, T.y - 95 * D.z, T.x + 120 * D.z, T.y + 95 * D.z, '#fef08a', D.u * 4 * (1 - h), 1 - h);
+   }
+  });
+ },
+
+ behemothbash(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Behemoth Bash', col: '#eab308', dur: 1620, hitAt: .48, shake: 28 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = p < .84 ? 1 : 1 - (p - .84) / .16;
+   D.tintScreen('#422006', .52 * Math.sin(p * Math.PI));
+   // Giant golden-steel bastion shield rushing forward into a massive slam
+   const q = D.clamp(p / .46);
+   const bx = D.lerp(M.x, T.x, q * q), by = D.lerp(M.y, T.y, q * q);
+   D.disk(bx, by, (36 + 18 * q) * D.z, '#94a3b8', .35 * env);
+   D.stamp('shield', bx, by, 3.3, { '+': '#fef08a', '#': '#ca8a04', '-': '#334155' }, env);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (32 + 180 * h) * D.z, (18 + 98 * h) * D.z, '#facc15', D.u * 4, 1 - h);
+    D.hex(T.x, T.y, (36 + 98 * h) * D.z, '#fef9c3', D.u * 2.6, 1 - h, h * 1.2);
+   }
+  });
  }
 };
 

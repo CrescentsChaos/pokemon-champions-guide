@@ -200,6 +200,7 @@
             if (k2 === 'mistyexplosion' && battle.field.terrain === 'misty' && battle.isGrounded && battle.isGrounded(attacker)) bp *= 1.5;
             if (k2 === 'terrainpulse' && battle.field.terrain && battle.isGrounded && battle.isGrounded(attacker)) bp *= 2;
             if (k2 === 'lashout' && attacker.statsLoweredTurn === battle.turn) bp *= 2;
+            if ((k2 === 'behemothblade' || k2 === 'behemothbash' || k2 === 'dynamaxcannon') && defender.dynamaxed) bp *= 2;
             if (bp !== 1 && mv.basePower) mv.basePower = Math.floor(mv.basePower * bp);
             let post = 1;
             if (dK === 'auraguard' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
