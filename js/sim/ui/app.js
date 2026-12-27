@@ -73,6 +73,8 @@
             }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
+            const _Props = (this.win && this.win.Sim && this.win.Sim.Props) || (globalThis.Sim && globalThis.Sim.Props);
+            if (_Props && _Props.loadStadium) _Props.loadStadium(this.scene && this.scene !== 'auto' ? this.scene : 'meadow');
         }
         _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', proPage: 0, random: null }; }
 
@@ -172,6 +174,9 @@
             if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
             this.screen = screen; this.render();
+            if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
+                try { this.win.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { this.win.scrollTo(0, 0); }
+            }
         }
 
         // -------------------------------------------------------------- setup
@@ -358,15 +363,25 @@
                 file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const r = new this.win.FileReader(); r.onload = () => run(String(r.result)); r.readAsText(f); });
                 return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, formatTools, pickers, errs,
-                h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn(this.mode === 'watch' ? 'Watch AI vs AI' : 'Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
+            const startBar = h('div', { class: 'sim-actions sim-setup-cta sim-setup-cta-top' }, [
+                this.btn(this.mode === 'watch' ? 'Watch AI vs AI' : 'Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })
+            ]);
+            const teamPreview = h('div', { class: 'sim-grid2 sim-chosen-preview' }, [0, 1].map((i) => {
+                const lbl = this.mode === 'watch' ? (i === 0 ? 'Side 1' : 'Side 2') : (i === 0 ? 'Your team' : (this.mode === 'hotseat' ? 'Player 2' : 'Opponent'));
+                return h('div', { class: 'sim-chosen-box' }, [h('div', { class: 'sim-chosen-lbl', text: lbl }), h('div', { class: 'sim-summary-host', 'data-chosen-host': String(i) }, [this.teamSummary(i)])]);
+            }));
+            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, errs, startBar, teamPreview, formatTools, pickers]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
             const title = this.mode === 'watch' ? (i === 0 ? 'Side 1 team (AI)' : 'Side 2 team (AI)') : (i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team'));
             const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
-            const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => { summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i)); };
+            const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => {
+                summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i));
+                const topHost = this.root && this.root.querySelector ? this.root.querySelector('[data-chosen-host="' + i + '"]') : null;
+                if (topHost) { topHost.textContent = ''; topHost.appendChild(this.teamSummary(i)); }
+            };
             let body;
             if (s.mode === 'best') body = this.viewProPicker(i, paint);
             else if (s.mode === 'saved') { if (!this.saved.length) body = h('p', { class: 'sim-muted', text: 'No saved teams yet. Save one in the Team Builder first.' }); else { const sel = h('select', { class: 'sim-input', 'aria-label': 'Saved team' }, this.saved.map((b, k) => h('option', { value: k, text: b.name }))); sel.value = String(s.saved); sel.addEventListener('change', () => { s.saved = +sel.value; this.render(); }); body = sel; } }
@@ -2037,7 +2052,7 @@
                     if (!url || !scene || !scene.querySelector) return;
                     let bg = scene.querySelector('.bx-bg-img');
                     if (!bg) {
-                        bg = h('img', { class: 'bx-bg-img', alt: '', 'aria-hidden': 'true' });
+                        bg = h('img', { class: 'bx-bg-img', alt: '', 'aria-hidden': 'true', decoding: 'sync', fetchpriority: 'high' });
                         scene.insertBefore(bg, scene.firstChild);
                     }
                     bg.src = url;

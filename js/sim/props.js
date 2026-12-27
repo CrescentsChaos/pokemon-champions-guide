@@ -291,7 +291,8 @@
     // ---- custom stadium background override (assets/props/stadium.png or stadium-<scene>.png or props.json "stadium")
     const stadiumCache = new Map();
     const stadiumPending = new Map();
-    const STADIUM_EXT = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'svg'];
+    const STADIUM_EXT = ['png', 'webp', 'jpg', 'jpeg', 'gif', 'svg'];
+    let fallbackStadiumUrl; // cached result for shared stadium.<ext> so we don't re-probe 404s
     function stadiumCandidates(sceneName) {
         const s = String(sceneName || 'meadow').toLowerCase().replace(/[^a-z0-9-]/g, '');
         const out = [];
@@ -301,11 +302,16 @@
             if (state.stadium[s]) add(state.stadium[s]);
             if (state.stadium.default) add(state.stadium.default);
         }
-        STADIUM_EXT.forEach((e) => add('stadium-' + s + '.' + e));
+        if (fallbackStadiumUrl) add(fallbackStadiumUrl);
         STADIUM_EXT.forEach((e) => add('stadium.' + e));
+        STADIUM_EXT.forEach((e) => add('stadium-' + s + '.' + e));
         return out;
     }
-    function stadiumLoaded(sceneName) { return stadiumCache.get(String(sceneName || 'meadow').toLowerCase()); }
+    function stadiumLoaded(sceneName) {
+        const s = String(sceneName || 'meadow').toLowerCase();
+        if (stadiumCache.has(s)) return stadiumCache.get(s);
+        return fallbackStadiumUrl || undefined;
+    }
     function loadStadium(sceneName) {
         const s = String(sceneName || 'meadow').toLowerCase();
         if (stadiumCache.has(s)) return Promise.resolve(stadiumCache.get(s));
@@ -316,7 +322,12 @@
             const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? list[i] : false); } };
             im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2000); im.src = list[i];
         }).then((r) => (r === false ? next(i + 1) : r)));
-        const p = next(0).then((u) => { stadiumPending.delete(s); stadiumCache.set(s, u); return u; }, () => { stadiumPending.delete(s); stadiumCache.set(s, null); return null; });
+        const p = next(0).then((u) => {
+            stadiumPending.delete(s);
+            stadiumCache.set(s, u);
+            if (u && /\/stadium\.[a-z]+(\?.*)?$/i.test(u)) fallbackStadiumUrl = u;
+            return u;
+        }, () => { stadiumPending.delete(s); stadiumCache.set(s, null); return null; });
         stadiumPending.set(s, p);
         return p;
     }

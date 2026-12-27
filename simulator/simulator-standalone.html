@@ -4160,6 +4160,24 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-tt-mv-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .bx-tt-mv-m { font: 700 9.5px ui-monospace, Menlo, Consolas, monospace; color: #94a3b8; white-space: nowrap; }
 .bx-tt-unk { color: #7c8b9e; font-style: italic; }
+.sim-chosen-preview { margin: 0 0 12px; gap: .75rem; }
+.sim-chosen-box { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .14); background: linear-gradient(180deg, rgba(15, 23, 42, .62), rgba(9, 14, 24, .75)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.sim-chosen-box .sim-summary { margin-top: .2rem; padding-top: 0; border-top: 0; }
+.sim-chosen-box .sim-team-mon { width: 52px; height: 52px; border-radius: 9px; transition: transform .12s ease, border-color .15s ease; }
+.sim-chosen-box .sim-team-mon:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .35); }
+.sim-chosen-box .sim-team-mon .sim-sprite { width: 46px; height: 46px; }
+.sim-chosen-lbl { font: 800 .68rem ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .1em; color: #94a3b8; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.sim-setup-cta-top { margin: 8px 0 10px; padding: 0; border: 0; justify-content: flex-start; gap: .65rem; }
+.sim-setup-cta-top .sim-btn.primary { min-width: 210px; padding: .68rem 1.65rem; font-size: 1rem; letter-spacing: .01em; }
+.sim-list::-webkit-scrollbar, .sim-log-body::-webkit-scrollbar, .bx-log-body::-webkit-scrollbar { width: 8px; height: 8px; }
+.sim-list::-webkit-scrollbar-thumb, .sim-log-body::-webkit-scrollbar-thumb, .bx-log-body::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .32); border-radius: 999px; }
+.sim-list::-webkit-scrollbar-thumb:hover, .sim-log-body::-webkit-scrollbar-thumb:hover, .bx-log-body::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .52); }
+.sim-pro-row { cursor: pointer; transition: background .12s ease, border-color .12s ease; }
+.sim-pro-row.selected { background: rgba(229, 57, 53, .14) !important; border-color: rgba(229, 57, 53, .65) !important; }
+@media (max-width: 640px) {
+    .sim-setup-cta-top { position: sticky; top: calc(var(--header-h, 64px) + 6px); z-index: 12; padding: 8px; border-radius: 12px; background: rgba(10, 15, 26, .92); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .12); }
+    .sim-setup-cta-top .sim-btn.primary { width: 100%; }
+}
 .bx-tera-hud { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-align: middle; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
 
 /* Substitute doll placed directly in front of the user Pokemon */
@@ -16314,7 +16332,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     // ---- custom stadium background override (assets/props/stadium.png or stadium-<scene>.png or props.json "stadium")
     const stadiumCache = new Map();
     const stadiumPending = new Map();
-    const STADIUM_EXT = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'svg'];
+    const STADIUM_EXT = ['png', 'webp', 'jpg', 'jpeg', 'gif', 'svg'];
+    let fallbackStadiumUrl; // cached result for shared stadium.<ext> so we don't re-probe 404s
     function stadiumCandidates(sceneName) {
         const s = String(sceneName || 'meadow').toLowerCase().replace(/[^a-z0-9-]/g, '');
         const out = [];
@@ -16324,11 +16343,16 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (state.stadium[s]) add(state.stadium[s]);
             if (state.stadium.default) add(state.stadium.default);
         }
-        STADIUM_EXT.forEach((e) => add('stadium-' + s + '.' + e));
+        if (fallbackStadiumUrl) add(fallbackStadiumUrl);
         STADIUM_EXT.forEach((e) => add('stadium.' + e));
+        STADIUM_EXT.forEach((e) => add('stadium-' + s + '.' + e));
         return out;
     }
-    function stadiumLoaded(sceneName) { return stadiumCache.get(String(sceneName || 'meadow').toLowerCase()); }
+    function stadiumLoaded(sceneName) {
+        const s = String(sceneName || 'meadow').toLowerCase();
+        if (stadiumCache.has(s)) return stadiumCache.get(s);
+        return fallbackStadiumUrl || undefined;
+    }
     function loadStadium(sceneName) {
         const s = String(sceneName || 'meadow').toLowerCase();
         if (stadiumCache.has(s)) return Promise.resolve(stadiumCache.get(s));
@@ -16339,7 +16363,12 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const im = new Img(); let done = false; const fin = (ok) => { if (!done) { done = true; res(ok ? list[i] : false); } };
             im.onload = () => fin(true); im.onerror = () => fin(false); setTimeout(() => fin(false), 2000); im.src = list[i];
         }).then((r) => (r === false ? next(i + 1) : r)));
-        const p = next(0).then((u) => { stadiumPending.delete(s); stadiumCache.set(s, u); return u; }, () => { stadiumPending.delete(s); stadiumCache.set(s, null); return null; });
+        const p = next(0).then((u) => {
+            stadiumPending.delete(s);
+            stadiumCache.set(s, u);
+            if (u && /\/stadium\.[a-z]+(\?.*)?$/i.test(u)) fallbackStadiumUrl = u;
+            return u;
+        }, () => { stadiumPending.delete(s); stadiumCache.set(s, null); return null; });
         stadiumPending.set(s, p);
         return p;
     }
@@ -24444,6 +24473,8 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
             this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
+            const _Props = (this.win && this.win.Sim && this.win.Sim.Props) || (globalThis.Sim && globalThis.Sim.Props);
+            if (_Props && _Props.loadStadium) _Props.loadStadium(this.scene && this.scene !== 'auto' ? this.scene : 'meadow');
         }
         _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', proPage: 0, random: null }; }
 
@@ -24543,6 +24574,9 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
             this.screen = screen; this.render();
+            if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
+                try { this.win.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { this.win.scrollTo(0, 0); }
+            }
         }
 
         // -------------------------------------------------------------- setup
@@ -24729,15 +24763,25 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const r = new this.win.FileReader(); r.onload = () => run(String(r.result)); r.readAsText(f); });
                 return h('div', { class: 'sim-replay-body' }, [ta, h('div', { class: 'sim-actions' }, [this.btn('Open replay', () => run(ta.value)), file]), msg]);
             })()]);
-            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, formatTools, pickers, errs,
-                h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn(this.mode === 'watch' ? 'Watch AI vs AI' : 'Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })])]), this.viewBatch(), replay]);
+            const startBar = h('div', { class: 'sim-actions sim-setup-cta sim-setup-cta-top' }, [
+                this.btn(this.mode === 'watch' ? 'Watch AI vs AI' : 'Start battle', () => this.start(), { class: 'sim-btn primary', 'data-autofocus': '1' })
+            ]);
+            const teamPreview = h('div', { class: 'sim-grid2 sim-chosen-preview' }, [0, 1].map((i) => {
+                const lbl = this.mode === 'watch' ? (i === 0 ? 'Side 1' : 'Side 2') : (i === 0 ? 'Your team' : (this.mode === 'hotseat' ? 'Player 2' : 'Opponent'));
+                return h('div', { class: 'sim-chosen-box' }, [h('div', { class: 'sim-chosen-lbl', text: lbl }), h('div', { class: 'sim-summary-host', 'data-chosen-host': String(i) }, [this.teamSummary(i)])]);
+            }));
+            return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, errs, startBar, teamPreview, formatTools, pickers]), this.viewBatch(), replay]);
         }
         viewPicker(i) {
             const h = this.h.bind(this); const s = this.sel[i]; const mode = this.mode;
             const title = this.mode === 'watch' ? (i === 0 ? 'Side 1 team (AI)' : 'Side 2 team (AI)') : (i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team'));
             const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
-            const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => { summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i)); };
+            const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => {
+                summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i));
+                const topHost = this.root && this.root.querySelector ? this.root.querySelector('[data-chosen-host="' + i + '"]') : null;
+                if (topHost) { topHost.textContent = ''; topHost.appendChild(this.teamSummary(i)); }
+            };
             let body;
             if (s.mode === 'best') body = this.viewProPicker(i, paint);
             else if (s.mode === 'saved') { if (!this.saved.length) body = h('p', { class: 'sim-muted', text: 'No saved teams yet. Save one in the Team Builder first.' }); else { const sel = h('select', { class: 'sim-input', 'aria-label': 'Saved team' }, this.saved.map((b, k) => h('option', { value: k, text: b.name }))); sel.value = String(s.saved); sel.addEventListener('change', () => { s.saved = +sel.value; this.render(); }); body = sel; } }
@@ -26408,7 +26452,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     if (!url || !scene || !scene.querySelector) return;
                     let bg = scene.querySelector('.bx-bg-img');
                     if (!bg) {
-                        bg = h('img', { class: 'bx-bg-img', alt: '', 'aria-hidden': 'true' });
+                        bg = h('img', { class: 'bx-bg-img', alt: '', 'aria-hidden': 'true', decoding: 'sync', fetchpriority: 'high' });
                         scene.insertBefore(bg, scene.firstChild);
                     }
                     bg.src = url;

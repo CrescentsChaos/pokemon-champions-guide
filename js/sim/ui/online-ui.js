@@ -65,9 +65,10 @@
             h('div', { class: 'sim-rules' }, [h('label', { class: 'sim-field' }, ['Opponent ', sel]),
                 h('div', { class: 'pm-odds' }, [h('span', { text: 'Win chance ' + win }), h('span', { class: 'up', text: 'Win ' + (step >= 0 ? '+' : '') + step }), h('span', { class: 'down', text: 'Loss ' + lose })])]),
             acct,
-            h('div', { class: 'sim-grid2 pm-one' }, [this.viewPicker(0)]),
-            h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn('Start ranked game', function () { self.startRankedAi(); }, { class: 'sim-btn primary', 'data-autofocus': '1' }),
-                this.btn('Leaderboard', function () { root.location.href = '../ladder/'; })])]);
+            h('div', { class: 'sim-actions sim-setup-cta sim-setup-cta-top' }, [this.btn('Start ranked game', function () { self.startRankedAi(); }, { class: 'sim-btn primary', 'data-autofocus': '1' }),
+                this.btn('Leaderboard', function () { root.location.href = '../ladder/'; })]),
+            h('div', { class: 'sim-chosen-box pm-one' }, [h('div', { class: 'sim-chosen-lbl', text: 'Your team' }), h('div', { class: 'sim-summary-host', 'data-chosen-host': '0' }, [this.teamSummary(0)])]),
+            h('div', { class: 'sim-grid2 pm-one' }, [this.viewPicker(0)])]);
     };
     /** Ranked and online games always use the standard Champions Doubles rules, whatever format the practice setup has selected. */
     P.standardFormat = function () {
@@ -160,7 +161,7 @@
     P.resultActions = function (actions) {
         var self = this, h = this.h.bind(this); var s = this.session;
         if (this.ranked && this.ranked.kind === 'ai') {
-            return h('div', { class: 'sim-actions' }, [this.btn('Play another ranked game', function () { self.go('setup'); self.setPlayMode('ranked'); }, { class: 'sim-btn primary' }),
+            return h('div', { class: 'sim-actions' }, [this.btn('Play another ranked game', function () { self.startRankedAi(); }, { class: 'sim-btn primary' }),
                 this.btn('Watch replay', function () { self.loadReplay(JSON.stringify(s.exportReplay())); }), this.btn('Export replay', function () { self.download('battle-replay.json', JSON.stringify(s.exportReplay()), 'application/json'); }),
                 this.btn('Leaderboard', function () { root.location.href = '../ladder/'; }), this.btn('Back to setup', function () { self.go('setup'); })]);
         }
