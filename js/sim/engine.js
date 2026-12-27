@@ -103,19 +103,32 @@
         }
 
         _makeMon(slot, sideIdx, teamIdx) {
-            const sp = this.data.species(slot.species);
+            let sp = this.data.species(slot.species);
             const level = this.rules.level;
             const evs = Object.assign({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, slot.evs || {});
             const ivs = Object.assign({ hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, slot.ivs || {});
+            const itemName = slot.item && norm(slot.item) !== 'none' ? (this.data.item(slot.item) || { name: slot.item }).name : '';
+            const itemKey = norm(itemName);
+            const isOgerpon = /^Ogerpon/i.test(sp.Name);
+            const OGERPON_BY_MASK = {
+                wellspringmask: { species: 'Ogerpon-Wellspring', tera: 'Water', ability: 'Water Absorb', types: ['Grass', 'Water'] },
+                hearthflamemask: { species: 'Ogerpon-Hearthflame', tera: 'Fire', ability: 'Mold Breaker', types: ['Grass', 'Fire'] },
+                cornerstonemask: { species: 'Ogerpon-Cornerstone', tera: 'Rock', ability: 'Sturdy', types: ['Grass', 'Rock'] }
+            };
+            const ogerInfo = isOgerpon ? (OGERPON_BY_MASK[itemKey] || { species: 'Ogerpon', tera: 'Grass', ability: 'Defiant', types: ['Grass'] }) : null;
+            if (ogerInfo) {
+                const locked = this.data.species(ogerInfo.species);
+                if (locked) sp = locked;
+            }
             const abilities = Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability];
-            const ability = slot.ability ? (abilities.find((a) => norm(a) === norm(slot.ability)) || slot.ability) : abilities[0];
-            const teraType = slot.tera || sp.Type_1;
+            const ability = ogerInfo ? ogerInfo.ability : (slot.ability ? (abilities.find((a) => norm(a) === norm(slot.ability)) || slot.ability) : abilities[0]);
+            const teraType = ogerInfo ? ogerInfo.tera : (slot.tera || sp.Type_1);
             const mon = {
                 uid: sideIdx + ':' + teamIdx, side: sideIdx, teamIdx, name: slot.nickname || sp.Name,
                 baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null,
                 stats: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, maxHp: 1, hp: 1,
-                types: speciesTypes(sp), ability, baseAbility: ability,
-                item: slot.item && norm(slot.item) !== 'none' ? (this.data.item(slot.item) || { name: slot.item }).name : '', itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
+                types: ogerInfo ? ogerInfo.types.slice() : speciesTypes(sp), ability, baseAbility: ability,
+                item: itemName, itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, primal: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
@@ -198,7 +211,16 @@
         foesOf(mon) { return this.sides[1 - mon.side].active.filter((m) => m && !m.fainted); }
         allyOf(mon) { const o = this.sides[mon.side].active[1 - mon.slot]; return o && !o.fainted ? o : null; }
         faintedCount(sideIdx) { return this.sides[sideIdx].bring.filter((m) => m.fainted).length; }
-        itemActive(mon) { return !!mon.item && !mon.itemConsumed && !mon.itemSuppressed && !mon.volatiles.embargo && !this.field.magicRoom && this.abilityKey(mon) !== 'klutz'; }
+        isOgerponMask(mon, itemName) {
+            if (!mon || !/^Ogerpon/i.test(mon.baseRec && mon.baseRec.Name)) return false;
+            const k = norm(itemName == null ? mon.item : itemName);
+            return k === 'wellspringmask' || k === 'hearthflamemask' || k === 'cornerstonemask';
+        }
+        itemActive(mon) {
+            if (!mon.item || mon.itemConsumed || mon.itemSuppressed) return false;
+            if (this.isOgerponMask(mon, mon.item)) return true;
+            return !mon.volatiles.embargo && !this.field.magicRoom && this.abilityKey(mon) !== 'klutz';
+        }
         /** Weather that is actually in effect (Cloud Nine / Air Lock suppress it). */
         effectiveWeather() {
             if (!this.field.weather) return null;
@@ -743,6 +765,21 @@
             if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega || mon.primal) return;
             mon.terastallized = true; side.teraUsed = true;
             this.addLog('tera', mon.name + ' Terastallized into the ' + mon.teraType + ' type!', { mon: mon.uid, teraType: mon.teraType });
+            if (/^Ogerpon/i.test(mon.baseRec.Name)) {
+                const ik = norm(mon.item);
+                const teraForme = ik === 'wellspringmask' ? 'Ogerpon-Wellspring-Tera'
+                    : ik === 'hearthflamemask' ? 'Ogerpon-Hearthflame-Tera'
+                    : ik === 'cornerstonemask' ? 'Ogerpon-Cornerstone-Tera'
+                    : 'Ogerpon-Teal-Tera';
+                mon.ogerponTera = true;
+                mon.formeKey = 'tera';
+                mon.ability = 'Embody Aspect';
+                mon.baseAbility = 'Embody Aspect';
+                mon.abilitySuppressed = false;
+                mon.speciesRec = Object.assign({}, mon.baseRec, { Name: teraForme, Ability: ['Embody Aspect'] });
+                this.addLog('ability', mon.name + ' shifted into its Tera Form and gained Embody Aspect!', { mon: mon.uid, forme: teraForme, ability: 'Embody Aspect' });
+                if (Abilities.HOOKS.embodyaspect && Abilities.HOOKS.embodyaspect.onSwitchIn) Abilities.HOOKS.embodyaspect.onSwitchIn(this, mon);
+            }
             if (/^Terapagos/.test(mon.baseRec.Name) && mon.formeKey !== 'stellar' && this.changeForme(mon, 'Terapagos-Stellar', { permanent: true })) {
                 const oldHp = mon.hp, oldMax = mon.maxHp;
                 mon.formeKey = 'stellar';
@@ -771,7 +808,8 @@
                 mon.speciesRec = mon.baseRec; mon.types = speciesTypes(mon.baseRec); mon.mega = false; mon.primal = false; mon.ability = mon.baseAbility;
                 this._recalcStats(mon, false); mon.hp = 0;
             }
-            mon.terastallized = false; mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
+            if (!mon.ogerponTera) mon.terastallized = false;
+            mon.gasSuppressed = false; this._refreshGas(); this._checkPrimal();
             if (mon.volatiles.grudge && mon.lastHitBy) { const a = this.allActive().find((o) => o.uid === mon.lastHitBy.uid); const mv = a && a.moves.find((x) => x.name === mon.lastHitBy.move); if (mv) { mv.pp = 0; this.addLog('volatile', a.name + "'s " + mv.name + ' lost all its PP due to the grudge!'); } }
             this.allActive().forEach((o) => { if (this.abilityKey(o) === 'soulheart') this.boost(o, { spa: 1 }, o, 'Soul-Heart'); });
             const fc = this.sides[mon.side]; fc.lastFaintTurn = this.turn;
@@ -1432,6 +1470,7 @@
         /** Item removed or swapped away (Knock Off, Thief...). */
         takeItem(mon, source, how) {
             if (!mon.item || mon.itemConsumed) return null;
+            if (this.isOgerponMask(mon, mon.item)) return null;
             if (this.data.primalFormeFor && this.data.primalFormeFor(mon.baseRec.Name, mon.item)) return null;
             if (this.abilityKey(mon) === 'stickyhold' && source && source !== mon) return null;
             const it = mon.item; mon.item = ''; mon.itemConsumed = false;

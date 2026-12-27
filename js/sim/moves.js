@@ -25,21 +25,21 @@
 
     // ------------------------------------------------------------------ status moves
     S('haze', 'field', (b) => { b.allActive().forEach((m) => { Object.keys(m.boosts).forEach((k) => { m.boosts[k] = 0; }); m.critStage = 0; }); b.addLog('field', 'All stat changes were eliminated!'); return true; });
-    S('gastroacid', 'normal', (b, u, t) => { const k = b.abilityKey(t); if (['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode'].includes(k) || t.abilitySuppressed) return b._fail(u); t.abilitySuppressed = true; b.addLog('ability', t.name + "'s ability was suppressed!"); return true; });
+    S('gastroacid', 'normal', (b, u, t) => { const k = b.abilityKey(t); if (['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode', 'embodyaspect'].includes(k) || t.abilitySuppressed) return b._fail(u); t.abilitySuppressed = true; b.addLog('ability', t.name + "'s ability was suppressed!"); return true; });
     S('painsplit', 'normal', (b, u, t) => { const avg = Math.floor((u.hp + t.hp) / 2); u.hp = Math.min(u.maxHp, avg); t.hp = Math.min(t.maxHp, avg); b.addLog('heal', 'The battlers shared their pain! (' + u.hp + ' / ' + t.hp + ')'); return true; });
     S('spite', 'normal', (b, u, t) => { const mv = t.lastMove && t.moves.find((m) => m.name === t.lastMove); if (!mv || mv.pp <= 0) return b._fail(u); mv.pp = Math.max(0, mv.pp - 4); b.addLog('volatile', t.name + "'s " + mv.name + ' lost PP!'); return true; });
     const swapItems = (b, u, t) => {
         if ((!u.item || u.itemConsumed) && (!t.item || t.itemConsumed)) return b._fail(u);
-        if (b.abilityKey(t) === 'stickyhold' || (t.item && /ite( [XYZ])?$/.test(t.item) && b.data.megaStones.has(t.item.toLowerCase().replace(/[^a-z0-9]/g, '')))) return b._fail(u);
+        if (b.abilityKey(t) === 'stickyhold' || (b.isOgerponMask && (b.isOgerponMask(u, u.item) || b.isOgerponMask(t, t.item))) || (t.item && /ite( [XYZ])?$/.test(t.item) && b.data.megaStones.has(t.item.toLowerCase().replace(/[^a-z0-9]/g, '')))) return b._fail(u);
         const a = u.itemConsumed ? '' : u.item, c = t.itemConsumed ? '' : t.item;
         u.item = c; t.item = a; u.itemConsumed = false; t.itemConsumed = false; delete u.volatiles.choiceLock; delete t.volatiles.choiceLock;
         b.addLog('item', u.name + ' and ' + t.name + ' swapped items!'); return true;
     };
     S('trick', 'normal', swapItems); S('switcheroo', 'normal', swapItems);
-    S('skillswap', 'normal', (b, u, t) => { const x = u.ability; u.ability = t.ability; t.ability = x; b.addLog('ability', u.name + ' and ' + t.name + ' swapped abilities!'); b._onGainAbility(u); b._onGainAbility(t); return true; });
-    S('roleplay', 'normal', (b, u, t) => { u.ability = t.ability; b.addLog('ability', u.name + ' copied ' + t.name + "'s " + t.ability + '!'); b._onGainAbility(u); return true; });
-    S('entrainment', 'normal', (b, u, t) => { t.ability = u.ability; b.addLog('ability', t.name + ' acquired ' + u.ability + '!'); b._onGainAbility(t); return true; });
-    S('worryseed', 'normal', (b, u, t) => { t.ability = 'Insomnia'; if (t.status === 'slp') b.cureStatus(t, t.name + ' woke up!'); b.addLog('ability', t.name + ' acquired Insomnia!'); b._onGainAbility(t); return true; });
+    S('skillswap', 'normal', (b, u, t) => { if (b.abilityKey(u) === 'embodyaspect' || b.abilityKey(t) === 'embodyaspect') return b._fail(u); const x = u.ability; u.ability = t.ability; t.ability = x; b.addLog('ability', u.name + ' and ' + t.name + ' swapped abilities!'); b._onGainAbility(u); b._onGainAbility(t); return true; });
+    S('roleplay', 'normal', (b, u, t) => { if (b.abilityKey(u) === 'embodyaspect' || b.abilityKey(t) === 'embodyaspect') return b._fail(u); u.ability = t.ability; b.addLog('ability', u.name + ' copied ' + t.name + "'s " + t.ability + '!'); b._onGainAbility(u); return true; });
+    S('entrainment', 'normal', (b, u, t) => { if (b.abilityKey(u) === 'embodyaspect' || b.abilityKey(t) === 'embodyaspect') return b._fail(u); t.ability = u.ability; b.addLog('ability', t.name + ' acquired ' + u.ability + '!'); b._onGainAbility(t); return true; });
+    S('worryseed', 'normal', (b, u, t) => { if (b.abilityKey(t) === 'embodyaspect') return b._fail(u); t.ability = 'Insomnia'; if (t.status === 'slp') b.cureStatus(t, t.name + ' woke up!'); b.addLog('ability', t.name + ' acquired Insomnia!'); b._onGainAbility(t); return true; });
     S('speedswap', 'normal', (b, u, t) => { const x = u.stats.spe; u.stats.spe = t.stats.spe; t.stats.spe = x; b.addLog('volatile', u.name + ' and ' + t.name + ' switched Speed!'); return true; });
     S('powerswap', 'normal', (b, u, t) => { ['atk', 'spa'].forEach((k) => { const x = u.boosts[k]; u.boosts[k] = t.boosts[k]; t.boosts[k] = x; }); b.addLog('boost', u.name + ' switched Attack and Sp. Atk changes with ' + t.name + '!'); return true; });
     S('guardswap', 'normal', (b, u, t) => { ['def', 'spd'].forEach((k) => { const x = u.boosts[k]; u.boosts[k] = t.boosts[k]; t.boosts[k] = x; }); b.addLog('boost', u.name + ' switched Defense and Sp. Def changes with ' + t.name + '!'); return true; });

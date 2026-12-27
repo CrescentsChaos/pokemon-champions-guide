@@ -120,7 +120,9 @@
                 'zygarde-complete': 'zygarde-complete',
                 'palafin-hero': 'palafin-hero',
                 'mimikyu': 'mimikyu', 'mimikyu-busted': 'mimikyu-busted',
-                'terapagos-terastal': 'terapagos-terastal', 'terapagos-stellar': 'terapagos-stellar'
+                'terapagos-terastal': 'terapagos-terastal', 'terapagos-stellar': 'terapagos-stellar',
+                'ogerpon-teal-tera': 'ogerpon-teal-tera', 'ogerpon-wellspring-tera': 'ogerpon-wellspring-tera',
+                'ogerpon-hearthflame-tera': 'ogerpon-hearthflame-tera', 'ogerpon-cornerstone-tera': 'ogerpon-cornerstone-tera'
             };
             if (FORM_SLUGS[key]) {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + FORM_SLUGS[key] + '.gif';
@@ -1401,7 +1403,7 @@
                     let formeEntry = null;
                     for (let j = i + 1; j < Math.min(entries.length, i + 4); j++) {
                         const nx = entries[j];
-                        if (nx && nx.kind === 'ability' && String(nx.mon) === String(targetUid) && nx.forme === 'Terapagos-Stellar') { formeEntry = nx; break; }
+                        if (nx && nx.kind === 'ability' && String(nx.mon) === String(targetUid) && (nx.forme === 'Terapagos-Stellar' || (nx.forme && /^Ogerpon.*-Tera$/.test(nx.forme)))) { formeEntry = nx; break; }
                     }
                     const nextSpecies = formeEntry ? formeEntry.forme : null;
                     const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;

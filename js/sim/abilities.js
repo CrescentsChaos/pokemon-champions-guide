@@ -260,7 +260,7 @@
     // ===================== formes, copying and positional abilities (previously unimplemented) =====================
     // Abilities that cannot be copied / swapped / replaced by Receiver, Doodle, Role Play-style effects.
     // Abilities that cannot be suppressed by Gastro Acid, Neutralizing Gas, or Mold Breaker-style effects.
-    const NO_SUPPRESS = new Set(['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode']);
+    const NO_SUPPRESS = new Set(['multitype', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'rkssystem', 'powerconstruct', 'zerotohero', 'terashift', 'teraformzero', 'battlebond', 'disguise', 'iceface', 'gulpmissile', 'hungerswitch', 'zenmode', 'embodyaspect']);
     const NO_COPY = new Set(['wonderguard', 'multitype', 'illusion', 'stancechange', 'schooling', 'comatose', 'shieldsdown', 'disguise', 'rkssystem', 'battlebond', 'powerconstruct', 'iceface', 'gulpmissile',
         'embodyaspect', 'asoneglastrier', 'asonespectrier', 'terashift', 'terashell', 'teraformzero', 'protosynthesis', 'quarkdrive', 'poisonpuppeteer', 'neutralizinggas', 'hungerswitch', 'zenmode', 'zerotohero', 'commander', 'receiver', 'powerofalchemy', 'trace', 'forecast', 'flowergift', 'imposter']);
     def('commander', 'engine', { onSwitchIn(b, m) {
@@ -332,7 +332,15 @@
     paradox('protosynthesis', 'boost in sun or with Booster Energy'); paradox('quarkdrive', 'boost on Electric Terrain or with Booster Energy');
     const onceBoost = (key, ch) => on(key, { onSwitchIn(b, m) { m.once = m.once || {}; if (m.once[key]) return; m.once[key] = true; b.boost(m, ch, m, m.ability); } });
     onceBoost('intrepidsword', { atk: 1 }); onceBoost('dauntlessshield', { def: 1 });
-    on('embodyaspect', { onSwitchIn(b, m) { m.once = m.once || {}; if (m.once.embody) return; m.once.embody = true; const n = m.baseRec.Name; b.boost(m, /Wellspring/i.test(n) ? { spd: 1 } : /Hearthflame/i.test(n) ? { atk: 1 } : /Cornerstone/i.test(n) ? { def: 1 } : { spe: 1 }, m, 'Embody Aspect'); } });
+    on('embodyaspect', { onSwitchIn(b, m) {
+        if (!m.terastallized && !m.ogerponTera) return;
+        const ik = b.itemKey(m), n = m.baseRec.Name;
+        const stat = (ik === 'wellspringmask' || /Wellspring/i.test(n)) ? 'spd'
+            : (ik === 'hearthflamemask' || /Hearthflame/i.test(n)) ? 'atk'
+            : (ik === 'cornerstonemask' || /Cornerstone/i.test(n)) ? 'def'
+            : 'spe';
+        b.boost(m, { [stat]: 1 }, m, 'Embody Aspect');
+    } });
     on('beastboost', { onKo(b, u) { const best = ['atk', 'def', 'spa', 'spd', 'spe'].reduce((a, k) => (u.stats[k] > u.stats[a] ? k : a), 'atk'); b.boost(u, { [best]: 1 }, u, 'Beast Boost'); } });
     on('chillingneigh', { onKo(b, u) { b.boost(u, { atk: 1 }, u, 'Chilling Neigh'); } });
     on('grimneigh', { onKo(b, u) { b.boost(u, { spa: 1 }, u, 'Grim Neigh'); } });

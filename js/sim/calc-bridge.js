@@ -176,6 +176,7 @@
             if (gem && gem[1] !== 'normal' && cat !== 'Status' && type.toLowerCase() === gem[1]) bp *= 1.3;
             const SPECIES_ITEM = { adamantorb: [/^Dialga/, ['Steel', 'Dragon']], adamantcrystal: [/^Dialga/, ['Steel', 'Dragon']], lustrousorb: [/^Palkia/, ['Water', 'Dragon']], lustrousglobe: [/^Palkia/, ['Water', 'Dragon']], griseousorb: [/^Giratina/, ['Ghost', 'Dragon']], griseouscore: [/^Giratina/, ['Ghost', 'Dragon']], souldew: [/^Lati[ao]s/, ['Psychic', 'Dragon']] };
             const si = SPECIES_ITEM[aI]; if (si && si[0].test(attacker.baseRec.Name) && si[1].includes(type)) bp *= 1.2;
+            if ((aI === 'wellspringmask' || aI === 'hearthflamemask' || aI === 'cornerstonemask') && /^Ogerpon/i.test(attacker.baseRec.Name) && cat !== 'Status') bp *= 1.2;
             if ((aI === 'pinkbow' || aI === 'polkadotbow') && type === 'Normal') bp *= 1.1;
             if (aI === 'punchingglove' && rec.tags && rec.tags.includes('Punching')) bp *= 1.1;
             if (aI === 'thickclub' && /^(Cubone|Marowak)/.test(attacker.baseRec.Name)) mult(A, ['atk'], 2);
