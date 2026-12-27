@@ -3946,7 +3946,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon.tgt-foe { --tg: #e8272f; } .bx-mon.tgt-ally { --tg: #2f7bff; }
 .bx-mon.tgt-pick { cursor: pointer; z-index: 8 !important; }
 .bx-mon.tgt-pick .bx-sprite { filter: drop-shadow(0 0 8px var(--tg)) drop-shadow(0 0 14px color-mix(in srgb, var(--tg) 65%, transparent)); transition: transform .14s ease, filter .14s ease; }
-.bx-mon.tgt-pick:hover .bx-sprite, .bx-mon.tgt-pick:focus-visible .bx-sprite { transform: translateY(-4px) scale(1.06); filter: brightness(1.18) drop-shadow(0 0 12px var(--tg)) drop-shadow(0 0 22px var(--tg)); }
+.bx-mon.tgt-pick:not(.is-dynamax):hover .bx-sprite, .bx-mon.tgt-pick:not(.is-dynamax):focus-visible .bx-sprite { transform: translateY(-4px) scale(1.06); filter: brightness(1.18) drop-shadow(0 0 12px var(--tg)) drop-shadow(0 0 22px var(--tg)); }
+.bx-mon.tgt-pick.is-dynamax:hover .bx-sprite, .bx-mon.tgt-pick.is-dynamax:focus-visible .bx-sprite { filter: brightness(1.18) drop-shadow(0 0 14px var(--tg)) drop-shadow(0 0 24px var(--tg)); }
 .bx-targets-inline { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; margin-top: 8px; border-radius: 8px; background: rgba(15, 23, 42, .85); border: 1px solid rgba(250, 204, 21, .45); }
 .bx-targets-inline .bx-tlbl { margin: 0 !important; color: #fde68a; }
 
@@ -10424,9 +10425,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                 else { this.addLog('cant', mon.name + ' is frozen solid!'); return false; }
             }
             if (this.abilityKey(mon) === 'truant') { v.truant = !v.truant; if (!v.truant) { this.addLog('cant', mon.name + ' is loafing around!'); return false; } }
-            if (v.flinch) { delete v.flinch; this.addLog('cant', mon.name + ' flinched and couldn\'t move!'); if (this.abilityKey(mon) === 'steadfast') this.boost(mon, { spe: 1 }, mon, 'Steadfast'); return false; }
+            if (v.flinch) { delete v.flinch; if (!mon.dynamaxed) { this.addLog('cant', mon.name + ' flinched and couldn\'t move!'); if (this.abilityKey(mon) === 'steadfast') this.boost(mon, { spe: 1 }, mon, 'Steadfast'); return false; } }
             if (v.throatChop && info.sound) { this.addLog('cant', mon.name + " can't use " + rec.name + ' because of Throat Chop!'); return false; }
-            if (v.disable && v.disable.move === rec.name) { this.addLog('cant', mon.name + "'s " + rec.name + ' is disabled!'); return false; }
+            if (!mon.dynamaxed && v.disable && v.disable.move === rec.name) { this.addLog('cant', mon.name + "'s " + rec.name + ' is disabled!'); return false; }
             if (v.taunt && info.isStatus) { this.addLog('cant', mon.name + ' can\'t use ' + rec.name + ' after the taunt!'); return false; }
             if (this.foesOf(mon).some((f) => f.volatiles.imprison && f.moves.some((m) => m.name === rec.name))) { this.addLog('cant', mon.name + " can't use the sealed " + rec.name + '!'); return false; }
             if (v.confusion) {
@@ -11155,7 +11156,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             out.crit = crit; out.typeMod = mod; out.moveType = mtype;
             // profile replay viewer: what the damage calculator allowed for this hit and which roll was drawn (does not touch the log or the random stream)
             this.hitCalcs.push({ turn: this.turn, user: user.uid, target: t.uid, move: rec.name, min: Math.max(1, Math.round(res.rolls[0] / div)), max: Math.max(1, Math.round(res.rolls[res.rolls.length - 1] / div)), roll: idx, of: res.rolls.length, amount, dealt: out.dealt || 0, hp: hpBefore, maxHp: t.maxHp, crit: !!crit, mult: mod, hitSub: !!out.hitSub });
-            if (bond && t.fainted && !user.fainted) { this.addLog('volatile', user.name + ' took its attacker down with it!'); this.faint(user); }
+            if (bond && t.fainted && !user.fainted && !user.dynamaxed) { this.addLog('volatile', t.name + ' took its attacker down with it!'); this.faint(user); }
             const mah = Moves.AFTER_HIT[info.key]; if (mah && !user.fainted) mah(this, user, t, info, out);
             if (info.eff.drain && out.dealt > 0 && !user.fainted) {
                 let amt = Math.max(1, Math.round(out.dealt * info.eff.drain[0] / info.eff.drain[1]));
@@ -11257,7 +11258,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             if (fd.kind === 'constant') amount = fd.value;
             else if (fd.kind === 'user_level') amount = user.level;
             else if (fd.kind === 'target_current_hp') amount = Math.max(1, Math.floor(t.hp * fd.fraction[0] / fd.fraction[1]));
-            else if (fd.kind === 'ohko') { if (this.defAbilityKey(t, user) === 'sturdy') { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0, silent: true }; } if (t.level > user.level) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0 }; } amount = t.hp; }
+            else if (fd.kind === 'ohko') { if (t.dynamaxed || this.defAbilityKey(t, user) === 'sturdy' || t.level > user.level) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0, silent: true }; } amount = t.hp; }
             else if (fd.kind === 'user_current_hp') amount = user.hp;
             else if (fd.kind === 'counter') amount = ctx.counterAmount;
             else if (fd.kind === 'match_user_hp') { if (t.hp <= user.hp) return { immune: true, dealt: 0 }; amount = t.hp - user.hp; }
@@ -25629,8 +25630,8 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 const teraSub = a.teraType || 'Terastallize';
                 const teraBadge = a.teraType ? this.teraTypeImg(a.teraType, 'bt-tera-badge', h('span', { class: 'bx-ticon mvt-' + slug(a.teraType), title: 'Tera ' + a.teraType })) : null;
                 const toggles = (a.canMega || a.canTera || a.canDynamax) ? [
-                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', this.displaySpeciesName(a.megaForme), d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
-                    a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }, teraBadge) : null,
+                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', this.displaySpeciesName(a.megaForme), d.mega === slot, (on) => { d.mega = on ? slot : null; if (on) { if (d.tera === slot) d.tera = null; if (d.dynamax === slot) d.dynamax = null; } if (dec && dec.kind === 'move') { dec.mega = on; if (on) { dec.tera = false; dec.dynamax = false; } } this.render(); }) : null,
+                    a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.dynamax === slot) d.dynamax = null; } if (dec && dec.kind === 'move') { dec.tera = on; if (on) { dec.mega = false; dec.dynamax = false; } } this.render(); }, teraBadge) : null,
                     a.canDynamax ? mkBig('dynamax', 'dynamax.png', 'DYNAMAX', '3 Turns', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; d.pendingTarget = null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
@@ -25664,7 +25665,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (dec.kind === 'forced') return 'locked move';
             if (dec.kind === 'switch') return 'switch to ' + bt.sides[side].team[dec.teamIdx].name;
             const mv = dec.moveIndex === -1 ? 'Struggle' : a.moves[dec.moveIndex].name; const t = dec.target ? bt.sides[dec.target.side].active[dec.target.slot] : null;
-            return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '');
+            return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '') + (dec.dynamax ? ' + Dynamax' : '');
         }
         /** Keyboard: 1-4 pick a move, S opens the switch list, Esc clears, Enter confirms (when nothing else has focus). */
         onKey(e) {

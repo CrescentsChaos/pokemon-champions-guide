@@ -673,7 +673,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon.tgt-foe { --tg: #e8272f; } .bx-mon.tgt-ally { --tg: #2f7bff; }
 .bx-mon.tgt-pick { cursor: pointer; z-index: 8 !important; }
 .bx-mon.tgt-pick .bx-sprite { filter: drop-shadow(0 0 8px var(--tg)) drop-shadow(0 0 14px color-mix(in srgb, var(--tg) 65%, transparent)); transition: transform .14s ease, filter .14s ease; }
-.bx-mon.tgt-pick:hover .bx-sprite, .bx-mon.tgt-pick:focus-visible .bx-sprite { transform: translateY(-4px) scale(1.06); filter: brightness(1.18) drop-shadow(0 0 12px var(--tg)) drop-shadow(0 0 22px var(--tg)); }
+.bx-mon.tgt-pick:not(.is-dynamax):hover .bx-sprite, .bx-mon.tgt-pick:not(.is-dynamax):focus-visible .bx-sprite { transform: translateY(-4px) scale(1.06); filter: brightness(1.18) drop-shadow(0 0 12px var(--tg)) drop-shadow(0 0 22px var(--tg)); }
+.bx-mon.tgt-pick.is-dynamax:hover .bx-sprite, .bx-mon.tgt-pick.is-dynamax:focus-visible .bx-sprite { filter: brightness(1.18) drop-shadow(0 0 14px var(--tg)) drop-shadow(0 0 24px var(--tg)); }
 .bx-targets-inline { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; margin-top: 8px; border-radius: 8px; background: rgba(15, 23, 42, .85); border: 1px solid rgba(250, 204, 21, .45); }
 .bx-targets-inline .bx-tlbl { margin: 0 !important; color: #fde68a; }
 

@@ -1228,9 +1228,9 @@
                 else { this.addLog('cant', mon.name + ' is frozen solid!'); return false; }
             }
             if (this.abilityKey(mon) === 'truant') { v.truant = !v.truant; if (!v.truant) { this.addLog('cant', mon.name + ' is loafing around!'); return false; } }
-            if (v.flinch) { delete v.flinch; this.addLog('cant', mon.name + ' flinched and couldn\'t move!'); if (this.abilityKey(mon) === 'steadfast') this.boost(mon, { spe: 1 }, mon, 'Steadfast'); return false; }
+            if (v.flinch) { delete v.flinch; if (!mon.dynamaxed) { this.addLog('cant', mon.name + ' flinched and couldn\'t move!'); if (this.abilityKey(mon) === 'steadfast') this.boost(mon, { spe: 1 }, mon, 'Steadfast'); return false; } }
             if (v.throatChop && info.sound) { this.addLog('cant', mon.name + " can't use " + rec.name + ' because of Throat Chop!'); return false; }
-            if (v.disable && v.disable.move === rec.name) { this.addLog('cant', mon.name + "'s " + rec.name + ' is disabled!'); return false; }
+            if (!mon.dynamaxed && v.disable && v.disable.move === rec.name) { this.addLog('cant', mon.name + "'s " + rec.name + ' is disabled!'); return false; }
             if (v.taunt && info.isStatus) { this.addLog('cant', mon.name + ' can\'t use ' + rec.name + ' after the taunt!'); return false; }
             if (this.foesOf(mon).some((f) => f.volatiles.imprison && f.moves.some((m) => m.name === rec.name))) { this.addLog('cant', mon.name + " can't use the sealed " + rec.name + '!'); return false; }
             if (v.confusion) {
@@ -1959,7 +1959,7 @@
             out.crit = crit; out.typeMod = mod; out.moveType = mtype;
             // profile replay viewer: what the damage calculator allowed for this hit and which roll was drawn (does not touch the log or the random stream)
             this.hitCalcs.push({ turn: this.turn, user: user.uid, target: t.uid, move: rec.name, min: Math.max(1, Math.round(res.rolls[0] / div)), max: Math.max(1, Math.round(res.rolls[res.rolls.length - 1] / div)), roll: idx, of: res.rolls.length, amount, dealt: out.dealt || 0, hp: hpBefore, maxHp: t.maxHp, crit: !!crit, mult: mod, hitSub: !!out.hitSub });
-            if (bond && t.fainted && !user.fainted) { this.addLog('volatile', user.name + ' took its attacker down with it!'); this.faint(user); }
+            if (bond && t.fainted && !user.fainted && !user.dynamaxed) { this.addLog('volatile', t.name + ' took its attacker down with it!'); this.faint(user); }
             const mah = Moves.AFTER_HIT[info.key]; if (mah && !user.fainted) mah(this, user, t, info, out);
             if (info.eff.drain && out.dealt > 0 && !user.fainted) {
                 let amt = Math.max(1, Math.round(out.dealt * info.eff.drain[0] / info.eff.drain[1]));
@@ -2061,7 +2061,7 @@
             if (fd.kind === 'constant') amount = fd.value;
             else if (fd.kind === 'user_level') amount = user.level;
             else if (fd.kind === 'target_current_hp') amount = Math.max(1, Math.floor(t.hp * fd.fraction[0] / fd.fraction[1]));
-            else if (fd.kind === 'ohko') { if (this.defAbilityKey(t, user) === 'sturdy') { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0, silent: true }; } if (t.level > user.level) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0 }; } amount = t.hp; }
+            else if (fd.kind === 'ohko') { if (t.dynamaxed || this.defAbilityKey(t, user) === 'sturdy' || t.level > user.level) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0, silent: true }; } amount = t.hp; }
             else if (fd.kind === 'user_current_hp') amount = user.hp;
             else if (fd.kind === 'counter') amount = ctx.counterAmount;
             else if (fd.kind === 'match_user_hp') { if (t.hp <= user.hp) return { immune: true, dealt: 0 }; amount = t.hp - user.hp; }

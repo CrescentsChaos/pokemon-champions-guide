@@ -140,3 +140,27 @@ test('Choice Specs Sylveon does not get locked into Struggle while Dynamaxed', (
     turn(bt, [mv(2, T(1, 0)), mv(0)], [mv(0), mv(0)]);
     assert.equal(bt.getRequest(0).active[0].struggle, null);
 });
+
+test('Dynamax grants immunity to flinch, OHKO moves, Destiny Bond, and Disable', () => {
+    const bt = rig(battle(
+        [slot('Salamence', { moves: ['Flamethrower', 'Air Slash'], evs: { spa: 32, spe: 32, hp: 2 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
+        [slot('Dugtrio', { moves: ['Fissure', 'Splash'] }), slot('Wobbuffet', { moves: ['Destiny Bond', 'Splash'] }), ...filler()],
+        { rules: { dynamax: true } }
+    ));
+    const sal = bt.sides[0].active[0];
+    turn(bt, [mv(0, T(1, 0), { dynamax: true }), mv(0)], [mv(0, T(0, 0)), mv(1)]); // Fissure fails on Dynamax
+    assert.equal(sal.fainted, false);
+    // Flinch & Disable are ignored while Dynamaxed
+    sal.volatiles.flinch = true;
+    sal.volatiles.disable = { move: 'Flamethrower', turns: 4 };
+    assert.equal(bt._moveRestriction(sal, sal.moves[0]), null);
+    assert.equal(bt._beforeMove(sal, sal.moves[0].rec), true);
+    assert.equal(sal.volatiles.flinch, undefined);
+    // Destiny Bond does not KO Dynamaxed attacker
+    const wob = bt.sides[1].active[1];
+    wob.hp = 1;
+    wob.volatiles.destinyBond = true;
+    turn(bt, [mv(0, T(1, 1)), mv(0)], [mv(1), mv(1)]);
+    assert.equal(wob.fainted, true);
+    assert.equal(sal.fainted, false);
+});

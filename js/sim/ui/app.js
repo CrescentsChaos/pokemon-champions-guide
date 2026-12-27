@@ -2128,8 +2128,8 @@
                 const teraSub = a.teraType || 'Terastallize';
                 const teraBadge = a.teraType ? this.teraTypeImg(a.teraType, 'bt-tera-badge', h('span', { class: 'bx-ticon mvt-' + slug(a.teraType), title: 'Tera ' + a.teraType })) : null;
                 const toggles = (a.canMega || a.canTera || a.canDynamax) ? [
-                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', this.displaySpeciesName(a.megaForme), d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
-                    a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }, teraBadge) : null,
+                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', this.displaySpeciesName(a.megaForme), d.mega === slot, (on) => { d.mega = on ? slot : null; if (on) { if (d.tera === slot) d.tera = null; if (d.dynamax === slot) d.dynamax = null; } if (dec && dec.kind === 'move') { dec.mega = on; if (on) { dec.tera = false; dec.dynamax = false; } } this.render(); }) : null,
+                    a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.dynamax === slot) d.dynamax = null; } if (dec && dec.kind === 'move') { dec.tera = on; if (on) { dec.mega = false; dec.dynamax = false; } } this.render(); }, teraBadge) : null,
                     a.canDynamax ? mkBig('dynamax', 'dynamax.png', 'DYNAMAX', '3 Turns', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; d.pendingTarget = null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
@@ -2163,7 +2163,7 @@
             if (dec.kind === 'forced') return 'locked move';
             if (dec.kind === 'switch') return 'switch to ' + bt.sides[side].team[dec.teamIdx].name;
             const mv = dec.moveIndex === -1 ? 'Struggle' : a.moves[dec.moveIndex].name; const t = dec.target ? bt.sides[dec.target.side].active[dec.target.slot] : null;
-            return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '');
+            return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '') + (dec.dynamax ? ' + Dynamax' : '');
         }
         /** Keyboard: 1-4 pick a move, S opens the switch list, Esc clears, Enter confirms (when nothing else has focus). */
         onKey(e) {
