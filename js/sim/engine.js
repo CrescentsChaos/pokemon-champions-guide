@@ -441,6 +441,7 @@
                 canSwitch: !forced && !this._isTrapped(mon) && bench.length > 0, trapped: this._isTrapped(mon),
                 canMega: !!megaForme, megaForme: megaForme ? megaForme.Name : null,
                 canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !mon.dynamaxed && !side.teraUsed && !mon.mega && !mon.primal),
+                teraType: mon.teraType || null,
                 canDynamax: !!(this.rules.dynamax && !mon.dynamaxed && !side.dynamaxUsed && !mon.mega && !mon.primal && !mon.terastallized),
                 dynamaxed: !!mon.dynamaxed, dynamaxTurns: mon.dynamaxTurns || 0
             };

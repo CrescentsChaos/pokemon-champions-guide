@@ -1626,6 +1626,7 @@
             return img;
         }
         typeImg(t, cls, fallback) { return this.assetIcon('type-icons/' + slug(t) + '_type.png', 'type-img ' + cls, String(t), fallback); }
+        teraTypeImg(t, cls, fallback) { return this.assetIcon('type-icons/tera_type_' + slug(t) + '.png', 'tera-type-img ' + (cls || ''), 'Tera ' + String(t), fallback); }
         catImg(c, fallback) { return this.assetIcon('move-' + slug(c) + '.png', 'cat-img', String(c), fallback); }
         typeChip(t) { return this.typeImg(t, 'ty-img', this.h('span', { class: 'ty type-' + slug(t), title: t, text: String(t).slice(0, 3) })); }
         /** Item picture (same source and fallback as DexShared); removes itself if neither file loads. */
@@ -2030,7 +2031,23 @@
             const first = req.active.findIndex(Boolean); if (d.tab == null || !req.active[d.tab]) d.tab = first;
             const advance = () => { const j = req.active.findIndex((a, k) => a && !d.slots[k]); if (j >= 0) d.tab = j; };
             const kb = this._kb = { moves: [], sw: null, go: null, clear: null };
-            const mkBig = (label, sub, on, set) => this.h('button', { type: 'button', class: 'sim-btn big-toggle' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', on: { click: () => set(!on) } }, [h('b', { text: label }), h('span', { text: sub })]);
+            const mkBig = (kind, iconFile, label, sub, on, set, extraIcon) => {
+                const icon = this.assetIcon('type-icons/' + iconFile, 'bt-gimmick-icon', label, h('span', { class: 'bt-gimmick-fb', text: label.slice(0, 1) }));
+                return this.h('button', {
+                    type: 'button',
+                    class: 'sim-btn big-toggle is-' + kind + (on ? ' on' : ''),
+                    'aria-pressed': on ? 'true' : 'false',
+                    'aria-label': label + (sub ? ' - ' + sub : ''),
+                    on: { click: () => set(!on) }
+                }, [
+                    icon,
+                    h('span', { class: 'bt-gimmick-txt' }, [
+                        h('b', { text: label }),
+                        sub ? h('span', { text: sub }) : null
+                    ]),
+                    extraIcon || null
+                ]);
+            };
             const slotsUi = req.active.map((a, slot) => {
                 if (!a) return null; const dec = d.slots[slot]; const act = slot === d.tab;
                 const head = h('legend', { class: 'ch-q sr-only' }, [h('span', { text: 'What does ' }), h('strong', { text: a.name }), h('span', { text: ' do?' }), a.trapped ? h('span', { class: 'sim-tag', text: 'trapped' }) : null]);
@@ -2082,10 +2099,12 @@
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',
                         on: { click: () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; d.sw = false; advance(); this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: b.hp + '/' + b.maxHp + ' HP' })])]);
                 });
+                const teraSub = a.teraType || 'Terastallize';
+                const teraBadge = a.teraType ? this.teraTypeImg(a.teraType, 'bt-tera-badge', h('span', { class: 'bx-ticon mvt-' + slug(a.teraType), title: 'Tera ' + a.teraType })) : null;
                 const toggles = (a.canMega || a.canTera || a.canDynamax) ? [
-                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
-                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }) : null,
-                    a.canDynamax ? mkBig('DYNAMAX', '3 Turns (2× HP)', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
+                    a.canMega ? mkBig('mega', 'mega.png', 'MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
+                    a.canTera ? mkBig('tera', 'tera.png', 'TERA', teraSub, d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }, teraBadge) : null,
+                    a.canDynamax ? mkBig('dynamax', 'dynamax.png', 'DYNAMAX', '3 Turns', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
                     toggles ? h('div', { class: 'ch-toggles', hidden: !act }, toggles) : null]);
