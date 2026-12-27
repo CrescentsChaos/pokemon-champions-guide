@@ -14937,5 +14937,141 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1807",
+        "pokemon": "Starmie",
+        "build": "Starmie @ Starminite\nAbility: Analytic\nEVs: 32 Atk / 2 SpD / 32 Spe\nNaive Nature\n- Liquidation\n- Expanding Force\n- Power Gem\n- Skill Swap",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1808",
+        "pokemon": "Aggron",
+        "build": "Aggron @ Aggronite\nAbility: Sturdy\nEVs: 32 HP / 2 Def / 31 SpD / 1 Spe\nCareful Nature\n- Heavy Slam\n- Body Press\n- Iron Defense\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1809",
+        "pokemon": "Regigigas",
+        "build": "Regigigas @ Sitrus Berry\nAbility: Slow Start\nEVs: 31 HP / 20 Def / 15 SpD\nImpish Nature\n- Facade\n- High Horsepower\n- Wide Guard\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1810",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Rocky Helmet\nAbility: Hospitality\nEVs: 32 HP / 4 Def / 30 SpD\nCalm Nature\n- Matcha Gotcha\n- Strength Sap\n- Rage Powder\n- Trick Room",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1811",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Psychic Seed\nAbility: Psychic Surge\nEVs: 32 HP / 32 Def / 1 SpA / 1 Spe\nBold Nature\n- Psychic\n- Follow Me\n- Helping Hand\n- Trick Room",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1812",
+        "pokemon": "Incineroar",
+        "build": "Incineroar @ Mirror Herb\nAbility: Intimidate\nEVs: 31 HP / 5 Atk / 15 Def / 3 SpD / 12 Spe\nAdamant Nature\n- Fake Out\n- Flare Blitz\n- Darkest Lariat\n- Parting Shot",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1813",
+        "pokemon": "Pelipper",
+        "build": "Pelipper @ Assault Vest\nAbility: Drizzle\nEVs: 31 HP / 32 SpA / 3 SpD\nQuiet Nature\n- U-turn\n- Hurricane\n- Weather Ball\n- Ice Beam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1814",
+        "pokemon": "Overqwil",
+        "build": "Overqwil @ Choice Band\nAbility: Swift Swim\nEVs: 32 HP / 1 Atk / 5 Def / 15 SpD / 13 Spe\nJolly Nature\n- Throat Chop\n- Barb Barrage\n- Liquidation\n- Poison Jab",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1815",
+        "pokemon": "Alakazam",
+        "build": "Alakazam @ Focus Sash\nAbility: Inner Focus\nEVs: 2 Def / 32 SpA / 32 Spe\nTimid Nature\n- Ally Switch\n- Speed Swap\n- Expanding Force\n- Dazzling Gleam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1816",
+        "pokemon": "Meganium",
+        "build": "Meganium @ Meganiumite\nAbility: Leaf Guard\nEVs: 8 HP / 27 SpA / 31 Spe\nModest Nature\n- Weather Ball\n- Dazzling Gleam\n- Solar Beam\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1817",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nEVs: 31 HP / 10 Def / 25 SpD\nRelaxed Nature\n- Ally Switch\n- Trick Room\n- Psychic\n- Rain Dance",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1818",
+        "pokemon": "Annihilape",
+        "build": "Annihilape @ Weakness Policy\nAbility: Defiant\nEVs: 32 Atk / 2 SpD / 32 Spe\nJolly Nature\n- Protect\n- Close Combat\n- Bulk Up\n- Rage Fist",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1819",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Air Balloon\nAbility: Friend Guard\nEVs: 6 HP / 28 Atk / 32 Spe\nJolly Nature\n- Beat Up\n- Protect\n- Follow Me\n- Population Bomb",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1820",
+        "pokemon": "Basculegion",
+        "build": "Basculegion @ Focus Sash\nAbility: Adaptability\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Aqua Jet\n- Last Respects\n- Wave Crash\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1821",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ White Herb\nAbility: Poison Touch\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Close Combat\n- Protect\n- Dire Claw\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1822",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Assault Vest\nAbility: Flash Fire\nEVs: 32 HP / 16 Def / 14 SpA / 4 Spe\nModest Nature\n- Heat Wave\n- Protect\n- Power Gem\n- Flash Cannon",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1823",
+        "pokemon": "Aggron",
+        "build": "Aggron @ Aggronite\nAbility: Sturdy\nEVs: 32 HP / 2 Def / 31 SpD / 1 Spe\nCareful Nature\n- Body Press\n- Iron Defense\n- Rock Slide\n- Steel Roller",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
