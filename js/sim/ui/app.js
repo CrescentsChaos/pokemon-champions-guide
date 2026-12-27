@@ -33,7 +33,7 @@
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
-            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.watchAi = ['heuristic', 'heuristic']; this.tera = false; this.errors = []; this.session = null; this.replayer = null;
+            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.watchAi = ['heuristic', 'heuristic']; this.tera = false; this.dynamax = false; this.errors = []; this.session = null; this.replayer = null;
             const byName = (a, b) => a.localeCompare(b);
             this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
             this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
@@ -49,7 +49,7 @@
                         .map((f) => {
                             const allowNonChampions = f.allowNonChampions === true;
                             const roster = allowNonChampions ? this.allPokemon : this.championsPokemon;
-                            return { id: f.id, name: f.name.trim(), tera: !!f.tera, itemClause: f.itemClause !== false, speciesClause: f.speciesClause !== false,
+                            return { id: f.id, name: f.name.trim(), tera: !!f.tera, dynamax: !!f.dynamax, itemClause: f.itemClause !== false, speciesClause: f.speciesClause !== false,
                                 allowNonChampions, availablePokemon: roster.filter((name) => Array.isArray(f.availablePokemon) && f.availablePokemon.includes(name)) };
                         });
                 }
@@ -169,22 +169,22 @@
             const anythingGoes = id === 'anything-goes';
             const saved = String(id || '').startsWith('saved:') ? this.savedFormats.find((f) => f.id === String(id).slice(6)) : null;
             const source = saved || (anythingGoes ? {
-                name: 'Anything Goes', tera: false, itemClause: false, speciesClause: false, allowNonChampions: true, availablePokemon: this.allPokemon
+                name: 'Anything Goes', tera: false, dynamax: false, itemClause: false, speciesClause: false, allowNonChampions: true, availablePokemon: this.allPokemon
             } : {
-                name: 'Champions Doubles', tera: false, itemClause: true, speciesClause: true, allowNonChampions: false, availablePokemon: this.championsPokemon
+                name: 'Champions Doubles', tera: false, dynamax: false, itemClause: true, speciesClause: true, allowNonChampions: false, availablePokemon: this.championsPokemon
             });
             const allowNonChampions = source.allowNonChampions === true;
             const roster = allowNonChampions ? this.allPokemon : this.championsPokemon;
-            return { name: source.name, tera: !!source.tera, itemClause: source.itemClause !== false, speciesClause: source.speciesClause !== false,
+            return { name: source.name, tera: !!source.tera, dynamax: !!source.dynamax, itemClause: source.itemClause !== false, speciesClause: source.speciesClause !== false,
                 allowNonChampions, availablePokemon: roster.filter((name) => source.availablePokemon.includes(name)) };
         }
         formatRoster() { return this.formatConfig.allowNonChampions ? this.allPokemon : this.championsPokemon; }
         formatRules() {
-            return { tera: !!this.formatConfig.tera, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
+            return { tera: !!this.formatConfig.tera, dynamax: !!this.formatConfig.dynamax, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
                 allowNonChampions: !!this.formatConfig.allowNonChampions, availablePokemon: this.formatConfig.availablePokemon.slice(), formatName: this.formatConfig.name };
         }
         markFormatCustom() {
-            this.formatId = 'custom'; this.formatConfig.name = 'Custom format'; this.tera = this.formatConfig.tera;
+            this.formatId = 'custom'; this.formatConfig.name = 'Custom format'; this.tera = this.formatConfig.tera; this.dynamax = this.formatConfig.dynamax;
         }
         teamFor(i) {
             const s = this.sel[i];
@@ -206,11 +206,11 @@
             const label = String(name || '').trim();
             if (!label) { this.formatMessage = 'Enter a name before saving this format.'; this.render(); return; }
             const prior = this.savedFormats.find((f) => f.name.toLowerCase() === label.toLowerCase());
-            const saved = { id: prior ? prior.id : 'format-' + Date.now(), name: label, tera: !!this.formatConfig.tera,
+            const saved = { id: prior ? prior.id : 'format-' + Date.now(), name: label, tera: !!this.formatConfig.tera, dynamax: !!this.formatConfig.dynamax,
                 itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause, allowNonChampions: !!this.formatConfig.allowNonChampions,
                 availablePokemon: this.formatConfig.availablePokemon.slice() };
             this.savedFormats = this.savedFormats.filter((f) => f.id !== saved.id).concat([saved]);
-            this.formatId = 'saved:' + saved.id; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera;
+            this.formatId = 'saved:' + saved.id; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera; this.dynamax = this.formatConfig.dynamax;
             try {
                 if (!this.win.localStorage) throw new Error('Local storage is unavailable.');
                 this.win.localStorage.setItem('sim_formats', JSON.stringify(this.savedFormats));
@@ -221,7 +221,7 @@
         deleteFormat() {
             if (!this.formatId.startsWith('saved:')) return;
             this.savedFormats = this.savedFormats.filter((f) => f.id !== this.formatId.slice(6));
-            this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera;
+            this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat(this.formatId); this.tera = this.formatConfig.tera; this.dynamax = this.formatConfig.dynamax;
             try {
                 if (!this.win.localStorage) throw new Error('Local storage is unavailable.');
                 this.win.localStorage.setItem('sim_formats', JSON.stringify(this.savedFormats));
@@ -243,7 +243,7 @@
                 this.formatId = formatSelect.value;
                 if (this.formatId !== 'custom') this.formatConfig = this.presetFormat(this.formatId);
                 else this.formatConfig.name = 'Custom format';
-                this.tera = this.formatConfig.tera; this.formatMessage = ''; this.render();
+                this.tera = this.formatConfig.tera; this.dynamax = this.formatConfig.dynamax; this.formatMessage = ''; this.render();
             });
             const formatName = h('input', { type: 'text', class: 'sim-input', value: this.formatConfig.name, 'aria-label': 'Saved format name', placeholder: 'Format name' });
             const availablePokemon = this.formatRoster();
@@ -279,6 +279,7 @@
                 h('label', { class: 'sim-field' }, ['Format ', formatSelect]),
                 this.btn(this.formatEditorOpen ? 'Hide format editor' : 'Edit format', () => { this.formatEditorOpen = !this.formatEditorOpen; this.render(); }, { class: 'sim-btn sim-pill', 'aria-expanded': this.formatEditorOpen ? 'true' : 'false' }),
                 optionToggle('Terastallization', 'tera', 'Terastallization allowed'),
+                optionToggle('Dynamax', 'dynamax', 'Dynamax allowed'),
                 optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
                 h('label', { class: 'sim-field' }, ['Opponent ', (() => {
@@ -491,6 +492,7 @@
         start() {
             this.errors = [];
             this.formatConfig.tera = !!this.tera;
+            this.formatConfig.dynamax = !!this.dynamax;
             const teams = [0, 1].map((i) => this.teamFor(i));
             teams.forEach((t, i) => { if (!t.validation.ok) t.validation.errors.slice(0, 8).forEach((e) => this.errors.push((i === 0 ? 'Your team: ' : 'Opponent team: ') + e)); });
             if (this.errors.length) { this.say('Teams are not ready: ' + this.errors.length + ' problems.'); this.render(); return; }
@@ -532,7 +534,7 @@
         /** Plain-JSON snapshot of the setup choices; the home page's Quick Battle stores it, boot.js restores it with applyQuick(). */
         exportQuick() {
             return {
-                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
+                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, dynamax: !!this.dynamax, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
                 sel: this.sel.map((x, i) => ({
                     mode: x.mode, ids: x.ids.slice(), best: x.best, bestName: (this.best[x.best] || {}).name || '', saved: x.saved, savedName: (this.saved[x.saved] || {}).name || '',
                     paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null
@@ -546,17 +548,19 @@
             if (['ai', 'random', 'hotseat', 'watch'].includes(cfg.mode)) this.mode = cfg.mode;
             if (this.aiChoices().some((c) => c.id === cfg.aiKind && c.id !== 'random')) this.aiKind = cfg.aiKind; else this.aiKind = 'heuristic';
             this.tera = !!cfg.tera;
+            this.dynamax = !!cfg.dynamax;
             if (cfg.formatConfig && Array.isArray(cfg.formatConfig.availablePokemon)) {
                 this.formatId = ['champions-doubles', 'anything-goes', 'custom'].includes(cfg.formatId) || String(cfg.formatId || '').startsWith('saved:')
                     ? cfg.formatId : 'custom';
                 this.formatConfig = {
                     name: typeof cfg.formatConfig.formatName === 'string' ? cfg.formatConfig.formatName : 'Custom format',
-                    tera: !!cfg.formatConfig.tera, itemClause: cfg.formatConfig.itemClause !== false, speciesClause: cfg.formatConfig.speciesClause !== false,
+                    tera: !!cfg.formatConfig.tera, dynamax: !!cfg.formatConfig.dynamax, itemClause: cfg.formatConfig.itemClause !== false, speciesClause: cfg.formatConfig.speciesClause !== false,
                     allowNonChampions: cfg.formatConfig.allowNonChampions === true,
                     availablePokemon: (cfg.formatConfig.allowNonChampions === true ? this.allPokemon : this.championsPokemon).filter((name) => cfg.formatConfig.availablePokemon.includes(name))
                 };
                 this.tera = this.formatConfig.tera;
-            } else this.formatConfig.tera = this.tera;
+                this.dynamax = this.formatConfig.dynamax;
+            } else { this.formatConfig.tera = this.tera; this.formatConfig.dynamax = this.dynamax; }
             if (['silent', 'hint', 'off'].includes(cfg.coachMode)) this.coachMode = cfg.coachMode;
             if (['auto', 'heuristic'].includes(cfg.coachEngine)) this.coachEngine = cfg.coachEngine;
             cfg.sel.forEach((c, i) => {
@@ -1394,6 +1398,22 @@
                         const waitMs = Math.max(120, Math.round(175 * ctx.k() * extraHits.length));
                         await new Promise((r) => setTimeout(r, waitMs));
                     }
+                } else if (e.kind === 'dynamax' && targetUid && liveMons.has(String(targetUid))) {
+                    const mv = liveMons.get(String(targetUid));
+                    mv.dynamaxed = true;
+                    if (m && fx.dynamax) {
+                        await fx.dynamax(ctx, m);
+                        m.classList.add('is-dynamax');
+                    } else if (m) {
+                        m.classList.add('is-dynamax');
+                        await new Promise((r) => setTimeout(r, 450 * ctx.k()));
+                    }
+                    refreshPlate(targetUid);
+                } else if (e.kind === 'dynamaxEnd' && targetUid && liveMons.has(String(targetUid))) {
+                    const mv = liveMons.get(String(targetUid));
+                    mv.dynamaxed = false;
+                    if (m) m.classList.remove('is-dynamax');
+                    refreshPlate(targetUid);
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
                     const btMon = this.findBtMon(bt, targetUid);
@@ -1833,7 +1853,8 @@
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
             const picked = '';
             const teraCls = m.terastallized && m.teraType ? ' is-tera mvt-' + slug(m.teraType) : '';
-            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
+            const dmaxCls = m.dynamaxed ? ' is-dynamax' : '';
+            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + dmaxCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;
@@ -1960,7 +1981,7 @@
         viewChoice(side) {
             const h = this.h.bind(this); const bt = this.session.battle; const req = bt.getRequest(side);
             if (!req) { this._prompt = this.lastLine(bt); return h('p', { text: 'Waiting\u2026' }); }
-            const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null, tab: null, sw: false, expert: false });
+            const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null, dynamax: null, tab: null, sw: false, expert: false });
             const flash = this.flash ? h('p', { class: 'sim-error', role: 'alert', text: this.flash }) : null;
             const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
             if (req.type === 'switch') {
@@ -2001,7 +2022,7 @@
                         h('span', { class: 'bx-mv-bot' }, [m.power ? h('span', { class: 'mv-pwr', text: 'BP ' + m.power }) : h('span', { class: 'mv-pwr', text: m.category || 'Status' }), h('span', { class: 'mv-pp', text: 'PP ' + m.pp + '/' + m.maxPp })])]);
                     if (act && !m.disabledReason) kb.moves[m.index] = card; return card;
                 });
-                if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
+                if (a.struggle) { const st = this.btn('Struggle', () => { d.slots[slot] = { kind: 'move', moveIndex: -1, target: null, mega: false, tera: false, dynamax: false }; advance(); this.render(); }, { class: 'sim-btn move-btn bx-move' }); moves.push(st); if (act) kb.moves.push(st); }
                 const pt = d.pendingTarget && d.pendingTarget.slot === slot ? d.pendingTarget : null;
                 const targets = pt ? (() => {
                     // one card per possible target: its sprite, name, HP bar and (if the damage preview is on) the damage range. Red border = foe, blue border = ally.
@@ -2014,7 +2035,7 @@
                         const dmg = p ? (p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%') : null;
                         const ko = p && !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
                         return this.h('button', { type: 'button', class: 'sim-btn target-btn target-card ' + (foeT ? 'foe' : 'ally'), 'data-autofocus': i === 0 ? '1' : null, title: (foeT ? 'Foe: ' : 'Ally: ') + nm, 'aria-label': (foeT ? 'Foe ' : 'Ally ') + nm,
-                            on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets([{ side: t.side, slot: t.slot }]), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { this.flashTargets([]); d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
+                            on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets([{ side: t.side, slot: t.slot }]), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets([{ side: t.side, slot: t.slot }]), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => { this.flashTargets([]); d.slots[slot] = { kind: 'move', moveIndex: pt.move.index, target: { side: t.side, slot: t.slot }, mega: !!(d.mega === slot), tera: !!(d.tera === slot), dynamax: !!(d.dynamax === slot) }; d.pendingTarget = null; advance(); this.render(); } } }, [
                             h('span', { class: 'tc-tag', text: foeT ? 'FOE' : 'ALLY' }),
                             m ? this.spriteImg(m.displaySpecies || m.speciesRec.Name, { class: 'tc-sprite', alt: '' }, null, false) : null,
                             h('span', { class: 'tc-name', text: nm }),
@@ -2029,9 +2050,10 @@
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (chosen ? ' sel' : ''), disabled: !a.canSwitch || used || b.hp <= 0, 'aria-pressed': chosen ? 'true' : 'false', title: a.canSwitch ? '' : 'Cannot switch', 'aria-label': 'Switch to ' + b.name + ' (' + b.hp + '/' + b.maxHp + ')',
                         on: { click: () => { d.slots[slot] = { kind: 'switch', teamIdx: b.teamIdx }; d.pendingTarget = null; d.sw = false; advance(); this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: b.hp + '/' + b.maxHp + ' HP' })])]);
                 });
-                const toggles = (a.canMega || a.canTera) ? [
-                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (dec && dec.kind === 'move') dec.mega = on; this.render(); }) : null,
-                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (dec && dec.kind === 'move') dec.tera = on; this.render(); }) : null] : null;
+                const toggles = (a.canMega || a.canTera || a.canDynamax) ? [
+                    a.canMega ? mkBig('MEGA', a.megaForme, d.mega === slot, (on) => { d.mega = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.mega = on; if (on) dec.dynamax = false; } this.render(); }) : null,
+                    a.canTera ? mkBig('TERA', 'Terastallize', d.tera === slot, (on) => { d.tera = on ? slot : null; if (on && d.dynamax === slot) d.dynamax = null; if (dec && dec.kind === 'move') { dec.tera = on; if (on) dec.dynamax = false; } this.render(); }) : null,
+                    a.canDynamax ? mkBig('DYNAMAX', '3 Turns (2× HP)', d.dynamax === slot, (on) => { d.dynamax = on ? slot : null; if (on) { if (d.mega === slot) d.mega = null; if (d.tera === slot) d.tera = null; } if (dec && dec.kind === 'move') { dec.dynamax = on; if (on) { dec.mega = false; dec.tera = false; } } this.render(); }) : null] : null;
                 return h('fieldset', { class: 'sim-slot', hidden: !act }, [head, h('div', { class: 'bx-moves' }, moves), targets,
                     h('div', { class: 'bx-bench', hidden: !(act && d.sw) }, sw.length ? sw : h('p', { class: 'sim-muted', text: 'No Pokemon to switch to.' })),
                     toggles ? h('div', { class: 'ch-toggles', hidden: !act }, toggles) : null]);
@@ -2046,7 +2068,7 @@
             const cur = req.active[d.tab];
             const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
                 this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
-                h('span', { class: 'bx-tab-t' }, [h('strong', { text: a.name }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') : 'Choose an action' })])]))));
+                h('span', { class: 'bx-tab-t' }, [h('strong', { text: a.name }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') + (d.dynamax === slot ? ' \u00b7 Dynamax' : '') : 'Choose an action' })])]))));
             const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
             const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);
             const go = this.btn([h('span', { text: 'GO' }), h('kbd', { text: 'ENTER' })], () => { const c = req.active.map((a, slot) => (a ? d.slots[slot] : null)); this.submit(side, c); }, { class: 'sim-btn primary confirm-btn bx-go', disabled: !ready, 'aria-label': 'Confirm turn' });
@@ -2058,7 +2080,7 @@
         }
         pickMove(d, slot, a, m, advance) {
             if (m.needsTarget && m.targets.length > 1) { d.pendingTarget = { slot, move: m }; d.slots[slot] = null; this.render(); return; }
-            d.slots[slot] = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? m.targets[0] : null, mega: d.mega === slot, tera: d.tera === slot }; d.pendingTarget = null; d.sw = false; if (advance) advance(); this.render();
+            d.slots[slot] = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? m.targets[0] : null, mega: d.mega === slot, tera: d.tera === slot, dynamax: d.dynamax === slot }; d.pendingTarget = null; d.sw = false; if (advance) advance(); this.render();
         }
         describe(a, dec, bt, side) {
             if (dec.kind === 'forced') return 'locked move';

@@ -434,5 +434,29 @@
         'judgment,roaroftime,synchronoise,chipaway,dualchop,psystrike,geargrind,technoblast,secretsword,disarmingvoice,revelationdance,prismaticlaser,moongeistbeam,multiattack,doubleironbash,dynamaxcannon,falsesurrender,' +
         'eternabeam,electrodrift,terastarstorm,bloodmoon,overdrive').split(',').forEach((k) => CALC.add(k));
 
+    // ---------------- Dynamax Max Moves (Gen 8 effects)
+    const maxWeather = (w, text) => (b, u) => { b.setWeather(w, 5, u, text); };
+    const maxTerrain = (t, text) => (b, u) => { b.setTerrain(t, 5, u, text); };
+    const maxAllyBoost = (ch, name) => (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted) b.boost(m, ch, u, name); }); };
+    const maxFoeDrop = (ch, name) => (b, u) => { b.foesOf(u).forEach((m) => { if (m && !m.fainted) b.boost(m, ch, u, name); }); };
+    AFTER_HIT.maxflare = maxWeather('sun', 'The sunlight turned harsh!');
+    AFTER_HIT.maxgeyser = maxWeather('rain', 'It started to rain!');
+    AFTER_HIT.maxhailstorm = maxWeather('snow', 'It started to snow!');
+    AFTER_HIT.maxrockfall = maxWeather('sand', 'A sandstorm kicked up!');
+    AFTER_HIT.maxlightning = maxTerrain('electric', 'An electric current ran across the battlefield!');
+    AFTER_HIT.maxovergrowth = maxTerrain('grassy', 'Grass grew to cover the battlefield!');
+    AFTER_HIT.maxmindstorm = maxTerrain('psychic', 'The battlefield got weird!');
+    AFTER_HIT.maxstarfall = maxTerrain('misty', 'Mist swirled around the battlefield!');
+    AFTER_HIT.maxknuckle = maxAllyBoost({ atk: 1 }, 'Max Knuckle');
+    AFTER_HIT.maxooze = maxAllyBoost({ spa: 1 }, 'Max Ooze');
+    AFTER_HIT.maxairstream = maxAllyBoost({ spe: 1 }, 'Max Airstream');
+    AFTER_HIT.maxsteelspike = maxAllyBoost({ def: 1 }, 'Max Steelspike');
+    AFTER_HIT.maxquake = maxAllyBoost({ spd: 1 }, 'Max Quake');
+    AFTER_HIT.maxstrike = maxFoeDrop({ spe: -1 }, 'Max Strike');
+    AFTER_HIT.maxflutterby = maxFoeDrop({ spa: -1 }, 'Max Flutterby');
+    AFTER_HIT.maxwyrmwind = maxFoeDrop({ atk: -1 }, 'Max Wyrmwind');
+    AFTER_HIT.maxphantasm = maxFoeDrop({ def: -1 }, 'Max Phantasm');
+    AFTER_HIT.maxdarkness = maxFoeDrop({ spd: -1 }, 'Max Darkness');
+
     return { IMPL, AFTER_HIT, BEFORE, POST, CALC, UNIMPL, POWER, HITS, DELAYED };
 });

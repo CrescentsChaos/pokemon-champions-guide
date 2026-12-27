@@ -97,7 +97,7 @@
                 const v = Team.validateTeam(this.data, team.slots, this.rules);
                 if (!v.ok) { const e = new Error('Illegal team for side ' + (idx + 1) + ': ' + v.errors.join('; ')); e.errors = v.errors; throw e; }
             }
-            const side = { idx, name: team.name || ('Player ' + (idx + 1)), team: [], bring: [], active: [null, null], cond: {}, megaUsed: false, teraUsed: false };
+            const side = { idx, name: team.name || ('Player ' + (idx + 1)), team: [], bring: [], active: [null, null], cond: {}, megaUsed: false, teraUsed: false, dynamaxUsed: false };
             side.team = team.slots.map((slot, i) => this._makeMon(slot, idx, i));
             return side;
         }
@@ -132,6 +132,7 @@
                 status: null, statusTurns: 0, toxicN: 0, boosts: NO_BOOSTS(), critStage: 0, volatiles: {},
                 moves: (slot.moves || []).filter(Boolean).map((m) => { const rec = this.data.move(m); return { name: rec.name, rec, pp: rec.pp == null ? 5 : rec.pp, maxPp: rec.pp == null ? 5 : rec.pp }; }),
                 fainted: false, slot: null, mega: false, primal: false, terastallized: false, teraType: this.rules.tera && teraType ? cap(String(teraType).toLowerCase()) : null,
+                dynamaxed: false, dynamaxTurns: 0, preDynamaxMaxHp: null,
                 moveActions: 0, movedThisTurn: false, activeTurns: 0, switchCount: 0, lastMove: null, moveHistory: [], usedMoves: new Set(), protectCount: 0, protectActions: 0, timesHit: 0
             };
             this._recalcStats(mon, true);
@@ -195,6 +196,7 @@
                 hp: Math.max(1, Math.round(100 * mon.hp / mon.maxHp)), maxHp: 100, level: mon.level,
                 fainted: mon.fainted, status: mon.status, boosts: { ...mon.boosts }, volatiles,
                 mega: mon.mega, primal: mon.primal, terastallized: mon.terastallized, teraType: mon.terastallized ? mon.teraType : null,
+                dynamaxed: !!mon.dynamaxed, dynamaxTurns: mon.dynamaxTurns || 0,
                 moveActions: mon.moveActions, activeTurns: mon.activeTurns, protectCount: mon.protectCount,
                 ability: '', item: '', moves: [], once: {} };
         }
@@ -423,21 +425,24 @@
             const forced = mon.volatiles.forced || (mon.volatiles.commanding ? { kind: 'commander', move: 'Commanding Dondozo' } : null);
             const bench = this._benchOf(mon.side);
             const moves = mon.moves.map((mv, i) => {
-                const info = this.moveInfo(mv.rec);
+                const effRec = mon.dynamaxed ? this._maxMoveRec(mon, mv.rec) : mv.rec;
+                const info = this.moveInfo(effRec);
                 const tt = this.targetTypeFor(mon, info);
                 const to = this._targetOptions(mon, tt);
-                return { index: i, name: mv.name, type: mv.rec.type, category: mv.rec.damage_class, power: mv.rec.power, accuracy: mv.rec.accuracy,
+                return { index: i, name: effRec.name, type: effRec.type, category: effRec.damage_class, power: effRec.power, accuracy: effRec.accuracy,
                     pp: mv.pp, maxPp: mv.maxPp, targetType: tt, needsTarget: to.needs, targets: to.targets, disabledReason: forced ? 'Locked in' : this._moveRestriction(mon, mv) };
             });
             const struggle = !forced && moves.every((m) => m.disabledReason);
-            const megaInfo = !mon.mega && !mon.primal && !side.megaUsed ? this._megaFormeInfo(mon) : null;
+            const megaInfo = !mon.mega && !mon.primal && !mon.dynamaxed && !side.megaUsed ? this._megaFormeInfo(mon) : null;
             const megaForme = megaInfo ? megaInfo.forme : null;
             return {
                 slot, teamIdx: mon.teamIdx, name: mon.name, hp: mon.hp, maxHp: mon.maxHp, forced: forced ? { kind: forced.kind, move: forced.move } : null,
                 moves, struggle: struggle ? { index: -1, name: 'Struggle', needsTarget: false, targets: [], targetType: 'randomNormal' } : null,
                 canSwitch: !forced && !this._isTrapped(mon) && bench.length > 0, trapped: this._isTrapped(mon),
                 canMega: !!megaForme, megaForme: megaForme ? megaForme.Name : null,
-                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !side.teraUsed && !mon.mega && !mon.primal)
+                canTera: !!(this.rules.tera && mon.teraType && !mon.terastallized && !mon.dynamaxed && !side.teraUsed && !mon.mega && !mon.primal),
+                canDynamax: !!(this.rules.dynamax && !mon.dynamaxed && !side.dynamaxUsed && !mon.mega && !mon.primal && !mon.terastallized),
+                dynamaxed: !!mon.dynamaxed, dynamaxTurns: mon.dynamaxTurns || 0
             };
         }
 
@@ -491,7 +496,7 @@
             const req = this._moveRequest(sideIdx);
             const arr = Array.isArray(choice) ? choice : choice && choice.decisions;
             if (!Array.isArray(arr)) return { ok: false, error: 'Expected one decision per active slot' };
-            const out = [null, null]; const switchTargets = new Set(); let megas = 0, teras = 0;
+            const out = [null, null]; const switchTargets = new Set(); let megas = 0, teras = 0, dmaxes = 0;
             for (let slot = 0; slot < 2; slot++) {
                 const ar = req.active[slot]; const d = arr[slot];
                 if (!ar) { if (d && d.kind && d.kind !== 'pass') return { ok: false, error: 'Slot ' + slot + ' has no active Pokemon' }; continue; }
@@ -522,11 +527,14 @@
                 }
                 if (d.mega) { if (!ar.canMega) return { ok: false, error: ar.name + ' cannot Mega Evolve' }; megas++; }
                 if (d.tera) { if (!ar.canTera) return { ok: false, error: ar.name + ' cannot Terastallize' }; teras++; }
+                if (d.dynamax) { if (!ar.canDynamax) return { ok: false, error: ar.name + ' cannot Dynamax' }; dmaxes++; }
                 if (d.mega && d.tera) return { ok: false, error: 'A Pokemon cannot Mega Evolve and Terastallize' };
-                out[slot] = { kind: 'move', moveIndex: d.moveIndex, target, mega: !!d.mega, tera: !!d.tera };
+                if (d.dynamax && (d.mega || d.tera)) return { ok: false, error: 'A Pokemon cannot combine Dynamax with Mega Evolution or Terastallization' };
+                out[slot] = { kind: 'move', moveIndex: d.moveIndex, target, mega: !!d.mega, tera: !!d.tera, dynamax: !!d.dynamax };
             }
             if (megas > 1) return { ok: false, error: 'Only one Pokemon per side can Mega Evolve' };
             if (teras > 1) return { ok: false, error: 'Only one Pokemon per side can Terastallize' };
+            if (dmaxes > 1) return { ok: false, error: 'Only one Pokemon per side can Dynamax' };
             return { ok: true, value: out };
         }
 
@@ -760,6 +768,46 @@
             else if (ab && !Effects.IMPLEMENTED_ABILITIES.has(key) && (!Abilities.STATUS[key] || Abilities.STATUS[key].state === 'unimplemented')) this.noteUnimplemented('ability', ab, 'non-damage effects not implemented yet (damage modifiers, if any, come from BattleCalc)');
         }
 
+        _maxMoveRec(mon, rec) {
+            if (!rec) return rec;
+            if (rec.damage_class === 'Status') return this.data.move('Max Guard') || rec;
+            const MAP = {
+                Fire: 'Max Flare', Water: 'Max Geyser', Electric: 'Max Lightning', Grass: 'Max Overgrowth',
+                Ice: 'Max Hailstorm', Fighting: 'Max Knuckle', Poison: 'Max Ooze', Ground: 'Max Quake',
+                Flying: 'Max Airstream', Psychic: 'Max Mindstorm', Bug: 'Max Flutterby', Rock: 'Max Rockfall',
+                Ghost: 'Max Phantasm', Dragon: 'Max Wyrmwind', Dark: 'Max Darkness', Steel: 'Max Steelspike',
+                Fairy: 'Max Starfall', Normal: 'Max Strike'
+            };
+            const t = this.moveTypeOf(mon, rec) || rec.type || 'Normal';
+            const base = this.data.move(MAP[t] || 'Max Strike');
+            if (!base) return rec;
+            return Object.assign({}, base, { damage_class: rec.damage_class || base.damage_class });
+        }
+
+        _doDynamax(mon) {
+            const side = this.sides[mon.side];
+            if (!this.rules.dynamax || mon.dynamaxed || side.dynamaxUsed || mon.mega || mon.primal || mon.terastallized || mon.fainted) return;
+            mon.dynamaxed = true;
+            side.dynamaxUsed = true;
+            mon.dynamaxTurns = 3;
+            mon.preDynamaxMaxHp = mon.maxHp;
+            mon.maxHp = mon.maxHp * 2;
+            mon.hp = mon.hp * 2;
+            delete mon.volatiles.choiceLock;
+            this.addLog('dynamax', mon.name + ' Dynamaxed!', { mon: mon.uid, dynamaxTurns: mon.dynamaxTurns });
+        }
+
+        _endDynamax(mon) {
+            if (!mon || !mon.dynamaxed) return;
+            const oldMax = mon.preDynamaxMaxHp || Math.max(1, Math.round(mon.maxHp / 2));
+            mon.dynamaxed = false;
+            mon.dynamaxTurns = 0;
+            mon.preDynamaxMaxHp = null;
+            mon.maxHp = oldMax;
+            mon.hp = mon.fainted || mon.hp <= 0 ? 0 : Math.max(1, Math.min(oldMax, Math.round(mon.hp / 2)));
+            this.addLog('dynamaxEnd', mon.name + ' returned to normal size!', { mon: mon.uid });
+        }
+
         _doTera(mon) {
             const side = this.sides[mon.side];
             if (!this.rules.tera || !mon.teraType || mon.terastallized || side.teraUsed || mon.mega || mon.primal) return;
@@ -966,6 +1014,7 @@
                 if (d.kind === 'switch') { this.queue.push({ type: 'switch', mon, to: this.sides[si].team[d.teamIdx] }); return; }
                 if (d.mega) this.queue.push({ type: 'mega', mon });
                 if (d.tera) this.queue.push({ type: 'tera', mon });
+                if (d.dynamax) this.queue.push({ type: 'dynamax', mon });
                 this.queue.push(this._moveAction(mon, d));
             }));
             this.queue.forEach((a) => { if (a.type === 'move' && a.rec && this.moveInfo(a.rec).key === 'beakblast' && !a.struggle) { a.mon.volatiles.beakBlast = true; this.addLog('volatile', a.mon.name + ' started heating up its beak!'); } });
@@ -1010,7 +1059,7 @@
         _sortQueue(first) {
             const tr = !!this.field.trickRoom;
             this.queue.forEach((a) => {
-                const rank = a.type === 'switch' ? 0 : (a.type === 'mega' || a.type === 'tera') ? 1 : 2;
+                const rank = a.type === 'switch' ? 0 : (a.type === 'mega' || a.type === 'tera' || a.type === 'dynamax') ? 1 : 2;
                 a.k = { rank, pri: rank === 2 ? (a.forcedPriority !== undefined ? a.forcedPriority : this._movePriority(a)) : 0, spe: this.effectiveSpeed(a.mon) };
             });
             this.queue.sort((a, b) => {
@@ -1048,6 +1097,7 @@
             }
             if (a.type === 'mega') { this._doMega(mon); return; }
             if (a.type === 'tera') { this._doTera(mon); return; }
+            if (a.type === 'dynamax') { this._doDynamax(mon); return; }
             this._runMove(a);
         }
 
@@ -1075,6 +1125,7 @@
             }
             let rec = a.rec, mv = a.mv || null, target = a.target;
             const struggle = !!a.struggle;
+            if (mon.dynamaxed && !struggle) rec = this._maxMoveRec(mon, rec);
             const locked = !!(a.forced && (a.forced.kind === 'rampage' || a.forced.kind === 'charge'));
             if (mon.volatiles.encore && !struggle && !locked && rec.name !== mon.volatiles.encore.move) {
                 const m2 = mon.moves.find((m) => m.name === mon.volatiles.encore.move);
@@ -2097,6 +2148,7 @@
             this._recalcStats(mon, false);
         }
         _leaveFieldCleanup(mon, why) {
+            this._endDynamax(mon);
             this._revertTransform(mon);
             this._revertForme(mon);
             if (mon.mimicBase) { mon.types = mon.mimicBase; mon.mimicBase = null; }
@@ -2297,6 +2349,12 @@
                     this.addLog('volatile', m.name + "'s perish count fell to " + v.perish.turns + '!');
                     if (v.perish.turns <= 0) this.faint(m);
                 }
+            });
+            // Dynamax turn countdown (lasts 3 turns)
+            this._residualOrder().forEach((m) => {
+                if (m.fainted || !m.dynamaxed) return;
+                m.dynamaxTurns--;
+                if (m.dynamaxTurns <= 0) this._endDynamax(m);
             });
             // Hunger Switch / Cud Chew
             this._residualOrder().forEach((m) => {

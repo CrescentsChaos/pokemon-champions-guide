@@ -5940,6 +5940,62 @@ async function tera(ctx, el, typeName, change) {
  F.layer.remove();
 }
 
+/** Dynamax: crimson energy pillar, expanding rings, swirling Dynamax clouds, and 2x scale-up. */
+async function dynamax(ctx, el) {
+ const img = el.querySelector('.bx-sprite') || el;
+ const F = make(ctx), p = spot(ctx, el), z = p.z;
+ // Crimson atmospheric pulse
+ const dim = F.part('flat', '#000', '#000', 0, 0, 1);
+ dim.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#3b0a22,#09040b);opacity:0';
+ F.anim(dim, [{ opacity: 0 }, { opacity: .68, offset: .2 }, { opacity: .55, offset: .78 }, { opacity: 0 }], 1900);
+ // Rising crimson Dynamax pillar
+ const beam = document.createElement('div');
+ beam.style.cssText = `position:absolute;left:${p.x - 54 * z}px;top:0;width:${108 * z}px;height:${p.y + 42 * z}px;background:linear-gradient(90deg,transparent,#e11d4899,#fb7185cc,#ffffffaa,#fb7185cc,#e11d4899,transparent);filter:blur(${2 * z}px);pointer-events:none;opacity:0`;
+ F.layer.appendChild(beam);
+ F.anim(beam, [
+  { opacity: 0, transform: 'scaleX(.25)' },
+  { opacity: .95, transform: 'scaleX(1.15)', offset: .28 },
+  { opacity: .75, transform: 'scaleX(.9)', offset: .72 },
+  { opacity: 0, transform: 'scaleX(1.8)' }
+ ], 1250);
+ // Expanding magenta energy rings
+ for (let r = 0; r < 3; r++) {
+  const ring = document.createElement('div');
+  ring.style.cssText = `position:absolute;left:${p.x - 72 * z}px;top:${p.y - 26 * z}px;width:${144 * z}px;height:${52 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${r % 2 ? '#fda4af' : '#f43f5e'};box-shadow:0 0 22px #e11d48;pointer-events:none;opacity:0`;
+  F.layer.appendChild(ring);
+  F.anim(ring, [
+   { transform: 'scale(.35)', opacity: 0 },
+   { transform: 'scale(1.15)', opacity: .95, offset: .35 },
+   { transform: 'scale(2.4)', opacity: 0 }
+  ], 860, r * 180);
+ }
+ // Swirling Dynamax cloud puffs
+ for (let i = 0; i < 14; i++) {
+  const a = (i / 14) * Math.PI * 2;
+  const col = i % 3 === 0 ? '#fda4af' : i % 3 === 1 ? '#f43f5e' : '#fecdd3';
+  const puff = document.createElement('div');
+  const sz = (28 + (i % 3) * 14) * z;
+  puff.style.cssText = `position:absolute;left:${p.x - sz / 2}px;top:${p.y - 22 * z - sz / 2}px;width:${sz}px;height:${sz * .65}px;border-radius:50%;background:radial-gradient(circle,#fff 0%,${col} 55%,transparent 85%);pointer-events:none;opacity:0`;
+  F.layer.appendChild(puff);
+  F.anim(puff, [
+   F.at(Math.cos(a) * 28 * z, Math.sin(a) * 10 * z, .4, 0, 0),
+   F.at(Math.cos(a + 1.1) * 96 * z, Math.sin(a + 1.1) * 28 * z - 36 * z, 1.35, 0, .92),
+   F.at(Math.cos(a + 2.2) * 136 * z, Math.sin(a + 2.2) * 34 * z - 54 * z, .7, 0, 0)
+  ], 1150, i * 35);
+ }
+ // Sprite grows to 2x with crimson glow
+ img.animate([
+  { transform: 'scale(1)', transformOrigin: 'center bottom', filter: 'none' },
+  { transform: 'scale(1.15)', transformOrigin: 'center bottom', filter: 'brightness(2.8) drop-shadow(0 0 22px #f43f5e)', offset: .28 },
+  { transform: 'scale(2.22)', transformOrigin: 'center bottom', filter: 'brightness(1.8) drop-shadow(0 0 28px #e11d48)', offset: .68 },
+  { transform: 'scale(2)', transformOrigin: 'center bottom', filter: 'drop-shadow(0 0 12px #f43f5e) drop-shadow(0 0 24px #be123c)' }
+ ], { duration: 1200 * ctx.k() });
+ F.anim(ctx.scene, [0, -8, 8, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 520, 180, { fill: 'none' });
+ label(F, p, 'DYNAMAX!', '#e11d48');
+ await F.wait(1350);
+ F.layer.remove();
+}
+
 /** Result screen. kind: 'win' (confetti, fireworks, your team hops), 'loss' (cold rain, your team slumps, no celebration) or 'tie'. */
 function ending(scene, kind, own) {
  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;container-type:size'; scene.appendChild(layer);
@@ -5975,5 +6031,5 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, tera, hit, crit, miss, ailment, berry, AIL };
+root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, tera, dynamax, hit, crit, miss, ailment, berry, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);
