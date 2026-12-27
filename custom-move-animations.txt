@@ -1,4 +1,3 @@
-Custom Move Animations (227 total)
 ====================================
 Acrobatics
 After You
@@ -35,6 +34,7 @@ Comet Punch
 Crunch
 Crush Grip
 Curse
+Custom Move Animations (227 total)
 Darkest Lariat
 Dazzling Gleam
 Detect
@@ -128,6 +128,25 @@ Mach Punch
 Magma Storm
 Make It Rain
 Matcha Gotcha
+Max Airstream
+Max Darkness
+Max Flare
+Max Flutterby
+Max Geyser
+Max Guard
+Max Hailstorm
+Max Knuckle
+Max Lightning
+Max Mindstorm
+Max Ooze
+Max Overgrowth
+Max Phantasm
+Max Quake
+Max Rockfall
+Max Starfall
+Max Steelspike
+Max Strike
+Max Wyrmwind
 Mega Punch
 Megahorn
 Mist Ball

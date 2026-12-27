@@ -822,25 +822,33 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 /* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds */
 .bx-mon.is-dynamax { z-index: 3; }
 .bx-mon.is-dynamax .bx-sprite {
-    transform: scale(2);
+    scale: 2;
     transform-origin: center bottom;
     filter: drop-shadow(0 0 10px rgba(244, 63, 94, .9)) drop-shadow(0 0 22px rgba(190, 18, 60, .75)) saturate(1.12);
     animation: bx-dmax-glow calc(2s * var(--bx-spd, 1)) ease-in-out infinite;
-    transition: transform .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
+    transition: scale .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
 }
 .bx-mon.is-dynamax::before {
     content: "";
     position: absolute;
-    left: -50%; right: -50%; top: -72%; height: 42%;
+    left: -68%; right: -68%; top: -82%; height: 52%;
     border-radius: 50%;
     background:
-        radial-gradient(ellipse 32% 48% at 22% 55%, rgba(255, 228, 230, .72), rgba(244, 63, 94, .48) 58%, transparent 78%),
-        radial-gradient(ellipse 36% 52% at 52% 42%, rgba(255, 255, 255, .75), rgba(225, 29, 72, .45) 60%, transparent 80%),
-        radial-gradient(ellipse 32% 48% at 80% 56%, rgba(255, 228, 230, .68), rgba(244, 63, 94, .45) 58%, transparent 78%);
-    filter: blur(2px);
+        /* soft sunlit top wisps */
+        radial-gradient(ellipse 22% 30% at 32% 28%, rgba(255, 241, 242, .9), rgba(253, 164, 175, .45) 55%, transparent 78%),
+        radial-gradient(ellipse 26% 34% at 54% 22%, rgba(255, 255, 255, .92), rgba(251, 113, 133, .45) 56%, transparent 80%),
+        radial-gradient(ellipse 20% 28% at 72% 30%, rgba(255, 241, 242, .85), rgba(253, 164, 175, .42) 55%, transparent 78%),
+        /* billowing crimson-pink mid puffs */
+        radial-gradient(ellipse 24% 38% at 18% 52%, rgba(244, 63, 94, .82), rgba(190, 18, 60, .48) 58%, transparent 82%),
+        radial-gradient(ellipse 30% 42% at 40% 48%, rgba(251, 113, 133, .85), rgba(225, 29, 72, .52) 60%, transparent 84%),
+        radial-gradient(ellipse 30% 42% at 62% 50%, rgba(244, 63, 94, .84), rgba(190, 18, 60, .5) 60%, transparent 84%),
+        radial-gradient(ellipse 24% 38% at 84% 54%, rgba(251, 113, 133, .78), rgba(159, 18, 57, .46) 58%, transparent 82%),
+        /* shadowed deep magenta storm base */
+        radial-gradient(ellipse 46% 32% at 50% 72%, rgba(136, 19, 55, .86), rgba(76, 5, 25, .42) 64%, transparent 86%);
+    filter: blur(3px) drop-shadow(0 6px 14px rgba(190, 18, 60, .55));
     pointer-events: none;
     z-index: 2;
-    animation: bx-dmax-clouds calc(3.2s * var(--bx-spd, 1)) ease-in-out infinite alternate;
+    animation: bx-dmax-clouds calc(4.2s * var(--bx-spd, 1)) ease-in-out infinite alternate;
 }
 .bx-mon.is-dynamax::after {
     content: "";

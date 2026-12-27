@@ -2941,7 +2941,8 @@
         const current = teraCloserValue(mon);
         const early = ctx.battle.turn <= 2 ? 1 : 0.35;
         const reserveCost = early * Math.max(0, bestBack - current) * 85;
-        const value = emergency ? 100 * (defensive + offense) : 100 * (defensive + offense) - reserveCost - 8;
+        const embodyBonus = /^Ogerpon/i.test(mon.baseRec && mon.baseRec.Name) && !mon.terastallized ? 26 : 0;
+        const value = emergency ? 100 * (defensive + offense) + embodyBonus : 100 * (defensive + offense) + embodyBonus - reserveCost - 8;
         ctx.cache.set(key, value);
         return value;
     }

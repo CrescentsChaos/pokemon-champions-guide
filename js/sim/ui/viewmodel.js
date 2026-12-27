@@ -188,6 +188,7 @@
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
             types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), visTypes,
             terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null, declaredTeraType: own ? m.teraType : null,
+            dynamaxed: !!m.dynamaxed, dynamaxTurns: m.dynamaxTurns || 0,
             ability: abName, abilityDesc: abRec && abRec.description ? abRec.description : '',
             item: itName ? (m.itemConsumed ? '(' + itName + ' used)' : itName) : null,
             itemDesc: itRec && itRec.description ? itRec.description : '',

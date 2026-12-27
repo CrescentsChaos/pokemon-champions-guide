@@ -35,10 +35,13 @@ test('Dynamax doubles HP, converts moves to Max Moves (preserving category), and
     const baseMaxHp = z.maxHp;
 
     // Turn 1: Dynamax + Flamethrower -> Max Flare (Special) -> sets Sun
+    const VM = require('../../js/sim/ui/viewmodel.js');
     turn(bt, [mv(0, T(1, 0), { dynamax: true }), mv(0)], [mv(0), mv(0)]);
     assert.equal(z.dynamaxed, true);
     assert.equal(z.maxHp, baseMaxHp * 2);
     assert.equal(z.dynamaxTurns, 2);
+    assert.equal(VM.battleView(bt, 0).sides[0].active[0].dynamaxed, true);
+    assert.equal(VM.battleView(bt, 0).sides[0].active[0].dynamaxTurns, 2);
     assert.equal(bt.field.weather, 'sun');
     assert.ok(bt.log.some((e) => e.kind === 'dynamax' && e.mon === z.uid));
 
@@ -79,4 +82,43 @@ test('Switching out ends Dynamax early and reverts HP proportionally', () => {
     assert.equal(z.dynamaxed, false);
     assert.equal(z.maxHp, baseMaxHp);
     assert.equal(z.hp, baseMaxHp);
+});
+
+test('Heuristic AI utilizes Dynamax when allowed and Tera when allowed', () => {
+    const { HeuristicAI } = require('./helpers.js').loadSim();
+    const dmaxBt = rig(battle(
+        [slot('Charizard', { moves: ['Air Slash', 'Flamethrower', 'Protect', 'Solar Beam'], evs: { spa: 32, spe: 32, hp: 2 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
+        [slot('Venusaur', { moves: ['Splash'] }), slot('Rillaboom', { moves: ['Splash'] }), ...filler()],
+        { rules: { dynamax: true, tera: false } }
+    ));
+    const dChoice = HeuristicAI.choose(dmaxBt, 0, () => 0);
+    assert.ok(dChoice.some((d) => d && d.dynamax === true), 'Expected Heuristic AI to Dynamax when allowed and favored');
+
+    const teraBt = rig(battle(
+        [slot('Ogerpon', { item: 'Hearthflame Mask', moves: ['Ivy Cudgel', 'Wood Hammer', 'Spiky Shield', 'Follow Me'], evs: { atk: 32, spe: 32, hp: 2 } }), slot('Snorlax', { moves: ['Splash'] }), ...filler()],
+        [slot('Rillaboom', { moves: ['Splash'] }), slot('Amoonguss', { moves: ['Splash'] }), ...filler()],
+        { rules: { tera: true, dynamax: false } }
+    ));
+    const tChoice = HeuristicAI.choose(teraBt, 0, () => 0);
+    assert.ok(tChoice.some((d) => d && d.tera === true), 'Expected Heuristic AI to Terastallize when allowed and favored');
+});
+
+test('All 19 Max Moves have custom animations in MoveFX.CUSTOM_MOVES', () => {
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const src = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'js', 'sim', 'ui', 'movefx.js'), 'utf8');
+    const sandbox = { window: {}, globalThis: null, document: { createElement: () => ({ style: {}, appendChild() {}, animate() {} }) } };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(src, sandbox, { filename: 'movefx.js' });
+    const CM = sandbox.window && sandbox.window.MoveFX && sandbox.window.MoveFX.CUSTOM_MOVES;
+    assert.ok(CM, 'MoveFX.CUSTOM_MOVES missing');
+    const expected = [
+        'maxguard', 'maxflare', 'maxflutterby', 'maxlightning', 'maxstrike',
+        'maxknuckle', 'maxphantasm', 'maxhailstorm', 'maxooze', 'maxgeyser',
+        'maxairstream', 'maxstarfall', 'maxwyrmwind', 'maxmindstorm', 'maxrockfall',
+        'maxquake', 'maxdarkness', 'maxovergrowth', 'maxsteelspike'
+    ];
+    for (const k of expected) {
+        assert.equal(typeof CM[k], 'function', `Missing custom animation for ${k}`);
+    }
 });

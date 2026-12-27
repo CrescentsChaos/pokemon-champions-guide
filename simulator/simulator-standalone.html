@@ -4095,25 +4095,33 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 /* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds */
 .bx-mon.is-dynamax { z-index: 3; }
 .bx-mon.is-dynamax .bx-sprite {
-    transform: scale(2);
+    scale: 2;
     transform-origin: center bottom;
     filter: drop-shadow(0 0 10px rgba(244, 63, 94, .9)) drop-shadow(0 0 22px rgba(190, 18, 60, .75)) saturate(1.12);
     animation: bx-dmax-glow calc(2s * var(--bx-spd, 1)) ease-in-out infinite;
-    transition: transform .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
+    transition: scale .35s cubic-bezier(.2, .8, .2, 1), filter .35s ease;
 }
 .bx-mon.is-dynamax::before {
     content: "";
     position: absolute;
-    left: -50%; right: -50%; top: -72%; height: 42%;
+    left: -68%; right: -68%; top: -82%; height: 52%;
     border-radius: 50%;
     background:
-        radial-gradient(ellipse 32% 48% at 22% 55%, rgba(255, 228, 230, .72), rgba(244, 63, 94, .48) 58%, transparent 78%),
-        radial-gradient(ellipse 36% 52% at 52% 42%, rgba(255, 255, 255, .75), rgba(225, 29, 72, .45) 60%, transparent 80%),
-        radial-gradient(ellipse 32% 48% at 80% 56%, rgba(255, 228, 230, .68), rgba(244, 63, 94, .45) 58%, transparent 78%);
-    filter: blur(2px);
+        /* soft sunlit top wisps */
+        radial-gradient(ellipse 22% 30% at 32% 28%, rgba(255, 241, 242, .9), rgba(253, 164, 175, .45) 55%, transparent 78%),
+        radial-gradient(ellipse 26% 34% at 54% 22%, rgba(255, 255, 255, .92), rgba(251, 113, 133, .45) 56%, transparent 80%),
+        radial-gradient(ellipse 20% 28% at 72% 30%, rgba(255, 241, 242, .85), rgba(253, 164, 175, .42) 55%, transparent 78%),
+        /* billowing crimson-pink mid puffs */
+        radial-gradient(ellipse 24% 38% at 18% 52%, rgba(244, 63, 94, .82), rgba(190, 18, 60, .48) 58%, transparent 82%),
+        radial-gradient(ellipse 30% 42% at 40% 48%, rgba(251, 113, 133, .85), rgba(225, 29, 72, .52) 60%, transparent 84%),
+        radial-gradient(ellipse 30% 42% at 62% 50%, rgba(244, 63, 94, .84), rgba(190, 18, 60, .5) 60%, transparent 84%),
+        radial-gradient(ellipse 24% 38% at 84% 54%, rgba(251, 113, 133, .78), rgba(159, 18, 57, .46) 58%, transparent 82%),
+        /* shadowed deep magenta storm base */
+        radial-gradient(ellipse 46% 32% at 50% 72%, rgba(136, 19, 55, .86), rgba(76, 5, 25, .42) 64%, transparent 86%);
+    filter: blur(3px) drop-shadow(0 6px 14px rgba(190, 18, 60, .55));
     pointer-events: none;
     z-index: 2;
-    animation: bx-dmax-clouds calc(3.2s * var(--bx-spd, 1)) ease-in-out infinite alternate;
+    animation: bx-dmax-clouds calc(4.2s * var(--bx-spd, 1)) ease-in-out infinite alternate;
 }
 .bx-mon.is-dynamax::after {
     content: "";
@@ -11521,7 +11529,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             }
             return out;
         }
-        const used = new Set(); let mega = false, tera = false;
+        const used = new Set(); let mega = false, tera = false, dmax = false;
         return req.active.map((a) => {
             if (!a) return null;
             if (a.forced) return { kind: 'forced' };
@@ -11531,9 +11539,10 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             }
             const usable = a.moves.filter((m) => !m.disabledReason);
             const m = usable.length ? pick(usable) : a.struggle;
-            const d = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? pick(m.targets) : null, mega: false, tera: false };
+            const d = { kind: 'move', moveIndex: m.index, target: m.needsTarget && m.targets.length ? pick(m.targets) : null, mega: false, tera: false, dynamax: false };
             if (a.canMega && !mega && rand(100) < 50) { d.mega = true; mega = true; }
             else if (a.canTera && !tera && !d.mega && rand(100) < 30) { d.tera = true; tera = true; }
+            else if (a.canDynamax && !dmax && !d.mega && !d.tera && rand(100) < 30) { d.dynamax = true; dmax = true; }
             return d;
         });
     }
@@ -14351,7 +14360,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             combos.forEach((cs) => {
                 const v = pairScore(ctx, cs);
                 const teraValue = Math.max(0, ...cs.map((c) => c.u.req.canTera && !c.u.req.canMega ? teraAssessment(ctx, c.u, c) : 0));
-                const rankedValue = v + teraValue;
+                const dmaxValue = Math.max(0, ...cs.map((c) => c.u.req.canDynamax && !c.u.req.canMega ? dynamaxAssessment(ctx, c.u, c) : 0));
+                const rankedValue = v + Math.max(teraValue, dmaxValue);
                 if (ctx.collect) ctx.collect.push({ v: rankedValue, cs: cs.map((c) => ({ slot: c.u.slot, kind: c.kind, moveIndex: c.moveIndex, teamIdx: c.teamIdx, target: c.target || null })) });
                 if (rankedValue > bestV + 1e-8) { bestV = rankedValue; best = [{ cs, v: rankedValue }]; }
                 else if (Math.abs(rankedValue - bestV) <= 1e-8) best.push({ cs, v: rankedValue });
@@ -14409,18 +14419,23 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const selectedWeather = chosenMega ? SETTER_ABILITY[norm(chosenMega.evalMon.ability || '')] : null;
         const chosen = selectedWeather && selectedWeather !== ctx.pb.effectiveWeather() && !ctx.battle.field.primal
             ? inWeather(ctx, selectedWeather, () => selected.cs) : selected.cs;
-        // Mega / Tera
-        const decisions = [null, null]; let megaDone = false, teraDone = false;
-        const order = mine.map((u, k) => ({ u, c: chosen[k], teraValue: u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, chosen[k]) : 0 }))
-            .sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.teraValue - p.teraValue);
-        order.forEach(({ u, c }) => {
+        // Mega / Tera / Dynamax
+        const decisions = [null, null]; let megaDone = false, teraDone = false, dmaxDone = false;
+        const order = mine.map((u, k) => {
+            const c = chosen[k];
+            const teraValue = u.req.canTera && !u.req.canMega ? teraAssessment(ctx, u, c) : 0;
+            const dmaxValue = u.req.canDynamax && !u.req.canMega ? dynamaxAssessment(ctx, u, c) : 0;
+            return { u, c, teraValue, dmaxValue, bestGimmick: Math.max(teraValue, dmaxValue) };
+        }).sort((p, q) => Number(q.u.slot === primaryMegaSlot) - Number(p.u.slot === primaryMegaSlot) || q.bestGimmick - p.bestGimmick);
+        order.forEach(({ u, c, teraValue, dmaxValue }) => {
             let d;
             if (c.kind === 'forced') d = { kind: 'forced' };
             else if (c.kind === 'switch') d = { kind: 'switch', teamIdx: c.teamIdx };
             else {
-                d = { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: false, tera: false };
+                d = { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: false, tera: false, dynamax: false };
                 if (u.req.canMega && u.slot === primaryMegaSlot && !megaDone) { d.mega = true; megaDone = true; }
-                else if (u.req.canTera && !teraDone && !d.mega && wantTera(ctx, u, c)) { d.tera = true; teraDone = true; }
+                else if (u.req.canTera && !teraDone && !d.mega && teraValue > 0 && teraValue >= dmaxValue) { d.tera = true; teraDone = true; }
+                else if (u.req.canDynamax && !dmaxDone && !d.mega && !d.tera && dmaxValue > 0) { d.dynamax = true; dmaxDone = true; }
             }
             decisions[u.slot] = d;
         });
@@ -14479,11 +14494,69 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         const current = teraCloserValue(mon);
         const early = ctx.battle.turn <= 2 ? 1 : 0.35;
         const reserveCost = early * Math.max(0, bestBack - current) * 85;
-        const value = emergency ? 100 * (defensive + offense) : 100 * (defensive + offense) - reserveCost - 8;
+        const embodyBonus = /^Ogerpon/i.test(mon.baseRec && mon.baseRec.Name) && !mon.terastallized ? 26 : 0;
+        const value = emergency ? 100 * (defensive + offense) + embodyBonus : 100 * (defensive + offense) + embodyBonus - reserveCost - 8;
         ctx.cache.set(key, value);
         return value;
     }
     function wantTera(ctx, u, c) { return teraAssessment(ctx, u, c) > 0; }
+    function dynamaxAssessment(ctx, u, c) {
+        const mon = u.evalMon || u.mon;
+        if (!u.req.canDynamax || !c || !c.rec || mon.dynamaxed || mon.mega || mon.primal || mon.terastallized) return 0;
+        if (['noop', 'struggle', 'allyTrigger', 'switch'].includes(c.tag) || c.kind !== 'move') return 0;
+        const key = 'dmaxValue|' + mon.uid + '|' + c.tag + '|' + c.rec.name + '|' + (c.target ? c.target.side + ':' + c.target.slot : '');
+        if (ctx.cache.has(key)) return ctx.cache.get(key);
+        const hp = hpFrac(mon);
+        if (hp < 0.25) { ctx.cache.set(key, 0); return 0; }
+        const maxRec = ctx.battle._maxMoveRec ? ctx.battle._maxMoveRec(mon, c.rec) : c.rec;
+        const maxName = norm(maxRec && maxRec.name || '');
+        const isStatus = c.rec.damage_class === 'Status';
+        let score = 0;
+        // Max Move offensive/effect upside
+        if (isStatus) {
+            score += c.tag === 'protect' ? 4 : -15;
+        } else {
+            const oldBp = c.rec.power || 60;
+            const newBp = maxRec.power || 130;
+            score += Math.max(0, (newBp - oldBp) * 0.45);
+            if (maxName === 'maxairstream') score += 28;
+            else if (maxName === 'maxknuckle' || maxName === 'maxooze') score += 20;
+            else if (maxName === 'maxsteelspike' || maxName === 'maxquake') score += 16;
+            else if (maxName === 'maxstrike') score += 18;
+            else if (['maxwyrmwind', 'maxflutterby', 'maxphantasm', 'maxdarkness'].includes(maxName)) score += 14;
+            else if (['maxflare', 'maxgeyser', 'maxhailstorm', 'maxrockfall'].includes(maxName)) {
+                const wantW = { maxflare: 'sun', maxgeyser: 'rain', maxhailstorm: 'snow', maxrockfall: 'sand' }[maxName];
+                score += ctx.pb.effectiveWeather() === wantW ? 6 : 22;
+            } else if (['maxlightning', 'maxovergrowth', 'maxmindstorm', 'maxstarfall'].includes(maxName)) {
+                const wantT = { maxlightning: 'electric', maxovergrowth: 'grassy', maxmindstorm: 'psychic', maxstarfall: 'misty' }[maxName];
+                score += ctx.battle.field.terrain === wantT ? 6 : 20;
+            }
+        }
+        // 2x HP survival flip value
+        const active = ctx.battle.sides[ctx.me].active.filter((m) => m && !m.fainted);
+        const slot = active.findIndex((m) => m.uid === mon.uid);
+        if (slot >= 0) {
+            const lineup = active.map((m) => ({
+                mon: m, thr: Object.fromEntries(ctx.foes.map((f) => [f.uid, threat(ctx, f, m)]))
+            }));
+            const inc = forecastIncoming(ctx, lineup, null, null)[slot];
+            if (inc && inc.ko >= 0.5 && hp >= 0.35) score += 28 * Math.min(1, inc.ko);
+        }
+        // Prefer strong healthy sweepers; slightly conserve on turn 1-2 if a much stronger bench option exists
+        const power = Math.min(1, Math.max(mon.stats.atk, mon.stats.spa) / 170);
+        score += 18 * hp * (0.4 + 0.6 * power);
+        // Ogerpon strongly prefers Terastallization (Embody Aspect + Tera Form)
+        if (/^Ogerpon/i.test(mon.baseRec && mon.baseRec.Name) && u.req.canTera) score -= 40;
+        const side = ctx.battle.sides[ctx.me];
+        const back = side.bring.filter((m) => !side.active.includes(m) && !m.fainted);
+        const myVal = hp * (0.5 + 0.5 * power);
+        const bestBackVal = Math.max(0, ...back.map((m) => hpFrac(m) * (0.5 + 0.5 * Math.min(1, Math.max(m.stats.atk, m.stats.spa) / 170))));
+        const early = ctx.battle.turn <= 2 ? 1 : 0.3;
+        const reserveCost = early * Math.max(0, bestBackVal - myVal) * 55;
+        const value = score - reserveCost - 10;
+        ctx.cache.set(key, value);
+        return value;
+    }
 
     // ================================================================== forced switch-in
     function chooseSwitch(ctx, req) {
@@ -14912,16 +14985,18 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             req.bench.forEach((b) => { if (n >= req.count || used.has(b.teamIdx)) return; const i = out.findIndex((x, ix) => x == null && ix < req.slots.length); if (i >= 0) { out[i] = b.teamIdx; used.add(b.teamIdx); n++; } });
             return out;
         }
-        const benchIds = new Set(req.bench.map((b) => b.teamIdx)); const used = new Set(); let megas = 0, teras = 0;
+        const benchIds = new Set(req.bench.map((b) => b.teamIdx)); const used = new Set(); let megas = 0, teras = 0, dmaxes = 0;
         return req.active.map((a, i) => {
             if (!a) return null; if (a.forced) return { kind: 'forced' };
             const d = Array.isArray(choice) ? choice[i] : null;
             if (d && d.kind === 'switch' && a.canSwitch && benchIds.has(d.teamIdx) && !used.has(d.teamIdx)) { used.add(d.teamIdx); return { kind: 'switch', teamIdx: d.teamIdx }; }
             let mq = d && d.kind === 'move' ? (d.moveIndex === -1 ? a.struggle : a.moves[d.moveIndex]) : null;
             if (!mq || mq.disabledReason) mq = a.moves.find((m) => !m.disabledReason) || a.struggle;
-            const out = { kind: 'move', moveIndex: mq.index === undefined ? -1 : mq.index, target: null, mega: false, tera: false };
+            const out = { kind: 'move', moveIndex: mq.index === undefined ? -1 : mq.index, target: null, mega: false, tera: false, dynamax: false };
             if (mq.needsTarget && mq.targets.length) { const want = d && d.target; out.target = mq.targets.find((t) => want && t.side === want.side && t.slot === want.slot) || mq.targets.find((t) => t.side === 1 - req.side) || mq.targets[0]; }
-            if (d && d.mega && a.canMega && megas < 1) { out.mega = true; megas++; } else if (d && d.tera && a.canTera && teras < 1) { out.tera = true; teras++; }
+            if (d && d.mega && a.canMega && megas < 1) { out.mega = true; megas++; }
+            else if (d && d.tera && a.canTera && teras < 1) { out.tera = true; teras++; }
+            else if (d && d.dynamax && a.canDynamax && dmaxes < 1) { out.dynamax = true; dmaxes++; }
             return out;
         });
     }
@@ -15009,7 +15084,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
                         if (!c) return best[slot];
                         if (c.kind === 'switch') return { kind: 'switch', teamIdx: c.teamIdx };
                         const bSlot = best[slot] || {};
-                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera) };
+                        return { kind: 'move', moveIndex: c.moveIndex, target: c.target || null, mega: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.mega), tera: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.tera), dynamax: !!(bSlot.kind === 'move' && bSlot.moveIndex === c.moveIndex && bSlot.dynamax) };
                     });
                     byKey.set(k, { key: k, v: item.v, decisions: sanitize(req, dec, ctx) });
                 }
@@ -16523,6 +16598,7 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
             types: (!own && m.displaySpecies) ? [] : bt.typesOf(m).slice(), visTypes,
             terastallized: m.terastallized, teraType: m.terastallized ? m.teraType : null, declaredTeraType: own ? m.teraType : null,
+            dynamaxed: !!m.dynamaxed, dynamaxTurns: m.dynamaxTurns || 0,
             ability: abName, abilityDesc: abRec && abRec.description ? abRec.description : '',
             item: itName ? (m.itemConsumed ? '(' + itName + ' used)' : itName) : null,
             itemDesc: itRec && itRec.description ? itRec.description : '',
@@ -22341,6 +22417,385 @@ const CUSTOM_MOVES = {
     D.ring(M.x, M.y + 18 * D.z - 52 * D.z * h, 36 * D.z, 12 * D.z, '#facc15', D.u * 2.2, 1 - h);
    }
   });
+ },
+
+ // ===================== DYNAMAX MAX MOVES (19) =====================
+ maxguard(ctx, u) {
+  return runPixelFX(ctx, { label: 'Max Guard', col: '#fb7185', dur: 1260, hitAt: .5, shake: 4 }, (D, p) => {
+   const M = D.midOf(u);
+   const env = Math.sin(p * Math.PI);
+   D.tintScreen('#2b0618', .32 * env);
+   const r = (52 + 12 * Math.sin(p * Math.PI * 2)) * D.z;
+   // Giant crimson hexagonal Dynamax dome barrier
+   D.disk(M.x, M.y - 6 * D.z, r, '#e11d48', .18 * env);
+   D.hexFill(M.x, M.y - 6 * D.z, r * .92, '#fb7185', .22 * env);
+   D.hex(M.x, M.y - 6 * D.z, r, '#fda4af', D.u * 2.4, .92 * env, p * .25);
+   D.hex(M.x, M.y - 6 * D.z, r * .72, '#ffffff', D.u * 1.4, .75 * env, -p * .35);
+   D.ring(M.x, M.y + 24 * D.z, r * 1.15, 16 * D.z, '#f43f5e', D.u * 2, .85 * env);
+   for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + p * 1.4;
+    D.stamp('star4', M.x + Math.cos(a) * r * .95, M.y - 6 * D.z + Math.sin(a) * r * .68, 1.1, { '+': '#ffffff', '#': '#fda4af' }, env);
+   }
+  });
+ },
+
+ maxflare(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Flare', col: '#f97316', dur: 1550, hitAt: .54, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#7c2d12', .48 * Math.sin(p * Math.PI));
+   // Blazing sun orb descends and detonates into solar flare
+   const orbY = p < .52 ? D.lerp(-50 * D.z, T.y - 14 * D.z, p / .52) : T.y - 14 * D.z;
+   const orbR = p < .52 ? D.lerp(24, 62, p / .52) * D.z : D.lerp(62, 118, (p - .52) / .48) * D.z;
+   const alpha = p < .82 ? 1 : 1 - (p - .82) / .18;
+   D.disk(T.x, orbY, orbR, '#ea580c', .72 * alpha);
+   D.disk(T.x, orbY, orbR * .72, '#facc15', .88 * alpha);
+   D.disk(T.x, orbY, orbR * .42, '#fff7ed', .95 * alpha);
+   for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + p * 2.2;
+    const len = (orbR * (1.2 + .35 * Math.sin(p * 18 + i)));
+    D.line(T.x + Math.cos(a) * orbR * .65, orbY + Math.sin(a) * orbR * .65, T.x + Math.cos(a) * len, orbY + Math.sin(a) * len, i % 2 ? '#fde047' : '#fb923c', D.u * 2.4, .9 * alpha, 5 * D.z, i);
+   }
+   if (p >= .5) {
+    const h = (p - .5) / .5;
+    D.ring(T.x, T.y + 14 * D.z, (28 + 150 * h) * D.z, (12 + 52 * h) * D.z, '#fdba74', D.u * 3, 1 - h);
+   }
+  });
+ },
+
+ maxgeyser(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Geyser', col: '#0ea5e9', dur: 1550, hitAt: .48, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#0c4a6e', .46 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Colossal pressurized water pillar erupts beneath the target
+   const colH = Math.sin(Math.min(1, p / .58) * Math.PI / 2) * (D.H + 30 * D.z);
+   const colW = (34 + 30 * Math.sin(p * Math.PI)) * D.z;
+   D.px(T.x - colW, T.y + 30 * D.z - colH, colW * 2, colH, '#0284c7', .72 * env);
+   D.px(T.x - colW * .65, T.y + 30 * D.z - colH, colW * 1.3, colH, '#38bdf8', .85 * env);
+   D.px(T.x - colW * .3, T.y + 30 * D.z - colH, colW * .6, colH, '#e0f2fe', .92 * env);
+   // Splash foam crown & concentric ripples
+   for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const sp = ((p * 2.2) % 1) * 95 * D.z;
+    D.disk(T.x + Math.cos(a) * sp, T.y + 22 * D.z - Math.abs(Math.sin(a * 2)) * 55 * D.z * (1 - p * .4), (5 + (i % 3) * 3) * D.z, i % 2 ? '#e0f2fe' : '#7dd3fc', (1 - p * .6) * env);
+   }
+   D.ring(T.x, T.y + 24 * D.z, (26 + 130 * p) * D.z, (10 + 44 * p) * D.z, '#bae6fd', D.u * 2.8, .9 * (1 - p));
+  });
+ },
+
+ maxlightning(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Lightning', col: '#facc15', dur: 1500, hitAt: .45, shake: 20 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e1b4b', .55 * Math.sin(p * Math.PI));
+   if (p >= .28 && p <= .88) {
+    const strike = (p - .28) / .6;
+    const a = strike < .7 ? 1 : 1 - (strike - .7) / .3;
+    // Triple jagged sky-to-ground lightning bolts
+    for (let b = -1; b <= 1; b++) {
+     D.line(T.x + b * 36 * D.z, -10, T.x + b * 10 * D.z, T.y + 18 * D.z, '#facc15', D.u * (b === 0 ? 5 : 2.8), a, 24 * D.z, b + 5 + Math.floor(p * 12));
+     D.line(T.x + b * 36 * D.z, -10, T.x + b * 10 * D.z, T.y + 18 * D.z, '#fefce8', D.u * (b === 0 ? 2.2 : 1.2), a, 16 * D.z, b + 5 + Math.floor(p * 12));
+    }
+    D.disk(T.x, T.y + 16 * D.z, (34 + 28 * Math.sin(strike * Math.PI)) * D.z, '#fef08a', .65 * a);
+    // Electric Terrain ground grid arc
+    D.ring(T.x, T.y + 24 * D.z, (28 + 150 * strike) * D.z, (10 + 48 * strike) * D.z, '#fde047', D.u * 2.8, 1 - strike);
+   }
+  });
+ },
+
+ maxovergrowth(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Overgrowth', col: '#22c55e', dur: 1520, hitAt: .5, shake: 16 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#052e16', .4 * Math.sin(p * Math.PI));
+   const grow = Math.min(1, p / .55);
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Giant thorned vines & towering spire bursting from beneath
+   for (let i = -2; i <= 2; i++) {
+    const h = (70 + (2 - Math.abs(i)) * 38) * grow * D.z;
+    const bx = T.x + i * 24 * D.z;
+    const sway = Math.sin(p * 8 + i) * 10 * D.z;
+    D.line(bx, T.y + 30 * D.z, bx + sway, T.y + 30 * D.z - h, i === 0 ? '#15803d' : '#16a34a', D.u * (i === 0 ? 5.5 : 3.5), env, 9 * D.z, i + 7);
+    D.line(bx, T.y + 30 * D.z, bx + sway, T.y + 30 * D.z - h, '#86efac', D.u * 1.4, .8 * env, 5 * D.z, i + 7);
+   }
+   for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + p * 1.8;
+    const r = (24 + p * 98) * D.z;
+    D.stamp('star4', T.x + Math.cos(a) * r, T.y - 8 * D.z + Math.sin(a) * r * .55, 1.15, { '+': '#dcfce7', '#': '#4ade80' }, env * (1 - p * .4));
+   }
+   D.ring(T.x, T.y + 24 * D.z, (24 + 140 * p) * D.z, (10 + 46 * p) * D.z, '#4ade80', D.u * 2.6, 1 - p);
+  });
+ },
+
+ maxhailstorm(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Hailstorm', col: '#67e8f9', dur: 1520, hitAt: .52, shake: 16 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#082f49', .48 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Giant glacial icebergs crashing from the sky
+   for (let i = 0; i < 5; i++) {
+    const tp = D.clamp((p - i * .08) / .45);
+    const ix = T.x + (i - 2) * 32 * D.z;
+    const iy = D.lerp(-60 * D.z, T.y + 12 * D.z, tp * tp);
+    const sz = (i === 2 ? 2.4 : 1.7) * D.z;
+    D.hexFill(ix, iy, 16 * sz, '#06b6d4', .82 * env);
+    D.hex(ix, iy, 16 * sz, '#e0f2fe', D.u * 1.8, env, .4 + i);
+   }
+   for (let i = 0; i < 20; i++) {
+    const sx = (D.rand2(i, 3) * D.W + p * 80 * D.z) % D.W;
+    const sy = (D.rand2(i, 9) * D.H + p * 180 * D.z) % D.H;
+    D.px(sx, sy, D.u * 2, D.u * 2, i % 2 ? '#ffffff' : '#a5f3fc', .85 * env);
+   }
+   if (p >= .48) {
+    const h = (p - .48) / .52;
+    D.ring(T.x, T.y + 20 * D.z, (28 + 140 * h) * D.z, (12 + 48 * h) * D.z, '#cffafe', D.u * 2.8, 1 - h);
+   }
+  });
+ },
+
+ maxrockfall(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Rockfall', col: '#d97706', dur: 1550, hitAt: .52, shake: 20 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#451a03', .44 * Math.sin(p * Math.PI));
+   const env = p < .84 ? 1 : 1 - (p - .84) / .16;
+   // Massive meteor boulders slamming onto the target
+   for (let i = 0; i < 4; i++) {
+    const tp = D.clamp((p - i * .07) / .48);
+    const rx = T.x + (i - 1.5) * 34 * D.z;
+    const ry = D.lerp(-70 * D.z, T.y + 8 * D.z, tp * tp);
+    const rad = (i === 1 ? 30 : 21) * D.z;
+    D.disk(rx, ry, rad, '#78350f', env);
+    D.disk(rx - rad * .2, ry - rad * .2, rad * .72, '#b45309', env);
+    D.disk(rx - rad * .3, ry - rad * .3, rad * .32, '#fde68a', .85 * env);
+   }
+   if (p >= .48) {
+    const h = (p - .48) / .52;
+    D.ring(T.x, T.y + 24 * D.z, (30 + 150 * h) * D.z, (12 + 52 * h) * D.z, '#fcd34d', D.u * 3, 1 - h);
+    for (let i = 0; i < 14; i++) {
+     const a = (i / 14) * Math.PI * 2;
+     D.px(T.x + Math.cos(a) * h * 115 * D.z, T.y + 18 * D.z + Math.sin(a) * h * 40 * D.z - h * 26 * D.z, D.u * 2.5, D.u * 2.5, '#d97706', 1 - h);
+    }
+   }
+  });
+ },
+
+ maxstrike(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Strike', col: '#e2e8f0', dur: 1420, hitAt: .46, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e293b', .36 * Math.sin(p * Math.PI));
+   const h = Math.max(0, (p - .25) / .75);
+   const env = 1 - Math.max(0, (p - .75) / .25);
+   // Heavy kinetic shockwave rings and radial speed lines
+   D.disk(T.x, T.y, (18 + 68 * Math.sin(p * Math.PI)) * D.z, '#f8fafc', .7 * env);
+   for (let r = 0; r < 3; r++) {
+    const rh = D.clamp(h * 1.25 - r * .2);
+    D.ring(T.x, T.y, (20 + 145 * rh) * D.z, (12 + 95 * rh) * D.z, r % 2 ? '#cbd5e1' : '#ffffff', D.u * 3.2, (1 - rh) * env);
+   }
+   for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    D.line(T.x + Math.cos(a) * 18 * D.z, T.y + Math.sin(a) * 14 * D.z, T.x + Math.cos(a) * (40 + 115 * p) * D.z, T.y + Math.sin(a) * (28 + 82 * p) * D.z, '#f1f5f9', D.u * 2, .85 * (1 - p));
+   }
+  });
+ },
+
+ maxknuckle(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Knuckle', col: '#ef4444', dur: 1450, hitAt: .46, shake: 20 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#450a0a', .42 * Math.sin(p * Math.PI));
+   const drop = D.clamp(p / .44);
+   const fy = D.lerp(-40 * D.z, T.y, drop * drop);
+   const env = p < .8 ? 1 : 1 - (p - .8) / .2;
+   // Giant crimson fist impact + rising Atk boost aura on user
+   D.stamp('fist', T.x, fy, 3.2, { '+': '#fecaca', '#': '#ef4444', '-': '#7f1d1d' }, env);
+   if (p >= .42) {
+    const h = (p - .42) / .58;
+    D.ring(T.x, T.y + 12 * D.z, (24 + 140 * h) * D.z, (14 + 78 * h) * D.z, '#fca5a5', D.u * 3.4, 1 - h);
+    D.ring(M.x, M.y + 20 * D.z - 64 * D.z * h, 42 * D.z, 14 * D.z, '#f97316', D.u * 2.6, 1 - h);
+   }
+  });
+ },
+
+ maxairstream(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Airstream', col: '#38bdf8', dur: 1480, hitAt: .48, shake: 16 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#0f172a', .34 * Math.sin(p * Math.PI));
+   const env = Math.sin(p * Math.PI);
+   // Swirling funnel tornado around target
+   for (let r = 0; r < 9; r++) {
+    const ry = T.y + 30 * D.z - r * 16 * D.z;
+    const rx = (20 + r * 10 + Math.sin(p * 14 + r) * 8) * D.z;
+    const ox = Math.sin(p * 12 + r * .7) * 14 * D.z;
+    D.ring(T.x + ox, ry, rx, rx * .32, r % 2 ? '#e0f2fe' : '#7dd3fc', D.u * 2.4, .88 * env);
+   }
+   // Speed slipstream ribbons past user
+   for (let i = 0; i < 4; i++) {
+    const sy = M.y - 24 * D.z + i * 16 * D.z;
+    D.line(M.x - 50 * D.z, sy, M.x + 70 * D.z, sy - 18 * D.z, '#bae6fd', D.u * 1.8, .75 * env, 4 * D.z, i);
+   }
+  });
+ },
+
+ maxooze(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Ooze', col: '#a855f7', dur: 1480, hitAt: .48, shake: 16 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#2e1065', .44 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Rising toxic geyser + bubbling purple acid globules
+   D.disk(T.x, T.y + 8 * D.z, (26 + 44 * Math.sin(p * Math.PI)) * D.z, '#7e22ce', .78 * env);
+   for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const rise = ((p * 1.6 + i * .09) % 1);
+    const bx = T.x + Math.cos(a) * (16 + rise * 78) * D.z;
+    const by = T.y + 20 * D.z - Math.sin(rise * Math.PI) * 86 * D.z;
+    D.disk(bx, by, (6 + (i % 3) * 4) * D.z, i % 2 ? '#c084fc' : '#9333ea', (1 - rise * .55) * env);
+   }
+   if (p >= .45) {
+    const h = (p - .45) / .55;
+    D.ring(M.x, M.y + 20 * D.z - 58 * D.z * h, 40 * D.z, 13 * D.z, '#d8b4fe', D.u * 2.4, 1 - h);
+   }
+  });
+ },
+
+ maxquake(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Quake', col: '#ca8a04', dur: 1520, hitAt: .46, shake: 22 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#422006', .42 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Jagged tectonic fissure cracks + earthen pillars erupting
+   for (let i = -2; i <= 2; i++) {
+    const ph = D.clamp((p - Math.abs(i) * .06) / .38);
+    const h = (44 + (2 - Math.abs(i)) * 32) * ph * D.z;
+    D.px(T.x + i * 28 * D.z - 10 * D.z, T.y + 30 * D.z - h, 20 * D.z, h, i % 2 ? '#a16207' : '#ca8a04', env);
+    D.px(T.x + i * 28 * D.z - 6 * D.z, T.y + 30 * D.z - h, 12 * D.z, 8 * D.z, '#fde047', .75 * env);
+   }
+   D.ring(T.x, T.y + 26 * D.z, (32 + 150 * p) * D.z, (10 + 46 * p) * D.z, '#facc15', D.u * 3.2, 1 - p);
+   if (p >= .45) {
+    const h = (p - .45) / .55;
+    D.ring(M.x, M.y + 20 * D.z - 52 * D.z * h, 42 * D.z, 14 * D.z, '#fef08a', D.u * 2.4, 1 - h);
+   }
+  });
+ },
+
+ maxflutterby(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Flutterby', col: '#84cc16', dur: 1460, hitAt: .5, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1a2e05', .38 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Giant glowing moth-wing energy wave sweeping user -> target
+   for (let i = 0; i < 16; i++) {
+    const t = D.clamp((p - i * .025) / .6);
+    const px_ = D.lerp(M.x, T.x, t) + Math.sin(t * 14 + i) * 26 * D.z;
+    const py_ = D.lerp(M.y, T.y, t) + Math.cos(t * 10 + i * .8) * 32 * D.z;
+    D.stamp('star4', px_, py_, 1.2 + (i % 2) * .45, { '+': '#ecfccb', '#': i % 2 ? '#a3e635' : '#65a30d' }, env);
+   }
+   D.ring(T.x, T.y, (18 + 115 * p) * D.z, (12 + 72 * p) * D.z, '#bef264', D.u * 2.6, 1 - p);
+  });
+ },
+
+ maxphantasm(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Phantasm', col: '#6366f1', dur: 1520, hitAt: .5, shake: 17 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#0f0722', .6 * Math.sin(p * Math.PI));
+   const env = Math.sin(p * Math.PI);
+   // Spectral vortex portal swallowing target
+   for (let r = 0; r < 4; r++) {
+    D.ring(T.x, T.y, (32 + r * 24) * D.z, (20 + r * 14) * D.z, r % 2 ? '#818cf8' : '#4338ca', D.u * 2.6, .85 * env);
+   }
+   D.disk(T.x, T.y, (24 + 28 * env) * D.z, '#1e1b4b', .9 * env);
+   for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + p * 3.8;
+    const dist = (90 * (1 - p * .5)) * D.z;
+    D.disk(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .65, 8 * D.z, i % 2 ? '#c7d2fe' : '#6366f1', env);
+   }
+  });
+ },
+
+ maxsteelspike(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Steelspike', col: '#94a3b8', dur: 1480, hitAt: .48, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#0f172a', .4 * Math.sin(p * Math.PI));
+   const env = p < .82 ? 1 : 1 - (p - .82) / .18;
+   // Giant metallic spikes erupting upward beneath the target
+   for (let i = -2; i <= 2; i++) {
+    const ph = D.clamp((p - Math.abs(i) * .05) / .35);
+    const sx = T.x + i * 24 * D.z;
+    const h = (80 + (2 - Math.abs(i)) * 34) * ph * D.z;
+    D.line(sx, T.y + 30 * D.z, sx + i * 6 * D.z, T.y + 30 * D.z - h, '#475569', D.u * 5, env);
+    D.line(sx, T.y + 30 * D.z, sx + i * 6 * D.z, T.y + 30 * D.z - h, '#e2e8f0', D.u * 2, .9 * env);
+   }
+   if (p >= .45) {
+    const h = (p - .45) / .55;
+    D.ring(M.x, M.y + 18 * D.z - 52 * D.z * h, 42 * D.z, 14 * D.z, '#cbd5e1', D.u * 2.6, 1 - h);
+   }
+  });
+ },
+
+ maxwyrmwind(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Wyrmwind', col: '#6366f1', dur: 1520, hitAt: .48, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1e1b4b', .48 * Math.sin(p * Math.PI));
+   const env = Math.sin(p * Math.PI);
+   // Twin roaring draconic energy spirals from user to target
+   for (let s = 0; s < 2; s++) {
+    for (let i = 0; i < 18; i++) {
+     const t = D.clamp((p * 1.15 - i * .03));
+     const x = D.lerp(M.x, T.x, t) + Math.sin(t * 14 + s * Math.PI) * 34 * D.z;
+     const y = D.lerp(M.y, T.y, t) + Math.cos(t * 14 + s * Math.PI) * 26 * D.z;
+     D.disk(x, y, (6 + (1 - t) * 7) * D.z, s ? '#818cf8' : '#38bdf8', env * (1 - i * .03));
+    }
+   }
+   D.ring(T.x, T.y, (24 + 130 * p) * D.z, (16 + 76 * p) * D.z, '#a5b4fc', D.u * 3, 1 - p);
+  });
+ },
+
+ maxdarkness(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Darkness', col: '#334155', dur: 1500, hitAt: .5, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#020617', .72 * Math.sin(p * Math.PI));
+   const env = Math.sin(p * Math.PI);
+   // Collapsing black-hole gravity pulse
+   const r = (28 + 60 * Math.sin(p * Math.PI)) * D.z;
+   D.disk(T.x, T.y, r, '#020617', .95 * env);
+   D.ring(T.x, T.y, r * 1.15, r * .72, '#a855f7', D.u * 2.8, .9 * env);
+   D.ring(T.x, T.y, r * 1.65, r * 1.02, '#475569', D.u * 2.2, .8 * env);
+   for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - p * 4;
+    const d = (110 * (1 - p * .65)) * D.z;
+    D.line(T.x + Math.cos(a) * d, T.y + Math.sin(a) * d * .65, T.x, T.y, i % 2 ? '#7e22ce' : '#1e293b', D.u * 2, .75 * env);
+   }
+  });
+ },
+
+ maxmindstorm(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Mindstorm', col: '#ec4899', dur: 1500, hitAt: .48, shake: 16 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#500724', .45 * Math.sin(p * Math.PI));
+   const env = Math.sin(p * Math.PI);
+   // Expanding psychic brainwave rings + glowing pink prism core
+   D.disk(T.x, T.y, (18 + 38 * env) * D.z, '#fbcfe8', .75 * env);
+   for (let r = 0; r < 4; r++) {
+    const rh = (p * 1.4 + r * .25) % 1;
+    D.ring(T.x, T.y, (22 + 135 * rh) * D.z, (12 + 56 * rh) * D.z, r % 2 ? '#f472b6' : '#c084fc', D.u * 2.6, (1 - rh) * env);
+   }
+   D.hex(T.x, T.y - 8 * D.z, 54 * D.z, '#f9a8d4', D.u * 2, .88 * env, p * 2.4);
+  });
+ },
+
+ maxstarfall(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Max Starfall', col: '#f472b6', dur: 1520, hitAt: .52, shake: 15 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#4a044e', .4 * Math.sin(p * Math.PI));
+   const env = p < .84 ? 1 : 1 - (p - .84) / .16;
+   // Cascading giant fairy stars raining down + misty terrain ring
+   for (let i = 0; i < 9; i++) {
+    const tp = D.clamp((p - i * .06) / .48);
+    const sx = T.x + (i - 4) * 24 * D.z + Math.sin(i * 2) * 14 * D.z;
+    const sy = D.lerp(-40 * D.z, T.y + 12 * D.z, tp * tp);
+    D.stamp('star4', sx, sy, i % 3 === 0 ? 2.1 : 1.35, { '+': '#fdf2f8', '#': i % 2 ? '#f472b6' : '#e879f9' }, env);
+   }
+   if (p >= .46) {
+    const h = (p - .46) / .54;
+    D.ring(T.x, T.y + 22 * D.z, (28 + 150 * h) * D.z, (12 + 52 * h) * D.z, '#f5d0fe', D.u * 2.8, 1 - h);
+   }
+  });
  }
 };
 
@@ -22379,7 +22834,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
   const origImpact = ctx.onImpact;
   ctx.onImpact = () => {
    if (origImpact) origImpact();
-   if (!/^(protect|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse|slackoff|toxic|coil)$/i.test(ck)) {
+   if (!/^(protect|maxguard|tailwind|trickroom|followme|helpinghand|ragepowder|spore|encore|auroraveil|calmmind|wideguard|nastyplot|spikyshield|lightscreen|reflect|detect|swordsdance|substitute|sleeppowder|perishsong|clangoroussoul|shellsmash|allyswitch|quash|afteryou|imprison|thunderwave|taunt|faketears|bulkup|irondefense|dragondance|roost|strengthsap|haze|lifedew|recover|bellydrum|skillswap|trick|quiverdance|curse|slackoff|toxic|coil)$/i.test(ck)) {
     hits.forEach((el) => fxHitSprite(ctx, el, '#fff', 400));
    }
   };
@@ -22410,7 +22865,7 @@ async function move(ctx, userEl, targetEls, type, cat) {
 
 async function protect(ctx, el) {
  const ck = customKey(ctx.name);
- if (/^(protect|spikyshield|detect|wideguard)$/.test(ck) && CUSTOM_MOVES[ck]) return CUSTOM_MOVES[ck](ctx, el, [el]);
+ if (/^(protect|spikyshield|detect|wideguard|maxguard)$/.test(ck) && CUSTOM_MOVES[ck]) return CUSTOM_MOVES[ck](ctx, el, [el]);
  if (ctx.scene) return customProtect(ctx, el, { dur: 920, noBanner: !ctx.name });
 }
 
@@ -22770,19 +23225,25 @@ async function dynamax(ctx, el) {
    { transform: 'scale(2.4)', opacity: 0 }
   ], 860, r * 180);
  }
- // Swirling Dynamax cloud puffs
- for (let i = 0; i < 14; i++) {
-  const a = (i / 14) * Math.PI * 2;
-  const col = i % 3 === 0 ? '#fda4af' : i % 3 === 1 ? '#f43f5e' : '#fecdd3';
+ // Swirling realistic volumetric Dynamax cloud vortex (dark crimson underside, rosy body, bright wisps)
+ for (let i = 0; i < 24; i++) {
+  const layer = i % 3; // 0 = deep base, 1 = mid body, 2 = bright highlight
+  const a = (i / 24) * Math.PI * 2;
   const puff = document.createElement('div');
-  const sz = (28 + (i % 3) * 14) * z;
-  puff.style.cssText = `position:absolute;left:${p.x - sz / 2}px;top:${p.y - 22 * z - sz / 2}px;width:${sz}px;height:${sz * .65}px;border-radius:50%;background:radial-gradient(circle,#fff 0%,${col} 55%,transparent 85%);pointer-events:none;opacity:0`;
+  const w = (38 + (i % 4) * 16 + layer * 8) * z;
+  const h = w * (0.48 + (i % 2) * 0.14);
+  const bg = layer === 0
+   ? 'radial-gradient(ellipse at 50% 60%, rgba(136,19,55,.88) 0%, rgba(76,5,25,.65) 55%, transparent 82%)'
+   : layer === 1
+   ? 'radial-gradient(ellipse at 50% 45%, rgba(244,63,94,.78) 0%, rgba(190,18,60,.52) 56%, transparent 82%)'
+   : 'radial-gradient(ellipse at 45% 38%, rgba(255,241,242,.92) 0%, rgba(253,164,175,.68) 48%, transparent 80%)';
+  puff.style.cssText = `position:absolute;left:${p.x - w / 2}px;top:${p.y - (32 + layer * 16) * z - h / 2}px;width:${w}px;height:${h}px;border-radius:50%;background:${bg};filter:blur(${(layer === 2 ? 2.5 : 4) * z}px);pointer-events:none;opacity:0`;
   F.layer.appendChild(puff);
   F.anim(puff, [
-   F.at(Math.cos(a) * 28 * z, Math.sin(a) * 10 * z, .4, 0, 0),
-   F.at(Math.cos(a + 1.1) * 96 * z, Math.sin(a + 1.1) * 28 * z - 36 * z, 1.35, 0, .92),
-   F.at(Math.cos(a + 2.2) * 136 * z, Math.sin(a + 2.2) * 34 * z - 54 * z, .7, 0, 0)
-  ], 1150, i * 35);
+   F.at(Math.cos(a) * 26 * z, Math.sin(a) * 8 * z + 10 * z, .55, 0, 0),
+   F.at(Math.cos(a + 1.2) * (76 + layer * 18) * z, Math.sin(a + 1.2) * 22 * z - (28 + layer * 16) * z, 1.35, 0, .92),
+   F.at(Math.cos(a + 2.5) * (110 + layer * 24) * z, Math.sin(a + 2.5) * 28 * z - (58 + layer * 18) * z, 1.05, 0, 0)
+  ], 1280, i * 28);
  }
  // Sprite grows to 2x with crimson glow
  img.animate([
