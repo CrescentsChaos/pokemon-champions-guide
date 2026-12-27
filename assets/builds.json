@@ -13833,5 +13833,117 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1669",
+        "pokemon": "Rhyperior",
+        "build": "Rhyperior @ Weakness Policy\nAbility: Solid Rock\nEVs: 32 HP / 20 Atk / 1 Def / 13 Spe\nBrave Nature\n- Rock Slide\n- High Horsepower\n- Fire Punch\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1670",
+        "pokemon": "Altaria",
+        "build": "Altaria @ Altarianite\nAbility: Cloud Nine\nEVs: 32 HP / 20 Def / 14 SpA\nQuiet Nature\n- Hyper Voice\n- Protect\n- Haze\n- Perish Song",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1671",
+        "pokemon": "Torkoal",
+        "build": "Torkoal @ Charcoal\nAbility: Drought\nEVs: 32 HP / 2 Def / 32 SpA\nQuiet Nature\n- Eruption\n- Weather Ball\n- Solar Beam\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1672",
+        "pokemon": "Venusaur",
+        "build": "Venusaur @ Venusaurite\nAbility: Chlorophyll\nEVs: 32 HP / 32 SpA / 2 SpD\nQuiet Nature\n- Sludge Bomb\n- Earth Power\n- Energy Ball\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1673",
+        "pokemon": "Mr. Mime",
+        "build": "Mr. Mime @ Focus Sash\nAbility: Soundproof\nBold Nature\n- Trick Room\n- Fake Out\n- Wide Guard\n- Dazzling Gleam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1674",
+        "pokemon": "Azumarill",
+        "build": "Azumarill @ Life Orb\nAbility: Sap Sipper\nEVs: 31 HP / 32 Atk / 1 Def / 1 SpD / 1 Spe\nBrave Nature\n- Aqua Jet\n- Play Rough\n- Belly Drum\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1675",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Kasib Berry\nAbility: Hospitality\nEVs: 32 HP / 13 Def / 21 SpD\nBold Nature\n- Matcha Gotcha\n- Rage Powder\n- Protect\n- Shadow Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1676",
+        "pokemon": "Excadrill",
+        "build": "Excadrill @ Focus Sash\nAbility: Sand Rush\nEVs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Iron Head\n- Protect\n- High Horsepower\n- Earthquake",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1677",
+        "pokemon": "Azumarill",
+        "build": "Azumarill @ Life Orb\nAbility: Huge Power\nEVs: 31 HP / 32 Atk / 1 Def / 1 SpD / 1 Spe\nJolly Nature\n- Aqua Jet\n- Liquidation\n- Play Rough\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1678",
+        "pokemon": "Toucannon",
+        "build": "Toucannon @ Focus Sash\nAbility: Skill Link\nEVs: 32 Atk / 2 Def / 32 Spe\nAdamant Nature\n- Beak Blast\n- Bullet Seed\n- Protect\n- Encore",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1679",
+        "pokemon": "Toxtricity-Lowkey",
+        "build": "Toxtricity-Low-Key @ Choice Specs\nAbility: Punk Rock\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Overdrive\n- Psychic Noise\n- Boomburst\n- Sludge Wave",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1680",
+        "pokemon": "Absol",
+        "build": "Absol @ Absolite Z\nAbility: Justified\nEVs: 11 HP / 19 Atk / 4 Def / 32 Spe\nJolly Nature\n- Shadow Claw\n- Night Slash\n- Close Combat\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1681",
+        "pokemon": "Azumarill",
+        "build": "Azumarill @ Sitrus Berry\nAbility: Huge Power\nEVs: 31 HP / 32 Atk / 1 Def / 1 SpD / 1 Spe\nBrave Nature\n- Belly Drum\n- Liquidation\n- Aqua Jet\n- Play Rough",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1682",
+        "pokemon": "Heatran",
+        "build": "Heatran @ Shuca Berry\nAbility: Flame Body\nEVs: 32 HP / 10 Def / 15 SpA / 1 SpD / 8 Spe\nModest Nature\n- Heat Wave\n- Flash Cannon\n- Earth Power\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
