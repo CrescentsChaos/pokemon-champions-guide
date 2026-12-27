@@ -473,8 +473,9 @@
             Math.max(-18, Math.min(18, 16 * (pressure(bm) - pressure(mon))) ) - switchMargin(ctx, u, bm) +
             sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm)));
         const value = gains.length ? Math.max(0, ...gains) * 0.8 : 0;
-        ctx.cache.set(key, value);
-        return value;
+        const heroBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && benchAlive(ctx).length) ? 45 : 0;
+        ctx.cache.set(key, value + heroBonus);
+        return value + heroBonus;
     }
     function inWeather(ctx, w, fn) {
         const pb = ctx.pb, had = Object.prototype.hasOwnProperty.call(pb, 'field'), old = pb.field, oldTag = ctx.wx;

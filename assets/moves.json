@@ -15913,7 +15913,7 @@
         {
           "target": "user",
           "stat": "spa",
-          "stages": -1,
+          "stages": -2,
           "chance": 100
         }
       ]

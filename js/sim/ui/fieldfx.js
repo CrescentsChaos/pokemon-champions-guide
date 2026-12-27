@@ -137,10 +137,10 @@ const ROOM = {
     each(20, (i) => { const q = loop(t * .2 + r(i), 1); poly(c, r(i, 1) * W, H - q * H, 4, 4, t, `rgba(200,140,255,${Math.sin(q * Math.PI)})`); }); }
 };
 function pane(c, t, s, rgb, off, style) {
-  const x = s.x + s.d * (112 + off), y = s.y - 46;
+  const x = s.x + s.d * (72 + off), y = s.y - (s.d > 0 ? 58 : 34);
   const cols = 4, rows = 3;
   // Energy pillar anchors & outer shield bevel
-  const wSpan = 74, hSpan = 96;
+  const wSpan = 68, hSpan = 88;
   const gP = c.createLinearGradient(x - wSpan * .5, y - hSpan * .5, x + wSpan * .5, y + hSpan * .5);
   gP.addColorStop(0, `rgba(${rgb},.04)`);
   gP.addColorStop(.5, `rgba(${rgb},${.2 + .07 * Math.sin(t * 3)})`);

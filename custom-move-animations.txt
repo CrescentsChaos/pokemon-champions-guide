@@ -1,16 +1,19 @@
-Custom Move Animations (205 total)
+Custom Move Animations (227 total)
 ====================================
 Acrobatics
 After You
 Ally Switch
 Aqua Jet
 Armor Cannon
+Assurance
 Astral Barrage
 Aura Sphere
 Aurora Veil
+Avalanche
 Beat Up
 Belly Drum
 Bitter Blade
+Blast Burn
 Bleakwind Storm
 Blizzard
 Blood Moon
@@ -28,12 +31,15 @@ Clear Smog
 Close Combat
 Coil
 collisioncourse
+Comet Punch
 Crunch
+Crush Grip
 Curse
 Darkest Lariat
 Dazzling Gleam
 Detect
 Dire Claw
+Dizzy Punch
 Double-Edge
 Draco Meteor
 Dragon Claw
@@ -44,8 +50,10 @@ Dragon Pulse
 Drain Punch
 Drill Run
 Dual Wingbeat
+Dynamic Punch
 Earth Power
 Earthquake
+Electro Ball
 Electro Drift
 Electro Shot
 Electroweb
@@ -60,14 +68,17 @@ Fake Tears
 Feint
 Final Gambit
 Fire Blast
+Fire Fang
 Fire Punch
 Flamethrower
 Flare Blitz
 Flash Cannon
 Focus Blast
+Focus Punch
 Follow Me
 Foul Play
 Freeze Dry
+Frenzy Plant
 Giga Drain
 Giga Impact
 Glacial Lance
@@ -82,11 +93,14 @@ Heavy Slam
 Helping Hand
 High Horsepower
 Hurricane
+Hydro Cannon
 Hydro Pump
 hydrosteam
 Hyper Beam
+Hyper Fang
 Hyper Voice
 Ice Beam
+Ice Fang
 Ice Hammer
 Ice Punch
 Ice Shard
@@ -114,6 +128,7 @@ Mach Punch
 Magma Storm
 Make It Rain
 Matcha Gotcha
+Mega Punch
 Megahorn
 Mist Ball
 Moonblast
@@ -124,14 +139,18 @@ Nasty Plot
 Night Slash
 Order Up
 Origin Pulse
+Outrage
 Overheat
 Parting Shot
 Perish Song
 Phantom Force
 Play Rough
+Poison Fang
 Poison Jab
 Pollen Puff
+Poltergeist
 Power Gem
+Power Up Punch
 Protect
 Psychic
 Psychic Fangs
@@ -154,6 +173,7 @@ Scale Shot
 Shadow Ball
 Shadow Claw
 Shadow Force
+Shadow Punch
 Shadow Sneak
 Shell Smash
 Skill Swap
@@ -184,6 +204,8 @@ Taunt
 Techno Blast
 Throat Chop
 Thunder
+Thunder Fang
+Thunder Punch
 Thunder Wave
 Thunderbolt
 Thunderclap

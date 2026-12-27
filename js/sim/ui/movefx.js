@@ -5156,6 +5156,390 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ poltergeist(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Poltergeist', col: '#a855f7', dur: 1520, hitAt: .58, shake: 14 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#1e1033', .48 * env);
+   for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + p * 7;
+    const rad = p < .56 ? D.lerp(76, 16, p / .56) : D.lerp(16, 102, (p - .56) / .44);
+    const ox = T.x + Math.cos(a) * rad * D.z, oy = T.y + Math.sin(a) * rad * .58 * D.z;
+    D.rect(ox - 7 * D.z, oy - 7 * D.z, 14 * D.z, 14 * D.z, i % 2 ? '#c084fc' : '#6d28d9', p < .56 ? 1 : 1 - (p - .56) / .44);
+    D.disk(ox, oy, 4 * D.z, '#fef08a', env);
+   }
+   if (p >= .52) {
+    const h = D.clamp((p - .52) / .48), fade = 1 - h;
+    D.ring(T.x, T.y, (18 + 110 * h) * D.z, (12 + 68 * h) * D.z, '#a855f7', D.u * 2.8, fade);
+    D.stamp('skull', T.x, T.y - 18 * D.z * h, 1.8, { '+': '#f5d0fe', '#': '#7e22ce' }, fade);
+   }
+  });
+ },
+
+ crushgrip(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Crush Grip', col: '#d4d4d8', dur: 1380, hitAt: .52, shake: 16 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   const squeeze = p < .5 ? D.clamp(p / .48) : 1 - D.clamp((p - .65) / .35);
+   const gap = D.lerp(92, 18, squeeze) * D.z;
+   D.tintScreen('#27272a', .28 * squeeze);
+   D.stamp('fist', T.x - gap, T.y, 2.2, { '+': '#fff', '#': '#a1a1aa', '-': '#3f3f46' }, squeeze);
+   D.stamp('fist', T.x + gap, T.y, 2.2, { '+': '#fff', '#': '#a1a1aa', '-': '#3f3f46' }, squeeze, true);
+   if (p >= .48) {
+    const h = D.clamp((p - .48) / .52), fade = 1 - h;
+    D.ring(T.x, T.y, (16 + 104 * h) * D.z, (10 + 62 * h) * D.z, '#fde047', D.u * 2.8, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp('star4', T.x + Math.cos(a) * 76 * D.z * h, T.y + Math.sin(a) * 54 * D.z * h, 1.3, { '+': '#fff', '#': '#f87171' }, fade);
+    }
+   }
+  });
+ },
+
+ outrage(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Outrage', col: '#ef4444', dur: 1520, hitAt: .5, shake: 20 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#450a0a', .46 * env);
+   for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + p * 6;
+    D.stamp('flame', M.x + Math.cos(a) * 44 * D.z, M.y + Math.sin(a) * 28 * D.z - 12 * D.z, 1.3, { '+': '#fef08a', '#': '#dc2626' }, env);
+   }
+   if (p >= .24) {
+    for (let s = 0; s < 3; s++) {
+     const sq = D.clamp((p - .24 - s * .14) / .28);
+     if (sq <= 0 || sq >= 1) continue;
+     const fade = 1 - sq;
+     const sx = (s - 1) * 22 * D.z;
+     D.line(T.x - 64 * D.z + sx, T.y - 52 * D.z, T.x + 64 * D.z + sx, T.y + 52 * D.z, '#ef4444', D.u * 4.5, fade);
+     D.line(T.x - 64 * D.z + sx, T.y - 52 * D.z, T.x + 64 * D.z + sx, T.y + 52 * D.z, '#fde047', D.u * 2, fade);
+     D.ring(T.x + sx, T.y, (16 + 90 * sq) * D.z, (10 + 56 * sq) * D.z, '#a855f7', D.u * 2.4, fade);
+    }
+   }
+  });
+ },
+
+ hydrocannon(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Hydro Cannon', col: '#0284c7', dur: 1680, hitAt: .54, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#0c4a6e', .34 * Math.sin(p * Math.PI));
+   if (p < .32) {
+    const q = p / .32;
+    D.disk(M.x, M.y, 26 * D.z * q, '#0284c7', .9);
+    D.disk(M.x, M.y, 13 * D.z * q, '#e0f2fe', 1);
+    D.ring(M.x, M.y, (64 - 40 * q) * D.z, (42 - 26 * q) * D.z, '#38bdf8', D.u * 2.4, q);
+   } else if (p < .82) {
+    const q = D.clamp((p - .32) / .2), fade = 1 - D.clamp((p - .64) / .18);
+    const ex = D.lerp(M.x, T.x, q), ey = D.lerp(M.y, T.y, q);
+    D.line(M.x, M.y, ex, ey, '#0369a1', D.u * 12, fade * .75);
+    D.line(M.x, M.y, ex, ey, '#38bdf8', D.u * 7.2, fade * .95);
+    D.line(M.x, M.y, ex, ey, '#e0f2fe', D.u * 3.2, fade);
+    for (let r = 0; r < 4; r++) {
+     const rq = D.clamp(q - r * .2);
+     D.ring(D.lerp(M.x, T.x, rq), D.lerp(M.y, T.y, rq), 20 * D.z, 42 * D.z, '#7dd3fc', D.u * 2.2, fade * .85);
+    }
+   }
+   if (p >= .5) {
+    const h = D.clamp((p - .5) / .5), fade = 1 - h;
+    D.ring(T.x, T.y, (22 + 138 * h) * D.z, (14 + 84 * h) * D.z, '#38bdf8', D.u * 3.2, fade);
+    for (let i = 0; i < 12; i++) {
+     const a = (i / 12) * Math.PI * 2;
+     D.disk(T.x + Math.cos(a) * 92 * D.z * h, T.y + Math.sin(a) * 58 * D.z * h, 7 * D.z, i % 2 ? '#e0f2fe' : '#0ea5e9', fade);
+    }
+   }
+  });
+ },
+
+ frenzyplant(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Frenzy Plant', col: '#16a34a', dur: 1680, hitAt: .52, shake: 18 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#052e16', .34 * Math.sin(p * Math.PI));
+   for (let r = 0; r < 6; r++) {
+    const rq = D.clamp((p - r * .07) / .45);
+    if (rq <= 0) continue;
+    const rx = D.lerp(M.x, T.x, (r + 1) / 6), ry = D.lerp(M.y, T.y, (r + 1) / 6);
+    const h = (r === 5 ? 115 : 68 + (r % 2) * 24) * D.z * Math.min(1, rq * 2);
+    const fade = r === 5 ? 1 - D.clamp((p - .65) / .35) : 1 - D.clamp((p - .55 - r * .04) / .3);
+    D.line(rx - 10 * D.z, ry + 18 * D.z, rx + 4 * D.z, ry + 18 * D.z - h, '#14532d', D.u * 7, fade);
+    D.line(rx - 10 * D.z, ry + 18 * D.z, rx + 4 * D.z, ry + 18 * D.z - h, '#22c55e', D.u * 3.8, fade);
+    D.stamp('leaf', rx + 8 * D.z, ry + 18 * D.z - h, 1.3, { '+': '#bbf7d0', '#': '#22c55e', '-': '#14532d' }, fade);
+   }
+   if (p >= .48) {
+    const h = D.clamp((p - .48) / .52), fade = 1 - h;
+    D.ring(T.x, T.y, (20 + 120 * h) * D.z, (12 + 72 * h) * D.z, '#4ade80', D.u * 3, fade);
+   }
+  });
+ },
+
+ blastburn(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Blast Burn', col: '#ea580c', dur: 1700, hitAt: .52, shake: 22 }, (D, p, tick) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#431407', .52 * Math.sin(p * Math.PI));
+   if (p >= .16 && p < .78) {
+    const q = D.clamp((p - .16) / .3), fade = 1 - D.clamp((p - .56) / .22);
+    D.ring(T.x, T.y + 18 * D.z, (20 + 148 * q) * D.z, (10 + 52 * q) * D.z, '#dc2626', D.u * 4.5, fade);
+    D.ring(T.x, T.y + 18 * D.z, (14 + 108 * q) * D.z, (7 + 36 * q) * D.z, '#fef08a', D.u * 2.5, fade);
+   }
+   if (p >= .36) {
+    const h = D.clamp((p - .36) / .64), fade = 1 - h;
+    const ph = 158 * D.z * Math.min(1, h * 2.2);
+    D.rect(T.x - 42 * D.z, T.y + 20 * D.z - ph, 84 * D.z, ph, '#dc2626', fade * .85);
+    D.rect(T.x - 26 * D.z, T.y + 20 * D.z - ph, 52 * D.z, ph, '#f97316', fade * .95);
+    D.rect(T.x - 12 * D.z, T.y + 20 * D.z - ph, 24 * D.z, ph, '#fef08a', fade);
+    for (let i = 0; i < 8; i++) {
+     D.stamp('flame', T.x + Math.sin(i * 1.4 + tick * .2) * 62 * D.z * h, T.y - 32 * D.z * h - i * 10 * D.z * h, 1.5, { '+': '#fef08a', '#': '#ea580c' }, fade);
+    }
+   }
+  });
+ },
+
+ avalanche(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Avalanche', col: '#67e8f9', dur: 1460, hitAt: .54, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#082f49', .36 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 10; i++) {
+    const st = i * .045, q = D.clamp((p - st) / .48);
+    if (q <= 0 || q >= 1) continue;
+    const bx = T.x + ((i % 5) - 2) * 24 * D.z;
+    const by = D.lerp(-24 * D.z, T.y + 16 * D.z, q * q);
+    D.disk(bx, by, (10 + (i % 3) * 4) * D.z, i % 2 ? '#e0f2fe' : '#bae6fd', 1);
+    D.disk(bx - 2 * D.z, by - 2 * D.z, 5 * D.z, '#ffffff', 1);
+   }
+   if (p >= .5) {
+    const h = D.clamp((p - .5) / .5), fade = 1 - h;
+    D.ring(T.x, T.y + 16 * D.z, (20 + 124 * h) * D.z, (12 + 54 * h) * D.z, '#7dd3fc', D.u * 3, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.stamp('crystal', T.x + Math.cos(a) * 84 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h, 1.3, { '+': '#fff', '#': '#67e8f9', '-': '#0284c7' }, fade);
+    }
+   }
+  });
+ },
+
+ assurance(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Assurance', col: '#7c3aed', dur: 1220, hitAt: .48, shake: 14 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#090514', .4 * Math.sin(p * Math.PI));
+   const q = Math.min(1, p / .48);
+   const r = D.lerp(88, 12, q) * D.z;
+   D.ring(T.x, T.y, r, r * .65, '#4c1d95', D.u * 3, q);
+   D.stamp('fist', T.x - (1 - q) * 38 * D.z, T.y - (1 - q) * 28 * D.z, 2.1, { '+': '#e9d5ff', '#': '#6d28d9', '-': '#1e1b4b' }, 1);
+   if (p >= .45) {
+    const h = D.clamp((p - .45) / .55), fade = 1 - h;
+    D.ring(T.x, T.y, (18 + 98 * h) * D.z, (12 + 64 * h) * D.z, '#a855f7', D.u * 2.8, fade);
+    D.stamp('star4', T.x, T.y, 1.75, { '+': '#fff', '#': '#c084fc' }, fade);
+   }
+  });
+ },
+
+ electroball(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Electro Ball', col: '#facc15', dur: 1320, hitAt: .54, shake: 14 }, (D, p, tick) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .56) {
+    const q = D.clamp(p / .54);
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 38 * D.z;
+    D.disk(bx, by, (14 + 18 * Math.min(1, q * 2)) * D.z, '#eab308', .95);
+    D.disk(bx, by, (9 + 11 * Math.min(1, q * 2)) * D.z, '#fef08a', 1);
+    D.disk(bx, by, 6 * D.z, '#ffffff', 1);
+    for (let i = 0; i < 4; i++) {
+     const a = p * 18 + (i * Math.PI) / 2;
+     D.line(bx, by, bx + Math.cos(a) * 34 * D.z, by + Math.sin(a) * 28 * D.z, '#38bdf8', D.u * 1.8, .9, 7 * D.z, tick + i);
+    }
+   }
+   if (p >= .52) {
+    const h = D.clamp((p - .52) / .48), fade = 1 - h;
+    D.tintScreen('#fef9c3', .3 * (1 - Math.min(1, h * 2.5)));
+    D.ring(T.x, T.y, (18 + 112 * h) * D.z, (12 + 72 * h) * D.z, '#facc15', D.u * 3, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.line(T.x, T.y, T.x + Math.cos(a) * 90 * D.z * h, T.y + Math.sin(a) * 62 * D.z * h, '#fef08a', D.u * 2, fade, 9 * D.z, tick + i);
+    }
+   }
+  });
+ },
+
+ hyperfang(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Hyper Fang', col: '#f8fafc', dur: 1120, hitAt: .46, shake: 14 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), gap = p < .46 ? D.lerp(56, 8, p / .46) : D.lerp(8, 22, (p - .46) / .54);
+   const fade = p < .78 ? 1 : 1 - (p - .78) / .22;
+   D.stamp('fang', T.x, T.y - gap * D.z, 2.35, { '+': '#fff', '#': '#e2e8f0', '-': '#94a3b8' }, fade);
+   D.stamp('fang', T.x, T.y + gap * D.z, 2.35, { '+': '#fff', '#': '#e2e8f0', '-': '#94a3b8' }, fade, false, true);
+   if (p >= .44) { const h = (p - .44) / .56; D.ring(T.x, T.y, (16 + 88 * h) * D.z, (10 + 54 * h) * D.z, '#f8fafc', D.u * 2.4, 1 - h); }
+  });
+ },
+
+ poisonfang(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Poison Fang', col: '#a855f7', dur: 1160, hitAt: .46, shake: 12 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), gap = p < .46 ? D.lerp(52, 8, p / .46) : D.lerp(8, 20, (p - .46) / .54);
+   const fade = p < .8 ? 1 : 1 - (p - .8) / .2;
+   D.stamp('fang', T.x, T.y - gap * D.z, 2.15, { '+': '#e9d5ff', '#': '#a855f7', '-': '#581c87' }, fade);
+   D.stamp('fang', T.x, T.y + gap * D.z, 2.15, { '+': '#e9d5ff', '#': '#a855f7', '-': '#581c87' }, fade, false, true);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (14 + 84 * h) * D.z, (10 + 52 * h) * D.z, '#a3e635', D.u * 2.2, 1 - h);
+    for (let i = 0; i < 6; i++) D.disk(T.x + (i - 2.5) * 18 * D.z, T.y + h * h * 44 * D.z, 4.5 * D.z, i % 2 ? '#a3e635' : '#c084fc', 1 - h);
+   }
+  });
+ },
+
+ thunderfang(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Thunder Fang', col: '#facc15', dur: 1160, hitAt: .46, shake: 14 }, (D, p, tick) => {
+   const T = D.midOf(targets[0] || u), gap = p < .46 ? D.lerp(52, 8, p / .46) : D.lerp(8, 20, (p - .46) / .54);
+   const fade = p < .8 ? 1 : 1 - (p - .8) / .2;
+   D.stamp('fang', T.x, T.y - gap * D.z, 2.15, { '+': '#fef9c3', '#': '#facc15', '-': '#a16207' }, fade);
+   D.stamp('fang', T.x, T.y + gap * D.z, 2.15, { '+': '#fef9c3', '#': '#facc15', '-': '#a16207' }, fade, false, true);
+   if (p >= .42) {
+    const h = (p - .42) / .58;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.line(T.x, T.y, T.x + Math.cos(a) * 76 * D.z * h, T.y + Math.sin(a) * 52 * D.z * h, i % 2 ? '#fff' : '#facc15', D.u * 2, 1 - h, 8 * D.z, tick + i);
+    }
+   }
+  });
+ },
+
+ icefang(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Ice Fang', col: '#67e8f9', dur: 1160, hitAt: .46, shake: 12 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), gap = p < .46 ? D.lerp(52, 8, p / .46) : D.lerp(8, 20, (p - .46) / .54);
+   const fade = p < .8 ? 1 : 1 - (p - .8) / .2;
+   D.stamp('fang', T.x, T.y - gap * D.z, 2.15, { '+': '#fff', '#': '#67e8f9', '-': '#0284c7' }, fade);
+   D.stamp('fang', T.x, T.y + gap * D.z, 2.15, { '+': '#fff', '#': '#67e8f9', '-': '#0284c7' }, fade, false, true);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.stamp('crystal', T.x + Math.cos(a) * 66 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.15, { '+': '#fff', '#': '#67e8f9', '-': '#0284c7' }, 1 - h);
+    }
+   }
+  });
+ },
+
+ firefang(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Fire Fang', col: '#f97316', dur: 1160, hitAt: .46, shake: 13 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), gap = p < .46 ? D.lerp(52, 8, p / .46) : D.lerp(8, 20, (p - .46) / .54);
+   const fade = p < .8 ? 1 : 1 - (p - .8) / .2;
+   D.stamp('fang', T.x, T.y - gap * D.z, 2.15, { '+': '#fef08a', '#': '#f97316', '-': '#991b1b' }, fade);
+   D.stamp('fang', T.x, T.y + gap * D.z, 2.15, { '+': '#fef08a', '#': '#f97316', '-': '#991b1b' }, fade, false, true);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.stamp('flame', T.x + Math.cos(a) * 64 * D.z * h, T.y + Math.sin(a) * 42 * D.z * h, 1.25, { '+': '#fef08a', '#': '#ea580c' }, 1 - h);
+    }
+   }
+  });
+ },
+
+ cometpunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Comet Punch', col: '#f8fafc', dur: 1180, hitAt: .32, shake: 12 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   for (let i = 0; i < 4; i++) {
+    const q = D.clamp((p - i * .16) / .3); if (q <= 0 || q >= 1) continue;
+    const ox = ((i % 2) ? 24 : -24) * D.z, oy = (i < 2 ? -14 : 14) * D.z;
+    D.stamp('fist', T.x + ox, T.y + oy, 1.85, { '+': '#fff', '#': '#e2e8f0', '-': '#64748b' }, 1 - q * .5);
+    D.ring(T.x + ox, T.y + oy, (12 + 48 * q) * D.z, (8 + 32 * q) * D.z, '#fde047', D.u * 2, 1 - q);
+   }
+  });
+ },
+
+ megapunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Mega Punch', col: '#f97316', dur: 1240, hitAt: .46, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   const sc = p < .46 ? D.lerp(1.2, 2.75, p / .46) : D.lerp(2.75, 2.1, (p - .46) / .54);
+   D.stamp('fist', T.x, T.y, sc, { '+': '#fef9c3', '#': '#f97316', '-': '#9a3412' }, p < .8 ? 1 : 1 - (p - .8) / .2);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (18 + 114 * h) * D.z, (12 + 72 * h) * D.z, '#facc15', D.u * 3.2, 1 - h);
+    D.stamp('star4', T.x, T.y, 1.85, { '+': '#fff', '#': '#fb923c' }, 1 - h);
+   }
+  });
+ },
+
+ thunderpunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Thunder Punch', col: '#facc15', dur: 1220, hitAt: .46, shake: 15 }, (D, p, tick) => {
+   const T = D.midOf(targets[0] || u);
+   D.stamp('fist', T.x, T.y, 2.25, { '+': '#fef9c3', '#': '#facc15', '-': '#a16207' }, p < .78 ? 1 : 1 - (p - .78) / .22);
+   if (p >= .4) {
+    const h = (p - .4) / .6;
+    D.ring(T.x, T.y, (16 + 96 * h) * D.z, (10 + 62 * h) * D.z, '#38bdf8', D.u * 2.4, 1 - h);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2;
+     D.line(T.x, T.y, T.x + Math.cos(a) * 82 * D.z * h, T.y + Math.sin(a) * 56 * D.z * h, i % 2 ? '#fff' : '#facc15', D.u * 2.2, 1 - h, 8 * D.z, tick + i);
+    }
+   }
+  });
+ },
+
+ dizzypunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Dizzy Punch', col: '#f472b6', dur: 1280, hitAt: .44, shake: 12 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.stamp('fist', T.x, T.y, 2.1, { '+': '#fff', '#': '#f472b6', '-': '#9d174d' }, p < .65 ? 1 : 1 - (p - .65) / .35);
+   if (p >= .38) {
+    const h = (p - .38) / .62;
+    for (let i = 0; i < 5; i++) {
+     const a = h * 9 + (i / 5) * Math.PI * 2;
+     D.stamp('star4', T.x + Math.cos(a) * 44 * D.z, T.y - 34 * D.z + Math.sin(a) * 14 * D.z, 1.15, { '+': '#fff', '#': i % 2 ? '#facc15' : '#f472b6' }, 1 - h);
+    }
+   }
+  });
+ },
+
+ dynamicpunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Dynamic Punch', col: '#ef4444', dur: 1380, hitAt: .48, shake: 20 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#450a0a', .3 * Math.sin(p * Math.PI));
+   D.stamp('fist', T.x, T.y, 2.6, { '+': '#fef08a', '#': '#ef4444', '-': '#7f1d1d' }, p < .78 ? 1 : 1 - (p - .78) / .22);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (18 + 122 * h) * D.z, (12 + 76 * h) * D.z, '#ef4444', D.u * 3.4, 1 - h);
+    D.ring(T.x, T.y, (12 + 86 * h) * D.z, (8 + 54 * h) * D.z, '#fde047', D.u * 2.2, 1 - h);
+   }
+  });
+ },
+
+ focuspunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Focus Punch', col: '#f59e0b', dur: 1480, hitAt: .6, shake: 22 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   if (p < .44) {
+    const q = p / .44;
+    D.ring(M.x, M.y, (86 - 58 * q) * D.z, (58 - 38 * q) * D.z, '#f59e0b', D.u * 2.4, q);
+    D.disk(M.x, M.y, 20 * D.z * q, '#fef08a', .9 * q);
+   }
+   if (p >= .42) {
+    const h = (p - .42) / .58;
+    D.stamp('fist', D.lerp(M.x, T.x, Math.min(1, h * 3)), D.lerp(M.y, T.y, Math.min(1, h * 3)), 2.75, { '+': '#fff', '#': '#f59e0b', '-': '#92400e' }, 1 - D.clamp((h - .5) / .5));
+    if (p >= .58) {
+     const ih = (p - .58) / .42;
+     D.tintScreen('#fef3c7', .35 * (1 - ih));
+     D.ring(T.x, T.y, (22 + 138 * ih) * D.z, (14 + 86 * ih) * D.z, '#f97316', D.u * 3.6, 1 - ih);
+    }
+   }
+  });
+ },
+
+ shadowpunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Shadow Punch', col: '#7c3aed', dur: 1180, hitAt: .46, shake: 13 }, (D, p) => {
+   const T = D.midOf(targets[0] || u);
+   D.tintScreen('#0f0722', .44 * Math.sin(p * Math.PI));
+   D.disk(T.x, T.y, 44 * D.z * Math.sin(p * Math.PI), '#3b0764', .6);
+   D.stamp('fist', T.x, T.y, 2.3, { '+': '#e9d5ff', '#': '#7c3aed', '-': '#1e1b4b' }, p < .78 ? 1 : 1 - (p - .78) / .22);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (16 + 92 * h) * D.z, (10 + 58 * h) * D.z, '#c084fc', D.u * 2.6, 1 - h);
+   }
+  });
+ },
+
+ poweruppunch(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Power-Up Punch', col: '#fb923c', dur: 1220, hitAt: .46, shake: 13 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.stamp('fist', T.x, T.y, 2.15, { '+': '#fef08a', '#': '#fb923c', '-': '#9a3412' }, p < .74 ? 1 : 1 - (p - .74) / .26);
+   if (p >= .44) {
+    const h = (p - .44) / .56;
+    D.ring(T.x, T.y, (16 + 86 * h) * D.z, (10 + 54 * h) * D.z, '#fb923c', D.u * 2.6, 1 - h);
+    // Rising Attack boost aura around user
+    D.ring(M.x, M.y + 18 * D.z - 52 * D.z * h, 36 * D.z, 12 * D.z, '#facc15', D.u * 2.2, 1 - h);
+   }
+  });
  }
 };
 
@@ -5472,6 +5856,90 @@ async function mega(ctx, el, change) {
  await F.wait(1000); F.layer.remove();
 }
 
+const TERA_PAL = {
+ normal: ['#e2e8f0', '#94a3b8'], fire: ['#fb923c', '#dc2626'], water: ['#38bdf8', '#1d4ed8'],
+ electric: ['#fde047', '#eab308'], grass: ['#4ade80', '#15803d'], ice: ['#67e8f9', '#0284c7'],
+ fighting: ['#f87171', '#991b1b'], poison: ['#c084fc', '#6b21a8'], ground: ['#facc15', '#a16207'],
+ flying: ['#a5b4fc', '#4f46e5'], psychic: ['#f472b6', '#be185d'], bug: ['#a3e635', '#4d7c0f'],
+ rock: ['#fde68a', '#92400e'], ghost: ['#a78bfa', '#4c1d95'], dragon: ['#818cf8', '#4338ca'],
+ dark: ['#a1a1aa', '#27272a'], steel: ['#cbd5e1', '#475569'], fairy: ['#f9a8d4', '#db2777'],
+ stellar: ['#38bdf8', '#f472b6']
+};
+
+/** Terastallization: crystal crown forms, sprite is infused with the Tera type color, emits type-specific elemental FX, and optionally swaps form (Terapagos-Stellar). */
+async function tera(ctx, el, typeName, change) {
+ let img = el.querySelector('.bx-sprite') || el;
+ const F = make(ctx), p = spot(ctx, el), z = p.z;
+ const tk = customKey(typeName || 'Normal') || 'normal';
+ const [c1, c2] = TERA_PAL[tk] || TERA_PAL.normal;
+ const stellar = tk === 'stellar';
+ const hues = ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a78bfa', '#fb923c'];
+ // Brief atmospheric dim
+ const dim = F.part('flat', '#000', '#000', 0, 0, 1);
+ dim.style.cssText = `position:absolute;inset:0;background:${stellar ? 'radial-gradient(circle at 50% 45%,#1e1b4b,#020617)' : '#050914'};opacity:0`;
+ F.anim(dim, [{ opacity: 0 }, { opacity: .62, offset: .18 }, { opacity: .58, offset: .82 }, { opacity: 0 }], 2100);
+ // Converging crystal prism shards
+ for (let i = 0; i < 24; i++) {
+  const a = (i / 24) * Math.PI * 2, c = stellar ? hues[i % hues.length] : (i % 2 ? c1 : c2);
+  F.anim(F.part('shard', c, '#fff', p.x, p.y, 18 * z), [
+   F.at(Math.cos(a) * 128 * z, Math.sin(a) * 92 * z, .4, a * 57, 0),
+   F.at(Math.cos(a + 1.2) * 58 * z, Math.sin(a + 1.2) * 42 * z, 1.1, a * 57 + 90, 1),
+   F.at(0, 0, .25, a * 57 + 180, 0)
+  ], 760, i * 16);
+ }
+ img.animate([{ filter: 'none' }, { filter: `brightness(6) drop-shadow(0 0 18px ${c1})` }], { duration: 760 * ctx.k(), fill: 'forwards' });
+ await F.wait(640);
+ // Expanding crystalline shell ring
+ const shell = document.createElement('div');
+ shell.style.cssText = `position:absolute;left:${p.x - 62 * z}px;top:${p.y - 62 * z}px;width:${124 * z}px;height:${124 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${c1};background:${stellar ? 'conic-gradient(#f472b688,#facc1588,#34d39988,#38bdf888,#a78bfa88,#f472b688)' : `radial-gradient(circle, ${c1}aa, ${c2}66 60%, transparent)`};box-shadow:0 0 28px ${c1};pointer-events:none`;
+ F.layer.appendChild(shell);
+ F.anim(shell, [
+  { transform: 'scale(.15) rotate(0deg)', opacity: 0 },
+  { transform: 'scale(1.05) rotate(120deg)', opacity: 1, offset: .45 },
+  { transform: 'scale(2.1) rotate(240deg)', opacity: 0 }
+ ], 880);
+ await F.wait(380);
+ img.getAnimations().forEach((a) => a.cancel());
+ if (typeof change === 'function') img = change() || img;
+ // Type-specific elemental burst around the Pokemon
+ const burstCount = stellar ? 20 : 16;
+ for (let i = 0; i < burstCount; i++) {
+  const a = (i / burstCount) * Math.PI * 2;
+  const col = stellar ? hues[i % hues.length] : (i % 2 ? c1 : c2);
+  let shape = 'spark';
+  if (tk === 'water' || tk === 'poison') shape = 'dot';
+  else if (tk === 'ice' || tk === 'rock' || tk === 'steel' || tk === 'crystal' || stellar) shape = 'shard';
+  else if (tk === 'fire' || tk === 'electric' || tk === 'dragon' || tk === 'ghost') shape = 'dot';
+  else if (tk === 'grass' || tk === 'bug' || tk === 'flying') shape = 'shard';
+  const dist = (78 + (i % 3) * 26) * z;
+  const rise = tk === 'fire' || tk === 'ghost' || tk === 'fairy' || tk === 'psychic' ? -36 * z : tk === 'water' || tk === 'rock' || tk === 'ice' ? 20 * z : 0;
+  F.anim(F.part(shape, col, '#fff', p.x, p.y, (14 + (i % 3) * 6) * z), [
+   F.at(0, 0, .35, a * 57, 0),
+   F.at(Math.cos(a) * dist * .6, Math.sin(a) * dist * .45 + rise * .5, 1.25, a * 57 + 60, 1),
+   F.at(Math.cos(a) * dist, Math.sin(a) * dist * .7 + rise, .2, a * 57 + 160, 0)
+  ], 760, i * 18);
+ }
+ // Secondary rising elemental ring (Fire embers, Water splash, Electric arcs, etc.)
+ for (let j = 0; j < 8; j++) {
+  const ox = (j - 3.5) * 18 * z;
+  const col = stellar ? hues[j % hues.length] : (j % 2 ? '#fff' : c1);
+  F.anim(F.part('dot', col, '#fff', p.x + ox, p.y + 28 * z, 9 * z), [
+   F.at(0, 0, .5, 0, 0),
+   F.at(rnd(16) * z, -52 * z, 1.15, 0, 1),
+   F.at(rnd(24) * z, -96 * z, .2, 0, 0)
+  ], 780, j * 40);
+ }
+ F.anim(ctx.scene, [0, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 340, 0, { fill: 'none' });
+ img.animate([
+  { filter: `brightness(5) drop-shadow(0 0 22px ${c1})`, scale: '.88' },
+  { filter: `brightness(1.6) drop-shadow(0 0 18px ${c1})`, scale: '1.2', offset: .45 },
+  { filter: 'none', scale: '1' }
+ ], { duration: 760 * ctx.k() });
+ label(F, p, stellar ? 'STELLAR TERA!' : 'TERA ' + String(typeName || 'NORMAL').toUpperCase() + '!', stellar ? '#7c3aed' : c2);
+ await F.wait(960);
+ F.layer.remove();
+}
+
 /** Result screen. kind: 'win' (confetti, fireworks, your team hops), 'loss' (cold rain, your team slumps, no celebration) or 'tie'. */
 function ending(scene, kind, own) {
  const layer = document.createElement('div'); layer.style.cssText = 'position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;container-type:size'; scene.appendChild(layer);
@@ -5507,5 +5975,5 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, hit, crit, miss, ailment, berry, AIL };
+root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, tera, hit, crit, miss, ailment, berry, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);

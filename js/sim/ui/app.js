@@ -119,6 +119,7 @@
                 'aegislash-blade': 'aegislash-blade',
                 'zygarde-complete': 'zygarde-complete',
                 'palafin-hero': 'palafin-hero',
+                'mimikyu': 'mimikyu', 'mimikyu-busted': 'mimikyu-busted',
                 'terapagos-terastal': 'terapagos-terastal', 'terapagos-stellar': 'terapagos-stellar'
             };
             if (FORM_SLUGS[key]) {
@@ -1190,6 +1191,12 @@
             const q = (cls, uid) => Array.from(scene.querySelectorAll(cls)).find((e) => e.getAttribute('data-uid') === String(uid));
             const el = (uid) => q('.bx-mon', uid); const viewer = this.screen === 'replay' ? null : this.viewer(); const v = VM.battleView(bt, viewer); const msg = this.root.querySelector('.bx-msg');
             const hum0 = this.actingSide();
+            // Seed v.sides[i].conds from the pre-turn canvas so screens/tailwind cast mid-turn don't appear before their move runs.
+            const prevAir = scene.querySelector && scene.querySelector('.bx-canvas.air');
+            if (prevAir && prevAir.__fx && v && Array.isArray(v.sides)) {
+                v.sides[hum0] = Object.assign({}, v.sides[hum0], { conds: Object.assign({}, prevAir.__fx.own || {}) });
+                v.sides[1 - hum0] = Object.assign({}, v.sides[1 - hum0], { conds: Object.assign({}, prevAir.__fx.foe || {}) });
+            }
             const liveMons = new Map(this._sceneMons || []);
             this._sceneMons = liveMons;
             const gone = {}; const shown = new Set(); const berryEffects = new Map();
@@ -1387,10 +1394,44 @@
                     }
                 } else if (e.kind === 'tera' && targetUid && liveMons.has(String(targetUid))) {
                     const mv = liveMons.get(String(targetUid));
+                    const btMon = this.findBtMon(bt, targetUid);
                     mv.terastallized = true; mv.teraType = e.teraType || mv.declaredTeraType || mv.teraType;
-                    if (m) m.className += ' tera-flash mvt-' + slug(mv.teraType || 'Normal');
+                    const tSlug = slug(mv.teraType || 'Normal');
+                    // If Terapagos is transforming into Stellar Form on the next log entry, swap its sprite inside the Tera animation.
+                    let formeEntry = null;
+                    for (let j = i + 1; j < Math.min(entries.length, i + 4); j++) {
+                        const nx = entries[j];
+                        if (nx && nx.kind === 'ability' && String(nx.mon) === String(targetUid) && nx.forme === 'Terapagos-Stellar') { formeEntry = nx; break; }
+                    }
+                    const nextSpecies = formeEntry ? formeEntry.forme : null;
+                    const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    if (nextImg) await this.ready(nextImg);
+                    const doSwap = nextImg ? () => {
+                        const old = m.querySelector('.bx-sprite');
+                        if (old) old.replaceWith(nextImg);
+                        mv.species = nextSpecies; mv.spriteName = nextSpecies;
+                        if (formeEntry.ability) {
+                            mv.ability = formeEntry.ability;
+                            const rec = bt.data && bt.data.ability ? bt.data.ability(formeEntry.ability) : null;
+                            mv.abilityDesc = rec && rec.description ? rec.description : '';
+                        }
+                        if (btMon && mv.own) mv.stats = Object.assign({ hp: btMon.maxHp }, btMon.stats);
+                        const spRec = bt.data && bt.data.species ? bt.data.species(nextSpecies) : null;
+                        if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
+                        formeEntry._swappedInTera = true;
+                        return nextImg;
+                    } : null;
+                    if (m && fx.tera) {
+                        await fx.tera(ctx, m, mv.teraType || 'Normal', doSwap);
+                        m.classList.add('is-tera', 'mvt-' + tSlug);
+                    } else if (m) {
+                        if (doSwap) doSwap();
+                        m.className += ' tera-flash is-tera mvt-' + tSlug;
+                        await new Promise((r) => setTimeout(r, 450 * ctx.k()));
+                    }
                     refreshPlate(targetUid);
-                    await new Promise((r) => setTimeout(r, 450 * ctx.k()));
+                } else if (e.kind === 'ability' && targetUid && e.forme && e._swappedInTera) {
+                    refreshPlate(targetUid);
                 } else if (e.kind === 'mega' && m && /Mega Evolved|Primal Reversion/.test(e.text)) {
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
                     // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
@@ -1416,19 +1457,21 @@
                 } else if (e.kind === 'field') {
                     let sideChanged = false;
                     const txt = String(e.text || '');
-                    const sideKey = /Light Screen/i.test(txt) ? 'lightScreen' : /Aurora Veil/i.test(txt) ? 'auroraVeil' : /Reflect/i.test(txt) ? 'reflect' : /Tailwind/i.test(txt) ? 'tailwind' : /Safeguard/i.test(txt) ? 'safeguard' : null;
+                    const sideKey = e.cond || (/Light Screen/i.test(txt) ? 'lightScreen' : /Aurora Veil/i.test(txt) ? 'auroraVeil' : /Reflect/i.test(txt) ? 'reflect' : /Tailwind/i.test(txt) ? 'tailwind' : /Safeguard/i.test(txt) ? 'safeguard' : null);
                     if (sideKey && v && Array.isArray(v.sides)) {
-                        const isAdd = /took effect/i.test(txt);
-                        const isRem = /shattered|wore off|removed|petered out|blew away/i.test(txt);
+                        const isAdd = !e.removed && /took effect/i.test(txt);
+                        const isRem = !!e.removed || /shattered|wore off|removed|petered out|blew away/i.test(txt);
                         if (isAdd || isRem) {
-                            let targetSide = null;
+                            let targetSide = (e.side === 0 || e.side === 1) ? e.side : null;
                             if (/Screen Cleaner removed/i.test(txt)) {
                                 v.sides.forEach((sd) => { sd.conds = Object.assign({}, sd.conds); delete sd.conds[sideKey]; });
                                 sideChanged = true;
                             } else {
-                                v.sides.forEach((sd, idx) => {
-                                    if (sd.name && txt.indexOf(sd.name + "'s side") >= 0) targetSide = idx;
-                                });
+                                if (targetSide === null) {
+                                    v.sides.forEach((sd, idx) => {
+                                        if (sd.name && txt.indexOf(sd.name + "'s side") >= 0) targetSide = idx;
+                                    });
+                                }
                                 if (targetSide === null && e.mon !== undefined) {
                                     const bm = this.findBtMon(bt, e.mon);
                                     if (bm) targetSide = bm.side;
@@ -1787,7 +1830,8 @@
             const pt = this.draft && this.draft.pendingTarget; const tg = pt && pt.move && pt.move.targets && pt.move.targets.some((t) => t.side === sideIdx && t.slot === k) ? (isOwn ? ' tgt-ally' : ' tgt-foe') : '';
             const prev = this.prevHp[m.uid]; const hit = prev !== undefined && m.hpPct < prev && !this.reduced;
             const picked = '';
-            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
+            const teraCls = m.terastallized && m.teraType ? ' is-tera mvt-' + slug(m.teraType) : '';
+            const el = h('div', { class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''), 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k, tabindex: '0' },
                 [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;

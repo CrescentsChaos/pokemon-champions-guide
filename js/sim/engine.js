@@ -1461,7 +1461,7 @@
                 const c = this.sides[user.side].cond;
                 if (c[h.side]) return this._fail(user);
                 if (h.requires === 'snow' && this.field.weather !== 'snow' && this.field.weather !== 'hail') return this._fail(user);
-                c[h.side] = (['reflect', 'lightScreen', 'auroraVeil'].includes(h.side) && this.itemKey(user) === 'lightclay') ? 8 : h.turns; this.addLog('field', rec.name + ' took effect on ' + this.sides[user.side].name + "'s side!");
+                c[h.side] = (['reflect', 'lightScreen', 'auroraVeil'].includes(h.side) && this.itemKey(user) === 'lightclay') ? 8 : h.turns; this.addLog('field', rec.name + ' took effect on ' + this.sides[user.side].name + "'s side!", { mon: user.uid, side: user.side, cond: h.side });
             } else if (h.hazard) {
                 const c = this.sides[1 - user.side].cond;
                 if (h.max) { if ((c[h.hazard] || 0) >= h.max) return this._fail(user); c[h.hazard] = (c[h.hazard] || 0) + 1; }
@@ -1641,6 +1641,8 @@
                 else n = mh.min + this.random(mh.max - mh.min + 1, 'number of hits');
             }
             let total = 0, anyHit = false;
+            this._userStatApplied = new Set();
+            try {
             hitList.forEach((t) => {
                 if (t.fainted) return;
                 if (info.eff.heal && info.eff.heal.target === 'ally' && t.side === user.side) { if (this._applyHeal(user, t, info)) anyHit = true; return; }
@@ -1655,6 +1657,7 @@
                 }
                 if (n > 1 && hits > 0) this.addLog('hit', 'Hit ' + hits + ' time(s)!');
             });
+            } finally { this._userStatApplied = null; }
             if (!anyHit) this._crash(user, info);
             if (anyHit && info.eff.statChanges && info.eff.statChanges.some((s) => s.timing === 'after_multihit')) this._applyEffectBlock(user, hitList[0], info, { afterMulti: true });
             if (info.eff.recoil && !info.eff.recoil.onMiss && total > 0 && !user.fainted) {
@@ -1865,7 +1868,8 @@
             const tk = this.defAbilityKey(t, user);
             if (tk === 'disguise' && amount > 0 && !(t.once && t.once.disguiseBusted) && info.rec.damage_class !== 'Status') {
                 t.once = t.once || {}; t.once.disguiseBusted = true;
-                this.addLog('ability', t.name + "'s Disguise was busted!");
+                const bustedName = /^Mimikyu/i.test(t.baseRec.Name) ? 'Mimikyu-Busted' : t.speciesRec.Name;
+                this.addLog('ability', t.name + "'s Disguise was busted!", { mon: t.uid, forme: bustedName });
                 const chip = Math.floor(t.maxHp / 8);
                 const dealt = this.damage(t, chip, t.name + ' took damage from the busted disguise', { indirect: false });
                 return { dealt, hitSub: false, disguise: true };
@@ -1942,8 +1946,12 @@
             if (eff.statChanges) {
                 const groups = new Map();
                 eff.statChanges.forEach((s) => { const k = [s.target, s.chance, s.condition || '', s.timing || ''].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
-                groups.forEach((list) => {
+                groups.forEach((list, gKey) => {
                     const g = list[0];
+                    if (g.target === 'user' && g.condition !== 'per_target_hit' && this._userStatApplied) {
+                        if (this._userStatApplied.has(gKey)) return;
+                        this._userStatApplied.add(gKey);
+                    }
                     if (g.timing === 'on_charge') return; // applied by _useCharge when the charge starts (or is skipped)
                     // 'after_charge' (Geomancy): the effect block only runs on the attack turn, so it applies normally
                     if ((g.timing === 'after_multihit') !== !!o.afterMulti) return;
@@ -2266,7 +2274,7 @@
             [0, 1].forEach((i) => {
                 const c = this.sides[i].cond;
                 [['tailwind', 'The tailwind petered out'], ['safeguard', 'Safeguard wore off'], ['reflect', 'Reflect wore off'], ['lightScreen', 'Light Screen wore off'], ['auroraVeil', 'Aurora Veil wore off']].forEach(([k, txt]) => {
-                    if (typeof c[k] === 'number' && c[k] > 0) { c[k]--; if (c[k] <= 0) { delete c[k]; this.addLog('field', txt + ' on ' + this.sides[i].name + "'s side!"); } }
+                    if (typeof c[k] === 'number' && c[k] > 0) { c[k]--; if (c[k] <= 0) { delete c[k]; this.addLog('field', txt + ' on ' + this.sides[i].name + "'s side!", { side: i, cond: k, removed: true }); } }
                 });
             });
             // 7. field conditions

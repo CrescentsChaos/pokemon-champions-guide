@@ -668,6 +668,60 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 @keyframes bx-teraflash { 0%, 100% { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); } 35%, 65% { filter: brightness(2.6) saturate(.2) drop-shadow(0 0 9px var(--tc, #fff)); } }
 .bx-scene.still .bx-mon.tera-flash .bx-sprite { filter: brightness(1.9) drop-shadow(0 0 9px var(--tc, #fff)); }
 
+/* Persistent Terastallized sprite tint, crystalline rim glow & ambient elemental aura */
+.bx-mon.is-tera .bx-sprite {
+    filter: drop-shadow(0 0 6px var(--tc, #68d6c3)) drop-shadow(0 0 13px color-mix(in srgb, var(--tc, #68d6c3) 72%, transparent)) brightness(1.1) saturate(1.45);
+}
+.bx-mon.is-tera::before {
+    content: "";
+    position: absolute;
+    left: 12%; right: 12%; bottom: 4%; height: 86%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--tc, #68d6c3) 34%, transparent) 0%, transparent 72%);
+    box-shadow: inset 0 0 18px color-mix(in srgb, var(--tc, #68d6c3) 45%, transparent);
+    pointer-events: none;
+    z-index: 0;
+    animation: bx-tera-aura calc(1.9s * var(--bx-spd)) ease-in-out infinite;
+}
+.bx-mon.is-tera::after {
+    content: "";
+    position: absolute;
+    left: 10%; right: 10%; bottom: -4px; height: 18px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--tc, #68d6c3) 85%, #fff);
+    box-shadow: 0 0 12px var(--tc, #68d6c3), inset 0 0 8px var(--tc, #68d6c3);
+    pointer-events: none;
+    z-index: 0;
+    animation: bx-tera-ring calc(2.2s * var(--bx-spd)) ease-in-out infinite;
+}
+@keyframes bx-tera-aura { 50% { opacity: .65; transform: scale(1.06); } }
+@keyframes bx-tera-ring { 50% { opacity: .55; transform: scale(1.08); } }
+.bx-mon.is-tera.mvt-fire .bx-sprite { filter: sepia(.55) saturate(2.4) hue-rotate(-22deg) brightness(1.08) drop-shadow(0 0 8px #fb923c) drop-shadow(0 0 16px #dc2626); }
+.bx-mon.is-tera.mvt-water .bx-sprite { filter: sepia(.55) saturate(2.3) hue-rotate(175deg) brightness(1.08) drop-shadow(0 0 8px #38bdf8) drop-shadow(0 0 16px #1d4ed8); }
+.bx-mon.is-tera.mvt-electric .bx-sprite { filter: sepia(.7) saturate(2.8) hue-rotate(12deg) brightness(1.16) drop-shadow(0 0 8px #fde047) drop-shadow(0 0 16px #eab308); }
+.bx-mon.is-tera.mvt-grass .bx-sprite { filter: sepia(.55) saturate(2.2) hue-rotate(70deg) brightness(1.06) drop-shadow(0 0 8px #4ade80) drop-shadow(0 0 16px #15803d); }
+.bx-mon.is-tera.mvt-ice .bx-sprite { filter: sepia(.45) saturate(2.0) hue-rotate(145deg) brightness(1.2) drop-shadow(0 0 8px #67e8f9) drop-shadow(0 0 16px #0284c7); }
+.bx-mon.is-tera.mvt-fighting .bx-sprite { filter: sepia(.55) saturate(2.3) hue-rotate(-38deg) brightness(1.05) drop-shadow(0 0 8px #f87171) drop-shadow(0 0 16px #991b1b); }
+.bx-mon.is-tera.mvt-poison .bx-sprite { filter: sepia(.55) saturate(2.4) hue-rotate(245deg) brightness(1.06) drop-shadow(0 0 8px #c084fc) drop-shadow(0 0 16px #6b21a8); }
+.bx-mon.is-tera.mvt-ground .bx-sprite { filter: sepia(.68) saturate(1.9) hue-rotate(0deg) brightness(1.02) drop-shadow(0 0 8px #facc15) drop-shadow(0 0 16px #a16207); }
+.bx-mon.is-tera.mvt-flying .bx-sprite { filter: sepia(.4) saturate(1.9) hue-rotate(195deg) brightness(1.12) drop-shadow(0 0 8px #a5b4fc) drop-shadow(0 0 16px #4f46e5); }
+.bx-mon.is-tera.mvt-psychic .bx-sprite { filter: sepia(.55) saturate(2.5) hue-rotate(288deg) brightness(1.12) drop-shadow(0 0 8px #f472b6) drop-shadow(0 0 16px #be185d); }
+.bx-mon.is-tera.mvt-bug .bx-sprite { filter: sepia(.6) saturate(2.3) hue-rotate(48deg) brightness(1.08) drop-shadow(0 0 8px #a3e635) drop-shadow(0 0 16px #4d7c0f); }
+.bx-mon.is-tera.mvt-rock .bx-sprite { filter: sepia(.65) saturate(1.6) hue-rotate(-4deg) brightness(1.02) drop-shadow(0 0 8px #fde68a) drop-shadow(0 0 16px #92400e); }
+.bx-mon.is-tera.mvt-ghost .bx-sprite { filter: sepia(.5) saturate(2.2) hue-rotate(225deg) brightness(.98) drop-shadow(0 0 8px #a78bfa) drop-shadow(0 0 16px #4c1d95); }
+.bx-mon.is-tera.mvt-dragon .bx-sprite { filter: sepia(.55) saturate(2.4) hue-rotate(212deg) brightness(1.08) drop-shadow(0 0 8px #818cf8) drop-shadow(0 0 16px #4338ca); }
+.bx-mon.is-tera.mvt-dark .bx-sprite { filter: grayscale(.35) contrast(1.22) brightness(.86) drop-shadow(0 0 8px #94a3b8) drop-shadow(0 0 16px #18181b); }
+.bx-mon.is-tera.mvt-steel .bx-sprite { filter: grayscale(.6) contrast(1.18) brightness(1.14) drop-shadow(0 0 8px #e2e8f0) drop-shadow(0 0 16px #475569); }
+.bx-mon.is-tera.mvt-fairy .bx-sprite { filter: sepia(.48) saturate(2.2) hue-rotate(298deg) brightness(1.16) drop-shadow(0 0 8px #f9a8d4) drop-shadow(0 0 16px #db2777); }
+.bx-mon.is-tera.mvt-normal .bx-sprite { filter: brightness(1.18) contrast(1.08) drop-shadow(0 0 8px #f8fafc) drop-shadow(0 0 14px #94a3b8); }
+.bx-mon.is-tera.mvt-stellar .bx-sprite { animation: bx-tera-stellar calc(3.2s * var(--bx-spd)) linear infinite; }
+@keyframes bx-tera-stellar {
+    0%, 100% { filter: saturate(2.2) brightness(1.16) hue-rotate(0deg) drop-shadow(0 0 9px #38bdf8) drop-shadow(0 0 16px #f472b6); }
+    33% { filter: saturate(2.2) brightness(1.16) hue-rotate(120deg) drop-shadow(0 0 9px #4ade80) drop-shadow(0 0 16px #fde047); }
+    66% { filter: saturate(2.2) brightness(1.16) hue-rotate(240deg) drop-shadow(0 0 9px #a78bfa) drop-shadow(0 0 16px #fb923c); }
+}
+.bx-mon.is-tera.ko::before, .bx-mon.is-tera.ko::after { opacity: 0 !important; }
+
 /* code-drawn field effects and end-of-battle championship result banner */
 .bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bx-canvas.ground { z-index: 0; } .bx-canvas.air { z-index: 2; }
