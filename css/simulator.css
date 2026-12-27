@@ -318,7 +318,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* sprites — z-index 4 so weather/screens/rooms render strictly behind sprites and only HUDs sit above */
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
-.bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 46%; z-index: 2; }
+.bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 49%; z-index: 2; }
 .bx-mon.own { bottom: 11%; } .bx-mon.own.s0 { left: 28%; bottom: 11%; z-index: 3; } .bx-mon.own.s1 { left: 57%; bottom: 11%; z-index: 4; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
@@ -335,7 +335,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* plates — VGC Championship Broadcast HUD frames tucked neatly in corners away from sprites */
 .bx-hud { position: absolute; z-index: 6; display: flex; flex-direction: column; gap: 5px; width: 32%; }
-.bx-hud.foe { left: 1.8%; top: 2.2%; } .bx-hud.own { right: 1.8%; bottom: 2.2%; }
+.bx-hud.foe { left: 1.8%; top: 2.2%; } .bx-hud.own { right: 1.8%; bottom: 1.2%; gap: 4px; }
 .bx-plate { position: relative; padding: 6px 9px 6px 10px; background: linear-gradient(145deg, rgba(13, 21, 36, .92) 0%, rgba(7, 12, 22, .96) 100%); border: 1px solid rgba(255, 255, 255, .16); border-left: 4px solid #38bdf8; border-radius: 4px 10px 6px 4px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); box-shadow: 0 8px 22px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .14); font-size: 10.5px; cursor: help; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .15s, background .15s, transform .15s, box-shadow .15s; }
 .bx-hud.own .bx-plate { border-left: 1px solid rgba(255, 255, 255, .16); border-right: 4px solid #38bdf8; border-radius: 10px 4px 4px 6px; clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); padding: 6px 10px 6px 9px; }
 .bx-plate::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, .32), transparent 65%); pointer-events: none; }

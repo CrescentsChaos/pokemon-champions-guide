@@ -1181,7 +1181,7 @@
             const plates = Array.from(hud.querySelectorAll ? hud.querySelectorAll('.bx-plate') : []);
             const existing = plates.find((p) => p.getAttribute('data-uid') === String(mView.uid) || (slot != null && p.getAttribute('data-slot') === String(slot)));
             if (existing && existing.replaceWith) { existing.replaceWith(nextEl); return nextEl; }
-            const after = plates.find((p) => Number(p.getAttribute('data-slot')) > Number(slot)) || (hud.querySelector ? hud.querySelector('.bx-balls') : null);
+            const after = plates.find((p) => Number(p.getAttribute('data-slot')) > Number(slot)) || (!isOwn && hud.querySelector ? hud.querySelector('.bx-balls') : null);
             if (hud.insertBefore) hud.insertBefore(nextEl, after || null);
             else hud.appendChild(nextEl);
             return nextEl;
@@ -2028,7 +2028,7 @@
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
-                h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [v.sides[own].active.map((m, k) => this.plate(m, true, k, own)), this.balls(v.sides[own])]),
+                h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [this.balls(v.sides[own]), v.sides[own].active.map((m, k) => this.plate(m, true, k, own))]),
                 h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'TURN ' + v.turn]), this.notes(v)]),
                 tip]);
             const Props = (this.win && this.win.Sim && this.win.Sim.Props) || globalThis.Sim && globalThis.Sim.Props;
