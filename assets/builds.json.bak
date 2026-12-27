@@ -11633,5 +11633,53 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1394",
+        "pokemon": "Latios",
+        "build": "Latios @ Focus Sash\nAbility: Levitate\nEVs: 16 HP / 1 Def / 20 SpA / 1 SpD / 28 Spe\nTimid Nature\n- Heal Pulse\n- Simple Beam\n- Tailwind\n- Draco Meteor",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1395",
+        "pokemon": "Whimsicott",
+        "build": "Whimsicott @ Fairy Feather\nAbility: Prankster\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Moonblast\n- Misty Terrain\n- Tailwind\n- Encore",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1396",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ King’s Rock\nAbility: Unburden\nEVs: 10 HP / 8 Atk / 30 Def / 18 Spe\nJolly Nature\n- Fling\n- Dire Claw\n- Fake Out\n- Close Combat",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1397",
+        "pokemon": "Flamigo",
+        "build": "Flamigo @ Choice Scarf\nAbility: Costar\nEVs: 5 HP / 32 Atk / 29 Spe\nAdamant Nature\n- Brave Bird\n- Close Combat\n- U-turn\n- Liquidation",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1398",
+        "pokemon": "Overqwil",
+        "build": "Overqwil @ Leftovers\nAbility: Intimidate\nEVs: 32 HP / 1 Atk / 5 Def / 15 SpD / 13 Spe\nCareful Nature\n- Stockpile\n- Swords Dance\n- Minimize\n- Throat Chop",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1399",
+        "pokemon": "Sinistcha",
+        "build": "Sinistcha @ Sitrus Berry\nAbility: Hospitality\nEVs: 32 HP / 4 Def / 30 SpD\nCalm Nature\n- Matcha Gotcha\n- Rage Powder\n- Life Dew\n- Shadow Ball",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]

@@ -11681,5 +11681,45 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1400",
+        "pokemon": "Salamence",
+        "build": "Salamence @ Salamencite\nAbility: Intimidate\nLevel: 50\nEVs: 32 HP / 1 Atk / 1 Def / 31 SpA / 1 SpD\nQuiet Nature\n- Double-Edge\n- Hyper Voice\n- Draco Meteor\n- Tailwind",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1401",
+        "pokemon": "Sneasler",
+        "build": "Sneasler @ Iron Ball\nAbility: Poison Touch\nLevel: 50\nEVs: 32 HP / 32 Atk / 2 Def\nBrave Nature\n- Fling\n- Close Combat\n- Gunk Shot\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1402",
+        "pokemon": "Primarina",
+        "build": "Primarina @ Choice Specs\nAbility: Liquid Voice\nLevel: 50\nTera Type: Poison\nEVs: 32 HP / 2 Def / 32 SpA\nModest Nature\n- Hyper Voice\n- Moonblast\n- Haze\n- Dazzling Gleam",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1403",
+        "pokemon": "Kingambit",
+        "build": "Kingambit @ Life Orb\nAbility: Defiant\nLevel: 50\nTera Type: Dark\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Iron Head\n- Low Kick\n- Kowtow Cleave\n- Sucker Punch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1404",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nLevel: 50\nEVs: 27 HP / 16 Def / 10 SpA / 13 SpD\nQuiet Nature\n- Psychic\n- Thunderbolt\n- Hyper Voice\n- Trick Room",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
