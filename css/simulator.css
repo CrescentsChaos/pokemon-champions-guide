@@ -293,8 +293,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 
 /* sprites — z-index 4 so weather/screens/rooms render strictly behind sprites and only HUDs sit above */
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
-.bx-mon.foe { bottom: 51%; } .bx-mon.foe.s0 { left: 53%; bottom: 53%; z-index: 1; } .bx-mon.foe.s1 { left: 79%; bottom: 47%; z-index: 2; }
-.bx-mon.own { bottom: 6%; } .bx-mon.own.s0 { left: 19%; bottom: 5%; z-index: 3; } .bx-mon.own.s1 { left: 45%; bottom: 11%; z-index: 4; }
+.bx-mon.foe { bottom: 52%; } .bx-mon.foe.s0 { left: 55%; bottom: 52%; z-index: 1; } .bx-mon.foe.s1 { left: 79%; bottom: 52%; z-index: 2; }
+.bx-mon.own { bottom: 9%; } .bx-mon.own.s0 { left: 24%; bottom: 9%; z-index: 3; } .bx-mon.own.s1 { left: 56%; bottom: 9%; z-index: 4; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }
@@ -764,7 +764,10 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon.is-tera.ko::before, .bx-mon.is-tera.ko::after { opacity: 0 !important; }
 
 /* code-drawn field effects and end-of-battle championship result banner */
-.bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: contents; }
+.bx-scene { contain: layout style paint; }
+.bx-mon, .bx-mon .bx-sprite { will-change: transform, opacity; }
+.bx-hp > i { transition: width .28s cubic-bezier(.22, .61, .36, 1), background-color .28s ease; will-change: width; }
 .bx-canvas.ground { z-index: 0; } .bx-canvas.air { z-index: 2; }
 .bx-end { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: min(64%, 440px); padding: 16px 26px 18px; text-align: center; background: linear-gradient(155deg, rgba(13, 21, 36, .93), rgba(6, 10, 18, .96)); border: 1.5px solid rgba(250, 204, 21, .65); border-top: 4px solid #facc15; border-bottom: 4px solid #facc15; border-radius: 12px; color: #fff; box-shadow: 0 18px 48px rgba(0, 0, 0, .72), 0 0 32px rgba(250, 204, 21, .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .bx-end-kicker { display: inline-block; font: 800 .66rem ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: rgba(250, 204, 21, .18); color: #fde047; border: 1px solid rgba(250, 204, 21, .45); margin-bottom: 6px; }

@@ -206,14 +206,10 @@ function runPixelFX(ctx, opts, drawFn) {
   const ir = Math.max(u, snap(r));
   const al = a == null ? 1 : clamp(a);
   if (al <= 0) return;
-  if (g.save && g.shadowBlur !== undefined) {
-   g.save();
-   g.globalAlpha = al * .38;
-   g.shadowBlur = Math.min(28, ir * .9 + 8);
-   g.shadowColor = col;
+  if (g.beginPath && g.arc && g.fill) {
+   g.globalAlpha = al * .24;
    g.fillStyle = col;
-   if (g.beginPath && g.arc && g.fill) { g.beginPath(); g.arc(cx, cy, Math.max(u, ir * .85), 0, Math.PI * 2); g.fill(); }
-   g.restore();
+   g.beginPath(); g.arc(cx, cy, Math.max(u, ir * 1.28), 0, Math.PI * 2); g.fill();
   }
   g.globalAlpha = al; g.fillStyle = col;
   for (let dy = -ir; dy <= ir; dy += u) {
@@ -225,15 +221,11 @@ function runPixelFX(ctx, opts, drawFn) {
   const al = a == null ? 1 : clamp(a);
   if (al <= 0) return;
   const w = Math.max(u, snap(thick || u));
-  if (g.save && g.ellipse && g.stroke && g.shadowBlur !== undefined) {
-   g.save();
-   g.globalAlpha = al * .45;
+  if (g.ellipse && g.stroke) {
+   g.globalAlpha = al * .28;
    g.strokeStyle = col;
-   g.lineWidth = w * 1.9;
-   g.shadowBlur = 16 * z;
-   g.shadowColor = col;
+   g.lineWidth = w * 2.1;
    g.beginPath(); g.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2); g.stroke();
-   g.restore();
   }
   const steps = Math.max(24, Math.ceil((rx + ry) * 2 / u));
   for (let i = 0; i < steps; i++) {
@@ -247,16 +239,12 @@ function runPixelFX(ctx, opts, drawFn) {
   const dist = Math.hypot(x2 - x1, y2 - y1) || 1;
   const n = Math.ceil(dist / u), nx = -(y2 - y1) / dist, ny = (x2 - x1) / dist;
   const s = Math.max(u, snap(w || u));
-  if (!jag && g.save && g.beginPath && g.moveTo && g.lineTo && g.stroke && g.shadowBlur !== undefined) {
-   g.save();
-   g.globalAlpha = al * .38;
+  if (!jag && g.beginPath && g.moveTo && g.lineTo && g.stroke) {
+   g.globalAlpha = al * .28;
    g.strokeStyle = col;
-   g.lineWidth = s * 2.1;
+   g.lineWidth = s * 2.2;
    g.lineCap = 'round';
-   g.shadowBlur = 14 * z;
-   g.shadowColor = col;
    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-   g.restore();
   }
   let off = 0;
   for (let i = 0; i <= n; i++) {
@@ -305,48 +293,36 @@ function runPixelFX(ctx, opts, drawFn) {
     return;
    }
   }
-  if (g.save && g.shadowBlur !== undefined) {
-   g.save();
-   g.shadowBlur = Math.min(20, 9 * z + pu * 1.4);
-   g.shadowColor = pal['#'] || pal['+'] || '#fff';
-   rows.forEach((row, ry) => {
-    for (let rx = 0; rx < row.length; rx++) {
-     const ch = row[flip ? w - 1 - rx : rx].trim();
-     if (!ch || ch === '.') continue;
-     g.fillStyle = pal[ch] || pal['#'] || '#fff';
-     g.fillRect(x0 + rx * pu, y0 + ry * pu, pu, pu);
-    }
-   });
-   g.restore();
-  } else {
-   rows.forEach((row, ry) => {
-    for (let rx = 0; rx < row.length; rx++) {
-     const ch = row[flip ? w - 1 - rx : rx].trim();
-     if (!ch || ch === '.') continue;
-     g.fillStyle = pal[ch] || pal['#'] || '#fff';
-     g.fillRect(x0 + rx * pu, y0 + ry * pu, pu, pu);
-    }
-   });
+  // High-FPS crisp pixel stamp with subtle outer glow halo (no slow shadowBlur)
+  const al = a == null ? 1 : clamp(a);
+  if (al <= 0) return;
+  if (g.beginPath && g.arc && g.fill) {
+   g.globalAlpha = al * .2;
+   g.fillStyle = pal['#'] || pal['+'] || '#fff';
+   g.beginPath(); g.arc(cx, cy, Math.max(w, h) * pu * .58, 0, Math.PI * 2); g.fill();
   }
+  g.globalAlpha = al;
+  rows.forEach((row, ry) => {
+   for (let rx = 0; rx < row.length; rx++) {
+    const ch = row[flip ? w - 1 - rx : rx].trim();
+    if (!ch || ch === '.') continue;
+    g.fillStyle = pal[ch] || pal['#'] || '#fff';
+    g.fillRect(x0 + rx * pu, y0 + ry * pu, pu, pu);
+   }
+  });
  };
  const diamond = (cx, cy, r, col, a) => {
   const ir = Math.max(u, snap(r));
   const al = a == null ? 1 : clamp(a);
-  if (g.save && g.shadowBlur !== undefined) {
-   g.save();
-   g.globalAlpha = al; g.fillStyle = col;
-   g.shadowBlur = 12 * z; g.shadowColor = col;
-   for (let dy = -ir; dy <= ir; dy += u) {
-    const hw = snap(ir - Math.abs(dy));
-    if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
-   }
-   g.restore();
-  } else {
-   g.globalAlpha = al; g.fillStyle = col;
-   for (let dy = -ir; dy <= ir; dy += u) {
-    const hw = snap(ir - Math.abs(dy));
-    if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
-   }
+  if (al <= 0) return;
+  if (g.beginPath && g.arc && g.fill) {
+   g.globalAlpha = al * .22; g.fillStyle = col;
+   g.beginPath(); g.arc(cx, cy, ir * 1.2, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = al; g.fillStyle = col;
+  for (let dy = -ir; dy <= ir; dy += u) {
+   const hw = snap(ir - Math.abs(dy));
+   if (hw > 0) g.fillRect(snap(cx - hw), snap(cy + dy), hw * 2, u);
   }
  };
  const tintScreen = (col, a) => {
@@ -382,12 +358,14 @@ function runPixelFX(ctx, opts, drawFn) {
  let struck = false;
 
  return new Promise((resolve) => {
-  let p = 0, tick = 0, last = Date.now();
+  const nowFn = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  let p = 0, tick = 0, last = nowFn();
   const done = () => { if (tag) tag.remove(); cv.remove(); resolve(); };
   const step = () => {
    if (!scene.isConnected) return done();
-   const now = Date.now();
-   p += (now - last) / (total * Math.max(.05, ctx.k()));
+   const now = nowFn();
+   const dt = Math.min(50, Math.max(0, now - last));
+   p += dt / (total * Math.max(.05, ctx.k()));
    last = now; tick++;
    if (!struck && p >= hitAt) {
     struck = true;
@@ -6630,6 +6608,26 @@ const CUSTOM_MOVES = {
    if (p >= .46) {
     const h = (p - .46) / .54;
     for (let r = 0; r < 3; r++) D.ring(T.x, T.y, (24 + (140 + r * 28) * h) * D.z, (14 + (68 + r * 14) * h) * D.z, cols[(r * 2) % cols.length], D.u * 3, 1 - h);
+   }
+  });
+ },
+
+ tripleaxel(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Triple Axel', col: '#67e8f9', dur: 1580, hitAt: .34, shake: 18 }, (D, p) => {
+   const T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#082f49', .44 * env);
+   // 3 escalating spinning ice-kick arcs
+   const spinIdx = p < .33 ? 0 : p < .66 ? 1 : 2;
+   const local = (p - spinIdx * .33) / .33;
+   const rad = (34 + spinIdx * 18) * D.z;
+   const a = local * Math.PI * 2 + spinIdx * 1.1;
+   D.ring(T.x, T.y + 6 * D.z - spinIdx * 6 * D.z, rad * 1.25, rad * .42, spinIdx === 2 ? '#e0f2fe' : '#38bdf8', D.u * (2.2 + spinIdx * .8), 1 - local * .3);
+   D.stamp('kick', T.x + Math.cos(a) * rad, T.y + Math.sin(a) * rad * .38, 1.65 + spinIdx * .35, { '+': '#ffffff', '#': '#38bdf8', '-': '#0284c7' }, 1);
+   // Crystal burst shards intensifying on each spin
+   const shards = 4 + spinIdx * 4;
+   for (let i = 0; i < shards; i++) {
+    const sa = (i / shards) * Math.PI * 2 + local * 2.2;
+    D.stamp('flake', T.x + Math.cos(sa) * rad * (.6 + local * .9), T.y + Math.sin(sa) * rad * .55, .9 + spinIdx * .25, { '+': '#fff', '#': '#67e8f9' }, 1 - local * .5);
    }
   });
  }

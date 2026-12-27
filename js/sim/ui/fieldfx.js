@@ -211,59 +211,86 @@ const AIR = {
   stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 120, y = s.y - 52 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
 };
 const PADS = [
-  { x: 371, y: 210, rx: 64, ry: 18, rgb: '232,39,47' },
-  { x: 553, y: 238, rx: 64, ry: 18, rgb: '232,39,47' },
-  { x: 133, y: 422, rx: 84, ry: 22, rgb: '47,123,255' },
-  { x: 315, y: 394, rx: 84, ry: 22, rgb: '47,123,255' }
+  { x: 385, y: 216, rx: 64, ry: 18, rgb: '232,39,47' },
+  { x: 553, y: 216, rx: 64, ry: 18, rgb: '232,39,47' },
+  { x: 168, y: 408, rx: 84, ry: 22, rgb: '47,123,255' },
+  { x: 392, y: 408, rx: 84, ry: 22, rgb: '47,123,255' }
 ];
 function stadiumGround(c, t) {
   c.save();
-  // Perspective lush championship turf stripes
-  const turfRows = 7;
+  // Horizontal mowed turf stripes spanning the full stadium floor
+  const turfRows = 8;
   for (let i = 0; i < turfRows; i++) {
-    const t0 = i / turfRows, t1 = (i + 1) / turfRows;
-    const y0 = HZ + (H - HZ) * (t0 * t0 * 0.4 + t0 * 0.6);
-    const y1 = HZ + (H - HZ) * (t1 * t1 * 0.4 + t1 * 0.6);
-    c.fillStyle = i % 2 ? 'rgba(22, 101, 52, 0.16)' : 'rgba(34, 197, 94, 0.10)';
+    const y0 = HZ + (H - HZ) * (i / turfRows);
+    const y1 = HZ + (H - HZ) * ((i + 1) / turfRows);
+    c.fillStyle = i % 2 ? 'rgba(15, 58, 46, 0.22)' : 'rgba(22, 74, 58, 0.16)';
     c.fillRect(0, y0, W, y1 - y0);
   }
-  // Diagonal championship court boundary & baselines (Red away, Blue home)
-  const fL = [180, HZ + 10], fR = [650, HZ + 42], oL = [18, H - 10], oR = [540, H - 36];
-  c.beginPath(); c.moveTo(fL[0], fL[1]); c.lineTo(fR[0], fR[1]); c.lineTo(oR[0], oR[1]); c.lineTo(oL[0], oL[1]); c.closePath();
-  const cg = c.createLinearGradient(0, HZ, 0, H);
-  cg.addColorStop(0, 'rgba(15, 23, 42, 0.28)');
-  cg.addColorStop(0.5, 'rgba(20, 83, 45, 0.18)');
-  cg.addColorStop(1, 'rgba(15, 23, 42, 0.34)');
+  // Exact oblique perspective battle court (far-right to near-left)
+  const fL = [366, 178], fR = [650, 180], oR = [538, 414], oL = [26, 434];
+  const mT = 0.42;
+  const mL = [fL[0] + (oL[0] - fL[0]) * mT, fL[1] + (oL[1] - fL[1]) * mT];
+  const mR = [fR[0] + (oR[0] - fR[0]) * mT, fR[1] + (oR[1] - fR[1]) * mT];
+
+  // Court surface subtle shading
+  c.beginPath();
+  c.moveTo(fL[0], fL[1]); c.lineTo(fR[0], fR[1]); c.lineTo(oR[0], oR[1]); c.lineTo(oL[0], oL[1]);
+  c.closePath();
+  const cg = c.createLinearGradient(0, fL[1], 0, oL[1]);
+  cg.addColorStop(0, 'rgba(14, 52, 42, 0.34)');
+  cg.addColorStop(0.5, 'rgba(18, 66, 52, 0.26)');
+  cg.addColorStop(1, 'rgba(12, 44, 36, 0.38)');
   c.fillStyle = cg; c.fill();
-  line(c, [fL, fR], 'rgba(248, 113, 113, .62)', 3);
-  line(c, [oL, oR], 'rgba(96, 165, 250, .68)', 3);
-  line(c, [fL, oL], 'rgba(255, 255, 255, .42)', 2.4);
-  line(c, [fR, oR], 'rgba(255, 255, 255, .42)', 2.4);
-  // Diagonal center line dividing own side from foe side
-  const mL = [(fL[0] + oL[0]) * .5, (fL[1] + oL[1]) * .5];
-  const mR = [(fR[0] + oR[0]) * .5, (fR[1] + oR[1]) * .5];
-  line(c, [mL, mR], 'rgba(255, 255, 255, .44)', 2.4);
-  // Center-court Pokeball emblem aligned diagonally
-  const cx = (mL[0] + mR[0]) * .5, cy = (mL[1] + mR[1]) * .5, rx = 86, ry = 24;
-  c.save();
-  c.translate(cx, cy);
-  c.rotate(Math.atan2(mR[1] - mL[1], mR[0] - mL[0]));
-  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232, 39, 47, .24)'; c.fill();
-  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(241, 245, 249, .22)'; c.fill();
-  oval(c, 0, 0, rx, ry, 'rgba(255, 255, 255, .52)', 2.4);
-  line(c, [[-rx, 0], [-18, 0]], 'rgba(255, 255, 255, .48)', 2.2);
-  line(c, [[18, 0], [rx, 0]], 'rgba(255, 255, 255, .48)', 2.2);
-  c.beginPath(); c.ellipse(0, 0, 18, 6.5, 0, 0, TAU); c.fillStyle = `rgba(255, 255, 255, ${.34 + .1 * Math.sin(t * 2.8)})`; c.fill();
-  oval(c, 0, 0, 18, 6.5, 'rgba(255, 255, 255, .65)', 1.8);
-  c.restore();
-  // Soft ambient ground spotlights (no rigid disc pads) aligned to the 4 diagonal slots
+
+  // Outer crisp white court lines
+  line(c, [fL, fR], 'rgba(226, 232, 240, .68)', 4);
+  line(c, [fR, oR], 'rgba(226, 232, 240, .68)', 4);
+  line(c, [oR, oL], 'rgba(226, 232, 240, .68)', 4);
+  line(c, [oL, fL], 'rgba(226, 232, 240, .68)', 4);
+
+  // Red inner border on opponent's half (top half + center line)
+  line(c, [fL, fR], 'rgba(220, 62, 62, .72)', 2.4);
+  line(c, [fL, mL], 'rgba(220, 62, 62, .72)', 2.4);
+  line(c, [fR, mR], 'rgba(220, 62, 62, .72)', 2.4);
+  line(c, [mL, mR], 'rgba(220, 62, 62, .72)', 2.6);
+
+  // Blue baseline glow along player's bottom edge
+  line(c, [oL, oR], 'rgba(59, 130, 246, .88)', 3.2);
+
+  // Quarter-circle corner arcs at all 4 vertices
+  const drawArc = (pt, a1, a2, rx, ry) => {
+    c.beginPath();
+    c.ellipse(pt[0], pt[1], rx, ry, 0, a1, a2);
+    c.strokeStyle = 'rgba(226, 232, 240, .58)';
+    c.lineWidth = 1.6;
+    c.stroke();
+  };
+  drawArc(fL, 0.1, Math.PI * 0.72, 18, 9);
+  drawArc(fR, Math.PI * 0.55, Math.PI, 18, 9);
+  drawArc(oR, Math.PI * 1.05, Math.PI * 1.68, 22, 12);
+  drawArc(oL, -Math.PI * 0.65, -0.05, 24, 12);
+
+  // Level centered Pokeball emblem on the midline
+  const cx = (mL[0] + mR[0]) * 0.5, cy = (mL[1] + mR[1]) * 0.5, rx = 74, ry = 32;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(185, 58, 52, .86)'; c.fill();
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(180, 198, 192, .78)'; c.fill();
+  oval(c, cx, cy, rx, ry, 'rgba(235, 242, 245, .92)', 3.2);
+  line(c, [[cx - rx, cy], [cx - 17, cy]], 'rgba(220, 62, 62, .72)', 3.2);
+  line(c, [[cx + 17, cy], [cx + rx, cy]], 'rgba(220, 62, 62, .72)', 3.2);
+  line(c, [[cx - rx, cy], [cx - 17, cy]], 'rgba(235, 242, 245, .85)', 1.4);
+  line(c, [[cx + 17, cy], [cx + rx, cy]], 'rgba(235, 242, 245, .85)', 1.4);
+  c.beginPath(); c.ellipse(cx, cy, 17, 8, 0, 0, TAU); c.fillStyle = 'rgba(165, 185, 182, .88)'; c.fill();
+  oval(c, cx, cy, 17, 8, 'rgba(241, 245, 249, .95)', 2.4);
+
+  // Soft ambient ground spotlights aligned to the 4 oblique slots
   const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
   PADS.forEach((p) => {
-    glow(c, p.x, p.y, p.rx * 1.15, p.rgb, 0.12 + 0.05 * pulse);
+    glow(c, p.x, p.y, p.rx * 1.05, p.rgb, 0.08 + 0.04 * pulse);
   });
-  // Glowing corner stadium pylons
+
+  // Glowing corner stadium pylons at all 4 vertices
   [[fL[0], fL[1], '248,113,113'], [fR[0], fR[1], '248,113,113'], [oL[0], oL[1], '96,165,250'], [oR[0], oR[1], '96,165,250']].forEach(([px, py, rgb], i) => {
-    glow(c, px, py, 18, rgb, .5 + .22 * Math.sin(t * 3.5 + i));
+    glow(c, px, py, 16, rgb, .58 + .2 * Math.sin(t * 3.5 + i));
     c.fillStyle = '#fff'; c.fillRect(px - 2, py - 2, 4, 4);
   });
   c.restore();
@@ -272,7 +299,8 @@ function stadiumAir(c, t, hasWeather) {
   c.save();
   // Soft overhead volumetric stadium floodlights (drawn behind Pokemon sprites at z-index 2!)
   const beams = hasWeather ? 0.04 : 0.075;
-  [[65, 16, 119, 396], [135, 14, 287, 396], [565, 14, 406, 208], [635, 16, 567, 208]].forEach(([x0, y0, tx, ty], idx) => {
+  // Sweeping stadium spotlights aimed at the 4 oblique court slots
+  [[65, 16, 168, 408], [135, 14, 392, 408], [565, 14, 385, 216], [635, 16, 553, 216]].forEach(([x0, y0, tx, ty], idx) => {
     const sway = Math.sin(t * 0.75 + idx * 1.7) * 18;
     const g = c.createLinearGradient(x0, y0, tx + sway, ty);
     g.addColorStop(0, `rgba(215,236,255,${beams * 1.45})`);
@@ -304,10 +332,18 @@ function paint(cv, t) {
 function mount(cv, state, still) {
   cv.__fx = state;
   if (!cv.getContext || !cv.getContext('2d')) return;
-  cv.width = W; cv.height = H;
+  if (cv.width !== W) cv.width = W;
+  if (cv.height !== H) cv.height = H;
+  const nowSec = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) / 1000 % 3600;
   if (still || !root.requestAnimationFrame) { paint(cv, 2); return; }
-  paint(cv, Date.now() / 1000 % 3600);
-  const tick = () => { if (cv.isConnected) { paint(cv, Date.now() / 1000 % 3600); root.requestAnimationFrame(tick); } };
+  if (cv.__fxRunning) return; // Prevent duplicate stacked RAF loops when state updates mid-battle
+  cv.__fxRunning = true;
+  paint(cv, nowSec());
+  const tick = () => {
+    if (!cv.isConnected) { cv.__fxRunning = false; return; }
+    paint(cv, nowSec());
+    root.requestAnimationFrame(tick);
+  };
   root.requestAnimationFrame(tick);
 }
 const api = { mount, TERRAIN, WEATHER, ROOM, AIR, HAZARD };
