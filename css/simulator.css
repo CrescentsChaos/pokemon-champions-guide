@@ -861,6 +861,21 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-tt-unk { color: #7c8b9e; font-style: italic; }
 .bx-tera-hud { width: 18px; height: 18px; object-fit: contain; flex: none; vertical-align: middle; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
 
+/* Substitute doll placed directly in front of the user Pokemon */
+.bx-mon.has-sub .bx-sprite { opacity: .62; transform-origin: center bottom; }
+.bx-sub-doll {
+    position: absolute;
+    left: 50%; bottom: 0;
+    width: 68px; height: 68px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    transform: translate(-28%, 6px);
+    z-index: 4;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .55));
+}
+.bx-mon.own .bx-sub-doll { width: 82px; height: 82px; transform: translate(-24%, 8px); }
+
 /* Persistent Dynamax: 2x sprite scale, crimson glow, and floating swirling clouds (disabled on Gigantamax which already includes them) */
 .bx-mon.is-dynamax.foe.s0 { z-index: 1; }
 .bx-mon.is-dynamax.foe.s1 { z-index: 2; }

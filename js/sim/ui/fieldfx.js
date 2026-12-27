@@ -211,49 +211,60 @@ const AIR = {
   stealthRock(c, t, s) { each(7, (i) => { const a = i / 7 * TAU + t * .25, x = s.x + Math.cos(a) * 120, y = s.y - 52 + Math.sin(a) * 26 + Math.sin(t * 2 + i) * 5; poly(c, x, y, 9 + r(i) * 5, 5, r(i, 1) * 6, '#a98f68', '#4d3d28', 1.35); }); }
 };
 const PADS = [
-  { x: 406, y: 208, rx: 58, ry: 17, rgb: '232,39,47' },
-  { x: 567, y: 208, rx: 58, ry: 17, rgb: '232,39,47' },
-  { x: 119, y: 396, rx: 78, ry: 22, rgb: '47,123,255' },
-  { x: 287, y: 396, rx: 78, ry: 22, rgb: '47,123,255' }
+  { x: 371, y: 210, rx: 64, ry: 18, rgb: '232,39,47' },
+  { x: 553, y: 238, rx: 64, ry: 18, rgb: '232,39,47' },
+  { x: 133, y: 422, rx: 84, ry: 22, rgb: '47,123,255' },
+  { x: 315, y: 394, rx: 84, ry: 22, rgb: '47,123,255' }
 ];
 function stadiumGround(c, t) {
   c.save();
-  // Isometric court boundary & directional team baselines (Red away, Blue home)
-  line(c, [[150, HZ + 6], [550, HZ + 6]], 'rgba(232,39,47,.42)', 2.4);
-  line(c, [[14, H - 6], [686, H - 6]], 'rgba(47,123,255,.48)', 2.4);
-  line(c, [[150, HZ + 6], [14, H - 6]], 'rgba(255,255,255,.22)', 2);
-  line(c, [[550, HZ + 6], [686, H - 6]], 'rgba(255,255,255,.22)', 2);
-  line(c, [[86, 286], [614, 286]], 'rgba(255,255,255,.18)', 1.6);
-  // Subtle perspective court grid tracks
-  each(3, (k) => {
-    const f = (k + 1) / 4;
-    line(c, [[150 + 400 * f, HZ + 6], [14 + 672 * f, H - 6]], 'rgba(255,255,255,.06)', 1);
-  });
-  // Animated Center-Court Pokeball Hologram Emblem
-  const cx = 350, cy = 286, rx = 86, ry = 26;
-  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232,39,47,.15)'; c.fill();
-  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(226,238,255,.12)'; c.fill();
-  oval(c, cx, cy, rx, ry, 'rgba(255,255,255,.28)', 2);
-  // Rotating outer telemetry nodes around the Pokeball center ring
-  each(6, (i) => {
-    const a = i / 6 * TAU + t * .45;
-    poly(c, cx + Math.cos(a) * (rx + 8), cy + Math.sin(a) * (ry + 3), 3, 4, a, 'rgba(147,197,253,.55)');
-  });
-  line(c, [[cx - rx, cy], [cx - 18, cy]], 'rgba(255,255,255,.26)', 2);
-  line(c, [[cx + 18, cy], [cx + rx, cy]], 'rgba(255,255,255,.26)', 2);
-  c.beginPath(); c.ellipse(cx, cy, 18, 6.5, 0, 0, TAU); c.fillStyle = `rgba(255,255,255,${.22 + .08 * Math.sin(t * 3)})`; c.fill();
-  oval(c, cx, cy, 18, 6.5, 'rgba(255,255,255,.42)', 1.5);
-  // Championship pad spotlights & pulsing ring halos
+  // Perspective lush championship turf stripes
+  const turfRows = 7;
+  for (let i = 0; i < turfRows; i++) {
+    const t0 = i / turfRows, t1 = (i + 1) / turfRows;
+    const y0 = HZ + (H - HZ) * (t0 * t0 * 0.4 + t0 * 0.6);
+    const y1 = HZ + (H - HZ) * (t1 * t1 * 0.4 + t1 * 0.6);
+    c.fillStyle = i % 2 ? 'rgba(22, 101, 52, 0.16)' : 'rgba(34, 197, 94, 0.10)';
+    c.fillRect(0, y0, W, y1 - y0);
+  }
+  // Diagonal championship court boundary & baselines (Red away, Blue home)
+  const fL = [180, HZ + 10], fR = [650, HZ + 42], oL = [18, H - 10], oR = [540, H - 36];
+  c.beginPath(); c.moveTo(fL[0], fL[1]); c.lineTo(fR[0], fR[1]); c.lineTo(oR[0], oR[1]); c.lineTo(oL[0], oL[1]); c.closePath();
+  const cg = c.createLinearGradient(0, HZ, 0, H);
+  cg.addColorStop(0, 'rgba(15, 23, 42, 0.28)');
+  cg.addColorStop(0.5, 'rgba(20, 83, 45, 0.18)');
+  cg.addColorStop(1, 'rgba(15, 23, 42, 0.34)');
+  c.fillStyle = cg; c.fill();
+  line(c, [fL, fR], 'rgba(248, 113, 113, .62)', 3);
+  line(c, [oL, oR], 'rgba(96, 165, 250, .68)', 3);
+  line(c, [fL, oL], 'rgba(255, 255, 255, .42)', 2.4);
+  line(c, [fR, oR], 'rgba(255, 255, 255, .42)', 2.4);
+  // Diagonal center line dividing own side from foe side
+  const mL = [(fL[0] + oL[0]) * .5, (fL[1] + oL[1]) * .5];
+  const mR = [(fR[0] + oR[0]) * .5, (fR[1] + oR[1]) * .5];
+  line(c, [mL, mR], 'rgba(255, 255, 255, .44)', 2.4);
+  // Center-court Pokeball emblem aligned diagonally
+  const cx = (mL[0] + mR[0]) * .5, cy = (mL[1] + mR[1]) * .5, rx = 86, ry = 24;
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(Math.atan2(mR[1] - mL[1], mR[0] - mL[0]));
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, Math.PI, TAU); c.fillStyle = 'rgba(232, 39, 47, .24)'; c.fill();
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI); c.fillStyle = 'rgba(241, 245, 249, .22)'; c.fill();
+  oval(c, 0, 0, rx, ry, 'rgba(255, 255, 255, .52)', 2.4);
+  line(c, [[-rx, 0], [-18, 0]], 'rgba(255, 255, 255, .48)', 2.2);
+  line(c, [[18, 0], [rx, 0]], 'rgba(255, 255, 255, .48)', 2.2);
+  c.beginPath(); c.ellipse(0, 0, 18, 6.5, 0, 0, TAU); c.fillStyle = `rgba(255, 255, 255, ${.34 + .1 * Math.sin(t * 2.8)})`; c.fill();
+  oval(c, 0, 0, 18, 6.5, 'rgba(255, 255, 255, .65)', 1.8);
+  c.restore();
+  // Soft ambient ground spotlights (no rigid disc pads) aligned to the 4 diagonal slots
   const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
-  PADS.forEach((p, idx) => {
-    const q = loop(t * .42 + idx * .25, 1);
-    glow(c, p.x, p.y, p.rx * 1.45, p.rgb, 0.16 + 0.06 * pulse);
-    oval(c, p.x, p.y, p.rx * (0.94 + q * 0.18), p.ry * (0.94 + q * 0.18), `rgba(${p.rgb},${(1 - q) * 0.34})`, 1.6);
+  PADS.forEach((p) => {
+    glow(c, p.x, p.y, p.rx * 1.15, p.rgb, 0.12 + 0.05 * pulse);
   });
-  // Corner light pylons
-  [[152, HZ + 8, '232,39,47'], [548, HZ + 8, '232,39,47'], [20, H - 8, '47,123,255'], [680, H - 8, '47,123,255']].forEach(([px, py, rgb], i) => {
-    glow(c, px, py, 16, rgb, .45 + .25 * Math.sin(t * 4 + i));
-    c.fillStyle = '#fff'; c.fillRect(px - 1.5, py - 1.5, 3, 3);
+  // Glowing corner stadium pylons
+  [[fL[0], fL[1], '248,113,113'], [fR[0], fR[1], '248,113,113'], [oL[0], oL[1], '96,165,250'], [oR[0], oR[1], '96,165,250']].forEach(([px, py, rgb], i) => {
+    glow(c, px, py, 18, rgb, .5 + .22 * Math.sin(t * 3.5 + i));
+    c.fillStyle = '#fff'; c.fillRect(px - 2, py - 2, 4, 4);
   });
   c.restore();
 }

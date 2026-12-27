@@ -1545,19 +1545,67 @@
                             }
                         }
                     }
-                    const wtChanged = e.weather !== undefined && (e.weather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'));
+                    const effWeather = (bt.field && bt.field.primal === 'desolateland' && e.weather === 'sun') ? 'harshsun'
+                        : (bt.field && bt.field.primal === 'primordialsea' && e.weather === 'rain') ? 'heavyrain'
+                        : e.weather;
+                    const wtChanged = effWeather !== undefined && (effWeather !== scene.getAttribute('data-weather') || e.terrain !== scene.getAttribute('data-terrain'));
                     if (wtChanged || sideChanged) {
-                        this.applyField(scene, v, { weather: e.weather !== undefined ? e.weather : scene.getAttribute('data-weather'), terrain: e.terrain !== undefined ? e.terrain : scene.getAttribute('data-terrain') });
-                        if (wtChanged) await new Promise((r) => setTimeout(r, 800 * ctx.k()));
+                        this.applyField(scene, v, { weather: effWeather !== undefined ? effWeather : scene.getAttribute('data-weather'), terrain: e.terrain !== undefined ? e.terrain : scene.getAttribute('data-terrain') });
+                        if (wtChanged) await new Promise((r) => setTimeout(r, 650 * ctx.k()));
                     }
-                } else if (e.kind === 'boost' && e.delta && m) {
+                } else if (e.kind === 'boost' && e.delta) {
                     const mv = targetUid != null ? liveMons.get(String(targetUid)) : null;
                     if (mv && e.stat) {
                         const nxt = Math.max(-6, Math.min(6, (mv.boosts[e.stat] || 0) + e.delta));
                         if (nxt === 0) delete mv.boosts[e.stat]; else mv.boosts[e.stat] = nxt;
                         refreshPlate(targetUid);
                     }
-                    await fx.stat(ctx, m, e.stat, e.delta);
+                    if (m) await fx.stat(ctx, m, e.stat, e.delta);
+                } else if (e.kind === 'volatile' && m) {
+                    const vt = String(e.text || '');
+                    const mv = targetUid != null ? liveMons.get(String(targetUid)) : null;
+                    const vTag = /flinch/i.test(vt) ? ['FLINCH!', '#facc15']
+                        : /confus/i.test(vt) ? ['CONFUSED!', '#f59e0b']
+                        : /leech seed|seeded/i.test(vt) ? ['SEEDED!', '#4ade80']
+                        : /curse/i.test(vt) ? ['CURSED!', '#a855f7']
+                        : /taunt/i.test(vt) ? ['TAUNTED!', '#ef4444']
+                        : /encore/i.test(vt) ? ['ENCORED!', '#38bdf8']
+                        : /disable/i.test(vt) ? ['DISABLED!', '#94a3b8']
+                        : /drowsy|yawn/i.test(vt) ? ['DROWSY!', '#818cf8']
+                        : /trapped|can no longer escape/i.test(vt) ? ['TRAPPED!', '#c084fc']
+                        : /salt cure/i.test(vt) ? ['SALT CURE!', '#e2e8f0']
+                        : /infatuat|in love/i.test(vt) ? ['INFATUATED!', '#f472b6']
+                        : /substitute|decoy/i.test(vt) ? ['SUBSTITUTE!', '#5eead4']
+                        : null;
+                    const subFade = /substitute.*(faded|disappear|broke)/i.test(vt);
+                    if (mv && subFade && Array.isArray(mv.volatiles)) {
+                        mv.volatiles = mv.volatiles.filter((x) => x !== 'substitute');
+                        m.classList.remove('has-sub');
+                        const oldSub = m.querySelector('.bx-sub-doll'); if (oldSub) oldSub.remove();
+                        refreshPlate(targetUid);
+                    }
+                    if (mv && vTag) {
+                        const vk = vTag[0].toLowerCase().replace(/[^a-z]/g, '');
+                        if (!Array.isArray(mv.volatiles)) mv.volatiles = [];
+                        if (!mv.volatiles.includes(vk)) mv.volatiles.push(vk);
+                        if (vk === 'substitute' && !subFade) {
+                            m.classList.add('has-sub');
+                            if (!m.querySelector('.bx-sub-doll')) {
+                                const isOwnSub = m.classList.contains('own');
+                                const doll = this.h('img', {
+                                    src: 'https://play.pokemonshowdown.com/sprites/substitutes/gen5' + (isOwnSub ? '-back' : '') + '/substitute.png',
+                                    alt: 'Substitute',
+                                    class: 'bx-sub-doll'
+                                });
+                                m.appendChild(doll);
+                            }
+                        }
+                        refreshPlate(targetUid);
+                    }
+                    if (vTag && fx.pop) fx.pop(fx.make ? fx.make(ctx) : null, m, vTag[0], vTag[1]);
+                    if (/confus/i.test(vt) && fx.ailment) await fx.ailment(ctx, m, 'cnf');
+                    else if (/flinch/i.test(vt) && fx.hit) await fx.hit(ctx, m);
+                    else await new Promise((r) => setTimeout(r, 260 * ctx.k()));
                 } else if (e.kind === 'protect' && e.blocked && m) { ctx.name = ''; await fx.protect(ctx, m); }
                 else if (e.kind === 'damage' || e.kind === 'heal') {
                     if (shown.has(e)) continue;
@@ -1896,6 +1944,12 @@
             const picked = '';
             const teraCls = m.terastallized && m.teraType ? ' is-tera mvt-' + slug(m.teraType) : '';
             const dmaxCls = m.dynamaxed ? (' is-dynamax' + (m.gigantamaxed ? ' is-gmax' : '')) : '';
+            const hasSub = Array.isArray(m.volatiles) && m.volatiles.includes('substitute');
+            const subDoll = hasSub ? h('img', {
+                src: 'https://play.pokemonshowdown.com/sprites/substitutes/gen5' + (isOwn ? '-back' : '') + '/substitute.png',
+                alt: 'Substitute',
+                class: 'bx-sub-doll'
+            }) : null;
             const onPick = isTarget ? (ev) => {
                 if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
                 if (ev.preventDefault) ev.preventDefault();
@@ -1912,14 +1966,14 @@
                 this.render();
             } : null;
             const el = h('div', {
-                class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + dmaxCls + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''),
+                class: 'bx-mon ' + (isOwn ? 'own' : 'foe') + ' s' + k + tg + picked + teraCls + dmaxCls + (hasSub ? ' has-sub' : '') + (m.fainted ? ' ko' : '') + (hit ? ' hit' : ''),
                 'data-uid': m.uid, 'data-side': sideIdx, 'data-slot': k,
                 role: isTarget ? 'button' : null,
                 'aria-label': isTarget ? ('Target ' + (isOwn ? 'ally ' : 'foe ') + m.name) : null,
                 tabindex: '0',
                 on: onPick ? { click: onPick, keydown: onPick } : null
             },
-                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), h('span', { class: 'bx-shadow' })]);
+                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), subDoll, h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;
         }
