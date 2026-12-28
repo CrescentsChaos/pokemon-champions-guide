@@ -16249,5 +16249,125 @@
         "synergy": [],
         "format": "Doubles",
         "isMeta": false
+    },
+    {
+        "id": "1971",
+        "pokemon": "Golurk",
+        "build": "Golurk @ Golurkite\nAbility: Iron Fist\nEVs: 1 HP / 32 Atk / 1 Def / 32 Spe\nAdamant Nature\n- Headlong Rush\n- Poltergeist\n- Drain Punch\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1972",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Grassy Seed\nAbility: Armor Tail\nEVs: 32 HP / 18 Def / 16 SpD\nQuiet Nature\n- Trick Room\n- Psychic\n- Protect\n- Helping Hand",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1973",
+        "pokemon": "Chandelure",
+        "build": "Chandelure @ Chandelurite\nAbility: Flash Fire\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Heat Wave\n- Shadow Ball\n- Trick Room\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1974",
+        "pokemon": "Crabominable",
+        "build": "Crabominable @ Crabominite\nAbility: Hyper Cutter\nEVs: 32 HP / 25 SpD / 9 Spe\nBrave Nature\n- Drain Punch\n- Ice Hammer\n- Mach Punch\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1975",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Assault Vest\nAbility: Grassy Surge\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Wood Hammer\n- High Horsepower\n- U-turn\n- Fake Out",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1976",
+        "pokemon": "Chandelure",
+        "build": "Chandelure @ Chandelurite\nAbility: Flash Fire\nEVs: 32 SpA / 2 SpD / 32 Spe\nModest Nature\n- Heat Wave\n- Shadow Ball\n- Substitute\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1977",
+        "pokemon": "Farigiraf",
+        "build": "Farigiraf @ Sitrus Berry\nAbility: Armor Tail\nEVs: 29 HP / 14 Def / 23 SpD\nCalm Nature\n- Psychic\n- Trick Room\n- Helping Hand\n- Ally Switch",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1978",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Light Clay\nAbility: Snow Warning\nEVs: 23 HP / 9 Def / 2 SpA / 32 Spe\nTimid Nature\n- Blizzard\n- Moonblast\n- Aurora Veil\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1979",
+        "pokemon": "Regice",
+        "build": "Regice @ Leftovers\nAbility: Ice Body\nEVs: 32 HP / 32 SpA / 2 Spe\nModest Nature\n- Blizzard\n- Ice Beam\n- Thunderbolt\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1980",
+        "pokemon": "Ninetales-Alola",
+        "build": "Ninetales-Alola @ Focus Sash\nAbility: Snow Warning\nEVs: 5 HP / 3 Def / 32 SpA / 26 Spe\nTimid Nature\n- Freeze-Dry\n- Moonblast\n- Aurora Veil\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1981",
+        "pokemon": "Rillaboom",
+        "build": "Rillaboom @ Assault Vest\nAbility: Grassy Surge\nEVs: 32 HP / 32 Atk / 2 SpD\nBrave Nature\n- Fake Out\n- Wood Hammer\n- Grassy Glide\n- Knock Off",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1982",
+        "pokemon": "Flamigo",
+        "build": "Flamigo @ Choice Band\nAbility: Scrappy\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Close Combat\n- Brave Bird\n- Throat Chop\n- U-turn",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1983",
+        "pokemon": "Cobalion",
+        "build": "Cobalion @ Expert Belt\nAbility: Justified\nEVs: 26 HP / 11 Def / 16 SpD / 13 Spe\nAdamant Nature\n- Iron Head\n- Protect\n- Sacred Sword\n- Quick Guard",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1984",
+        "pokemon": "Indeedee-F",
+        "build": "Indeedee-F @ Sitrus Berry\nAbility: Psychic Surge\nEVs: 32 HP / 32 Def / 1 SpA / 1 Spe\nCareful Nature\n- Helping Hand\n- Psychic\n- Trick Room\n- Follow Me",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
+    },
+    {
+        "id": "1985",
+        "pokemon": "Maushold",
+        "build": "Maushold @ Chople Berry\nAbility: Friend Guard\nEVs: 32 HP / 20 Def / 14 SpD\nImpish Nature\n- Follow Me\n- Super Fang\n- Helping Hand\n- Protect",
+        "synergy": [],
+        "format": "Doubles",
+        "isMeta": false
     }
 ]
