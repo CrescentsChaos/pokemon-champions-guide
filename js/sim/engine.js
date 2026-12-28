@@ -228,6 +228,11 @@
             if (!this.field.weather) return null;
             return this.allActive().some((m) => ['cloudnine', 'airlock'].includes(this.abilityKey(m))) ? null : this.field.weather;
         }
+        /** Weather seen by `user`'s own moves (Mega Sol treats harsh sunlight as active regardless of field weather). */
+        moveWeather(user) {
+            if (user && this.abilityKey(user) === 'megasol') return 'sun';
+            return this.effectiveWeather();
+        }
         /** Ability of `target` as seen by an attacker that may ignore it (Mold Breaker family). */
         defAbilityKey(target, user) {
             const k = this.abilityKey(target);
@@ -1330,7 +1335,7 @@
 
         /** Two-turn moves (moves.json `effects.charge`): turn 1 charges (possibly semi-invulnerable), turn 2 is a forced attack. */
         _useCharge(user, rec, info, ttype, targetSpec, ctx) {
-            const c = info.eff.charge; const w = this.effectiveWeather();
+            const c = info.eff.charge; const w = this.moveWeather(user);
             if (c.skipWeather && w === c.skipWeather) {
                 this.addLog('volatile', user.name + ' used the weather to skip its charge turn!');
                 (info.eff.statChanges || []).filter((g) => g.timing === 'on_charge').forEach((g) => { if (g.target === 'user') this.boost(user, { [g.stat]: g.stages }, user, rec.name); }); // Electro Shot still raises Sp. Atk
@@ -1391,7 +1396,7 @@
         }
 
         /** Returns true if `target` is protected from this move (and applies on-contact punishments). */
-        _checkProtect(user, target, info, ttype) {
+        _checkProtect(user, target, info, ttype, ctx) {
             if (target === user) return false;
             if (info.bypassProtect) {
                 if (info.hand.breaksProtect) this._breakProtect(target);
@@ -1399,6 +1404,8 @@
             }
             const isStatus = info.isStatus; const spread = ttype === 'allAdjacentFoes' || ttype === 'allAdjacent';
             const guards = this.sides[target.side].cond.guards || [];
+            const uk = this.abilityKey(user);
+            const canPierceContact = info.contact && !isStatus && (uk === 'unseenfist' || uk === 'piercingdrill');
             for (const g of guards) {
                 let blocks = false;
                 if (g.cls === 'multi_target_only') blocks = spread && user.side !== target.side;
@@ -1406,12 +1413,24 @@
                 else if (g.cls === 'damage_only') blocks = !isStatus;
                 else if (g.cls === 'status_only') blocks = isStatus && user.side !== target.side;
                 else if (g.cls === 'full') blocks = true;
-                if (blocks) { this.addLog('protect', target.name + ' was protected by ' + g.name + '!', { mon: target.uid, blocked: true }); return true; }
+                if (blocks) {
+                    if (canPierceContact) {
+                        if (ctx && uk === 'piercingdrill') { ctx._pierceMult = 0.25; if (ctx._pierceMap) ctx._pierceMap.set(target.uid, 0.25); }
+                        this.addLog('ability', user.name + "'s " + user.ability + ' bypassed ' + g.name + '!');
+                        return false;
+                    }
+                    this.addLog('protect', target.name + ' was protected by ' + g.name + '!', { mon: target.uid, blocked: true }); return true;
+                }
             }
             const p = target.volatiles.protect;
             if (!p) return false;
             const blocks = p.cls === 'full' || (p.cls === 'damage_only' && !isStatus) || (p.cls === 'status_only' && isStatus);
             if (!blocks) return false;
+            if (canPierceContact) {
+                if (ctx && uk === 'piercingdrill') { ctx._pierceMult = 0.25; if (ctx._pierceMap) ctx._pierceMap.set(target.uid, 0.25); }
+                this.addLog('ability', user.name + "'s " + user.ability + ' bypassed the protection!');
+                return false;
+            }
             this.addLog('protect', target.name + ' protected itself!', { mon: target.uid, blocked: true });
             if (info.contact && p.onContact) {
                 const oc = p.onContact;
@@ -1484,7 +1503,7 @@
             if (target.volatiles.glaiveRush) return true; // Wide Open: moves cannot miss
             if (user.volatiles.lockOn && user.volatiles.lockOn.uid === target.uid) { delete user.volatiles.lockOn; return true; }
             let acc = rec.accuracy;
-            const w = this.effectiveWeather(); const hw = info.hand.accWeather;
+            const w = this.moveWeather(user); const hw = info.hand.accWeather;
             if (hw && w && hw[w] !== undefined) { if (hw[w] === 'always') return true; acc = hw[w]; }
             if (acc == null) return true;
             const ignoreEva = uk === 'unaware' || uk === 'mindseye' || target.volatiles.identified;
@@ -1721,7 +1740,7 @@
                 this.noteUnimplemented('move', rec.name, 'heal variant not implemented (' + Object.keys(h).join(', ') + ')'); return false;
             }
             let frac = h.fraction;
-            if (h.weather) { const map = { sun: 'sun', rain: 'rain', sand: 'sandstorm', snow: 'hail', hail: 'hail' }; const k = this.field.weather && map[this.field.weather]; if (k && h.weather[k]) frac = h.weather[k]; else if (this.field.weather && h.weather.sun && !h.weather.sandstorm) frac = [1, 4]; }
+            if (h.weather) { const map = { sun: 'sun', rain: 'rain', sand: 'sandstorm', snow: 'hail', hail: 'hail' }; const mw = this.moveWeather(user); const k = mw && map[mw]; if (k && h.weather[k]) frac = h.weather[k]; else if (mw && h.weather.sun && !h.weather.sandstorm) frac = [1, 4]; }
             if (h.terrain && this.field.terrain && h.terrain[this.field.terrain]) frac = h.terrain[this.field.terrain];
             let list = [];
             if (h.target === 'user') list = [user];
@@ -1773,11 +1792,13 @@
                 tr.list.forEach((t) => { if (t.side !== user.side && this.abilityKey(t) === 'pressure' && !seen.has(t.uid)) { seen.add(t.uid); ctx.mv.pp = Math.max(0, ctx.mv.pp - 1); } });
             }
             let hitList = [];
+            if (ctx) ctx._pierceMap = new Map();
             tr.list.forEach((t) => {
                 if (t.fainted) return;
                 if (t !== user && t.volatiles.invulnerable && !this._hitsInvulnerable(user, t, info, t.volatiles.invulnerable)) { this.addLog('miss', t.name + ' avoided the attack!', { mon: t.uid }); return; }
                 if (info.key === 'synchronoise' && !this.typesOf(t).some((x) => this.typesOf(user).includes(x))) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return; }
-                if (this._checkProtect(user, t, info, ttype)) return;
+                if (ctx) ctx._pierceMult = 1;
+                if (this._checkProtect(user, t, info, ttype, ctx)) return;
                 if (info.isStatus && t.side !== user.side && t.volatiles.substitute && !info.sound && !info.hand.bypassSub && this.abilityKey(user) !== 'infiltrator') { this.addLog('fail', 'But it failed! (' + t.name + ' has a substitute)'); return; }
                 if (info.isStatus && t !== user && t.volatiles.magicCoat && !ctx.bounced && Abilities.REFLECTABLE.has(info.key)) { this.addLog('move', t.name + ' bounced the ' + info.rec.name + ' back!'); this._useMove(t, info.rec, { side: user.side, slot: user.slot }, { nested: true, bounced: true }); return; }
                 if (t !== user && this.itemKey(t) === 'safetygoggles' && info.tags.includes('Powder')) { this.addLog('fail', t.name + "'s Safety Goggles block " + info.rec.name + '!'); return; }
@@ -1829,7 +1850,7 @@
                 for (let i = 0; i < n; i++) {
                     if (t.fainted || user.fainted) break;
                     if (i > 0 && info.hand.perHitAccuracy && this.abilityKey(user) !== 'skilllink' && !this._accuracyCheck(user, t, info)) { this.addLog('miss', user.name + "'s attack missed on hit " + (i + 1) + '!', { mon: t.uid }); break; }
-                    const r = this._hit(user, t, info, { spread, n, perHit, hitIndex: i, struggle: ctx.struggle, counterAmount: ctx.counterAmount });
+                    const r = this._hit(user, t, info, { spread, n, perHit, hitIndex: i, struggle: ctx.struggle, counterAmount: ctx.counterAmount, _pierceMult: (ctx && ctx._pierceMap && ctx._pierceMap.get(t.uid)) || 1 });
                     if (r.immune) { if (i === 0 && !r.silent) this.addLog('fail', "It doesn't affect " + t.name + '...'); break; }
                     hits++; total += r.dealt; anyHit = true;
                 }
@@ -1971,7 +1992,8 @@
             if (res.maxDmg === undefined || !res.rolls) return { immune: true, dealt: 0 };
             const idx = this.random(16, 'damage roll (' + rec.name + ')');
             const div = (ctx.n > 1 && !ctx.perHit) ? ctx.n : 1;
-            const amount = Math.max(1, Math.round(res.rolls[Math.min(idx, res.rolls.length - 1)] / div));
+            const pierce = (ctx._pierceMult && ctx._pierceMult !== 1) ? ctx._pierceMult : 1;
+            const amount = Math.max(1, Math.round(res.rolls[Math.min(idx, res.rolls.length - 1)] / div * pierce));
             let mod = ctx.struggle ? 1 : BC.getTypeModifier(mtype, this.typesOf(t));
             if (info.key === 'freezedry' && this.hasType(t, 'Water')) mod *= 4;
             if (mtype === 'Stellar') mod = t.terastallized ? 2 : 1;
@@ -2085,6 +2107,7 @@
             let amount = null;
             if (fd.kind === 'constant') amount = fd.value;
             else if (fd.kind === 'user_level') amount = user.level;
+            else if (fd.kind === 'user_level_scaled') amount = Math.max(1, Math.floor(user.level * (this.random(101, rec.name + ' multiplier') + 50) / 100));
             else if (fd.kind === 'target_current_hp') amount = Math.max(1, Math.floor(t.hp * fd.fraction[0] / fd.fraction[1]));
             else if (fd.kind === 'ohko') { if (t.dynamaxed || this.defAbilityKey(t, user) === 'sturdy' || t.level > user.level) { this.addLog('fail', "It doesn't affect " + t.name + '...'); return { immune: true, dealt: 0, silent: true }; } amount = t.hp; }
             else if (fd.kind === 'user_current_hp') amount = user.hp;

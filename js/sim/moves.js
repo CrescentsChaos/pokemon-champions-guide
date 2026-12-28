@@ -432,7 +432,18 @@
     // Plain-behaving moves: multi-hit, never-miss, crit, priority, stat source and type rules all come from moves.json / BattleCalc.
     ('doubleslap,cometpunch,payday,doublekick,furyattack,swift,spikecannon,barrage,furyswipes,bonemerang,feintattack,vitalthrow,hiddenpower,secretpower,armthrust,skyuppercut,magicalleaf,shockwave,wringout,magnetbomb,' +
         'judgment,roaroftime,synchronoise,chipaway,dualchop,psystrike,geargrind,technoblast,secretsword,disarmingvoice,revelationdance,prismaticlaser,moongeistbeam,multiattack,doubleironbash,dynamaxcannon,falsesurrender,' +
-        'eternabeam,electrodrift,terastarstorm,bloodmoon,overdrive').split(',').forEach((k) => CALC.add(k));
+        'eternabeam,electrodrift,terastarstorm,bloodmoon,overdrive,accelerock,powerwhip').split(',').forEach((k) => CALC.add(k));
+
+    // ---------------- Z-Move special field effects
+    AFTER_HIT.genesissupernova = (b, u) => { b.setTerrain('psychic', 5, u, 'The battlefield got weird!'); };
+    AFTER_HIT.splinteredstormshards = (b) => {
+        if (b.field.terrain) {
+            const oldT = b.field.terrain;
+            b.field.terrain = null; b.field.terrainTurns = 0;
+            b._updateFormAbilities();
+            b.addLog('field', 'The ' + oldT + ' terrain disappeared!');
+        }
+    };
 
     // ---------------- Dynamax Max Moves (Gen 8 effects)
     const maxWeather = (w, text) => (b, u) => { b.setWeather(w, 5, u, text); };

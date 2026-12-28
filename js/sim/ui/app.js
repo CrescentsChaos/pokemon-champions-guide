@@ -56,11 +56,11 @@
             } catch (e) { this.formatMessage = 'Saved formats could not be loaded: ' + e.message; }
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
-            this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 1;
+            this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 0.75;
             this.coachMode = 'silent'; this.coachEngine = 'auto'; this.coach = null; this.coachHintOpen = false; this.coachFilter = 'all'; this._coachEl = null;
-            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 1; this.coachMode = ls.getItem('sim_coach_mode') || 'silent'; this.coachEngine = ls.getItem('sim_coach_engine') || 'auto'; } } catch (e) { /* storage is optional */ }
-            if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
+            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 0.75; this.hideFoe = ls.getItem('sim_hide_foe') === '1'; this.coachMode = ls.getItem('sim_coach_mode') || 'silent'; this.coachEngine = ls.getItem('sim_coach_engine') || 'auto'; } } catch (e) { /* storage is optional */ }
+            if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.batch = {
                 n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '',
                 oppSort: { key: 'winRate', dir: -1 },
@@ -298,6 +298,15 @@
                 optionToggle('Species clause', 'speciesClause', 'Species clause enabled'),
                 optionToggle('Item clause', 'itemClause', 'Item clause enabled'),
                 (() => {
+                    const cb = h('input', { type: 'checkbox', checked: !!this.hideFoe, 'aria-label': 'Hide opponent team from the start' });
+                    cb.addEventListener('change', () => {
+                        this.hideFoe = cb.checked;
+                        try { if (this.win.localStorage) this.win.localStorage.setItem('sim_hide_foe', this.hideFoe ? '1' : '0'); } catch (e) { /* ignore */ }
+                        this.render();
+                    });
+                    return h('label', { class: 'sim-field sim-check' }, [cb, ' Hide opponent']);
+                })(),
+                (() => {
                     const cb = h('input', { type: 'checkbox', checked: !!this.formatConfig.allowNonChampions, 'aria-label': 'Disable inChampions filter (allow all Pokemon)' });
                     cb.addEventListener('change', () => {
                         this.formatConfig.allowNonChampions = cb.checked;
@@ -378,7 +387,8 @@
             ]);
             const teamPreview = h('div', { class: 'sim-grid2 sim-chosen-preview' }, [0, 1].map((i) => {
                 const lbl = this.mode === 'watch' ? (i === 0 ? 'Side 1' : 'Side 2') : (i === 0 ? 'Your team' : (this.mode === 'hotseat' ? 'Player 2' : 'Opponent'));
-                return h('div', { class: 'sim-chosen-box' }, [h('div', { class: 'sim-chosen-lbl', text: lbl }), h('div', { class: 'sim-summary-host', 'data-chosen-host': String(i) }, [this.teamSummary(i)])]);
+                const isHiddenFoe = this.hideFoe && i === 1 && this.mode !== 'hotseat' && this.mode !== 'watch';
+                return h('div', { class: 'sim-chosen-box' }, [h('div', { class: 'sim-chosen-lbl', text: lbl }), h('div', { class: 'sim-summary-host', 'data-chosen-host': String(i) }, [isHiddenFoe ? h('p', { class: 'sim-muted', text: 'Hidden until revealed in battle.' }) : this.teamSummary(i)])]);
             }));
             return h('div', { class: 'sim-screen' }, [h('section', { class: 'sim-card sim-setup-card' }, [h('h2', { text: 'Battle setup' }), this.viewModeTabs ? this.viewModeTabs() : null, rules, errs, startBar, teamPreview, formatTools, pickers]), this.viewBatch(), replay]);
         }
@@ -388,9 +398,10 @@
             const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
             const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => {
-                summaryHost.textContent = ''; summaryHost.appendChild(this.teamSummary(i));
+                const isHiddenFoe = this.hideFoe && i === 1 && this.mode !== 'hotseat' && this.mode !== 'watch';
+                summaryHost.textContent = ''; summaryHost.appendChild(isHiddenFoe ? h('p', { class: 'sim-muted', text: 'Hidden until revealed in battle.' }) : this.teamSummary(i));
                 const topHost = this.root && this.root.querySelector ? this.root.querySelector('[data-chosen-host="' + i + '"]') : null;
-                if (topHost) { topHost.textContent = ''; topHost.appendChild(this.teamSummary(i)); }
+                if (topHost) { topHost.textContent = ''; topHost.appendChild(isHiddenFoe ? h('p', { class: 'sim-muted', text: 'Hidden until revealed in battle.' }) : this.teamSummary(i)); }
             };
             let body;
             if (s.mode === 'best') body = this.viewProPicker(i, paint);
@@ -2082,7 +2093,7 @@
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
-                this.btn(this.speed + '\u00d7', (ev) => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
+                this.btn(this.speed + '\u00d7', (ev) => { const steps = [0.75, 1, 1.5, 2, 4]; const idx = steps.indexOf(this.speed); this.speed = steps[(idx + 1) % steps.length]; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
         }
         blip(kind) {
             if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
@@ -2164,7 +2175,7 @@
                 const btMon = bt.sides[side].active[slot];
                 const dmaxPreview = d.dynamax === slot && !a.dynamaxed && btMon && bt._maxMoveRec;
                 const dmaxMon = dmaxPreview ? Object.assign({}, btMon, { dynamaxed: true, gigantamaxed: !!(bt._gmaxSpec && bt._gmaxSpec(btMon)) }) : null;
-                const effMoves = dmaxPreview ? a.moves.map((orig) => {
+                const effMoves = (dmaxPreview ? a.moves.map((orig) => {
                     const rm = btMon.moves && btMon.moves[orig.index];
                     if (!rm || !rm.rec) return orig;
                     const mr = bt._maxMoveRec(dmaxMon, rm.rec);
@@ -2175,7 +2186,14 @@
                         name: mr.name, type: mr.type, category: mr.damage_class, power: mr.power, accuracy: mr.accuracy,
                         targetType: tt, needsTarget: to.needs, targets: to.targets
                     });
-                }) : a.moves;
+                }) : a.moves).map((orig) => {
+                    if (!btMon || !bt.moveTypeOf) return orig;
+                    const rm = btMon.moves && btMon.moves[orig.index];
+                    const rec = dmaxPreview && rm && rm.rec ? bt._maxMoveRec(dmaxMon, rm.rec) : (rm && rm.rec ? (bt._signatureMoveRec ? bt._signatureMoveRec(btMon, rm.rec) : rm.rec) : null);
+                    if (!rec || rec.damage_class === 'Status') return orig;
+                    const liveType = bt.moveTypeOf(dmaxPreview ? dmaxMon : btMon, rec);
+                    return liveType && liveType !== orig.type ? Object.assign({}, orig, { type: liveType }) : orig;
+                });
                 const moves = effMoves.map((m) => {
                     const sel = dec && dec.kind === 'move' && dec.moveIndex === m.index;
                     const pv = previews[slot] ? previews[slot][m.index] : null;

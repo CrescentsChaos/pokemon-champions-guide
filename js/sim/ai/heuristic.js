@@ -2015,6 +2015,21 @@
             });
             return;
         }
+        if (key === 'doodle') {
+            targets.filter((t) => t && t.side === ctx.foeSide).forEach((t) => {
+                const f = ctx.foes.find((x) => x.slot === t.slot); if (!f) return;
+                const list = abilityWeights(f);
+                const dv = list.reduce((sum, [fab, probability]) => {
+                    const fk = norm(fab);
+                    if (NO_SWAP_ABILITIES.has(fk)) return sum - 15 * probability;
+                    const selfGain = NO_SWAP_ABILITIES.has(norm(mon.ability || '')) ? 0 : (abilityUtility(ctx, fab, mon) - abilityUtility(ctx, mon.ability, mon));
+                    const allyGain = allyReal && !NO_SWAP_ABILITIES.has(norm(allyReal.ability || '')) ? (abilityUtility(ctx, fab, allyReal) - abilityUtility(ctx, allyReal.ability, allyReal)) : 0;
+                    return sum + (selfGain + allyGain) * probability;
+                }, 0);
+                add({ side: t.side, slot: t.slot }, dv * s * (1 - pProtect(ctx, f)), dv > 15 ? 'support' : 'misc');
+            });
+            return;
+        }
         if (key === 'skillswap') {
             const myAb = norm(mon.ability || '');
             if (NO_SWAP_ABILITIES.has(myAb)) { add(null, -20, 'noop'); return; }
@@ -2829,10 +2844,13 @@
             const off = Math.max(st.atk, st.spa);
             const spe = st.spe;
             const ab = norm(fm.ability || '');
-            const abBonus = (SETTER_ABILITY[ab] ? 18 : 0) + (['hugepower', 'purepower', 'parentalbond', 'toughclaws', 'sheerforce', 'adaptability', 'aerilate', 'pixilate', 'refrigerate', 'speedboost', 'magicbounce', 'intimidate', 'shadowtag'].includes(ab) ? 20 : 0);
+            const preAb = norm(mon.ability || '');
+            const GOOD_AB = ['hugepower', 'purepower', 'parentalbond', 'toughclaws', 'sheerforce', 'adaptability', 'aerilate', 'pixilate', 'refrigerate', 'speedboost', 'magicbounce', 'intimidate', 'shadowtag', 'prankster', 'regenerator', 'unburden', 'multiscale', 'levitate', 'eelevate', 'megasol', 'sandstream', 'drizzle', 'drought', 'snowwarning', 'psychicsurge', 'grassysurge', 'electricsurge', 'mistysurge', 'neutralizinggas'];
+            const abBonus = (SETTER_ABILITY[ab] ? 22 : 0) + (GOOD_AB.includes(ab) ? 20 : 0);
+            const preAbBonus = (SETTER_ABILITY[preAb] ? 18 : 0) + (GOOD_AB.includes(preAb) ? 16 : 0);
             const hp = hpFrac(mon);
             const opp = ctx.foes.length ? ctx.foes.reduce((s, f) => s + Math.max(...fm.moves.filter((m) => isDamaging(m.rec)).map((m) => eff(ctx, ctx.pb.moveTypeOf(fm, m.rec), f.def.types)).concat([1])), 0) / ctx.foes.length : 1;
-            return (0.45 * off + 0.35 * spe + abBonus + 18 * opp) * (0.45 + 0.55 * hp);
+            return (0.45 * off + 0.35 * spe + (abBonus - preAbBonus * 0.65) + 18 * opp) * (0.45 + 0.55 * hp);
         };
         const bestBenchMegaVal = benchMegas.reduce((best, bm) => {
             const f = (bm.item && ctx.data.megaFormeFor(bm.baseRec.Name, bm.item))
@@ -3171,7 +3189,9 @@
             if (x === y) return;
             const react = ABILITY_REACT_ON_HIT[y.abKey];
             if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 26;
-            if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;
+            if ((x.has('skillswap') || x.has('doodle') || x.abKey === 'neutralizinggas') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 26;
+            if (x.abKey === 'psychicsurge' && y.expForce) s += 24;
+            if ((x.has('storedpower') || x.has('powertrip')) && y.has('coaching')) s += 20;
             if (x.costar && (y.dondozo || y.setup || y.contrary)) s += 22;
             if (x.contraryDrop && y.contrary) s += 26;
             if (x.noguard && x.entrainment && y.ohko) s += 38;
@@ -3199,7 +3219,9 @@
                 if (x.dondozo && y.commander) s += 24;
                 const react = ABILITY_REACT_ON_HIT[y.abKey];
                 if (react && react.perHit && react.types && react.types.some((t) => x.dmgTypes.has(t)) && x.has('beatup')) s += 28;
-                if (x.has('skillswap') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 24;
+                if ((x.has('skillswap') || x.has('doodle') || x.abKey === 'neutralizinggas') && ['slowstart', 'truant', 'defeatist'].includes(y.abKey)) s += 28;
+                if (x.abKey === 'psychicsurge' && y.expForce) s += 28;
+                if ((x.has('storedpower') || x.has('powertrip')) && y.has('coaching')) s += 22;
             });
             if ((p.tailwind || p.tr) && (q.tailwind || q.tr)) s -= 10; if (p.intimidate || q.intimidate) s += 5;
             if (p.auroraVeil && p.arch.setter === 'snow') s += 10;

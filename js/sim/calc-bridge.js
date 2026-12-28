@@ -100,9 +100,12 @@
                 if (hasAbility(m, 'Sword of Ruin')) ruins.sword = true;
                 if (hasAbility(m, 'Beads of Ruin')) ruins.beads = true;
             });
+            const rawW = (ctx && ctx.attacker && battle.abilityKey && battle.abilityKey(ctx.attacker) === 'megasol')
+                ? 'sun'
+                : (battle.effectiveWeather ? battle.effectiveWeather() : fl.weather);
             return {
                 format: 'Doubles',
-                weather: (battle.effectiveWeather ? battle.effectiveWeather() : fl.weather) ? (WEATHER_TO_CALC[battle.effectiveWeather ? battle.effectiveWeather() : fl.weather] || 'None') : 'None',
+                weather: rawW ? (WEATHER_TO_CALC[rawW] || 'None') : 'None',
                 terrain: fl.terrain ? (TERRAIN_TO_CALC[fl.terrain] || 'None') : 'None',
                 gravity: !!fl.gravity, magicRoom: !!fl.magicRoom, wonderRoom: !!fl.wonderRoom, trickRoom: !!fl.trickRoom,
                 ruins,
@@ -130,6 +133,9 @@
             if (mk === 'terrainpulse' && battle.field.terrain && battle.isGrounded && battle.isGrounded(user)) {
                 const tt = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' }[battle.field.terrain];
                 if (tt) return tt;
+            }
+            if (mk === 'terablast' && user.terastallized && user.teraType) {
+                return user.volatiles && user.volatiles.electrify ? 'Electric' : user.teraType;
             }
             const r = BC.resolveMoveType(calcState(user, battle), BC.MoveIndex.createMoveState(rec.name), BC.MoveIndex.get(rec.name), (user.item || '').toLowerCase(), calcField(battle, { attacker: user }));
             const t = (r && r.moveType) || rec.type;
@@ -203,7 +209,7 @@
             if ((k2 === 'behemothblade' || k2 === 'behemothbash' || k2 === 'dynamaxcannon') && defender.dynamaxed) bp *= 2;
             if (bp !== 1 && mv.basePower) mv.basePower = Math.floor(mv.basePower * bp);
             let post = 1;
-            if (dK === 'auraguard' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
+            if (dK === 'auraguard' && cat === 'Physical' && rec.tags && rec.tags.includes('Contact')) post *= 0.5;
             if (dK === 'purifyingsalt' && type === 'Ghost') post *= 0.5;
             // BattleCalc halves a burned attacker's damage even for Facade, which ignores the burn penalty (Guts is already handled by the calc)
             // Freeze-Dry is super effective on Water, but BattleCalc has no rule for it (moves.json has no battle metadata): x0.5 -> x2 means x4
@@ -243,6 +249,13 @@
                 const physScore = (A.stats.atk * stage(A.boosts.atk)) / Math.max(1, Dn.stats.def * stage(Dn.boosts.def));
                 const specScore = (A.stats.spa * stage(A.boosts.spa)) / Math.max(1, Dn.stats.spd * stage(Dn.boosts.spd));
                 if (physScore > specScore) mv.category = 'Physical';
+            }
+            if (norm(rec.name) === 'terablast' && attacker.terastallized) {
+                const stage = (b) => b >= 0 ? (2 + b) / 2 : 2 / (2 - b);
+                const effAtk = A.stats.atk * stage(A.boosts.atk);
+                const effSpa = A.stats.spa * stage(A.boosts.spa);
+                mv.category = effAtk > effSpa ? 'Physical' : 'Special';
+                if (attacker.teraType === 'Stellar' && opts.basePower == null) mv.basePower = 100;
             }
             const post = adjust(battle, attacker, defender, rec, A, Dn, mv, mtype) * (opts.postMult || 1);
             const run = () => {

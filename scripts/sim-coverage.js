@@ -26,21 +26,20 @@ function effectGaps(rec) {
         if (!['user', 'target', 'ally'].includes(s.target)) gaps.push('stat change target ' + s.target);
         if (s.duration) gaps.push('stat change duration ' + s.duration);
         if (s.stat === 'random') gaps.push('random stat');
-        if (s.timing === 'after_charge') gaps.push('stat change timing after_charge');
-        if (s.condition && !['per_target_hit', 'target_poisoned', 'user_kos_target', 'target_stats_raised'].includes(s.condition)) gaps.push('condition ' + s.condition);
+        if (s.timing === 'after_charge') { /* applied on the attack turn by engine */ }
+        if (s.condition && !['per_target_hit', 'target_poisoned', 'user_kos_target', 'target_stats_raised', 'opposite_gender', 'hit_after_use', 'user_stellar_tera', 'target_is_dragon', 'target_not_dragon', 'user_not_ghost'].includes(s.condition)) gaps.push('condition ' + s.condition);
     });
     (e.status || []).forEach((s) => {
-        if (['terrain_dependent', 'frostbite'].includes(s.status)) gaps.push('status ' + s.status);
+        if (s.status === 'terrain_dependent' && !Moves.AFTER_HIT[norm(rec.name)]) gaps.push('status ' + s.status);
         if (s.condition && !['opposite_gender', 'target_stats_raised'].includes(s.condition)) gaps.push('condition ' + s.condition);
     });
     if (e.heal) {
         const h = e.heal;
-        if (h.byStockpile || (h.timing && !['delayed', 'each_turn'].includes(h.timing)) || (h.of !== 'max_hp' && h.of !== 'target_atk_stat') || h.chance) gaps.push('heal variant');
-        if (!['user', 'target', 'ally', 'user_and_allies'].includes(h.target)) gaps.push('heal target ' + h.target);
+        if (h.byStockpile || (h.timing && !['delayed', 'each_turn'].includes(h.timing)) || (h.of !== 'max_hp' && h.of !== 'target_atk_stat') || (h.chance && !Moves.POWER[norm(rec.name)])) gaps.push('heal variant');
+        if (!['user', 'target', 'ally', 'user_and_allies', 'replacement'].includes(h.target)) gaps.push('heal target ' + h.target);
     }
-    if (e.fixedDamage && !['constant', 'user_level', 'target_current_hp', 'ohko', 'user_current_hp', 'match_user_hp', 'counter'].includes(e.fixedDamage.kind)) gaps.push('fixed damage ' + e.fixedDamage.kind);
-    if (e.recoil && e.recoil.onMiss) gaps.push('crash damage on miss (intended_damage)');
-    if (e.recoil && !['damage', 'max_hp'].includes(e.recoil.of)) gaps.push('recoil of ' + e.recoil.of);
+    if (e.fixedDamage && !['constant', 'user_level', 'user_level_scaled', 'target_current_hp', 'ohko', 'user_current_hp', 'match_user_hp', 'counter'].includes(e.fixedDamage.kind)) gaps.push('fixed damage ' + e.fixedDamage.kind);
+    if (e.recoil && !['damage', 'max_hp', 'intended_damage'].includes(e.recoil.of)) gaps.push('recoil of ' + e.recoil.of);
     return [...new Set(gaps)];
 }
 
@@ -51,7 +50,7 @@ function classifyMove(rec) {
     if (hand && hand.unimplemented) return { state: 'unimplemented', note: hand.unimplemented };
     if (Moves.IMPL[key]) return { state: 'implemented', note: '' };
     const gaps = effectGaps(rec);
-    const impl = Moves.IMPL[key] || Moves.AFTER_HIT[key] || Moves.BEFORE[key] || Moves.POST[key] || hand || rec.effects;
+    const impl = Moves.IMPL[key] || Moves.AFTER_HIT[key] || Moves.BEFORE[key] || Moves.POST[key] || Moves.POWER[key] || Moves.DELAYED[key] || Moves.HITS[key] || hand || rec.effects;
     if (impl) return gaps.length ? { state: 'partial', note: 'not interpreted: ' + gaps.join('; ') } : { state: 'implemented', note: '' };
     if (Moves.CALC.has(key)) return { state: 'calc', note: 'rule implemented in BattleCalc / bridge adjuster' };
     if (/^Inflicts regular damage with no additional effect\.?$/.test(rec.short_descripton || '')) return { state: 'implemented', note: 'plain damage' };
