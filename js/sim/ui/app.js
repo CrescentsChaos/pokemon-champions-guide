@@ -2093,7 +2093,14 @@
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
-                this.btn(this.speed + '\u00d7', (ev) => { const steps = [0.75, 1, 1.5, 2, 4]; const idx = steps.indexOf(this.speed); this.speed = steps[(idx + 1) % steps.length]; if (ev && ev.currentTarget) ev.currentTarget.textContent = this.speed + '\u00d7'; try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
+                this.btn(this.speed + '\u00d7', (ev) => {
+                    const steps = [0.75, 1, 1.5, 2, 4]; const idx = steps.indexOf(this.speed); this.speed = steps[(idx + 1) % steps.length];
+                    const button = ev && ev.currentTarget;
+                    if (button) { button.textContent = this.speed + '\u00d7'; button.setAttribute('aria-label', 'Animation speed ' + this.speed + 'x'); }
+                    const screen = this.root && this.root.querySelector && this.root.querySelector('.sim-screen.sim-bt');
+                    if (screen && screen.style && screen.style.setProperty) screen.style.setProperty('--bx-spd', String(1 / this.speed));
+                    try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* storage is optional */ }
+                }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
         }
         blip(kind) {
             if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;

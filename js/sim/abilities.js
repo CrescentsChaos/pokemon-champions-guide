@@ -181,7 +181,7 @@
     def('sheerforce', 'engine', null, 'removes secondary effects (engine); the x1.3 damage comes from BattleCalc (which uses a fixed list of moves)');
 
     // ===================== residual / weather / speed =====================
-    def('speedboost', 'engine', { onResidual(b, m) { if (m.activeTurns > 0) b.boost(m, { spe: 1 }, m, 'Speed Boost'); } });
+    def('speedboost', 'engine', { onResidual(b, m) { b.boost(m, { spe: 1 }, m, 'Speed Boost'); } });
     def('moody', 'engine', { onResidual(b, m) {
         const ks = ['atk', 'def', 'spa', 'spd', 'spe', 'acc', 'eva']; const up = ks.filter((k) => m.boosts[k] < 6);
         if (!up.length) return; const u = up[b.random(up.length, 'Moody raise')];

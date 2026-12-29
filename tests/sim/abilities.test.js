@@ -108,7 +108,7 @@ test('stat-drop protection and reversal: Clear Body, Hyper Cutter, Mirror Armor,
 // ----------------------------------------------------------------- residual / switching
 test('Speed Boost, Poison Heal, Regenerator, Natural Cure, Rain Dish, Solar Power, Leftovers', () => {
     let bt = duel(['Tackle'], null, { a2: tank('Snorlax', ['Splash'], { ability: 'Speed Boost' }) });
-    const sb = bt.sides[0].active[1]; turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.equal(sb.boosts.spe, 0, 'not on the turn it entered'); turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.equal(sb.boosts.spe, 1);
+    const sb = bt.sides[0].active[1]; turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.equal(sb.boosts.spe, 1, 'Speed Boost activates at the first end of turn'); turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.equal(sb.boosts.spe, 2);
     bt = duel(['Tackle'], null, { a2: tank('Snorlax', ['Splash'], { ability: 'Poison Heal', item: 'Toxic Orb' }) }); const ph = bt.sides[0].active[1]; ph.hp -= 100;
     turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.equal(ph.status, 'tox'); const before = ph.hp; turn(bt, [mv(0, T(1, 1)), mv(0)], IDLE()); assert.ok(ph.hp > before, 'Poison Heal heals instead of hurting');
     bt = duel(['Tackle'], null, { a1: tank('Snorlax', ['Tackle'], { ability: 'Regenerator' }) }); const rg = bt.sides[0].active[0]; rg.hp = 30;

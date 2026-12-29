@@ -168,3 +168,21 @@ test('render does not auto-scroll and randomPro/roll are not tied to app.seed', 
         } finally { Date.now = origNow; }
     }
 });
+
+test('animation speed changes update the live battle scene without rerendering', () => {
+    const { app } = mkApp('random');
+    let speedStyle = null;
+    const screen = { style: { setProperty: (name, value) => { speedStyle = [name, value]; } } };
+    app.root.querySelector = (selector) => selector === '.sim-screen.sim-bt' ? screen : null;
+    let renders = 0;
+    app.render = () => { renders++; };
+    const speedButton = app.dock(null, null)[1].children[2];
+
+    speedButton.listeners.click[0]({ currentTarget: speedButton });
+
+    assert.equal(app.speed, 1);
+    assert.equal(speedButton.textContent, '1\u00d7');
+    assert.equal(speedButton.attrs['aria-label'], 'Animation speed 1x');
+    assert.deepEqual(speedStyle, ['--bx-spd', '1']);
+    assert.equal(renders, 0, 'speed changes must not replace the field during playback');
+});

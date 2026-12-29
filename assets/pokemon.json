@@ -23,7 +23,11 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 318
+    "Total_Stats": 318,
+    "Ability": [
+      "Overgrow",
+      "Chlorophyll"
+    ]
   },
   {
     "id": 2,
@@ -49,7 +53,11 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 405
+    "Total_Stats": 405,
+    "Ability": [
+      "Overgrow",
+      "Chlorophyll"
+    ]
   },
   {
     "id": 3,
@@ -3279,7 +3287,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 405
+    "Total_Stats": 405,
+    "Ability": [
+      "Effect Spore",
+      "Dry Skin",
+      "Damp"
+    ]
   },
   {
     "id": 48,
@@ -3331,7 +3344,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 450
+    "Total_Stats": 450,
+    "Ability": [
+      "Shield Dust",
+      "Tinted Lens",
+      "Wonder Skin"
+    ]
   },
   {
     "id": 50,
@@ -3383,7 +3401,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 425
+    "Total_Stats": 425,
+    "Ability": [
+      "Arena Trap",
+      "Sand Veil",
+      "Sand Force"
+    ]
   },
   {
     "id": 52,
@@ -3668,7 +3691,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 500
+    "Total_Stats": 500,
+    "Ability":[
+      "Damp",
+      "Cloud Nine",
+      "Swift Swim"
+    ]
   },
   {
     "id": 56,
@@ -4013,7 +4041,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 510
+    "Total_Stats": 510,
+    "Ability": [
+      "Water Absorb",
+      "Damp",
+      "Swift Swim"
+    ]
   },
   {
     "id": 63,
@@ -4699,7 +4732,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 515
+    "Total_Stats": 515,
+    "Ability": [
+      "Clear Body",
+      "Liquid Ooze",
+      "Rain Dish"
+    ]
   },
   {
     "id": 74,
@@ -4777,7 +4815,12 @@
     "Egg_Cycles": 15,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 495
+    "Total_Stats": 495,
+    "Ability": [
+      "Rock Head",
+      "Sturdy",
+      "Sand Veil"
+    ]
   },
   {
     "id": 77,
@@ -4829,7 +4872,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 500
+    "Total_Stats": 500,
+    "Ability": [
+      "Run Away",
+      "Flash Fire",
+      "Flame Body"
+    ]
   },
   {
     "id": 79,
@@ -5394,7 +5442,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 470
+    "Total_Stats": 470,
+    "Ability": [
+      "Run Away",
+      "Early Bird",
+      "Tangled Feet"
+    ]
   },
   {
     "id": 86,
@@ -5446,7 +5499,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 475
+    "Total_Stats": 475,
+    "Ability": [
+      "Thick Fat",
+      "Hydration",
+      "Ice Body"
+    ]
   },
   {
     "id": 88,
@@ -5498,7 +5556,12 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 500
+    "Total_Stats": 500,
+    "Ability": [
+      "Stench",
+      "Sticky Hold",
+      "Poison Touch"
+    ]
   },
   {
     "id": 90,
@@ -5550,7 +5613,11 @@
     "Egg_Cycles": 20,
     "Past_Type": "",
     "Is_Pseudo_Legendary": 0,
-    "Total_Stats": 525
+    "Total_Stats": 525,
+    "Ability": [
+      "Shell Armor",
+      "Skill Link"
+    ]
   },
   {
     "id": 92,
