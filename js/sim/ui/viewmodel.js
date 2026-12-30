@@ -450,7 +450,8 @@
     /** A random legal team (library builds, distinct Pokedex numbers and items). rand(n) -> int. */
     function randomLegalTeam(data, rand, size, rules) {
         rules = rules || {};
-        const legal = data.builds.filter((b) => b.format === 'Doubles' && Team.buildStatus(data, b, rules).legal); const team = []; const sp = new Set(), it = new Set();
+        const buildFormat = rules.format === 'singles' ? 'Singles' : 'Doubles';
+        const legal = data.builds.filter((b) => b.format === buildFormat && Team.buildStatus(data, b, rules).legal); const team = []; const sp = new Set(), it = new Set();
         for (let i = 0; i < 400 && team.length < (size || 6); i++) {
             if (!legal.length) break;
             const b = legal[rand(legal.length)]; const s = JSON.parse(JSON.stringify(Team.slotsFromBuild(b).slot)); const k = data.species(s.species).id; const ik = (s.item || '').toLowerCase();

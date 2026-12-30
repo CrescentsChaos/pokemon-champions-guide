@@ -36,7 +36,7 @@
     };
     UI.signed = function (n) { return (n > 0 ? '+' : n < 0 ? '\u2212' : '\u00b1') + Math.abs(n); };
     UI.plural = function (n, w, p) { return n + ' ' + (n === 1 ? w : (p || w + 's')); };
-    UI.formatName = function (id) { return { 'champions-doubles': 'Champions Doubles', 'anything-goes': 'Anything Goes', custom: 'Custom rules' }[id] || String(id || '').replace(/-/g, ' '); };
+    UI.formatName = function (id) { return { 'champions-doubles': 'Champions Doubles', 'anything-goes': 'Anything Goes', custom: 'Custom rules', singles: 'Singles 3v3', 'singles-6v6': 'Singles 6v6' }[id] || String(id || '').replace(/-/g, ' '); };
     UI.modeName = function (m) { return { ranked: 'Ranked online', casual: 'Casual online', private: 'Private room', 'ai-ranked': 'Ranked vs AI', practice: 'Practice vs AI' }[m] || m; };
     UI.resName = function (r) { return r === 'w' ? 'Win' : r === 'l' ? 'Loss' : 'Draw'; };
     UI.ARCH = (root.PCGAnalysis && root.PCGAnalysis.TAG_NAMES) || {};

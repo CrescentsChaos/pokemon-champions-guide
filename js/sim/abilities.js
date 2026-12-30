@@ -273,7 +273,7 @@
     } }, 'Tatsugiri hides in an ally Dondozo (cannot act or be hit); Dondozo gets +2 in every stat; Order Up reads the Tatsugiri forme');
     def('imposter', 'engine', { onSwitchIn(b, m) {
         if (m.transformed) return;
-        const foes = b.sides[1 - m.side].active; const t = foes[foes.length - 1 - m.slot];
+        const foes = b.sides[1 - m.side].active; const t = foes[b.activeSlots - 1 - m.slot];
         if (!t || t.fainted || !b.transformInto(m, t)) return;
         const h = HOOKS[b.abilityKey(m)]; if (h && h.onSwitchIn) h.onSwitchIn(b, m);
     } }, 'transforms into the opposite Pokemon on entry');

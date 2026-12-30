@@ -17,6 +17,22 @@
     const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
     const HIDDEN_POWER_RE = /^hidden\s*power/i;
 
+    /** Battle types. `format` sets how many Pokemon each side has on the field; bring / leads set Team Preview. */
+    const BATTLE_TYPES = {
+        doubles: { name: 'Doubles (bring 6, use 4)', format: 'doubles', bring: 4, leads: 2, turnLimit: 100 },
+        singles: { name: 'Singles 3v3 (bring 6, use 3)', format: 'singles', bring: 3, leads: 1, turnLimit: 100 },
+        singles6: { name: 'Singles 6v6 (casual)', format: 'singles', bring: 6, leads: 1, turnLimit: 300 }
+    };
+    /** Rules fields for a battle type id (unknown ids mean Doubles). */
+    function battleTypeRules(id) {
+        const t = BATTLE_TYPES[id] || BATTLE_TYPES.doubles;
+        return { format: t.format, bring: t.bring, leads: t.leads, turnLimit: t.turnLimit };
+    }
+    /** The battle type id a rules object describes. */
+    function battleTypeOf(rules) {
+        if (!rules || rules.format !== 'singles') return 'doubles';
+        return rules.bring > 3 ? 'singles6' : 'singles';
+    }
     /** Validate one slot. Returns { errors: [], warnings: [] }. */
     function validateSlot(data, slot, rules) {
         rules = rules || {};
@@ -117,5 +133,5 @@
         const r = validateSlot(data, slot, rules);
         return { legal: r.errors.length === 0, errors: r.errors, slot };
     }
-    return { validateSlot, validateTeam, slotsFromBuild, buildStatus, EV_TOTAL, EV_PER_STAT, NATURES, TYPES };
+    return { BATTLE_TYPES, battleTypeRules, battleTypeOf, validateSlot, validateTeam, slotsFromBuild, buildStatus, EV_TOTAL, EV_PER_STAT, NATURES, TYPES };
 });

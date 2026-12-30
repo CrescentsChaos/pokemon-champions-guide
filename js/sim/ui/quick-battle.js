@@ -103,6 +103,13 @@
                 ]);
             }
 
+            qbBattleType() {
+                var self = this; var types = this.battleTypes();
+                var sel = this.h('select', { class: 'sim-input', 'aria-label': 'Battle type' }, Object.keys(types).map(function (id) { return self.h('option', { value: id, text: types[id].name }); }));
+                sel.value = this.battleType; sel.addEventListener('change', function () { self.setBattleType(sel.value); self.render(); });
+                return sel;
+            }
+
             viewSetup() {
                 var h = this.h.bind(this); var self = this; this._qbBuilding = true;
                 var modeTabs = this.homeModeTabs();
@@ -146,6 +153,7 @@
                 eng.value = this.coachEngine; eng.addEventListener('change', function () { self.coachEngine = eng.value; save('sim_coach_engine', eng.value); });
                 var rules = h('div', { class: 'qb-rules' }, [
                     h('div', { class: 'qb-rule qb-rule--wide' }, [h('span', { class: 'qb-rule-label', text: 'Opponent' }), opp]),
+                    h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Battle type' }), this.qbBattleType()]),
                     h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Format' }), format]),
                     h('label', { class: 'qb-rule qb-switch' }, [tera, h('span', { class: 'qb-switch-ui', 'aria-hidden': 'true' }), h('span', { class: 'qb-rule-label', text: 'Terastallization' })]),
                     h('label', { class: 'qb-rule' }, [h('span', { class: 'qb-rule-label', text: 'Live Coach' }), coach]),
@@ -160,7 +168,7 @@
 
                 var errs = this.errors.length ? h('div', { class: 'sim-errors qb-errors', role: 'alert' }, [h('strong', { text: 'Fix these first:' }), h('ul', {}, this.errors.map(function (e) { return h('li', { text: e }); }))]) : null;
                 var cta = h('div', { class: 'qb-cta' }, [
-                    h('p', { class: 'qb-note' }, ['You will land on the ', h('strong', { text: 'team sheet' }), ' of the Battle Simulator to pick your four. ', h('a', { href: this.qbTarget, text: 'Open the full simulator' }), ' for batch simulation and replays.'])
+                    h('p', { class: 'qb-note' }, ['You will land on the ', h('strong', { text: 'team sheet' }), ({ doubles: ' of the Battle Simulator to pick your four. ', singles: ' of the Battle Simulator to pick your three. ', singles6: ' of the Battle Simulator to pick your lead. ' })[this.battleType], h('a', { href: this.qbTarget, text: 'Open the full simulator' }), ' for batch simulation and replays.'])
                 ]);
                 this._qbBuilding = false;
                 return h('div', { class: 'qb' }, [modeTabs, arena, rules, teams, errs, cta]);

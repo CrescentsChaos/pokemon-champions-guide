@@ -3402,7 +3402,7 @@
                     const myBack = si.filter((i) => !li.includes(i));
                     const back = 0.25 * answerCoverage(table, si, backs) +
                         0.3 * answerCoverage(table, myBack.length ? myBack : si, pl.bring) +
-                        0.45 * endgameCoverage(table, myBack.length ? myBack : si, backs);
+                        0.45 * (L < 2 ? answerCoverage : endgameCoverage)(table, myBack.length ? myBack : si, backs); // Singles has no 2v2 endgame
                     counter += pl.w * (matchupLeadCache.get(key) + 0.65 * back);
                 });
                 const z = set.find((o) => norm(o.mon.ability) === 'illusion'), decoy = disguiseBack(set, leads);

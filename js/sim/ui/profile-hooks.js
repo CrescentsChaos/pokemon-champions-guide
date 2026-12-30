@@ -9,7 +9,10 @@
     var P = Sim.App.prototype; var started = typeof WeakMap === 'function' ? new WeakMap() : null;
     function wrap(name, make) { var orig = P[name]; P[name] = make(orig || function () {}); }
     function waitFor(fn, ms) { return new Promise(function (ok) { var t0 = Date.now(); (function poll() { if (fn() || Date.now() - t0 > ms) return ok(); setTimeout(poll, 250); })(); }); }
-    function fmtOf(app) { return (app.formatId && /^[a-z0-9-]{1,30}$/.test(app.formatId) && ['champions-doubles', 'anything-goes'].indexOf(app.formatId) >= 0) ? app.formatId : (app.formatId ? 'custom' : 'champions-doubles'); }
+    function fmtOf(app) {
+        var type = app.session && root.Sim.Team && root.Sim.Team.battleTypeOf(app.session.battle.rules);
+        if (type === 'singles' || type === 'singles6') return type === 'singles' ? 'singles' : 'singles-6v6';
+        return (app.formatId && /^[a-z0-9-]{1,30}$/.test(app.formatId) && ['champions-doubles', 'anything-goes'].indexOf(app.formatId) >= 0) ? app.formatId : (app.formatId ? 'custom' : 'champions-doubles'); }
     function mineName(app) { return (app.teamNames && app.teamNames[0]) || ''; }
 
     wrap('onStarted', function (orig) { return function () { if (started && this.session) started.set(this.session, Date.now()); return orig.apply(this, arguments); }; });
@@ -44,7 +47,7 @@
                 var sum = o.rating && !o.rating.already ? o.rating : null; var side = m.side;
                 var startedAt = (m.meta && m.meta.created) || (started && started.get(s)) || Date.now();
                 return root.PCGRecorder.record({ id: m.mid, session: s, side: side, result: r.tie ? 'draw' : r.win ? 'win' : 'loss', why: r.reason || 'normal', forfeit: !r.win && !r.tie && r.reason === 'resign', startedAt: startedAt,
-                    mode: m.mode === 'ranked' ? 'ranked' : m.mode === 'private' ? 'private' : 'casual', fmt: (m.meta && m.meta.server) ? (m.meta.format === 'open' ? 'anything-goes' : m.meta.format === 'vgc' ? 'champions-doubles' : 'singles') : 'champions-doubles',
+                    mode: m.mode === 'ranked' ? 'ranked' : m.mode === 'private' ? 'private' : 'casual', fmt: (m.meta && m.meta.server) ? (m.meta.format === 'open' ? 'anything-goes' : m.meta.format === 'vgc' ? 'champions-doubles' : 'singles') : fmtOf(app),
                     opp: { name: m.oppName, uid: m.oppUid, rating: m.ratings ? m.ratings[1 - side] : null }, rating: sum ? { kind: sum.server ? 'rp' : 'pvp', before: sum.before, after: sum.after } : null, teamName: (o.team && o.team.name) || mineName(app) });
             }).catch(function (e) { console.warn('[profile]', e); });
         }

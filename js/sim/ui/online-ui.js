@@ -71,12 +71,13 @@
             h('div', { class: 'sim-grid2 pm-one' }, [this.viewPicker(0)])]);
     };
     /** Ranked and online games always use the standard Champions Doubles rules, whatever format the practice setup has selected. */
-    P.standardFormat = function () {
+    P.standardFormat = function (battle) {
+        if (battle && this.setBattleType) this.setBattleType(battle);
         if (this.formatId !== 'champions-doubles' && this.presetFormat) { this.formatId = 'champions-doubles'; this.formatConfig = this.presetFormat('champions-doubles'); }
     };
     P.startRankedAi = function () {
         var kind = this.rankedAiKind; var oppRating = Elo.AI_RATINGS[kind]; if (oppRating == null) return;
-        this.errors = []; this.standardFormat();
+        this.errors = []; this.standardFormat('doubles'); // the vs-AI rating is Doubles only
         var mine = this.teamFor(0);
         if (!mine.validation.ok) { mine.validation.errors.slice(0, 8).forEach(function (e) { this.errors.push('Your team: ' + e); }, this); this.say('Your team is not legal yet.'); this.render(); return; }
         var legal = this.best.map(function (b, k) { return b.validation.ok ? k : -1; }).filter(function (k) { return k >= 0; });
@@ -224,8 +225,10 @@
         var rating = member && kind === 'ranked' ? this.ratingStrip('pvp', this._pvpRec || Elo.newRecord(), 'Your online rating') : null;
         var resume = this._active ? h('div', { class: 'pm-resume' }, [h('span', { text: 'You have an unfinished match against ' + this._active.opponent + '.' }), this.btn('Resume match', function () { self.resumeOnline(); }, { class: 'sim-btn primary' })]) : null;
         var label = { ranked: 'Find ranked match', casual: 'Find casual match', create: 'Create room', join: 'Join room' }[kind];
-        return h('div', { class: 'pm-body' }, [who, resume, radios, rating, extra,
-            h('p', { class: 'sim-muted', text: 'Both players pick 4 of 6 secretly at team preview, and every move is hidden until both have locked in. ' + (kind === 'ranked' || kind === 'casual' ? 'Terastallization is off.' : '') + ' Decision clock: ' + Online.CONST.PREVIEW_SECONDS + 's at preview, ' + Online.CONST.MOVE_SECONDS + 's per turn.' }),
+        var battle = (kind === 'casual' || kind === 'create') && this.battleTypeSelect ? this.battleTypeSelect() : null;
+        var picks = kind === 'join' ? 'The host chooses the battle type. Both players lock in their team' : 'Both players ' + ({ singles: 'pick 3 of 6', singles6: 'pick a lead' }[battle && this.battleType] || 'pick 4 of 6');
+        return h('div', { class: 'pm-body' }, [who, resume, radios, rating, battle, extra,
+            h('p', { class: 'sim-muted', text: picks + ' secretly at team preview, and every move is hidden until both have locked in. ' + (kind === 'ranked' || kind === 'casual' ? 'Terastallization is off.' : '') + ' Decision clock: ' + Online.CONST.PREVIEW_SECONDS + 's at preview, ' + Online.CONST.MOVE_SECONDS + 's per turn.' }),
             h('div', { class: 'sim-grid2 pm-one' }, [this.viewPicker(0)]),
             h('div', { class: 'sim-actions sim-setup-cta' }, [this.btn(label, function () { self.startOnline(kind); }, { class: 'sim-btn primary', 'data-autofocus': '1' }), this.btn('Leaderboard', function () { root.location.href = '../ladder/'; })])]);
     };
@@ -238,7 +241,7 @@
         this.online = null; this._barEl = null; this._ratingHost = null;
     };
     P.startOnline = function (kind) {
-        var self = this; this.errors = []; this.standardFormat();
+        var self = this; this.errors = []; this.standardFormat(kind === 'ranked' ? 'doubles' : null);
         if (!Online) return;
         var mine = this.teamFor(0);
         var needTeam = kind !== 'join' || true;
@@ -260,8 +263,8 @@
                 return lobby.findActive().then(function (act) {
                     if (act) { self._active = act; self.online.state = 'resume'; self.render(); return; }
                     if (kind === 'ranked') return A.loadRating('pvp').then(function (rec) { self._pvpRec = rec; return lobby.queueUp('ranked', rec ? rec.rating : Elo.START); });
-                    if (kind === 'casual') return lobby.queueUp('casual', Elo.START);
-                    if (kind === 'create') return lobby.createRoom({ tera: !!self.roomTera });
+                    if (kind === 'casual') return lobby.queueUp('casual', Elo.START, self.battleType);
+                    if (kind === 'create') return lobby.createRoom({ tera: !!self.roomTera, battle: self.battleType });
                     return lobby.joinRoom(self.joinCode);
                 });
             });
@@ -308,7 +311,7 @@
             add(h('div', { class: 'sim-actions' }, [this.btn('Copy link', function () { self.copyText(link, 'Link copied.'); }), this.btn('Copy code', function () { self.copyText(code, 'Code copied.'); })]));
             add(h('p', { class: 'sim-muted' }, [spin(), ' Waiting for your friend to join\u2026 The room closes after 15 minutes.'])); return;
         }
-        if (st === 'joining') { add(h('p', { class: 'lobby-big' }, [spin(), ' Joined ' + (info.host || 'the host') + '\u2019s room. Waiting for them to start\u2026'])); add(h('p', { class: 'sim-muted', text: info.tera ? 'Terastallization is allowed in this room.' : 'Terastallization is off in this room.' })); return; }
+        if (st === 'joining') { add(h('p', { class: 'lobby-big' }, [spin(), ' Joined ' + (info.host || 'the host') + '\u2019s room. Waiting for them to start\u2026'])); add(h('p', { class: 'sim-muted', text: (info.battle && root.Sim.Team ? root.Sim.Team.BATTLE_TYPES[info.battle].name + '. ' : '') + (info.tera ? 'Terastallization is allowed in this room.' : 'Terastallization is off in this room.') })); return; }
         add(h('p', {}, [spin(), st === 'loading' ? ' Loading the match\u2026' : ' Opponent found. Getting ready\u2026']));
     };
     P.copyText = function (text, ok) {

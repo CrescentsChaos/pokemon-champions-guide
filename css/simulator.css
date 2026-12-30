@@ -320,6 +320,7 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
 .bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 49%; z-index: 2; }
 .bx-mon.own { bottom: 11%; } .bx-mon.own.s0 { left: 28%; bottom: 11%; z-index: 3; } .bx-mon.own.s1 { left: 57%; bottom: 11%; z-index: 4; }
+.bx-scene.singles .bx-mon.foe.s0 { left: 66%; } .bx-scene.singles .bx-mon.own.s0 { left: 36%; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }

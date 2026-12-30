@@ -33,7 +33,7 @@
         constructor(o) {
             this.doc = o.doc; this.root = o.root; this.env = o.env; this.data = o.data; this.library = o.library || []; this.download = o.download || function () {};
             this.announceEl = o.announce || null; this.ai = o.ai || null; this.reduced = !!o.reducedMotion; this.win = o.win || (typeof window !== 'undefined' ? window : {});
-            this.screen = 'setup'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.watchAi = ['heuristic', 'heuristic']; this.tera = false; this.dynamax = false; this.errors = []; this.session = null; this.replayer = null;
+            this.screen = 'setup'; this.battleType = 'doubles'; this.seed = VM.randomSeed(); this.mode = 'ai'; this.watchAi = ['heuristic', 'heuristic']; this.tera = false; this.dynamax = false; this.errors = []; this.session = null; this.replayer = null;
             const byName = (a, b) => a.localeCompare(b);
             this.championsPokemon = this.data.pokemon.filter((p) => this.data.isChampionsSpecies(p) && !this.data.isMegaForme(p) && Array.isArray(p.Moves) && p.Moves.length && p.Ability).map((p) => p.Name).sort(byName);
             this.allPokemon = this.data.pokemon.filter((p) => !this.data.isMegaForme(p)).map((p) => p.Name).sort(byName);
@@ -72,7 +72,7 @@
                 oppQuery: '', oppPage: 0, matchPage: 0, oppSelectQuery: ''
             }; this.batchEl = null;
             this.sel = [this._newSel(), this._newSel()];
-            this.lib = VM.libraryBuilds(this.data, 'Doubles'); this.best = VM.bestTeams(this.data, 'Doubles'); this.saved = VM.savedTeams(this.data, this.library);
+            this.loadTeamSources(); this.saved = VM.savedTeams(this.data, this.library);
             const _Props = (this.win && this.win.Sim && this.win.Sim.Props) || (globalThis.Sim && globalThis.Sim.Props);
             if (_Props && _Props.loadStadium) _Props.loadStadium(this.scene && this.scene !== 'auto' ? this.scene : 'meadow');
         }
@@ -193,9 +193,31 @@
             return { name: source.name, tera: !!source.tera, dynamax: !!source.dynamax, itemClause: source.itemClause !== false, speciesClause: source.speciesClause !== false,
                 allowNonChampions, availablePokemon: roster.filter((name) => source.availablePokemon.includes(name)) };
         }
+        /** Library builds and Pro Teams for the chosen battle type. Singles uses Doubles Pro Teams until best_teams.json has Singles ones. */
+        loadTeamSources() {
+            const format = String(this.battleType || '').startsWith('singles') ? 'Singles' : 'Doubles';
+            this.lib = VM.libraryBuilds(this.data, format);
+            const own = VM.bestTeams(this.data, format);
+            this.best = own.length ? own : VM.bestTeams(this.data, 'Doubles');
+        }
+        setBattleType(id) {
+            const next = require_team().BATTLE_TYPES[id] ? id : 'doubles';
+            const names = (this.sel || []).map((x) => ((this.best && this.best[x.best]) || {}).name);
+            this.battleType = next; this.loadTeamSources();
+            (this.sel || []).forEach((x, i) => { const k = this.best.findIndex((b) => b.name === names[i]); x.best = k >= 0 ? k : 0; x.proPage = 0; });
+            this.previewPick = [];
+        }
+        battleTypes() { return require_team().BATTLE_TYPES; }
+        battleTypeSelect() {
+            const types = this.battleTypes();
+            const sel = this.h('select', { class: 'sim-input', 'aria-label': 'Battle type' }, Object.keys(types).map((id) => this.h('option', { value: id, text: types[id].name })));
+            sel.value = this.battleType || 'doubles';
+            sel.addEventListener('change', () => { this.setBattleType(sel.value); this.render(); });
+            return this.h('label', { class: 'sim-field' }, ['Battle type ', sel]);
+        }
         formatRoster() { return this.formatConfig.allowNonChampions ? this.allPokemon : this.championsPokemon; }
         formatRules() {
-            return { tera: !!this.formatConfig.tera, dynamax: !!this.formatConfig.dynamax, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
+            return { ...require_team().battleTypeRules(this.battleType), tera: !!this.formatConfig.tera, dynamax: !!this.formatConfig.dynamax, itemClause: !!this.formatConfig.itemClause, speciesClause: !!this.formatConfig.speciesClause,
                 allowNonChampions: !!this.formatConfig.allowNonChampions, availablePokemon: this.formatConfig.availablePokemon.slice(), formatName: this.formatConfig.name };
         }
         markFormatCustom() {
@@ -291,6 +313,7 @@
             const rules = h('div', { class: 'sim-rules' }, [
                 h('label', { class: 'sim-field' }, ['Seed ', seedInput]),
                 this.btn('New seed', () => { this.seed = VM.randomSeed(); this.render(); }),
+                this.battleTypeSelect(),
                 h('label', { class: 'sim-field' }, ['Format ', formatSelect]),
                 this.btn(this.formatEditorOpen ? 'Hide format editor' : 'Edit format', () => { this.formatEditorOpen = !this.formatEditorOpen; this.render(); }, { class: 'sim-btn sim-pill', 'aria-expanded': this.formatEditorOpen ? 'true' : 'false' }),
                 optionToggle('Terastallization', 'tera', 'Terastallization allowed'),
@@ -580,7 +603,7 @@
         /** Plain-JSON snapshot of the setup choices; the home page's Quick Battle stores it, boot.js restores it with applyQuick(). */
         exportQuick() {
             return {
-                v: 1, seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, dynamax: !!this.dynamax, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
+                v: 1, battleType: this.battleType || 'doubles', seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, dynamax: !!this.dynamax, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
                 sel: this.sel.map((x, i) => ({
                     mode: x.mode, ids: x.ids.slice(), best: x.best, bestName: (this.best[x.best] || {}).name || '', saved: x.saved, savedName: (this.saved[x.saved] || {}).name || '',
                     paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null
@@ -590,6 +613,7 @@
         /** Restores an exportQuick() snapshot (teams are matched by name first, so a changed list order cannot swap them). Returns false for anything unusable. */
         applyQuick(cfg) {
             if (!cfg || cfg.v !== 1 || !Array.isArray(cfg.sel) || cfg.sel.length !== 2) return false;
+            this.setBattleType(cfg.battleType);
             if (typeof cfg.seed === 'string' && cfg.seed.trim()) this.seed = cfg.seed;
             if (['ai', 'random', 'hotseat', 'watch'].includes(cfg.mode)) this.mode = cfg.mode;
             if (this.aiChoices().some((c) => c.id === cfg.aiKind && c.id !== 'random')) this.aiKind = cfg.aiKind; else this.aiKind = 'heuristic';
@@ -1751,10 +1775,14 @@
                 const k = pick.indexOf(m.teamIdx); const on = k >= 0;
                 return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (on ? ', picked' : ''),
                     on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
-                    on ? h('span', { class: 'sim-order', text: k < req.leads ? 'Lead ' + (k + 1) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, false, false)]);
+                    on ? h('span', { class: 'sim-order', text: k < req.leads ? (req.leads === 1 ? 'Lead' : 'Lead ' + (k + 1)) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, false, false)]);
             });
             const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
                 open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));
+            // 6v6 brings everyone, so only the lead has to be picked; unpicked Pokemon follow in team order.
+            const leadOnly = req.leads === 1 && req.bring === req.team.length && req.bring > 1;
+            const ready = leadOnly ? pick.length >= 1 : pick.length === req.bring;
+            const fullOrder = () => this.previewPick.concat(leadOnly ? req.team.map((t) => t.teamIdx).filter((i) => !this.previewPick.includes(i)) : []);
             const hideBox = h('input', { type: 'checkbox', checked: this.hideFoe, 'aria-label': 'Hide opponent team' }); hideBox.addEventListener('change', () => { this.hideFoe = hideBox.checked; this.render(); });
             const canHint = this.coach && this.coach.mode === 'hint' && side === this.coach.side;
             return h('section', { class: 'sheet' }, [
@@ -1764,9 +1792,9 @@
                     h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag you', text: bt.sides[side].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[side] })]), h('div', { class: 'sheet-grid' }, own)]),
                     h('div', { class: 'sheet-vs', 'aria-hidden': 'true', text: 'VS' }),
                     h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag foe', text: bt.sides[foe].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[foe] }), h('label', { class: 'sim-check sheet-hide' }, [hideBox, ' Hide'])]), h('div', { class: 'sheet-grid' }, foes)])]),
-                h('p', { class: 'sheet-help', text: 'Choose ' + req.bring + ' Pokemon. The first ' + req.leads + ' you pick are your leads.' }),
+                h('p', { class: 'sheet-help', text: leadOnly ? 'Pick your lead. The rest of your team comes along; pick more to set their order.' : 'Choose ' + req.bring + ' Pokemon. ' + (req.leads === 1 ? 'The first one you pick is your lead.' : 'The first ' + req.leads + ' you pick are your leads.') }),
                 canHint ? this.viewCoachHintWrap() : null,
-                h('div', { class: 'sim-actions' }, [this.btn('Confirm ' + pick.length + ' / ' + req.bring, () => { const order = this.previewPick.slice(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: pick.length !== req.bring, 'data-autofocus': '1' }),
+                h('div', { class: 'sim-actions' }, [this.btn(leadOnly ? 'Confirm' : 'Confirm ' + pick.length + ' / ' + req.bring, () => { const order = fullOrder(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: !ready, 'data-autofocus': '1' }),
                     canHint ? this.btn(this.coachHintOpen ? 'Hide Coach Hint' : 'Coach Hint', () => { this.coachHintOpen = !this.coachHintOpen; this.refreshCoachViews(true); }, { class: 'sim-btn bx-coach-btn' + (this.coachHintOpen ? ' on' : '') }) : null,
                     this.btn('Back to setup', () => this.go('setup'))])]);
         }
@@ -2048,7 +2076,7 @@
         arena(v, own) {
             const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
             this._sceneMons = new Map();
-            const cls = 'bx-scene bx-fxed sc-' + sc + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
+            const cls = 'bx-scene bx-fxed sc-' + sc + (this.session && this.session.battle.activeSlots === 1 ? ' singles' : '') + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
             const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
             this._tipEl = tip;
             const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(','), on: { click: () => this.hideMonTooltip(scene) } }, [
@@ -2143,7 +2171,7 @@
             const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
             if (req.type === 'switch') {
                 this._prompt = 'Choose a Pokemon to send in.';
-                const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'bx-bench' }, req.bench.map((b) => {
+                const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: bt.activeSlots === 1 ? 'Send in a Pokemon' : 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'bx-bench' }, req.bench.map((b) => {
                     const short = req.count < req.slots.length; // fewer Pokemon left than empty slots: picking one moves it, nothing is locked
                     const used = !short && d.slots.some((x, j) => j !== k && x && x.teamIdx === b.teamIdx);
                     return this.h('button', { type: 'button', class: 'sim-btn bench-btn' + (d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? ' sel' : ''), disabled: used, 'aria-pressed': d.slots[k] && d.slots[k].teamIdx === b.teamIdx ? 'true' : 'false', on: { click: () => { if (short) d.slots = [null, null]; d.slots[k] = { teamIdx: b.teamIdx }; this.render(); } } }, [benchSprite(b), h('span', { class: 'bench-txt' }, [h('strong', { text: b.name }), h('small', { text: b.hp + '/' + b.maxHp + ' HP' })])]);

@@ -1,5 +1,5 @@
 /**
- * Doubles battle engine (Singles-ready data model). Pure logic: no DOM, deterministic from a seed.
+ * Battle engine for Doubles and Singles. Pure logic: no DOM, deterministic from a seed.
  * Damage always comes from BattleCalc (via calc-bridge.js). Stage 1a: core mechanics.
  * UMD: Node (require) and browser (window.Sim.Engine).
  */
@@ -19,6 +19,7 @@
         format: 'doubles', bring: 4, leads: 2, level: 50, tera: false, turnLimit: 100,
         itemClause: true, speciesClause: true
     };
+    const { BATTLE_TYPES, battleTypeRules, battleTypeOf } = Team;
     const STAT_NAMES = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', acc: 'accuracy', eva: 'evasiveness' };
     const STATUS_TEXT = { brn: 'was burned', par: 'was paralyzed', psn: 'was poisoned', tox: 'was badly poisoned', slp: 'fell asleep', frz: 'was frozen solid', frb: 'was frostbitten' };
     const NO_BOOSTS = () => ({ atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0 });
@@ -76,7 +77,13 @@
         constructor(env, data, opts) {
             opts = opts || {};
             this.env = env; this.data = data;
-            this.rules = Object.assign({}, DEFAULT_RULES, opts.rules || {});
+            // `battle` is the compact form online matches store; spelled-out fields are used as they are.
+            const given = Object.assign({}, opts.rules && opts.rules.battle ? battleTypeRules(opts.rules.battle) : null, opts.rules);
+            const singles = given.format === 'singles';
+            this.rules = Object.assign({}, DEFAULT_RULES, singles ? battleTypeRules('singles') : null, given);
+            /** Field positions per side. side.active always has two entries; in Singles the second stays null. */
+            this.activeSlots = singles ? 1 : 2;
+            if (singles) this.rules.leads = 1;
             this.seed = opts.seed == null ? 1 : opts.seed;
             this.rng = new PRNG(this.seed);
             this.bridge = CalcBridge.create(env, data);
@@ -593,7 +600,7 @@
         * _replacementPhase() {
             const slotsBySide = {}; const sides = [];
             [0, 1].forEach((i) => {
-                const empty = [0, 1].filter((s) => !this.sides[i].active[s]);
+                const empty = [0, 1].filter((s) => s < this.activeSlots && !this.sides[i].active[s]);
                 if (empty.length && this._benchOf(i).length) { slotsBySide[i] = empty; sides.push(i); }
             });
             if (!sides.length) return;
@@ -2524,5 +2531,5 @@
     Battle.FORMES = FORMES;
     Battle.DEFAULT_RULES = DEFAULT_RULES;
     Battle.computeStat = computeStat;
-    return { Battle, DEFAULT_RULES, computeStat };
+    return { Battle, DEFAULT_RULES, BATTLE_TYPES, battleTypeRules, battleTypeOf, computeStat };
 });

@@ -90,6 +90,10 @@
      * ctx: { db, uid, name, serverTs, now? }   (serverTs = firebase.database.ServerValue.TIMESTAMP)
      * Events: 'status' { state, waited, queued, window }, 'matched' { mid }, 'error' Error
      */
+    /** Online rules carry `battle` only for Singles, so Doubles writes exactly what it always did. */
+    function singlesType(battle) { return battle === 'singles' || battle === 'singles6' ? battle : null; }
+    function matchRules(tera, battle) { const r = { tera: !!tera }; if (singlesType(battle)) r.battle = battle; return r; }
+
     class Lobby extends Emitter {
         constructor(ctx) {
             super();
@@ -118,12 +122,13 @@
         }
 
         // ----- quick match
-        async queueUp(mode, rating) {
+        async queueUp(mode, rating, battle) {
             if (mode !== 'ranked' && mode !== 'casual') throw new Error('Unknown queue ' + mode);
             await this._loadOffset();
             this.mode = mode; this.rating = Number.isFinite(rating) ? rating : Elo.START; this._closed = false;
+            this.battle = mode === 'casual' ? singlesType(battle) : null; // ranked here is always Doubles
             const qref = this.ref('queue/' + mode + '/' + this.uid);
-            await qref.set({ name: this.name, rating: this.rating, ts: this.serverTs });
+            await qref.set(this._queueEntry());
             try { qref.onDisconnect().remove(); } catch (e) { /* not supported on the mock */ }
             this.since = this._serverNow();
             const inv = this.ref('invites/' + this.uid); const qall = this.ref('queue/' + mode);
@@ -133,15 +138,16 @@
             this._unsubs.push(() => inv.off('value', onInvite), () => qall.off('value', onQueue));
             this._seen = {}; let lastBeat = this.now();
             this._timer = setInterval(() => {
-                if (!this._busy && !this._closed && this.now() - lastBeat >= CONST.QUEUE_BEAT) { lastBeat = this.now(); qref.set({ name: this.name, rating: this.rating, ts: this.serverTs }).catch(() => {}); }
+                if (!this._busy && !this._closed && this.now() - lastBeat >= CONST.QUEUE_BEAT) { lastBeat = this.now(); qref.set(this._queueEntry()).catch(() => {}); }
                 this._evaluate();
             }, CONST.QUEUE_TICK); if (this._timer.unref) this._timer.unref();
             this.emit('status', { state: 'searching', waited: 0, queued: 1, window: rankWindow(0) });
         }
+        _queueEntry() { const e = { name: this.name, rating: this.rating, ts: this.serverTs }; if (this.battle) e.battle = this.battle; return e; }
         _evaluate() {
             if (this._closed || this._busy || this._creating || !this.mode) return;
             const nowMs = this._serverNow(); const waited = Math.max(0, (nowMs - this.since) / 1000);
-            const entries = Object.keys(this.queue).map((uid) => Object.assign({ uid }, this.queue[uid])).filter((e) => e && typeof e === 'object' && !(this._skip && this._skip[e.uid] > nowMs)
+            const entries = Object.keys(this.queue).map((uid) => Object.assign({ uid }, this.queue[uid])).filter((e) => e && typeof e === 'object' && (e.battle || null) === (this.battle || null) && !(this._skip && this._skip[e.uid] > nowMs)
                 // an entry that stopped refreshing is a closed or crashed tab: pairing with it would block the queue
                 && (e.uid === this.uid || typeof e.ts !== 'number' || nowMs - e.ts < CONST.QUEUE_STALE));
             this.emit('status', { state: 'searching', waited, queued: entries.length, window: rankWindow(waited) });
@@ -184,7 +190,7 @@
                 const players = iAmFirst ? { 0: this.uid, 1: opp.uid } : { 0: opp.uid, 1: this.uid };
                 const names = iAmFirst ? { 0: this.name, 1: String(opp.name || 'Trainer').slice(0, CONST.MAX_NAME) } : { 0: String(opp.name || 'Trainer').slice(0, CONST.MAX_NAME), 1: this.name };
                 const ratings = iAmFirst ? { 0: this.rating, 1: opp.rating } : { 0: opp.rating, 1: this.rating };
-                await this.ref('matches/' + mid).set({ players, names, ratings, seed: randomHex(8), mode: this.mode, rules: { tera: false }, created: this.serverTs, status: 'open', joined: { [this.uid]: true } });
+                await this.ref('matches/' + mid).set({ players, names, ratings, seed: randomHex(8), mode: this.mode, rules: matchRules(false, this.battle), created: this.serverTs, status: 'open', joined: { [this.uid]: true } });
                 await this.ref('invites/' + opp.uid).set(mid);
                 await this._cleanupQueue();
                 const ok = await this._waitJoined(mid, opp.uid);
@@ -215,7 +221,7 @@
                 this._finishMatched(mid);
             } catch (e) { this._busy = false; this.emit('error', e); }
         }
-        async _requeue() { if (this.mode) { try { await this.ref('queue/' + this.mode + '/' + this.uid).set({ name: this.name, rating: this.rating, ts: this.serverTs }); this.since = this._serverNow(); } catch (e) { this.emit('error', e); } } }
+        async _requeue() { if (this.mode) { try { await this.ref('queue/' + this.mode + '/' + this.uid).set(this._queueEntry()); this.since = this._serverNow(); } catch (e) { this.emit('error', e); } } }
         _queuePath(mode) { return this.format ? 'ranked/queue/' + this.format + '/' + this.uid : 'queue/' + mode + '/' + this.uid; }
         async _cleanupQueue() { if (this.mode) await this.ref(this._queuePath(this.mode)).remove().catch(() => {}); }
         _finishMatched(mid) { this._stop(); this.emit('matched', { mid }); }
@@ -272,25 +278,25 @@
                 const c = roomCode(); const r = this.ref('rooms/' + c);
                 const cur = val(await r.once('value'));
                 if (cur && this._serverNow() - (cur.created || 0) < CONST.ROOM_TTL) continue;
-                await r.set({ host: this.uid, hostName: this.name, created: this.serverTs, rules: { tera: !!opts.tera }, status: 'open' }); code = c;
+                await r.set({ host: this.uid, hostName: this.name, created: this.serverTs, rules: matchRules(opts.tera, opts.battle), status: 'open' }); code = c;
             }
             if (!code) throw new Error('Could not open a room, try again');
             this._roomCode = code;
             try { this.ref('rooms/' + code).onDisconnect().remove(); } catch (e) { /* mock */ }
             const gref = this.ref('rooms/' + code + '/guest');
-            const cb = (snap) => { const g = val(snap); if (g && g.uid && !this._busy && !this._closed) this._startRoomMatch(code, g, !!opts.tera); };
+            const cb = (snap) => { const g = val(snap); if (g && g.uid && !this._busy && !this._closed) this._startRoomMatch(code, g, !!opts.tera, opts.battle); };
             gref.on('value', cb); this._unsubs.push(() => gref.off('value', cb));
             this.emit('status', { state: 'room', code });
             return code;
         }
-        async _startRoomMatch(code, guest, tera) {
+        async _startRoomMatch(code, guest, tera, battle) {
             this._busy = true;
             try {
                 const iAmFirst = randomInt(2) === 0; const mid = this.ref('matches').push().key;
                 const gName = String(guest.name || 'Trainer').slice(0, CONST.MAX_NAME);
                 const players = iAmFirst ? { 0: this.uid, 1: guest.uid } : { 0: guest.uid, 1: this.uid };
                 const names = iAmFirst ? { 0: this.name, 1: gName } : { 0: gName, 1: this.name };
-                await this.ref('matches/' + mid).set({ players, names, ratings: { 0: Elo.START, 1: Elo.START }, seed: randomHex(8), mode: 'private', rules: { tera: !!tera }, created: this.serverTs, status: 'open', joined: { [this.uid]: true } });
+                await this.ref('matches/' + mid).set({ players, names, ratings: { 0: Elo.START, 1: Elo.START }, seed: randomHex(8), mode: 'private', rules: matchRules(tera, battle), created: this.serverTs, status: 'open', joined: { [this.uid]: true } });
                 await this.ref('invites/' + guest.uid).set(mid);
                 const ok = await this._waitJoined(mid, guest.uid);
                 if (!ok) { await this.ref('matches/' + mid + '/status').set('abandoned').catch(() => {}); this._busy = false; await this.ref('rooms/' + code + '/guest').remove().catch(() => {}); return; }
@@ -312,8 +318,8 @@
             const onInvite = (snap) => { const mid = val(snap); if (mid && !this._busy && !this._closed) this._acceptInvite(String(mid)); };
             inv.on('value', onInvite); this._unsubs.push(() => inv.off('value', onInvite));
             await this.ref('rooms/' + code + '/guest').set({ uid: this.uid, name: this.name });
-            this.emit('status', { state: 'joining', code, host: room.hostName || 'Host', tera: !!(room.rules && room.rules.tera) });
-            return { host: room.hostName || 'Host', tera: !!(room.rules && room.rules.tera) };
+            this.emit('status', { state: 'joining', code, host: room.hostName || 'Host', tera: !!(room.rules && room.rules.tera), battle: singlesType(room.rules && room.rules.battle) || 'doubles' });
+            return { host: room.hostName || 'Host', tera: !!(room.rules && room.rules.tera), battle: singlesType(room.rules && room.rules.battle) || 'doubles' };
         }
     }
 

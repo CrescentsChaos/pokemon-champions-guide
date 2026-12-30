@@ -104,7 +104,7 @@
                 ? 'sun'
                 : (battle.effectiveWeather ? battle.effectiveWeather() : fl.weather);
             return {
-                format: 'Doubles',
+                format: battle.rules && battle.rules.format === 'singles' ? 'Singles' : 'Doubles',
                 weather: rawW ? (WEATHER_TO_CALC[rawW] || 'None') : 'None',
                 terrain: fl.terrain ? (TERRAIN_TO_CALC[fl.terrain] || 'None') : 'None',
                 gravity: !!fl.gravity, magicRoom: !!fl.magicRoom, wonderRoom: !!fl.wonderRoom, trickRoom: !!fl.trickRoom,
