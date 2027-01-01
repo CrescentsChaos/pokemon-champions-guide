@@ -64,7 +64,8 @@
         'Wishiwashi-School': { HP: 45, Attack: 140, Defense: 130, 'Sp.Atk': 140, 'Sp.Def': 135, Speed: 30 },
         'Minior-Core': { HP: 60, Attack: 100, Defense: 60, 'Sp.Atk': 100, 'Sp.Def': 60, Speed: 120 },
         'Zygarde-Complete': { HP: 216, Attack: 100, Defense: 121, 'Sp.Atk': 91, 'Sp.Def': 95, Speed: 85 },
-        'Terapagos-Terastal': { HP: 95, Attack: 95, Defense: 110, 'Sp.Atk': 105, 'Sp.Def': 110, Speed: 85 }
+        'Terapagos-Terastal': { HP: 95, Attack: 95, Defense: 110, 'Sp.Atk': 105, 'Sp.Def': 110, Speed: 85 },
+        'Mimikyu-Busted': {}
     };
     function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
@@ -1677,7 +1678,7 @@
                 const c = this.sides[1 - user.side].cond;
                 if (h.max) { if ((c[h.hazard] || 0) >= h.max) return this._fail(user); c[h.hazard] = (c[h.hazard] || 0) + 1; }
                 else { if (c[h.hazard]) return this._fail(user); c[h.hazard] = true; }
-                this.addLog('field', rec.name + ' was set on ' + this.sides[1 - user.side].name + "'s side!");
+                this.addLog('field', rec.name + ' was set on ' + this.sides[1 - user.side].name + "'s side!", { mon: user.uid, side: 1 - user.side, cond: h.hazard, layers: c[h.hazard] });
             } else if (h.volatile === 'followMe' || h.volatile === 'ragePowder') {
                 this.redirectCounter = (this.redirectCounter || 0) + 1;
                 user.volatiles[h.volatile] = { order: this.redirectCounter };
@@ -2083,6 +2084,7 @@
             if (tk === 'disguise' && amount > 0 && !(t.once && t.once.disguiseBusted) && info.rec.damage_class !== 'Status') {
                 t.once = t.once || {}; t.once.disguiseBusted = true;
                 const bustedName = /^Mimikyu/i.test(t.baseRec.Name) ? 'Mimikyu-Busted' : t.speciesRec.Name;
+                this.changeForme(t, bustedName);
                 this.addLog('ability', t.name + "'s Disguise was busted!", { mon: t.uid, forme: bustedName });
                 const chip = Math.floor(t.maxHp / 8);
                 const dealt = this.damage(t, chip, t.name + ' took damage from the busted disguise', { indirect: false });

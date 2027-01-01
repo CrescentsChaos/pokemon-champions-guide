@@ -52,7 +52,7 @@
     S('block', 'normal', trap); S('meanlook', 'normal', trap);
     S('magnetrise', 'self', (b, u) => { if (u.volatiles.magnetRise || u.volatiles.ingrain) return b._fail(u); u.volatiles.magnetRise = { turns: 5 }; b.addLog('volatile', u.name + ' levitated with electromagnetism!'); return true; });
     S('healbell', 'allySide', (b, u) => { b.sides[u.side].bring.forEach((m) => { if (!m.fainted && m.status) { m.status = null; m.statusTurns = 0; m.toxicN = 0; } }); b.addLog('status', 'A bell chimed! The team was cured of status conditions.'); return true; });
-    S('tidyup', 'self', (b, u) => { b.sides.forEach((s) => { ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete s.cond[k]; }); }); b.allActive().forEach((m) => { delete m.volatiles.substitute; }); b.addLog('field', 'Hazards and substitutes were cleared!'); b.boost(u, { atk: 1, spe: 1 }, u, 'Tidy Up'); return true; });
+    S('tidyup', 'self', (b, u) => { b.sides.forEach((s) => { ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete s.cond[k]; }); }); b.allActive().forEach((m) => { delete m.volatiles.substitute; }); b.addLog('field', 'Hazards and substitutes were cleared!', { clearAllHazards: true }); b.boost(u, { atk: 1, spe: 1 }, u, 'Tidy Up'); return true; });
     S('lockon', 'normal', (b, u, t) => { u.volatiles.lockOn = { uid: t.uid }; b.addLog('volatile', u.name + ' took aim at ' + t.name + '!'); return true; });
     S('destinybond', 'self', (b, u) => { u.volatiles.destinyBond = true; b.addLog('volatile', u.name + ' is trying to take its foe down with it!'); return true; });
     S('recycle', 'self', (b, u) => { if (u.item || !u.lastItem) return b._fail(u); u.item = u.lastItem; u.itemConsumed = false; b.addLog('item', u.name + ' found one ' + u.item + '!'); return true; });
@@ -112,19 +112,19 @@
     AFTER_HIT.brickbreak = (b, u, t, i, o) => { if (!o.hitSub) removeScreens(b, u, t); };
     AFTER_HIT.psychicfangs = AFTER_HIT.brickbreak;
     AFTER_HIT.ragingbull = AFTER_HIT.brickbreak;
-    AFTER_HIT.knockoff = (b, u, t, i, o) => { if (o.hitSub || t.fainted || !t.item || t.itemConsumed) return; if (b.data.megaStones.has(b.itemKey(t))) return; const it = b.takeItem(t, u); if (it) b.addLog('item', u.name + ' knocked off ' + t.name + "'s " + it + '!'); };
+    AFTER_HIT.knockoff = (b, u, t, i, o) => { if (o.hitSub || t.fainted || !t.item || t.itemConsumed) return; if (b.data.megaStones.has(b.itemKey(t))) return; const it = b.takeItem(t, u); if (it) b.addLog('item', u.name + ' knocked off ' + t.name + "'s " + it + '!', { mon: t.uid, item: it }); };
     const thief = (b, u, t, i, o) => { if (o.hitSub || u.fainted || u.item || !t.item || t.itemConsumed) return; const it = b.takeItem(t, u); if (it) { u.item = it; u.itemConsumed = false; b.addLog('item', u.name + ' stole ' + t.name + "'s " + it + '!'); } };
     AFTER_HIT.thief = thief; AFTER_HIT.covet = thief;
     AFTER_HIT.icespinner = (b) => { if (b.field.terrain) { b.field.terrain = null; b.field.terrainTurns = 0; b.addLog('field', 'The terrain disappeared.'); } };
-    AFTER_HIT.rapidspin = (b, u) => { const c = b.sides[u.side].cond; ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete c[k]; }); delete u.volatiles.leechSeed; delete u.volatiles.partialTrap; b.addLog('field', u.name + ' blew away hazards and bindings!'); };
+    AFTER_HIT.rapidspin = (b, u) => { const c = b.sides[u.side].cond; ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete c[k]; }); delete u.volatiles.leechSeed; delete u.volatiles.partialTrap; b.addLog('field', u.name + ' blew away hazards and bindings!', { side: u.side, clearHazards: true }); };
     AFTER_HIT.smackdown = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted) { t.volatiles.smackedDown = true; delete t.volatiles.magnetRise; b.addLog('volatile', t.name + ' fell straight down!'); } };
     AFTER_HIT.throatchop = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted) { t.volatiles.throatChop = { turns: 2 }; b.addLog('volatile', t.name + ' can no longer use sound-based moves!'); } };
     AFTER_HIT.clearsmog = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted) { Object.keys(t.boosts).forEach((k) => { t.boosts[k] = 0; }); b.addLog('boost', t.name + "'s stat changes were removed!"); } };
     AFTER_HIT.sparklingaria = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted && t.status === 'brn') b.cureStatus(t, t.name + "'s burn was healed!"); };
     AFTER_HIT.burnup = (b, u) => { if (u.types.includes('Fire') && !u.terastallized) { u.types = u.types.filter((x) => x !== 'Fire'); b.addLog('volatile', u.name + ' burned itself out!'); } };
     AFTER_HIT.doubleshock = (b, u) => { if (u.types.includes('Electric') && !u.terastallized) { u.types = u.types.filter((x) => x !== 'Electric'); b.addLog('volatile', u.name + ' used up all its electricity!'); } };
-    AFTER_HIT.ceaselessedge = (b, u, t, i, o) => { if (o.hitSub) return; const c = b.sides[t.side].cond; if ((c.spikes || 0) < 3) { c.spikes = (c.spikes || 0) + 1; b.addLog('field', 'Spikes were scattered on the ground!'); } };
-    AFTER_HIT.stoneaxe = (b, u, t, i, o) => { if (o.hitSub) return; const c = b.sides[t.side].cond; if (!c.stealthRock) { c.stealthRock = true; b.addLog('field', 'Pointed stones float in the air!'); } };
+    AFTER_HIT.ceaselessedge = (b, u, t, i, o) => { if (o.hitSub) return; const c = b.sides[t.side].cond; if ((c.spikes || 0) < 3) { c.spikes = (c.spikes || 0) + 1; b.addLog('field', 'Spikes were scattered on the ground!', { side: t.side, cond: 'spikes', layers: c.spikes }); } };
+    AFTER_HIT.stoneaxe = (b, u, t, i, o) => { if (o.hitSub) return; const c = b.sides[t.side].cond; if (!c.stealthRock) { c.stealthRock = true; b.addLog('field', 'Pointed stones float in the air!', { side: t.side, cond: 'stealthRock', layers: true }); } };
     const shackle = (b, u, t, i, o) => { if (!o.hitSub && !t.fainted && !t.volatiles.trapped) { t.volatiles.trapped = { source: u }; b.addLog('volatile', t.name + ' can no longer escape!'); } };
     AFTER_HIT.spiritshackle = shackle;
     AFTER_HIT.jawlock = (b, u, t, i, o) => { shackle(b, u, t, i, o); if (!o.hitSub && !u.volatiles.trapped) u.volatiles.trapped = { source: t }; };
@@ -374,7 +374,7 @@
     POWER.furycutter = (b, u) => fury(b, u, 40);
     POWER.rollout = (b, u) => roll(b, u, u.usedMoves && u.usedMoves.has('Defense Curl') ? 60 : 30);
     POWER.iceball = (b, u) => iceb(b, u, u.usedMoves && u.usedMoves.has('Defense Curl') ? 60 : 30);
-    const escalate = (step) => (b, u, t, info, ctx) => { ctx.escalate = (ctx.escalate || 0) + 1; return step * ctx.escalate; };
+    const escalate = (step) => (b, u, t, info, ctx) => step * ((ctx && ctx.hitIndex != null ? ctx.hitIndex : 0) + 1);
     POWER.triplekick = escalate(10); POWER.tripleaxel = escalate(20);
     POWER.retaliate = (b, u) => (b.sides[u.side].lastFaintTurn === b.turn - 1 ? 140 : 70);
     const fuse = (own, other) => (b, u, t, info) => (b.fusion && b.fusion.key === other && b.fusion.turn === b.turn ? info.rec.power * 2 : info.rec.power);
@@ -497,10 +497,10 @@
             SCREENS.forEach((k) => { if (s.cond[k]) { delete s.cond[k]; b.addLog('field', SCREEN_NAMES[k] + ' wore off!', { side: si, cond: k, removed: true }); } });
             ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'].forEach((k) => { delete s.cond[k]; });
         });
-        b.addLog('field', 'G-Max Wind Rage blew away screens, terrain, and hazards!');
+        b.addLog('field', 'G-Max Wind Rage blew away screens, terrain, and hazards!', { clearAllHazards: true });
     };
     AFTER_HIT.gmaxgravitas = (b) => { b.field.gravity = 5; b.addLog('field', 'Gravity intensified!'); };
-    AFTER_HIT.gmaxstonesurge = (b, u) => { const c = b.sides[1 - u.side].cond; if (!c.stealthRock) { c.stealthRock = true; b.addLog('field', 'Pointed stones float in the air around the opposing side!'); } };
+    AFTER_HIT.gmaxstonesurge = (b, u) => { const c = b.sides[1 - u.side].cond; if (!c.stealthRock) { c.stealthRock = true; b.addLog('field', 'Pointed stones float in the air around the opposing side!', { side: 1 - u.side, cond: 'stealthRock', layers: true }); } };
     AFTER_HIT.gmaxtartness = maxFoeDrop({ eva: -1 }, 'G-Max Tartness');
     AFTER_HIT.gmaxsweetness = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted && m.status) b.cureStatus(m, m.name + ' was cured by G-Max Sweetness!'); }); };
     const gmaxBind = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted && !f.volatiles.partialTrap) { f.volatiles.partialTrap = { turns: 4 + b.random(2, 'G-Max bind'), source: u }; b.addLog('volatile', f.name + ' was trapped in the vortex!'); } }); };
@@ -510,7 +510,7 @@
     AFTER_HIT.gmaxsmite = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted) b._applyConfusion(f, u, false); }); };
     AFTER_HIT.gmaxsnooze = (b, u, t) => { if (t && !t.fainted && !t.status && !t.volatiles.yawn && b.randomChance(50, 100, 'G-Max Snooze')) { t.volatiles.yawn = { turns: 2 }; b.addLog('volatile', t.name + ' grew drowsy!'); } };
     AFTER_HIT.gmaxfinale = (b, u) => { [u, b.allyOf(u)].forEach((m) => { if (m && !m.fainted) b.heal(m, Math.max(1, Math.floor(m.maxHp / 6)), m.name + ' restored HP from G-Max Finale!'); }); };
-    AFTER_HIT.gmaxsteelsurge = (b, u) => { const c = b.sides[1 - u.side].cond; if ((c.spikes || 0) < 3) { c.spikes = (c.spikes || 0) + 1; b.addLog('field', 'Sharp steel spikes were scattered on the opposing side!'); } };
+    AFTER_HIT.gmaxsteelsurge = (b, u) => { const c = b.sides[1 - u.side].cond; if ((c.spikes || 0) < 3) { c.spikes = (c.spikes || 0) + 1; b.addLog('field', 'Sharp steel spikes were scattered on the opposing side!', { side: 1 - u.side, cond: 'spikes', layers: c.spikes }); } };
     AFTER_HIT.gmaxdepletion = (b, u) => { b.foesOf(u).forEach((f) => { if (!f.fainted && f.lastMove) { const mv = f.moves.find((x) => x.name === f.lastMove); if (mv && mv.pp > 0) { mv.pp = Math.max(0, mv.pp - 2); b.addLog('volatile', f.name + "'s " + mv.name + ' lost 2 PP!'); } } }); };
     // G-Max One Blow / Rapid Flow bypass Protect/Max Guard (handled in engine protection check)
     // G-Max Drum Solo / Fireball / Hydrosnipe ignore target's ability (Mold Breaker style)

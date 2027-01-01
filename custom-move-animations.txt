@@ -1,301 +1,313 @@
+Custom Move Animations (311 total)
 ====================================
-Acrobatics
-After You
-Ally Switch
-Ancient Power
-Aqua Jet
-Armor Cannon
-Assurance
-Astral Barrage
-Aura Sphere
-Aurora Veil
-Avalanche
-Beat Up
-Behemoth Bash
-Behemoth Blade
-Belly Drum
-Bitter Blade
-Blast Burn
-Bleakwind Storm
-Blizzard
-Blood Moon
-Body Press
-Body Slam
-Brave Bird
-Breaking Swipe
-Brick Break
-Bulk Up
-Bullet Punch
-Calm Mind
-Clanging Scales
-Clangorous Soul
-Clear Smog
-Close Combat
-Coil
+acrobatics
+afteryou
+allyswitch
+ancientpower
+aquajet
+armorcannon
+assurance
+astralbarrage
+aurasphere
+auroraveil
+avalanche
+beatup
+behemothbash
+behemothblade
+bellydrum
+bitterblade
+blastburn
+bleakwindstorm
+blizzard
+bloodmoon
+bodypress
+bodyslam
+bravebird
+breakingswipe
+brickbreak
+bulkup
+bulletpunch
+bulletseed
+calmmind
+clangingscales
+clangoroussoul
+clearsmog
+closecombat
+coil
 collisioncourse
-Comet Punch
-Crunch
-Crush Grip
-Curse
-Custom Move Animations (227 total)
-Darkest Lariat
-Dazzling Gleam
-Detect
-Dire Claw
-Dizzy Punch
-Double-Edge
-Draco Meteor
-Dragon Claw
-Dragon Dance
-Dragon Darts
-Dragon Energy
-Dragon Pulse
-Drain Punch
-Draining Kiss
-Drill Run
-Dual Wingbeat
-Dynamic Punch
-Earth Power
-Earthquake
-Electro Ball
-Electro Drift
-Electro Shot
-Electroweb
-Encore
-Energy Ball
-Eruption
-Expanding Force
-Extreme Speed
-Facade
-Fake Out
-Fake Tears
-Feint
-Final Gambit
-Fire Blast
-Fire Fang
-Fire Punch
-Flamethrower
-Flare Blitz
-Flash Cannon
-Focus Blast
-Focus Punch
-Follow Me
-Foul Play
-Freeze Dry
-Frenzy Plant
-G-Max Befuddle
-G-Max Cannonade
-G-Max Centiferno
-G-Max Chi Strike
-G-Max Cuddle
-G-Max Depletion
-G-Max Drum Solo
-G-Max Finale
-G-Max Fireball
-G-Max Foam Burst
-G-Max Gold Rush
-G-Max Gravitas
-G-Max Hydrosnipe
-G-Max Malodor
-G-Max Meltdown
-G-Max One Blow
-G-Max Rapid Flow
-G-Max Replenish
-G-Max Resonance
-G-Max Sandblast
-G-Max Smite
-G-Max Snooze
-G-Max Steelsurge
-G-Max Stonesurge
-G-Max Stun Shock
-G-Max Sweetness
-G-Max Tartness
-G-Max Terror
-G-Max Vine Lash
-G-Max Volcalith
-G-Max Volt Crash
-G-Max Wildfire
-G-Max Wind Rage
-Giga Drain
-Giga Impact
-Glacial Lance
-Glaive Rush
-Grassy Glide
-Gunk Shot
-Hail
-Hammer Arm
-Haze
-Head Smash
-Headlong Rush
-Heat Wave
-Heavy Slam
-Helping Hand
-High Horsepower
-Hurricane
-Hydro Cannon
-Hydro Pump
+cometpunch
+crunch
+crushgrip
+curse
+darkestlariat
+dazzlinggleam
+detect
+direclaw
+dizzypunch
+doubleedge
+dracometeor
+dragonclaw
+dragondance
+dragondarts
+dragonenergy
+dragonpulse
+drainingkiss
+drainpunch
+drillrun
+dualwingbeat
+dynamicpunch
+earthpower
+earthquake
+electroball
+electrodrift
+electroshot
+electroweb
+encore
+energyball
+eruption
+expandingforce
+explosion
+extremespeed
+facade
+fakeout
+faketears
+feint
+finalgambit
+fireblast
+firefang
+firepunch
+flamethrower
+flareblitz
+flashcannon
+focusblast
+focuspunch
+followme
+foulplay
+freezedry
+frenzyplant
+gigadrain
+gigaimpact
+gigatonhammer
+glaciallance
+glaiverush
+glare
+gmaxbefuddle
+gmaxcannonade
+gmaxcentiferno
+gmaxchistrike
+gmaxcuddle
+gmaxdepletion
+gmaxdrumsolo
+gmaxfinale
+gmaxfireball
+gmaxfoamburst
+gmaxgoldrush
+gmaxgravitas
+gmaxhydrosnipe
+gmaxmalodor
+gmaxmeltdown
+gmaxoneblow
+gmaxrapidflow
+gmaxreplenish
+gmaxresonance
+gmaxsandblast
+gmaxsmite
+gmaxsnooze
+gmaxsteelsurge
+gmaxstonesurge
+gmaxstunshock
+gmaxsweetness
+gmaxtartness
+gmaxterror
+gmaxvinelash
+gmaxvolcalith
+gmaxvoltcrash
+gmaxwildfire
+gmaxwindrage
+grassyglide
+gunkshot
+hail
+hammerarm
+haze
+headlongrush
+headsmash
+heatwave
+heavyslam
+helpinghand
+highhorsepower
+hurricane
+hydrocannon
+hydropump
 hydrosteam
-Hyper Beam
-Hyper Fang
-Hyper Voice
-Ice Beam
-Ice Fang
-Ice Hammer
-Ice Punch
-Ice Shard
-Ice Spinner
-Icicle Crash
-Icy Wind
-Imprison
-Iron Defense
-Iron Head
-Ivy Cudgel
-Jet Punch
-Judgment
-Knock Off
-Kowtow Cleave
-Last Respects
-Leaf Blade
-Leaf Storm
-Leech Life
-Life Dew
-Light Of Ruin
-Light Screen
-Liquidation
-Low Kick
-Luster Purge
-Mach Punch
-Magma Storm
-Make It Rain
-Matcha Gotcha
-Max Airstream
-Max Darkness
-Max Flare
-Max Flutterby
-Max Geyser
-Max Guard
-Max Hailstorm
-Max Knuckle
-Max Lightning
-Max Mindstorm
-Max Ooze
-Max Overgrowth
-Max Phantasm
-Max Quake
-Max Rockfall
-Max Starfall
-Max Steelspike
-Max Strike
-Max Wyrmwind
-Mega Punch
-Megahorn
-Meteor Beam
-Mist Ball
-Moonblast
-Muddy Water
-Multi Attack
-Mystical Fire
-Nasty Plot
-Night Slash
-Order Up
-Origin Pulse
-Outrage
-Overheat
-Parting Shot
-Perish Song
-Phantom Force
-Play Rough
-Poison Fang
-Poison Jab
-Pollen Puff
-Poltergeist
-Power Gem
-Power Up Punch
-Protect
-Psychic
-Psychic Fangs
-Psychic Noise
-Psyshock
-Quash
-Quick Attack
-Quiver Dance
-Rage Fist
-Rage Powder
-Raging Bull
-Rain Dance
-Recover
-Reflect
-Roar Of Time
-Rock Slide
-Rock Tomb
-Roost
-Sacred Sword
-Sandsear Storm
-Sandstorm
-Scald
-Scale Shot
-Shadow Ball
-Shadow Claw
-Shadow Force
-Shadow Punch
-Shadow Sneak
-Shell Smash
-Skill Swap
-Slack Off
-Sleep Powder
-Sludge Bomb
-Snarl
-Snowscape
-Solar Beam
-Spacial Rend
-Spiky Shield
-Spirit Break
-Spore
-Springtide Storm
-Steel Roller
-Stomping Tantrum
-Stone Edge
-Stored Power
-Strength Sap
-Struggle
-Struggle Bug
-Substitute
-Sucker Punch
-Sunny Day
-Super Fang
-Superpower
-Surf
-Surging Strikes
-Swords Dance
+hyperbeam
+hyperfang
+hypervoice
+icebeam
+icefang
+icehammer
+icepunch
+iceshard
+icespinner
+iciclecrash
+icywind
+imprison
+irondefense
+ironhead
+ivycudgel
+jetpunch
+judgment
+knockoff
+kowtowcleave
+lastrespects
+leafblade
+leafstorm
+leechlife
+lifedew
+lightofruin
+lightscreen
+liquidation
+lowkick
+lusterpurge
+machpunch
+magmastorm
+makeitrain
+matchagotcha
+maxairstream
+maxdarkness
+maxflare
+maxflutterby
+maxgeyser
+maxguard
+maxhailstorm
+maxknuckle
+maxlightning
+maxmindstorm
+maxooze
+maxovergrowth
+maxphantasm
+maxquake
+maxrockfall
+maxstarfall
+maxsteelspike
+maxstrike
+maxwyrmwind
+megahorn
+megapunch
+meteorbeam
+meteormash
+mistball
+moonblast
+muddywater
+multiattack
+mysticalfire
+nastyplot
+nightslash
+orderup
+originpulse
+outrage
+overheat
+partingshot
+perishsong
+phantomforce
+playrough
+poisonfang
+poisonjab
+pollenpuff
+poltergeist
+powergem
+poweruppunch
+protect
+psychic
+psychicfangs
+psychicnoise
+psyshock
+quash
+quickattack
+quiverdance
+ragefist
+ragepowder
+ragingbull
+raindance
+recover
+reflect
+rest
+roaroftime
+rockslide
+rocktomb
+roost
+sacredsword
+saltcure
+sandsearstorm
+sandstorm
+scald
+scaleshot
+selfdestruct
+shadowball
+shadowclaw
+shadowforce
+shadowpunch
+shadowsneak
+shellsmash
+skillswap
+slackoff
+sleeppowder
+sludgebomb
+snarl
+snowscape
+solarbeam
+spacialrend
+spikyshield
+spiritbreak
+spiritshackle
+spore
+springtidestorm
+steelroller
+stompingtantrum
+stoneedge
+storedpower
+strengthsap
+struggle
+strugglebug
+substitute
+suckerpunch
+sunnyday
+superfang
+superpower
+surf
+surgingstrikes
+swordsdance
 tachyoncutter
-Tailwind
-Taunt
-Techno Blast
-Tera Starstorm
-Throat Chop
-Thunder
-Thunder Fang
-Thunder Punch
-Thunder Wave
-Thunderbolt
-Thunderclap
-Toxic
-Trick
-Trick Room
-Triple Axel
-U-turn
-Upper Hand
-Volt Switch
-Volt Tackle
-Water Shuriken
-Water Spout
-Wave Crash
-Weather Ball
-Wicked Blow
-Wide Guard
-Wild Charge
-Wildbolt Storm
-Will-O-Wisp
-Wood Hammer
-Yawn
-Zap Cannon
+tailwind
+taunt
+technoblast
+terastarstorm
+throatchop
+thunder
+thunderbolt
+thunderclap
+thunderfang
+thunderpunch
+thunderwave
+toxic
+trick
+trickroom
+triplearrows
+tripleaxel
+upperhand
+uturn
+voltswitch
+volttackle
+watershuriken
+waterspout
+wavecrash
+weatherball
+wickedblow
+wideguard
+wildboltstorm
+wildcharge
+willowisp
+woodhammer
+xscissor
+yawn
+zapcannon
+zenheadbutt

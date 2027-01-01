@@ -1544,7 +1544,29 @@
                         }
                         this.revealLog(bt, lines);
                     }; // damage lines appear with the HP drop
-                    ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; }
+                    ctx.knockedItem = null; ctx.knockedItemImg = null;
+                    if (/^knock off$/i.test(e.move)) {
+                        for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) {
+                            const x = entries[j];
+                            if (x.kind === 'item' && /knocked off/i.test(x.text || '')) {
+                                const mIt = x.item || (/knocked off .+?'s (.+?)!$/.exec(x.text || '') || [])[1];
+                                if (mIt) {
+                                    ctx.knockedItem = mIt;
+                                    const clean = String(mIt).toLowerCase().replace(/[^a-z0-9]/g, '');
+                                    if (typeof Image === 'function' && clean) {
+                                        const im = new Image();
+                                        let retried = false;
+                                        im.crossOrigin = 'anonymous';
+                                        im.onerror = () => { if (!retried) { retried = true; im.src = 'https://www.serebii.net/itemdex/sprites/' + clean + '.png'; } };
+                                        im.src = 'https://www.serebii.net/itemdex/sprites/sv/' + clean + '.png';
+                                        ctx.knockedItemImg = im;
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; ctx.knockedItem = null; ctx.knockedItemImg = null; }
                     if (extraHits.length) {
                         const waitMs = Math.max(120, Math.round(175 * ctx.k() * extraHits.length));
                         await new Promise((r) => setTimeout(r, waitMs));
@@ -1658,9 +1680,24 @@
                 } else if (e.kind === 'field') {
                     let sideChanged = false;
                     const txt = String(e.text || '');
-                    const sideKey = e.cond || (/Light Screen/i.test(txt) ? 'lightScreen' : /Aurora Veil/i.test(txt) ? 'auroraVeil' : /Reflect/i.test(txt) ? 'reflect' : /Tailwind/i.test(txt) ? 'tailwind' : /Safeguard/i.test(txt) ? 'safeguard' : null);
+                    const HAZARD_KEYS = ['stealthRock', 'spikes', 'toxicSpikes', 'stickyWeb'];
+                    if (e.clearAllHazards && v && Array.isArray(v.sides)) {
+                        v.sides.forEach((sd) => {
+                            const nc = Object.assign({}, sd.conds);
+                            HAZARD_KEYS.forEach((hk) => { delete nc[hk]; });
+                            sd.conds = nc;
+                        });
+                        sideChanged = true;
+                    } else if (e.clearHazards && v && Array.isArray(v.sides) && (e.side === 0 || e.side === 1) && v.sides[e.side]) {
+                        const nc = Object.assign({}, v.sides[e.side].conds);
+                        HAZARD_KEYS.forEach((hk) => { delete nc[hk]; });
+                        v.sides[e.side] = Object.assign({}, v.sides[e.side], { conds: nc });
+                        sideChanged = true;
+                    }
+                    const sideKey = e.cond || (/Light Screen/i.test(txt) ? 'lightScreen' : /Aurora Veil/i.test(txt) ? 'auroraVeil' : /Reflect/i.test(txt) ? 'reflect' : /Tailwind/i.test(txt) ? 'tailwind' : /Safeguard/i.test(txt) ? 'safeguard' : /Stealth Rock|Pointed stones float/i.test(txt) ? 'stealthRock' : /Toxic Spikes|Poison spikes/i.test(txt) ? 'toxicSpikes' : /Spikes|Sharp steel spikes/i.test(txt) ? 'spikes' : /Sticky Web/i.test(txt) ? 'stickyWeb' : null);
+                    const isHazard = sideKey && HAZARD_KEYS.includes(sideKey);
                     if (sideKey && v && Array.isArray(v.sides)) {
-                        const isAdd = !e.removed && /took effect/i.test(txt);
+                        const isAdd = !e.removed && (isHazard ? (e.layers != null || /was set on|scattered|float in the air/i.test(txt)) : /took effect/i.test(txt));
                         const isRem = !!e.removed || /shattered|wore off|removed|petered out|blew away/i.test(txt);
                         if (isAdd || isRem) {
                             let targetSide = (e.side === 0 || e.side === 1) ? e.side : null;
@@ -1675,11 +1712,14 @@
                                 }
                                 if (targetSide === null && e.mon !== undefined) {
                                     const bm = this.findBtMon(bt, e.mon);
-                                    if (bm) targetSide = bm.side;
+                                    if (bm) targetSide = isHazard ? (1 - bm.side) : bm.side;
                                 }
                                 if (targetSide !== null && v.sides[targetSide]) {
                                     const nc = Object.assign({}, v.sides[targetSide].conds);
-                                    if (isAdd) nc[sideKey] = 5; else delete nc[sideKey];
+                                    if (isAdd) {
+                                        if (isHazard) nc[sideKey] = e.layers != null ? e.layers : ((sideKey === 'stealthRock' || sideKey === 'stickyWeb') ? true : ((nc[sideKey] || 0) + 1));
+                                        else nc[sideKey] = 5;
+                                    } else delete nc[sideKey];
                                     v.sides[targetSide] = Object.assign({}, v.sides[targetSide], { conds: nc });
                                     sideChanged = true;
                                 }

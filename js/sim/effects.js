@@ -66,6 +66,8 @@
         bleakwindstorm: { accWeather: { rain: 'always' } }, wildboltstorm: { accWeather: { rain: 'always' } }, sandsearstorm: { accWeather: { rain: 'always' } },
         splash: { target: 'self', noop: 'But nothing happened!' }, celebrate: { target: 'self', noop: 'Congratulations!' }, holdhands: { target: 'adjacentAlly', noop: 'They held hands.' },
         populationbomb: { perHitAccuracy: true },
+        tripleaxel: { perHitAccuracy: true },
+        triplekick: { perHitAccuracy: true },
         // --- first-turn-only ---
         fakeout: { firstTurnOnly: true },
         firstimpression: { firstTurnOnly: true },
