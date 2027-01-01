@@ -172,10 +172,10 @@
             return MS && MS.formatPokemonName ? MS.formatPokemonName(name) : String(name || '');
         }
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
-        spriteUrl(name, back, item) {
+        spriteUrl(name, back, item, shiny) {
             const raw = String(name || '');
             const key = slug(raw);
-            const dir = back ? 'ani-back' : 'ani';
+            const dir = back ? (shiny ? 'ani-back-shiny' : 'ani-back') : (shiny ? 'ani-shiny' : 'ani');
             if (key === 'minior' || key === 'minior-meteor') {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior-meteor.gif';
             }
@@ -215,16 +215,23 @@
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
             }
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
+            if (!shiny && MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
-            if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
+            if (!shiny && D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
             return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
         }
         /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
-        spriteImg(name, attrs, item, back) {
-            const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item), alt: '', class: 'sim-sprite' }, attrs || {}));
+        spriteImg(name, attrs, item, back, shiny) {
+            const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item, shiny), alt: '', class: 'sim-sprite' }, attrs || {}));
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '', back: !!back }));
+            if (!shiny && MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '', back: !!back }));
+            else if (shiny && img.addEventListener) {
+                let triedNormal = false;
+                img.addEventListener('error', () => {
+                    if (triedNormal) return; triedNormal = true;
+                    img.src = this.spriteUrl(name, back, item, false);
+                });
+            }
             return img;
         }
 
@@ -525,7 +532,7 @@
         /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
         teamSummary(i) {
             const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
-            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon' + (x.mustBring ? ' must' : ''), title: this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon' + (x.mustBring ? ' must' : ''), title: this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item, false, x.shiny)))) : null;
             const pro = this.sel[i].mode === 'best' ? this.best[this.sel[i].best] : null;
             const musts = t.slots.filter((x) => x.mustBring).map((x) => this.displaySpeciesName(x.species));
             const poolNote = pro && pro.isPool ? h('div', { class: 'sim-pool-note' }, [h('span', { class: 'sim-muted', text: t.slots.length + ' drawn from a pool of ' + pro.entry.pool.length + '.' }), this.btn('Draw another ' + t.slots.length, () => this.redraw(i), { class: 'sim-btn sim-pill' })]) : null;
@@ -1384,7 +1391,7 @@
                             if (bar.classList) { bar.classList.remove('hp-ok', 'hp-mid', 'hp-low'); bar.classList.add(hpCls); }
                         }
                         if (barWrap && barWrap.setAttribute) { barWrap.setAttribute('aria-valuenow', Math.round(rawPct)); barWrap.setAttribute('title', Math.round(rawPct) + '%'); }
-                        if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? cur + '/' + mx : Math.round(rawPct) + '%';
+                        if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? cur + '/' + mx + ' (' + Math.round(rawPct) + '%)' : Math.round(rawPct) + '%';
                         if (mv && p.setAttribute) p.setAttribute('aria-label', mv.name + ', ' + mv.hpPct + ' percent HP');
                     }
                     this.prevHp[x.mon] = rawPct; // so the end-of-turn redraw does not replay the drop
@@ -1449,7 +1456,7 @@
                         const spRec = bt.data && bt.data.species ? bt.data.species(mv.species) : btMon.speciesRec;
                         if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
                         if (m) {
-                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
                         }
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
@@ -1465,7 +1472,7 @@
                         const spRec = bt.data && bt.data.species ? bt.data.species(e.forme) : null;
                         if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
                         if (m) {
-                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
                         }
                         refreshPlate(targetUid);
@@ -1576,7 +1583,7 @@
                     mv.dynamaxed = true;
                     mv.gigantamaxed = !!e.gigantamax;
                     mv.gmaxForme = e.forme || null;
-                    const nextImg = (m && e.forme) ? this.spriteImg(e.forme, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    const nextImg = (m && e.forme) ? this.spriteImg(e.forme, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny) : null;
                     if (nextImg) await this.ready(nextImg);
                     const doSwap = nextImg ? () => {
                         const old = m.querySelector('.bx-sprite');
@@ -1607,7 +1614,7 @@
                     if (m) {
                         m.classList.remove('is-dynamax', 'is-gmax');
                         if (wasGmax && baseSp) {
-                            const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(revertImg);
                             const old = m.querySelector('.bx-sprite');
                             if (old) old.replaceWith(revertImg);
@@ -1626,7 +1633,7 @@
                         if (nx && nx.kind === 'ability' && String(nx.mon) === String(targetUid) && (nx.forme === 'Terapagos-Stellar' || (nx.forme && /^Ogerpon.*-Tera$/.test(nx.forme)))) { formeEntry = nx; break; }
                     }
                     const nextSpecies = formeEntry ? formeEntry.forme : null;
-                    const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny) : null;
                     if (nextImg) await this.ready(nextImg);
                     const doSwap = nextImg ? () => {
                         const old = m.querySelector('.bx-sprite');
@@ -1659,7 +1666,7 @@
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
                     // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
                     const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
-                    const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                    const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'), form && form.shiny);
                     if (next) await this.ready(next);
                     await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
                     const mv = liveMons.get(String(e.mon)); const btMon = this.findBtMon(bt, e.mon);
@@ -1817,7 +1824,7 @@
                         liveMons.set(String(mv.uid), mv);
                         this.upsertPlate(scene, mv, found.si === hum0, found.k, found.si);
                     }
-                    if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'));
+                    if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'), found.a.shiny);
                         await this.ready(next); // the ball is aimed using the sprite's size, so it has to be loaded
                         box.querySelector('.bx-sprite').replaceWith(next); box.style.transition = 'none';
                         box.querySelectorAll('.bx-shadow').forEach((x) => x.getAnimations().forEach((a) => a.cancel())); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
@@ -1884,7 +1891,7 @@
         }
         sheetMon(m, back, hidden) {
             const h = this.h.bind(this);
-            return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back),
+            return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back, m.shiny),
                 h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : this.displaySpeciesName(m.species || m.name) }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
         }
         viewPreview() {
@@ -1937,7 +1944,7 @@
             const h = this.h.bind(this); if (!m) return h('div', { class: 'sim-mon empty', text: 'empty' });
             const hpClass = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
             return h('div', { class: 'sim-mon' + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
-                this.spriteImg(m.spriteName, { alt: m.name }, null, own),
+                this.spriteImg(m.spriteName, { alt: m.name }, null, own, m.shiny),
                 h('div', { class: 'sim-mon-info' }, [
                     h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.primal ? h('span', { class: 'sim-tag', text: 'Primal' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
                     h('div', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t }))),
@@ -2006,7 +2013,7 @@
             const itText = m.own ? (m.item || 'None') : (m.item || (m.itemRemoved ? 'None (removed)' : 'Unrevealed'));
             return [
                 h('div', { class: 'bx-tt-head' }, [
-                    this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false),
+                    this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false, m.shiny),
                     h('div', { class: 'bx-tt-title' }, [
                         h('div', { class: 'bx-tt-name-row' }, [
                             h('strong', { text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }),
@@ -2113,7 +2120,7 @@
             const raf = this.win && this.win.requestAnimationFrame; const animate = !!raf && !this.reduced && prev !== undefined && prev !== m.hpPct;
             const fill = h('div', { class: 'bx-hp-fill ' + cls, style: 'width:' + (animate ? prev : m.hpPct) + '%' });
             if (animate) raf.call(this.win, () => raf.call(this.win, () => { if (fill.style) fill.style.width = m.hpPct + '%'; }));
-            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp : Math.round(m.hpPct) + '%';
+            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp + ' (' + Math.round(m.hpPct) + '%)' : Math.round(m.hpPct) + '%';
             const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bx-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
                 .concat(m.volatiles.map((x) => h('span', { class: 'bx-tag', text: x })));
             const sub = [m.item, m.ability].filter(Boolean).join(' \u00b7 ');
@@ -2170,7 +2177,7 @@
                 tabindex: '0',
                 on: onPick ? { click: onPick, keydown: onPick } : null
             },
-                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), subDoll, h('span', { class: 'bx-shadow' })]);
+                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn, m.shiny), subDoll, h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;
         }
@@ -2308,7 +2315,7 @@
             if (!req) { this._prompt = this.lastLine(bt); return h('p', { text: 'Waiting\u2026' }); }
             const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null, dynamax: null, tab: null, sw: false, expert: false });
             const flash = this.flash ? h('p', { class: 'sim-error', role: 'alert', text: this.flash }) : null;
-            const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
+            const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false, t.shiny) : null; };
             if (req.type === 'switch') {
                 this._prompt = 'Choose a Pokemon to send in.';
                 const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: bt.activeSlots === 1 ? 'Send in a Pokemon' : 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'bx-bench' }, req.bench.map((b) => {
@@ -2376,7 +2383,7 @@
                         const p = t.preview; if (!p) return null; const tm = bt.sides[t.side].active[t.slot];
                         const txt = p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%';
                         const ko = !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
-                        return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
+                        return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false, tm.shiny) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
                     }).filter(Boolean) : [];
                     const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets(this.moveHits(bt, side, slot, m)), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets(this.moveHits(bt, side, slot, m)), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => this.pickMove(d, slot, a, m, advance) } }, [
                         h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), this.catImg(m.category, h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' }))]),
@@ -2415,7 +2422,7 @@
             const ready = req.active.every((a, slot) => !a || d.slots[slot]);
             const cur = req.active[d.tab];
             const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
-                this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
+                this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false, bt.sides[side].active[slot].shiny),
                 h('span', { class: 'bx-tab-t' }, [h('strong', { text: this.displaySpeciesName(bt.sides[side].active[slot] && bt.sides[side].active[slot].speciesRec ? bt.sides[side].active[slot].speciesRec.Name : a.name) }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') + (d.dynamax === slot ? ' \u00b7 Dynamax' : '') : 'Choose an action' })])]))));
             const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
             const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);

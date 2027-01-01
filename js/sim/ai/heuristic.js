@@ -473,7 +473,7 @@
             Math.max(-18, Math.min(18, 16 * (pressure(bm) - pressure(mon))) ) - switchMargin(ctx, u, bm) +
             sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm)));
         const value = gains.length ? Math.max(0, ...gains) * 0.8 : 0;
-        const heroBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && benchAlive(ctx).length) ? 45 : 0;
+        const heroBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && benchAlive(ctx).length) ? 65 : 0;
         ctx.cache.set(key, value + heroBonus);
         return value + heroBonus;
     }
@@ -1871,7 +1871,8 @@
     }
     function statusValue(ctx, f, status, rec, user) {
         const m = f.def; if (m.status) return 0; const t = m.types; const F = ctx.battle.field;
-        const grounded = !t.includes('Flying') && abilityChance(f, ['levitate', 'eelevate']) < 0.5;
+        const hasBalloon = !!(f.kn && f.kn.item && norm(f.kn.item) === 'airballoon' && !f.kn.itemConsumed);
+        const grounded = !t.includes('Flying') && !hasBalloon && abilityChance(f, ['levitate', 'eelevate']) < 0.5;
         if (F.terrain === 'misty' && grounded) return 0; if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
         const ignore = user && (MOLD_BREAKER_ABILITIES.has(norm(user.ability || '')) || (norm(user.ability || '') === 'myceliummight' && rec.damage_class === 'Status'));
         const chance = (keys) => ignore ? 0 : abilityChance(f, keys, user);
@@ -2306,8 +2307,9 @@
             const abilities = (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
             const abilityUsage = FLAGS.usage && USAGE_MODEL ? USAGE_MODEL.list(sp.Name, 'abilities') : [];
             const chance = (name) => abilityUsage.length ? abilityUsage.reduce((n, [a, p]) => n + (norm(a) === name ? p : 0), 0) : abilities.filter((a) => norm(a) === name).length / Math.max(1, abilities.length);
-            const levitate = chance('levitate');
-            const grounded = !types.includes('Flying') && levitate < 0.5;
+            const levitate = chance('levitate') + chance('eelevate');
+            const balloon = items.reduce((n, [name, ch]) => n + (norm(name) === 'airballoon' ? ch : 0), 0);
+            const grounded = !types.includes('Flying') && levitate < 0.5 && balloon < 0.5;
             const magicGuard = chance('magicguard');
             if (hazard === 'stealthRock') effect += (1 - boots) * (1 - magicGuard) * eff(ctx, 'Rock', types) / 8;
             else if (hazard === 'spikes' && grounded) effect += (1 - boots) * (1 - magicGuard) * [1 / 8, 1 / 6, 1 / 4][Math.min(2, foeCond.spikes || 0)];
@@ -2520,7 +2522,8 @@
         req.bench.forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
             const save = sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm));
-            const gain = switchPosition(ctx, mine, u, bm) - stay + save;
+            const heroSwitchBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && bm && !bm.fainted) ? 55 : 0;
+            const gain = switchPosition(ctx, mine, u, bm) - stay + save + heroSwitchBonus;
             const margin = switchMargin(ctx, u, bm);
             if (!force && gain <= margin + tempoCost) return;
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: gain - margin - tempoCost, hits: [], tag: 'switch', bm });

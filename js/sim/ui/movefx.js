@@ -7126,6 +7126,263 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ razorshell(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.15 .88', filter: 'drop-shadow(0 0 18px #38bdf8)', offset: .44 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1120, 0);
+  return runPixelFX(ctx, { label: 'Razor Shell', col: '#38bdf8', dur: 1300, hitAt: .44, shake: 14 }, (D, p) => {
+   const T = D.midOf(T0);
+   D.tintScreen('#0c4a6e', .3 * Math.sin(p * Math.PI));
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    const sq = D.clamp(h * 3);
+    const sz = 66 * D.z;
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#0369a1', D.u * 7.5, fade * .85);
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#7dd3fc', D.u * 3.5, fade);
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#ffffff', D.u * 1.4, fade);
+    D.stamp('shell', D.lerp(T.x - sz, T.x + sz * .5, sq), D.lerp(T.y - sz * .8, T.y + sz * .4, sq), 1.6, { '+': '#e0f2fe', '#': '#0284c7', '-': '#0f172a' }, fade);
+    D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 52 * h) * D.z, '#bae6fd', D.u * 2.2, fade);
+   }
+  });
+ },
+
+ flowertrick(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Flower Trick', col: '#f472b6', dur: 1520, hitAt: .5, shake: 13 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#500724', .28 * env);
+   if (p < .54) {
+    const q = D.clamp(p / .5);
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 32 * D.z;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + q * 6;
+     D.stamp('leaf', bx + Math.cos(a) * 18 * D.z, by + Math.sin(a) * 14 * D.z, 1.05, { '+': '#fce7f3', '#': i % 2 ? '#ec4899' : '#4ade80', '-': '#831843' }, 1);
+    }
+    D.disk(bx, by, 10 * D.z, '#fef08a', .9);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.disk(T.x, T.y, (20 + 82 * h) * D.z, '#f9a8d4', fade * .5);
+    D.ring(T.x, T.y, (22 + 128 * h) * D.z, (14 + 82 * h) * D.z, '#ec4899', D.u * 3, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + h * 1.4;
+     D.stamp(i % 2 ? 'star4' : 'leaf', T.x + Math.cos(a) * 92 * D.z * h, T.y + Math.sin(a) * 62 * D.z * h, 1.25, { '+': '#fff', '#': i % 2 ? '#fde047' : '#f472b6', '-': '#9d174d' }, fade);
+    }
+   }
+  });
+ },
+
+ healingwish(ctx, u) {
+  fxMoveAnim(ctx, u, [
+   { opacity: 1, filter: 'none' },
+   { translate: '0 -18px', filter: 'brightness(2) drop-shadow(0 0 28px #fbcfe8)', opacity: .85, offset: .55 },
+   { translate: '0 0', opacity: 1, filter: 'none' }
+  ], 1500, 0);
+  return runPixelFX(ctx, { label: 'Healing Wish', col: '#fbcfe8', dur: 1620, hitAt: .52 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#831843', .36 * env);
+   D.rect(M.x - 42 * D.z * env, 0, 84 * D.z * env, M.y + 30 * D.z, '#fce7f3', .28 * env);
+   for (let r = 0; r < 3; r++) {
+    const q = (p + r * .33) % 1;
+    D.ring(M.x, M.y + 20 * D.z - q * 110 * D.z, (24 + 46 * q) * D.z, (10 + 18 * q) * D.z, r % 2 ? '#f9a8d4' : '#fef08a', D.u * 2.2, Math.sin(q * Math.PI));
+   }
+   for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + p * 3.5;
+    D.stamp(i % 2 ? 'heart' : 'star4', M.x + Math.cos(a) * 58 * D.z, M.y - p * 84 * D.z + Math.sin(a) * 20 * D.z, 1.2, { '+': '#fff', '#': i % 2 ? '#f472b6' : '#fef08a' }, env);
+   }
+  });
+ },
+
+ rockblast(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Rock Blast', col: '#a8a29e', dur: 1460, hitAt: .34, shake: 15 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#292524', .26 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 5; i++) {
+    const st = i * .12, q = D.clamp((p - st) / .34);
+    if (q <= 0) continue;
+    const oy = (i - 2) * 9 * D.z;
+    if (q < 1) {
+     const rx = D.lerp(M.x, T.x, q), ry = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 28 * D.z + oy * (1 - q * .5);
+     D.stamp('rock', rx, ry, 1.45, { '+': '#e7e5e4', '#': '#a8a29e', '-': '#44403c' }, 1);
+    } else {
+     const h = D.clamp((p - st - .34) / .24);
+     if (h < 1) {
+      D.ring(T.x, T.y + oy * .4, (14 + 48 * h) * D.z, (9 + 30 * h) * D.z, '#d6d3d1', D.u * 2, 1 - h);
+     }
+    }
+   }
+  });
+ },
+
+ torchsong(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Torch Song', col: '#f97316', dur: 1560, hitAt: .5, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#431407', .4 * env);
+   for (let i = 0; i < 6; i++) {
+    const q = D.clamp((p - i * .08) / .48);
+    if (q <= 0 || q >= 1) continue;
+    const sx = D.lerp(M.x, T.x, q), sy = D.lerp(M.y, T.y, q) + Math.sin(q * Math.PI * 3 + i) * 22 * D.z;
+    D.disk(sx, sy, 14 * D.z, '#ea580c', .5 * (1 - q * .3));
+    D.stamp(i % 2 ? 'note1' : 'note2', sx, sy, 1.35, { '+': '#fef08a', '#': '#fb923c', '-': '#9a3412' }, 1);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.ring(T.x, T.y, (22 + 110 * h) * D.z, (14 + 68 * h) * D.z, '#fb923c', D.u * 3, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + h * 1.5;
+     D.stamp('flame', T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.35, { '+': '#fefce8', '#': '#f97316', '-': '#7c2d12' }, fade);
+    }
+   }
+  });
+ },
+
+ aquastep(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.12 .92', offset: .46 },
+   { translate: '0 0', scale: '1' }
+  ], 1180, 0);
+  return runPixelFX(ctx, { label: 'Aqua Step', col: '#0ea5e9', dur: 1380, hitAt: .46, shake: 11 }, (D, p) => {
+   const T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   D.tintScreen('#0c4a6e', .3 * env);
+   for (let r = 0; r < 3; r++) {
+    const q = D.clamp((p - r * .1) / .65);
+    if (q <= 0) continue;
+    D.ring(T.x, T.y + (r - 1) * 16 * D.z, (20 + 82 * q) * D.z, (10 + 34 * q) * D.z, r === 1 ? '#e0f2fe' : '#38bdf8', D.u * 2.6, 1 - q);
+   }
+   for (let i = 0; i < 6; i++) {
+    const a = p * 7 + (i / 6) * Math.PI * 2;
+    D.disk(T.x + Math.cos(a) * 48 * D.z, T.y + Math.sin(a) * 24 * D.z, 5.5 * D.z, i % 2 ? '#bae6fd' : '#0284c7', env);
+   }
+  });
+ },
+
+ stoneaxe(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.18 .86', offset: .46 },
+   { translate: '0 0', scale: '1' }
+  ], 1200, 0);
+  return runPixelFX(ctx, { label: 'Stone Axe', col: '#d6d3d1', dur: 1460, hitAt: .46, shake: 20 }, (D, p) => {
+   const T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   D.tintScreen('#292524', .38 * env);
+   if (p >= .3) {
+    const h = D.clamp((p - .3) / .7), fade = 1 - h;
+    const sq = D.clamp(h * 2.8);
+    D.line(T.x - 72 * D.z, T.y - 68 * D.z, D.lerp(T.x - 72 * D.z, T.x + 76 * D.z, sq), D.lerp(T.y - 68 * D.z, T.y + 64 * D.z, sq), '#57534e', D.u * 8, fade * .9);
+    D.line(T.x - 72 * D.z, T.y - 68 * D.z, D.lerp(T.x - 72 * D.z, T.x + 76 * D.z, sq), D.lerp(T.y - 68 * D.z, T.y + 64 * D.z, sq), '#f5f5f4', D.u * 3, fade);
+    D.ring(T.x, T.y, (20 + 108 * h) * D.z, (12 + 64 * h) * D.z, '#a8a29e', D.u * 2.8, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + .4;
+     D.stamp('rock', T.x + Math.cos(a) * 96 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h - Math.sin(h * Math.PI) * 46 * D.z, 1.25, { '+': '#e7e5e4', '#': '#78716c', '-': '#292524' }, fade);
+    }
+   }
+  });
+ },
+
+ toxicspikes(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Toxic Spikes', col: '#a855f7', dur: 1360, hitAt: .54 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#2e1065', .28 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 7; i++) {
+    const st = i * .06, q = D.clamp((p - st) / .48);
+    if (q <= 0) continue;
+    const tx = T.x + (i - 3) * 28 * D.z, ty = T.y + 22 * D.z + (i % 2 ? -10 : 10) * D.z;
+    const x = D.lerp(M.x, tx, q), y = D.lerp(M.y, ty, q) - Math.sin(q * Math.PI) * (76 + (i % 3) * 18) * D.z;
+    D.stamp('thorn', x, y, 1.15, { '+': '#f3e8ff', '#': '#a855f7', '-': '#4c1d95' }, q < 1 ? 1 : 1 - D.clamp((p - st - .48) / .45));
+   }
+  });
+ },
+
+ stealthrock(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Stealth Rock', col: '#b45309', dur: 1420, hitAt: .56 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#292524', .26 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 7; i++) {
+    const st = i * .05, q = D.clamp((p - st) / .5);
+    if (q <= 0) continue;
+    const a = (i / 7) * Math.PI * 2 + p * 3.5;
+    const tx = T.x + Math.cos(a) * 86 * D.z, ty = T.y - 16 * D.z + Math.sin(a) * 24 * D.z;
+    const x = D.lerp(M.x, tx, q), y = D.lerp(M.y, ty, q) - Math.sin(q * Math.PI) * 64 * D.z;
+    D.stamp('rock', x, y, 1.25, { '+': '#fef3c7', '#': '#a8a29e', '-': '#57534e' }, p > .82 ? 1 - (p - .82) / .18 : 1);
+   }
+  });
+ },
+
+ psychocut(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Psycho Cut', col: '#ec4899', dur: 1280, hitAt: .46, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#4a044e', .3 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 2; i++) {
+    const st = i * .12, q = D.clamp((p - st) / .42);
+    if (q <= 0) continue;
+    if (q < 1) {
+     const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) + (i ? 14 : -14) * D.z;
+     D.line(bx - 22 * D.z, by - 36 * D.z, bx + 22 * D.z, by + 36 * D.z, '#be185d', D.u * 6, .75);
+     D.line(bx - 22 * D.z, by - 36 * D.z, bx + 22 * D.z, by + 36 * D.z, '#f9a8d4', D.u * 2.8, 1);
+     D.line(bx - 18 * D.z, by - 30 * D.z, bx + 18 * D.z, by + 30 * D.z, '#ffffff', D.u * 1.2, 1);
+    } else {
+     const h = D.clamp((p - st - .42) / .38), fade = 1 - h;
+     if (h < 1) {
+      D.ring(T.x, T.y, (16 + 86 * h) * D.z, (10 + 52 * h) * D.z, i ? '#c084fc' : '#f472b6', D.u * 2.4, fade);
+     }
+    }
+   }
+  });
+ },
+
+ ceaselessedge(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.16 .88', filter: 'drop-shadow(0 0 18px #7c3aed)', offset: .45 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1220, 0);
+  return runPixelFX(ctx, { label: 'Ceaseless Edge', col: '#6366f1', dur: 1460, hitAt: .45, shake: 18 }, (D, p) => {
+   const T = D.midOf(T0);
+   D.tintScreen('#0f172a', .44 * Math.sin(p * Math.PI));
+   if (p >= .26) {
+    const h = D.clamp((p - .26) / .74), fade = 1 - h;
+    for (let i = 0; i < 3; i++) {
+     const sq = D.clamp((h - i * .08) * 3.2);
+     if (sq <= 0) continue;
+     const oy = (i - 1) * 20 * D.z;
+     D.line(T.x - 68 * D.z, T.y + oy - 34 * D.z, D.lerp(T.x - 68 * D.z, T.x + 70 * D.z, sq), D.lerp(T.y + oy - 34 * D.z, T.y + oy + 34 * D.z, sq), '#312e81', D.u * 6.5, fade * .85);
+     D.line(T.x - 68 * D.z, T.y + oy - 34 * D.z, D.lerp(T.x - 68 * D.z, T.x + 70 * D.z, sq), D.lerp(T.y + oy - 34 * D.z, T.y + oy + 34 * D.z, sq), '#e2e8f0', D.u * 2, fade);
+    }
+    for (let i = 0; i < 5; i++) {
+     const a = (i / 5) * Math.PI * 2 + .6;
+     D.stamp('thorn', T.x + Math.cos(a) * 84 * D.z * h, T.y + 20 * D.z + Math.sin(a) * 28 * D.z * h, 1.15, { '+': '#e2e8f0', '#': '#64748b', '-': '#1e1b4b' }, fade);
+    }
+   }
+  });
+ },
+
+ lavaplume(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Lava Plume', col: '#ef4444', dur: 1580, hitAt: .46, shake: 20 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#450a0a', .48 * env);
+   D.disk(M.x, M.y + 12 * D.z, (28 + 260 * p) * D.z, '#dc2626', (1 - p) * .42);
+   for (let r = 0; r < 3; r++) {
+    const q = D.clamp((p - r * .12) / .7);
+    if (q <= 0) continue;
+    D.ring(M.x, M.y + 14 * D.z, (24 + (245 + r * 40) * q) * D.z, (12 + (110 + r * 20) * q) * D.z, r === 0 ? '#fef08a' : r === 1 ? '#f97316' : '#dc2626', D.u * 3.8, 1 - q);
+   }
+   targets.forEach((el) => {
+    const T = D.midOf(el);
+    if (p >= .32) {
+     const h = D.clamp((p - .32) / .68), fade = 1 - h;
+     D.rect(T.x - 16 * D.z, T.y - 98 * D.z * Math.sin(h * Math.PI), 32 * D.z, 118 * D.z * Math.sin(h * Math.PI), '#ea580c', fade * .75);
+     D.stamp('flame', T.x, T.y - 18 * D.z * h, 1.85, { '+': '#fefce8', '#': '#f97316', '-': '#7f1d1d' }, fade);
+    }
+   });
+  });
  }
 };
 

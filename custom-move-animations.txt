@@ -1,10 +1,11 @@
-Custom Move Animations (311 total)
+Custom Move Animations (323 total)
 ====================================
 acrobatics
 afteryou
 allyswitch
 ancientpower
 aquajet
+aquastep
 armorcannon
 assurance
 astralbarrage
@@ -29,6 +30,7 @@ bulkup
 bulletpunch
 bulletseed
 calmmind
+ceaselessedge
 clangingscales
 clangoroussoul
 clearsmog
@@ -79,6 +81,7 @@ firepunch
 flamethrower
 flareblitz
 flashcannon
+flowertrick
 focusblast
 focuspunch
 followme
@@ -131,6 +134,7 @@ hammerarm
 haze
 headlongrush
 headsmash
+healingwish
 heatwave
 heavyslam
 helpinghand
@@ -159,6 +163,7 @@ judgment
 knockoff
 kowtowcleave
 lastrespects
+lavaplume
 leafblade
 leafstorm
 leechlife
@@ -220,6 +225,7 @@ protect
 psychic
 psychicfangs
 psychicnoise
+psychocut
 psyshock
 quash
 quickattack
@@ -228,10 +234,12 @@ ragefist
 ragepowder
 ragingbull
 raindance
+razorshell
 recover
 reflect
 rest
 roaroftime
+rockblast
 rockslide
 rocktomb
 roost
@@ -261,8 +269,10 @@ spiritbreak
 spiritshackle
 spore
 springtidestorm
+stealthrock
 steelroller
 stompingtantrum
+stoneaxe
 stoneedge
 storedpower
 strengthsap
@@ -288,7 +298,9 @@ thunderclap
 thunderfang
 thunderpunch
 thunderwave
+torchsong
 toxic
+toxicspikes
 trick
 trickroom
 triplearrows

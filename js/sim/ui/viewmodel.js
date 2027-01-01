@@ -208,7 +208,7 @@
         const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
         const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter((t) => t && t !== 'None') : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal, shiny: !!m.shiny,
             level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),

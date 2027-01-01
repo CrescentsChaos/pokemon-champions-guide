@@ -137,7 +137,7 @@
             const teraType = ogerInfo ? ogerInfo.tera : (slot.tera || sp.Type_1);
             const mon = {
                 uid: sideIdx + ':' + teamIdx, side: sideIdx, teamIdx, name: slot.nickname || sp.Name,
-                baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null,
+                baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null, shiny: !!slot.shiny,
                 stats: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, maxHp: 1, hp: 1,
                 types: ogerInfo ? ogerInfo.types.slice() : speciesTypes(sp), ability, baseAbility: ability,
                 item: itemName, itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,

@@ -9536,7 +9536,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const teraType = ogerInfo ? ogerInfo.tera : (slot.tera || sp.Type_1);
             const mon = {
                 uid: sideIdx + ':' + teamIdx, side: sideIdx, teamIdx, name: slot.nickname || sp.Name,
-                baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null,
+                baseRec: sp, speciesRec: sp, level, nature: slot.nature || 'Hardy', evs, ivs, gender: slot.gender || null, shiny: !!slot.shiny,
                 stats: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, maxHp: 1, hp: 1,
                 types: ogerInfo ? ogerInfo.types.slice() : speciesTypes(sp), ability, baseAbility: ability,
                 item: itemName, itemConsumed: false, itemSuppressed: false, abilitySuppressed: false,
@@ -12478,7 +12478,7 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             Math.max(-18, Math.min(18, 16 * (pressure(bm) - pressure(mon))) ) - switchMargin(ctx, u, bm) +
             sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm)));
         const value = gains.length ? Math.max(0, ...gains) * 0.8 : 0;
-        const heroBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && benchAlive(ctx).length) ? 45 : 0;
+        const heroBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && benchAlive(ctx).length) ? 65 : 0;
         ctx.cache.set(key, value + heroBonus);
         return value + heroBonus;
     }
@@ -13876,7 +13876,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
     }
     function statusValue(ctx, f, status, rec, user) {
         const m = f.def; if (m.status) return 0; const t = m.types; const F = ctx.battle.field;
-        const grounded = !t.includes('Flying') && abilityChance(f, ['levitate', 'eelevate']) < 0.5;
+        const hasBalloon = !!(f.kn && f.kn.item && norm(f.kn.item) === 'airballoon' && !f.kn.itemConsumed);
+        const grounded = !t.includes('Flying') && !hasBalloon && abilityChance(f, ['levitate', 'eelevate']) < 0.5;
         if (F.terrain === 'misty' && grounded) return 0; if (F.terrain === 'electric' && grounded && status === 'slp') return 0;
         const ignore = user && (MOLD_BREAKER_ABILITIES.has(norm(user.ability || '')) || (norm(user.ability || '') === 'myceliummight' && rec.damage_class === 'Status'));
         const chance = (keys) => ignore ? 0 : abilityChance(f, keys, user);
@@ -14311,8 +14312,9 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
             const abilities = (Array.isArray(sp.Ability) ? sp.Ability : [sp.Ability]).filter(Boolean);
             const abilityUsage = FLAGS.usage && USAGE_MODEL ? USAGE_MODEL.list(sp.Name, 'abilities') : [];
             const chance = (name) => abilityUsage.length ? abilityUsage.reduce((n, [a, p]) => n + (norm(a) === name ? p : 0), 0) : abilities.filter((a) => norm(a) === name).length / Math.max(1, abilities.length);
-            const levitate = chance('levitate');
-            const grounded = !types.includes('Flying') && levitate < 0.5;
+            const levitate = chance('levitate') + chance('eelevate');
+            const balloon = items.reduce((n, [name, ch]) => n + (norm(name) === 'airballoon' ? ch : 0), 0);
+            const grounded = !types.includes('Flying') && levitate < 0.5 && balloon < 0.5;
             const magicGuard = chance('magicguard');
             if (hazard === 'stealthRock') effect += (1 - boots) * (1 - magicGuard) * eff(ctx, 'Rock', types) / 8;
             else if (hazard === 'spikes' && grounded) effect += (1 - boots) * (1 - magicGuard) * [1 / 8, 1 / 6, 1 / 4][Math.min(2, foeCond.spikes || 0)];
@@ -14525,7 +14527,8 @@ async function createShortShareUrl(longUrl, maxLength = MAX_SHARE_URL_LENGTH) {
         req.bench.forEach((bq) => {
             const bm = ctx.battle.sides[ctx.me].team[bq.teamIdx];
             const save = sacrificeBonus(priorityRisk(ctx, mon), priorityRisk(ctx, bm), supportToPreserve(ctx, mon), worth(ctx, mon), worth(ctx, bm));
-            const gain = switchPosition(ctx, mine, u, bm) - stay + save;
+            const heroSwitchBonus = (norm(mon.ability || '') === 'zerotohero' && /^Palafin/.test(mon.baseRec.Name) && !mon.hero && bm && !bm.fainted) ? 55 : 0;
+            const gain = switchPosition(ctx, mine, u, bm) - stay + save + heroSwitchBonus;
             const margin = switchMargin(ctx, u, bm);
             if (!force && gain <= margin + tempoCost) return;
             cands.push({ kind: 'switch', teamIdx: bq.teamIdx, u, self: gain - margin - tempoCost, hits: [], tag: 'switch', bm });
@@ -17168,7 +17171,7 @@ if (typeof module === 'object' && module.exports) module.exports = api; else { r
         const itRec = itName && bt.data && bt.data.item ? bt.data.item(itName) : null;
         const visTypes = (!own && m.displaySpecies && visRec) ? [visRec.Type_1, visRec.Type_2].filter((t) => t && t !== 'None') : bt.typesOf(m).slice();
         return {
-            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal,
+            uid: m.uid, side: m.side, slot: m.slot, teamIdx: m.teamIdx, own, name: own && m.illusion ? m.illusion.realName : m.name, species: visSpecies, spriteName: visSpecies, mega: m.mega, primal: m.primal, shiny: !!m.shiny,
             level: m.level, gender: m.gender,
             hp: own ? m.hp : undefined, maxHp: own ? m.maxHp : undefined, hpPct: hpPct(m), fainted: m.fainted,
             status: m.status, boosts: Object.fromEntries(Object.entries(m.boosts).filter(([, v]) => v !== 0)),
@@ -24587,6 +24590,263 @@ const CUSTOM_MOVES = {
     }
    }
   });
+ },
+
+ razorshell(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.15 .88', filter: 'drop-shadow(0 0 18px #38bdf8)', offset: .44 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1120, 0);
+  return runPixelFX(ctx, { label: 'Razor Shell', col: '#38bdf8', dur: 1300, hitAt: .44, shake: 14 }, (D, p) => {
+   const T = D.midOf(T0);
+   D.tintScreen('#0c4a6e', .3 * Math.sin(p * Math.PI));
+   if (p >= .28) {
+    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+    const sq = D.clamp(h * 3);
+    const sz = 66 * D.z;
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#0369a1', D.u * 7.5, fade * .85);
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#7dd3fc', D.u * 3.5, fade);
+    D.line(T.x - sz, T.y - sz * .8, D.lerp(T.x - sz, T.x + sz, sq), D.lerp(T.y - sz * .8, T.y + sz * .8, sq), '#ffffff', D.u * 1.4, fade);
+    D.stamp('shell', D.lerp(T.x - sz, T.x + sz * .5, sq), D.lerp(T.y - sz * .8, T.y + sz * .4, sq), 1.6, { '+': '#e0f2fe', '#': '#0284c7', '-': '#0f172a' }, fade);
+    D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 52 * h) * D.z, '#bae6fd', D.u * 2.2, fade);
+   }
+  });
+ },
+
+ flowertrick(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Flower Trick', col: '#f472b6', dur: 1520, hitAt: .5, shake: 13 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#500724', .28 * env);
+   if (p < .54) {
+    const q = D.clamp(p / .5);
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 32 * D.z;
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + q * 6;
+     D.stamp('leaf', bx + Math.cos(a) * 18 * D.z, by + Math.sin(a) * 14 * D.z, 1.05, { '+': '#fce7f3', '#': i % 2 ? '#ec4899' : '#4ade80', '-': '#831843' }, 1);
+    }
+    D.disk(bx, by, 10 * D.z, '#fef08a', .9);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.disk(T.x, T.y, (20 + 82 * h) * D.z, '#f9a8d4', fade * .5);
+    D.ring(T.x, T.y, (22 + 128 * h) * D.z, (14 + 82 * h) * D.z, '#ec4899', D.u * 3, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2 + h * 1.4;
+     D.stamp(i % 2 ? 'star4' : 'leaf', T.x + Math.cos(a) * 92 * D.z * h, T.y + Math.sin(a) * 62 * D.z * h, 1.25, { '+': '#fff', '#': i % 2 ? '#fde047' : '#f472b6', '-': '#9d174d' }, fade);
+    }
+   }
+  });
+ },
+
+ healingwish(ctx, u) {
+  fxMoveAnim(ctx, u, [
+   { opacity: 1, filter: 'none' },
+   { translate: '0 -18px', filter: 'brightness(2) drop-shadow(0 0 28px #fbcfe8)', opacity: .85, offset: .55 },
+   { translate: '0 0', opacity: 1, filter: 'none' }
+  ], 1500, 0);
+  return runPixelFX(ctx, { label: 'Healing Wish', col: '#fbcfe8', dur: 1620, hitAt: .52 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#831843', .36 * env);
+   D.rect(M.x - 42 * D.z * env, 0, 84 * D.z * env, M.y + 30 * D.z, '#fce7f3', .28 * env);
+   for (let r = 0; r < 3; r++) {
+    const q = (p + r * .33) % 1;
+    D.ring(M.x, M.y + 20 * D.z - q * 110 * D.z, (24 + 46 * q) * D.z, (10 + 18 * q) * D.z, r % 2 ? '#f9a8d4' : '#fef08a', D.u * 2.2, Math.sin(q * Math.PI));
+   }
+   for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + p * 3.5;
+    D.stamp(i % 2 ? 'heart' : 'star4', M.x + Math.cos(a) * 58 * D.z, M.y - p * 84 * D.z + Math.sin(a) * 20 * D.z, 1.2, { '+': '#fff', '#': i % 2 ? '#f472b6' : '#fef08a' }, env);
+   }
+  });
+ },
+
+ rockblast(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Rock Blast', col: '#a8a29e', dur: 1460, hitAt: .34, shake: 15 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#292524', .26 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 5; i++) {
+    const st = i * .12, q = D.clamp((p - st) / .34);
+    if (q <= 0) continue;
+    const oy = (i - 2) * 9 * D.z;
+    if (q < 1) {
+     const rx = D.lerp(M.x, T.x, q), ry = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 28 * D.z + oy * (1 - q * .5);
+     D.stamp('rock', rx, ry, 1.45, { '+': '#e7e5e4', '#': '#a8a29e', '-': '#44403c' }, 1);
+    } else {
+     const h = D.clamp((p - st - .34) / .24);
+     if (h < 1) {
+      D.ring(T.x, T.y + oy * .4, (14 + 48 * h) * D.z, (9 + 30 * h) * D.z, '#d6d3d1', D.u * 2, 1 - h);
+     }
+    }
+   }
+  });
+ },
+
+ torchsong(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Torch Song', col: '#f97316', dur: 1560, hitAt: .5, shake: 14 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#431407', .4 * env);
+   for (let i = 0; i < 6; i++) {
+    const q = D.clamp((p - i * .08) / .48);
+    if (q <= 0 || q >= 1) continue;
+    const sx = D.lerp(M.x, T.x, q), sy = D.lerp(M.y, T.y, q) + Math.sin(q * Math.PI * 3 + i) * 22 * D.z;
+    D.disk(sx, sy, 14 * D.z, '#ea580c', .5 * (1 - q * .3));
+    D.stamp(i % 2 ? 'note1' : 'note2', sx, sy, 1.35, { '+': '#fef08a', '#': '#fb923c', '-': '#9a3412' }, 1);
+   }
+   if (p >= .46) {
+    const h = D.clamp((p - .46) / .54), fade = 1 - h;
+    D.ring(T.x, T.y, (22 + 110 * h) * D.z, (14 + 68 * h) * D.z, '#fb923c', D.u * 3, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + h * 1.5;
+     D.stamp('flame', T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.35, { '+': '#fefce8', '#': '#f97316', '-': '#7c2d12' }, fade);
+    }
+   }
+  });
+ },
+
+ aquastep(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.12 .92', offset: .46 },
+   { translate: '0 0', scale: '1' }
+  ], 1180, 0);
+  return runPixelFX(ctx, { label: 'Aqua Step', col: '#0ea5e9', dur: 1380, hitAt: .46, shake: 11 }, (D, p) => {
+   const T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   D.tintScreen('#0c4a6e', .3 * env);
+   for (let r = 0; r < 3; r++) {
+    const q = D.clamp((p - r * .1) / .65);
+    if (q <= 0) continue;
+    D.ring(T.x, T.y + (r - 1) * 16 * D.z, (20 + 82 * q) * D.z, (10 + 34 * q) * D.z, r === 1 ? '#e0f2fe' : '#38bdf8', D.u * 2.6, 1 - q);
+   }
+   for (let i = 0; i < 6; i++) {
+    const a = p * 7 + (i / 6) * Math.PI * 2;
+    D.disk(T.x + Math.cos(a) * 48 * D.z, T.y + Math.sin(a) * 24 * D.z, 5.5 * D.z, i % 2 ? '#bae6fd' : '#0284c7', env);
+   }
+  });
+ },
+
+ stoneaxe(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.18 .86', offset: .46 },
+   { translate: '0 0', scale: '1' }
+  ], 1200, 0);
+  return runPixelFX(ctx, { label: 'Stone Axe', col: '#d6d3d1', dur: 1460, hitAt: .46, shake: 20 }, (D, p) => {
+   const T = D.midOf(T0), env = Math.sin(p * Math.PI);
+   D.tintScreen('#292524', .38 * env);
+   if (p >= .3) {
+    const h = D.clamp((p - .3) / .7), fade = 1 - h;
+    const sq = D.clamp(h * 2.8);
+    D.line(T.x - 72 * D.z, T.y - 68 * D.z, D.lerp(T.x - 72 * D.z, T.x + 76 * D.z, sq), D.lerp(T.y - 68 * D.z, T.y + 64 * D.z, sq), '#57534e', D.u * 8, fade * .9);
+    D.line(T.x - 72 * D.z, T.y - 68 * D.z, D.lerp(T.x - 72 * D.z, T.x + 76 * D.z, sq), D.lerp(T.y - 68 * D.z, T.y + 64 * D.z, sq), '#f5f5f4', D.u * 3, fade);
+    D.ring(T.x, T.y, (20 + 108 * h) * D.z, (12 + 64 * h) * D.z, '#a8a29e', D.u * 2.8, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + .4;
+     D.stamp('rock', T.x + Math.cos(a) * 96 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h - Math.sin(h * Math.PI) * 46 * D.z, 1.25, { '+': '#e7e5e4', '#': '#78716c', '-': '#292524' }, fade);
+    }
+   }
+  });
+ },
+
+ toxicspikes(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Toxic Spikes', col: '#a855f7', dur: 1360, hitAt: .54 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#2e1065', .28 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 7; i++) {
+    const st = i * .06, q = D.clamp((p - st) / .48);
+    if (q <= 0) continue;
+    const tx = T.x + (i - 3) * 28 * D.z, ty = T.y + 22 * D.z + (i % 2 ? -10 : 10) * D.z;
+    const x = D.lerp(M.x, tx, q), y = D.lerp(M.y, ty, q) - Math.sin(q * Math.PI) * (76 + (i % 3) * 18) * D.z;
+    D.stamp('thorn', x, y, 1.15, { '+': '#f3e8ff', '#': '#a855f7', '-': '#4c1d95' }, q < 1 ? 1 : 1 - D.clamp((p - st - .48) / .45));
+   }
+  });
+ },
+
+ stealthrock(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Stealth Rock', col: '#b45309', dur: 1420, hitAt: .56 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#292524', .26 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 7; i++) {
+    const st = i * .05, q = D.clamp((p - st) / .5);
+    if (q <= 0) continue;
+    const a = (i / 7) * Math.PI * 2 + p * 3.5;
+    const tx = T.x + Math.cos(a) * 86 * D.z, ty = T.y - 16 * D.z + Math.sin(a) * 24 * D.z;
+    const x = D.lerp(M.x, tx, q), y = D.lerp(M.y, ty, q) - Math.sin(q * Math.PI) * 64 * D.z;
+    D.stamp('rock', x, y, 1.25, { '+': '#fef3c7', '#': '#a8a29e', '-': '#57534e' }, p > .82 ? 1 - (p - .82) / .18 : 1);
+   }
+  });
+ },
+
+ psychocut(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Psycho Cut', col: '#ec4899', dur: 1280, hitAt: .46, shake: 12 }, (D, p) => {
+   const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#4a044e', .3 * Math.sin(p * Math.PI));
+   for (let i = 0; i < 2; i++) {
+    const st = i * .12, q = D.clamp((p - st) / .42);
+    if (q <= 0) continue;
+    if (q < 1) {
+     const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) + (i ? 14 : -14) * D.z;
+     D.line(bx - 22 * D.z, by - 36 * D.z, bx + 22 * D.z, by + 36 * D.z, '#be185d', D.u * 6, .75);
+     D.line(bx - 22 * D.z, by - 36 * D.z, bx + 22 * D.z, by + 36 * D.z, '#f9a8d4', D.u * 2.8, 1);
+     D.line(bx - 18 * D.z, by - 30 * D.z, bx + 18 * D.z, by + 30 * D.z, '#ffffff', D.u * 1.2, 1);
+    } else {
+     const h = D.clamp((p - st - .42) / .38), fade = 1 - h;
+     if (h < 1) {
+      D.ring(T.x, T.y, (16 + 86 * h) * D.z, (10 + 52 * h) * D.z, i ? '#c084fc' : '#f472b6', D.u * 2.4, fade);
+     }
+    }
+   }
+  });
+ },
+
+ ceaselessedge(ctx, u, targets) {
+  const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
+  fxMoveAnim(ctx, u, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.16 .88', filter: 'drop-shadow(0 0 18px #7c3aed)', offset: .45 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1220, 0);
+  return runPixelFX(ctx, { label: 'Ceaseless Edge', col: '#6366f1', dur: 1460, hitAt: .45, shake: 18 }, (D, p) => {
+   const T = D.midOf(T0);
+   D.tintScreen('#0f172a', .44 * Math.sin(p * Math.PI));
+   if (p >= .26) {
+    const h = D.clamp((p - .26) / .74), fade = 1 - h;
+    for (let i = 0; i < 3; i++) {
+     const sq = D.clamp((h - i * .08) * 3.2);
+     if (sq <= 0) continue;
+     const oy = (i - 1) * 20 * D.z;
+     D.line(T.x - 68 * D.z, T.y + oy - 34 * D.z, D.lerp(T.x - 68 * D.z, T.x + 70 * D.z, sq), D.lerp(T.y + oy - 34 * D.z, T.y + oy + 34 * D.z, sq), '#312e81', D.u * 6.5, fade * .85);
+     D.line(T.x - 68 * D.z, T.y + oy - 34 * D.z, D.lerp(T.x - 68 * D.z, T.x + 70 * D.z, sq), D.lerp(T.y + oy - 34 * D.z, T.y + oy + 34 * D.z, sq), '#e2e8f0', D.u * 2, fade);
+    }
+    for (let i = 0; i < 5; i++) {
+     const a = (i / 5) * Math.PI * 2 + .6;
+     D.stamp('thorn', T.x + Math.cos(a) * 84 * D.z * h, T.y + 20 * D.z + Math.sin(a) * 28 * D.z * h, 1.15, { '+': '#e2e8f0', '#': '#64748b', '-': '#1e1b4b' }, fade);
+    }
+   }
+  });
+ },
+
+ lavaplume(ctx, u, targets) {
+  return runPixelFX(ctx, { label: 'Lava Plume', col: '#ef4444', dur: 1580, hitAt: .46, shake: 20 }, (D, p) => {
+   const M = D.midOf(u), env = Math.sin(p * Math.PI);
+   D.tintScreen('#450a0a', .48 * env);
+   D.disk(M.x, M.y + 12 * D.z, (28 + 260 * p) * D.z, '#dc2626', (1 - p) * .42);
+   for (let r = 0; r < 3; r++) {
+    const q = D.clamp((p - r * .12) / .7);
+    if (q <= 0) continue;
+    D.ring(M.x, M.y + 14 * D.z, (24 + (245 + r * 40) * q) * D.z, (12 + (110 + r * 20) * q) * D.z, r === 0 ? '#fef08a' : r === 1 ? '#f97316' : '#dc2626', D.u * 3.8, 1 - q);
+   }
+   targets.forEach((el) => {
+    const T = D.midOf(el);
+    if (p >= .32) {
+     const h = D.clamp((p - .32) / .68), fade = 1 - h;
+     D.rect(T.x - 16 * D.z, T.y - 98 * D.z * Math.sin(h * Math.PI), 32 * D.z, 118 * D.z * Math.sin(h * Math.PI), '#ea580c', fade * .75);
+     D.stamp('flame', T.x, T.y - 18 * D.z * h, 1.85, { '+': '#fefce8', '#': '#f97316', '-': '#7f1d1d' }, fade);
+    }
+   });
+  });
  }
 };
 
@@ -25269,10 +25529,10 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             return MS && MS.formatPokemonName ? MS.formatPokemonName(name) : String(name || '');
         }
         /** Same resolver and fallback chain as the Builds page (js/mega-sprites.js); `item` switches a Mega Stone holder to its mega form. */
-        spriteUrl(name, back, item) {
+        spriteUrl(name, back, item, shiny) {
             const raw = String(name || '');
             const key = slug(raw);
-            const dir = back ? 'ani-back' : 'ani';
+            const dir = back ? (shiny ? 'ani-back-shiny' : 'ani-back') : (shiny ? 'ani-shiny' : 'ani');
             if (key === 'minior' || key === 'minior-meteor') {
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/minior-meteor.gif';
             }
@@ -25312,16 +25572,23 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + key + '.gif';
             }
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
+            if (!shiny && MS && MS.spriteUrl) { try { return MS.spriteUrl(name, { item: item || '', back: !!back }); } catch (e) { /* fall through */ } }
             const D = this.win.DexShared;
-            if (D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
+            if (!shiny && D) { for (const k of ['getSpriteUrl', 'spriteUrl', 'getSprite']) { if (typeof D[k] === 'function') { try { const u = D[k](name); if (typeof u === 'string' && u) return u; } catch (e) { /* fall through */ } } } }
             return 'https://play.pokemonshowdown.com/sprites/' + dir + '/' + slug(name).replace('-mega-', '-mega').replace(/-/g, '') + '.gif';
         }
         /** <img> for a Pokemon: src from spriteUrl() plus an error handler that walks the fallback chain. */
-        spriteImg(name, attrs, item, back) {
-            const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item), alt: '', class: 'sim-sprite' }, attrs || {}));
+        spriteImg(name, attrs, item, back, shiny) {
+            const img = this.h('img', Object.assign({ src: this.spriteUrl(name, back, item, shiny), alt: '', class: 'sim-sprite' }, attrs || {}));
             const MS = this.win.MegaSprites;
-            if (MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '', back: !!back }));
+            if (!shiny && MS && MS.spriteError && img.addEventListener) img.addEventListener('error', () => MS.spriteError(img, name, { item: item || '', back: !!back }));
+            else if (shiny && img.addEventListener) {
+                let triedNormal = false;
+                img.addEventListener('error', () => {
+                    if (triedNormal) return; triedNormal = true;
+                    img.src = this.spriteUrl(name, back, item, false);
+                });
+            }
             return img;
         }
 
@@ -25622,7 +25889,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
         /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
         teamSummary(i) {
             const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
-            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon' + (x.mustBring ? ' must' : ''), title: this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon' + (x.mustBring ? ' must' : ''), title: this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item, false, x.shiny)))) : null;
             const pro = this.sel[i].mode === 'best' ? this.best[this.sel[i].best] : null;
             const musts = t.slots.filter((x) => x.mustBring).map((x) => this.displaySpeciesName(x.species));
             const poolNote = pro && pro.isPool ? h('div', { class: 'sim-pool-note' }, [h('span', { class: 'sim-muted', text: t.slots.length + ' drawn from a pool of ' + pro.entry.pool.length + '.' }), this.btn('Draw another ' + t.slots.length, () => this.redraw(i), { class: 'sim-btn sim-pill' })]) : null;
@@ -26481,7 +26748,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                             if (bar.classList) { bar.classList.remove('hp-ok', 'hp-mid', 'hp-low'); bar.classList.add(hpCls); }
                         }
                         if (barWrap && barWrap.setAttribute) { barWrap.setAttribute('aria-valuenow', Math.round(rawPct)); barWrap.setAttribute('title', Math.round(rawPct) + '%'); }
-                        if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? cur + '/' + mx : Math.round(rawPct) + '%';
+                        if (num) num.textContent = num.textContent.indexOf('/') >= 0 ? cur + '/' + mx + ' (' + Math.round(rawPct) + '%)' : Math.round(rawPct) + '%';
                         if (mv && p.setAttribute) p.setAttribute('aria-label', mv.name + ', ' + mv.hpPct + ' percent HP');
                     }
                     this.prevHp[x.mon] = rawPct; // so the end-of-turn redraw does not replay the drop
@@ -26546,7 +26813,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         const spRec = bt.data && bt.data.species ? bt.data.species(mv.species) : btMon.speciesRec;
                         if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
                         if (m) {
-                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
                         }
                         if (e.ability) { mv.ability = e.ability; const rec = bt.data && bt.data.ability ? bt.data.ability(e.ability) : null; mv.abilityDesc = rec && rec.description ? rec.description : ''; }
@@ -26562,7 +26829,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         const spRec = bt.data && bt.data.species ? bt.data.species(e.forme) : null;
                         if (spRec) mv.baseStats = { hp: spRec.HP, atk: spRec.Attack, def: spRec.Defense, spa: spRec['Sp.Atk'], spd: spRec['Sp.Def'], spe: spRec.Speed };
                         if (m) {
-                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const nextSp = this.spriteImg(mv.spriteName, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(nextSp); const oldSp = m.querySelector('.bx-sprite'); if (oldSp) oldSp.replaceWith(nextSp);
                         }
                         refreshPlate(targetUid);
@@ -26673,7 +26940,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     mv.dynamaxed = true;
                     mv.gigantamaxed = !!e.gigantamax;
                     mv.gmaxForme = e.forme || null;
-                    const nextImg = (m && e.forme) ? this.spriteImg(e.forme, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    const nextImg = (m && e.forme) ? this.spriteImg(e.forme, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny) : null;
                     if (nextImg) await this.ready(nextImg);
                     const doSwap = nextImg ? () => {
                         const old = m.querySelector('.bx-sprite');
@@ -26704,7 +26971,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     if (m) {
                         m.classList.remove('is-dynamax', 'is-gmax');
                         if (wasGmax && baseSp) {
-                            const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                            const revertImg = this.spriteImg(baseSp, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny);
                             await this.ready(revertImg);
                             const old = m.querySelector('.bx-sprite');
                             if (old) old.replaceWith(revertImg);
@@ -26723,7 +26990,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         if (nx && nx.kind === 'ability' && String(nx.mon) === String(targetUid) && (nx.forme === 'Terapagos-Stellar' || (nx.forme && /^Ogerpon.*-Tera$/.test(nx.forme)))) { formeEntry = nx; break; }
                     }
                     const nextSpecies = formeEntry ? formeEntry.forme : null;
-                    const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own')) : null;
+                    const nextImg = (m && nextSpecies) ? this.spriteImg(nextSpecies, { alt: mv.name, class: 'bx-sprite' }, null, m.classList.contains('own'), mv.shiny) : null;
                     if (nextImg) await this.ready(nextImg);
                     const doSwap = nextImg ? () => {
                         const old = m.querySelector('.bx-sprite');
@@ -26756,7 +27023,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     let form = null; v.sides.forEach((sd) => sd.active.forEach((x) => { if (x && x.uid === e.mon) form = x; }));
                     // A new image (not a new src on the old one): its load fallbacks use the Mega/Primal name and the right side. Built early so it preloads.
                     const into = /Mega Evolved into (.+)!$/.exec(e.text); const species = e.species || (form && form.spriteName) || (into && into[1]);
-                    const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'));
+                    const next = species && this.spriteImg(species, { alt: species, class: 'bx-sprite' }, null, m.classList.contains('own'), form && form.shiny);
                     if (next) await this.ready(next);
                     await fx.mega(ctx, m, () => { const old = m.querySelector('.bx-sprite'); if (next && old) old.replaceWith(next); return next; });
                     const mv = liveMons.get(String(e.mon)); const btMon = this.findBtMon(bt, e.mon);
@@ -26914,7 +27181,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         liveMons.set(String(mv.uid), mv);
                         this.upsertPlate(scene, mv, found.si === hum0, found.k, found.si);
                     }
-                    if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'));
+                    if (box) { const next = this.spriteImg(found.a.spriteName, { alt: found.a.name, class: 'bx-sprite' }, null, box.classList.contains('own'), found.a.shiny);
                         await this.ready(next); // the ball is aimed using the sprite's size, so it has to be loaded
                         box.querySelector('.bx-sprite').replaceWith(next); box.style.transition = 'none';
                         box.querySelectorAll('.bx-shadow').forEach((x) => x.getAnimations().forEach((a) => a.cancel())); box.setAttribute('data-uid', e.mon); box.classList.remove('ko'); await fx.swap(ctx, box, true); }
@@ -26981,7 +27248,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
         }
         sheetMon(m, back, hidden) {
             const h = this.h.bind(this);
-            return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back),
+            return h('div', { class: 'sheet-mon' }, [hidden ? h('div', { class: 'sheet-q', text: '?' }) : this.spriteImg(m.baseRec.Name, { class: 'sheet-sprite', loading: 'lazy' }, null, back, m.shiny),
                 h('div', { class: 'sheet-name' }, [h('strong', { text: hidden ? '???' : this.displaySpeciesName(m.species || m.name) }), hidden ? null : h('span', { class: 'ty-row' }, m.types.map((t) => this.typeChip(t)))])]);
         }
         viewPreview() {
@@ -27034,7 +27301,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             const h = this.h.bind(this); if (!m) return h('div', { class: 'sim-mon empty', text: 'empty' });
             const hpClass = m.hpPct > 50 ? 'hp-ok' : m.hpPct > 20 ? 'hp-mid' : 'hp-low';
             return h('div', { class: 'sim-mon' + (m.fainted ? ' fainted' : ''), 'data-uid': m.uid, role: 'group', 'aria-label': m.name + ', ' + m.hpPct + ' percent HP' }, [
-                this.spriteImg(m.spriteName, { alt: m.name }, null, own),
+                this.spriteImg(m.spriteName, { alt: m.name }, null, own, m.shiny),
                 h('div', { class: 'sim-mon-info' }, [
                     h('div', {}, [h('strong', { text: m.name }), m.mega ? h('span', { class: 'sim-tag', text: 'Mega' }) : null, m.primal ? h('span', { class: 'sim-tag', text: 'Primal' }) : null, m.terastallized ? h('span', { class: 'sim-tag', text: 'Tera ' + m.teraType }) : null, m.status ? h('span', { class: 'sim-status s-' + m.status, text: STATUS[m.status] }) : null]),
                     h('div', {}, m.types.map((t) => h('span', { class: 'sim-type type-' + slug(t), text: t }))),
@@ -27103,7 +27370,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             const itText = m.own ? (m.item || 'None') : (m.item || (m.itemRemoved ? 'None (removed)' : 'Unrevealed'));
             return [
                 h('div', { class: 'bx-tt-head' }, [
-                    this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false),
+                    this.spriteImg(m.spriteName, { class: 'bx-tt-sprite', alt: m.name }, null, false, m.shiny),
                     h('div', { class: 'bx-tt-title' }, [
                         h('div', { class: 'bx-tt-name-row' }, [
                             h('strong', { text: this.displaySpeciesName((m.mega || m.primal) && m.species ? m.species : m.name) }),
@@ -27210,7 +27477,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             const raf = this.win && this.win.requestAnimationFrame; const animate = !!raf && !this.reduced && prev !== undefined && prev !== m.hpPct;
             const fill = h('div', { class: 'bx-hp-fill ' + cls, style: 'width:' + (animate ? prev : m.hpPct) + '%' });
             if (animate) raf.call(this.win, () => raf.call(this.win, () => { if (fill.style) fill.style.width = m.hpPct + '%'; }));
-            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp : Math.round(m.hpPct) + '%';
+            const hpText = m.hp !== undefined ? m.hp + '/' + m.maxHp + ' (' + Math.round(m.hpPct) + '%)' : Math.round(m.hpPct) + '%';
             const tags = Object.keys(m.boosts).map((k) => h('span', { class: 'bx-tag ' + (m.boosts[k] > 0 ? 'up' : 'down'), text: STAT[k] + ' ' + (m.boosts[k] > 0 ? '+' : '\u2212') + Math.abs(m.boosts[k]) }))
                 .concat(m.volatiles.map((x) => h('span', { class: 'bx-tag', text: x })));
             const sub = [m.item, m.ability].filter(Boolean).join(' \u00b7 ');
@@ -27267,7 +27534,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 tabindex: '0',
                 on: onPick ? { click: onPick, keydown: onPick } : null
             },
-                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn), subDoll, h('span', { class: 'bx-shadow' })]);
+                [this.spriteImg(m.spriteName, { alt: m.name, class: 'bx-sprite' }, null, isOwn, m.shiny), subDoll, h('span', { class: 'bx-shadow' })]);
             this.bindMonHover(el, sceneRef);
             return el;
         }
@@ -27405,7 +27672,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (!req) { this._prompt = this.lastLine(bt); return h('p', { text: 'Waiting\u2026' }); }
             const d = this.draft && this.draft.side === side ? this.draft : (this.draft = { side, slots: [null, null], pendingTarget: null, mega: null, tera: null, dynamax: null, tab: null, sw: false, expert: false });
             const flash = this.flash ? h('p', { class: 'sim-error', role: 'alert', text: this.flash }) : null;
-            const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false) : null; };
+            const benchSprite = (b) => { const t = bt.sides[side].team[b.teamIdx]; return t ? this.spriteImg(t.baseRec.Name, { class: 'bt-bench-img', alt: '' }, null, false, t.shiny) : null; };
             if (req.type === 'switch') {
                 this._prompt = 'Choose a Pokemon to send in.';
                 const rows = req.slots.map((slot, k) => h('fieldset', { class: 'sim-slot' }, [h('legend', { text: bt.activeSlots === 1 ? 'Send in a Pokemon' : 'Send in a Pokemon for slot ' + (slot + 1) }), h('div', { class: 'bx-bench' }, req.bench.map((b) => {
@@ -27473,7 +27740,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         const p = t.preview; if (!p) return null; const tm = bt.sides[t.side].active[t.slot];
                         const txt = p.immune ? 'no effect' : p.fixed ? 'fixed damage' : (Math.min(100, p.minPct) === Math.min(100, p.maxPct) ? Math.min(100, p.maxPct) : Math.round(Math.min(100, p.minPct)) + '\u2013' + Math.round(Math.min(100, p.maxPct))) + '%';
                         const ko = !p.immune && !p.fixed && p.koChance > 0 ? h('span', { class: 'bx-ko' + (p.ohko ? ' sure' : ''), text: p.ohko ? 'KO' : Math.round(p.koChance * 100) + '% KO' }) : null;
-                        return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
+                        return h('span', { class: 'bx-pv' }, [tm ? this.spriteImg(tm.displaySpecies || tm.speciesRec.Name, { class: 'bx-pv-img', alt: tm.name, title: tm.name }, null, false, tm.shiny) : null, h('span', { class: 'sim-pv', text: txt }), ko]);
                     }).filter(Boolean) : [];
                     const card = this.h('button', { type: 'button', class: 'sim-btn move-btn bx-move mvt-' + slug(m.type) + (sel ? ' sel' : ''), disabled: !!m.disabledReason, 'aria-pressed': sel ? 'true' : 'false', title: m.disabledReason || (m.type + ' \u00b7 ' + m.category + (m.power ? ' \u00b7 ' + m.power + ' power' : '')), 'aria-keyshortcuts': String(m.index + 1), on: { pointerenter: (ev) => ev.pointerType === 'mouse' && this.flashTargets(this.moveHits(bt, side, slot, m)), focus: (ev) => ev.target.matches(':focus-visible') && this.flashTargets(this.moveHits(bt, side, slot, m)), mouseleave: () => this.flashTargets([]), blur: () => this.flashTargets([]), click: () => this.pickMove(d, slot, a, m, advance) } }, [
                         h('span', { class: 'bx-mv-top' }, [this.typeIcon(m.type), h('strong', { class: 'mv-name', text: m.name }), this.catImg(m.category, h('span', { class: 'bx-cat cat-' + slug(m.category), title: m.category, 'aria-hidden': 'true' }))]),
@@ -27512,7 +27779,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             const ready = req.active.every((a, slot) => !a || d.slots[slot]);
             const cur = req.active[d.tab];
             const tabs = h('div', { class: 'bx-tabs', role: 'tablist', 'aria-label': 'Choose which Pokemon to command' }, req.active.map((a, slot) => (!a ? null : this.h('button', { type: 'button', role: 'tab', 'aria-selected': slot === d.tab ? 'true' : 'false', class: 'bx-tab' + (slot === d.tab ? ' on' : '') + (d.slots[slot] ? ' done' : ''), on: { click: () => { d.tab = slot; d.pendingTarget = null; this.render(); } } }, [
-                this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false),
+                this.spriteImg(bt.sides[side].active[slot].speciesRec.Name, { class: 'bx-tab-img', alt: '' }, null, false, bt.sides[side].active[slot].shiny),
                 h('span', { class: 'bx-tab-t' }, [h('strong', { text: this.displaySpeciesName(bt.sides[side].active[slot] && bt.sides[side].active[slot].speciesRec ? bt.sides[side].active[slot].speciesRec.Name : a.name) }), h('small', { text: d.slots[slot] ? '\u2713 ' + this.describe(a, d.slots[slot], bt, side) + (d.mega === slot ? ' \u00b7 Mega' : '') + (d.tera === slot ? ' \u00b7 Tera' : '') + (d.dynamax === slot ? ' \u00b7 Dynamax' : '') : 'Choose an action' })])]))));
             const swBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act' + (d.sw ? ' on' : ''), 'aria-expanded': d.sw ? 'true' : 'false', disabled: !cur || !cur.canSwitch || !req.bench.length, title: cur && !cur.canSwitch ? 'Cannot switch' : 'Switch (S)', on: { click: () => { d.sw = !d.sw; d.expert = false; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u21c4' }), 'SWITCH']);
             const infoBtn = this.h('button', { type: 'button', class: 'sim-btn bx-act bx-info' + (this.showPreview ? ' on' : ''), 'aria-pressed': this.showPreview ? 'true' : 'false', 'aria-label': 'Damage preview', title: 'Damage preview: shows each move\u2019s damage range and KO chance', on: { click: () => { this.showPreview = !this.showPreview; this.render(); } } }, [h('span', { class: 'bx-ic', text: '\u24d8' })]);
