@@ -1000,26 +1000,57 @@ const CUSTOM_MOVES = {
  },
 
  heatwave(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Heat Wave', col: '#ff5a1f', dur: 1450, hitAt: .52, shake: 7 }, (D, p) => {
-   const M = D.midOf(u), fade = Math.sin(p * Math.PI);
-   D.tintScreen('#ef4444', .22 * fade);
-   // Sweeping serrated fire wall + glowing ember wave across all targets
-   targets.forEach((el, ti) => {
-    const T = D.midOf(el);
-    for (let i = 0; i < 12; i++) {
-     const q = D.clamp(p * 1.35 - i * .035), fx = D.lerp(M.x, T.x, q) + Math.sin(q * 10 + i) * 18 * D.z;
-     const fy = D.lerp(M.y, T.y, q) + Math.cos(q * 8 + i) * 12 * D.z;
-     D.stamp('flame', fx, fy, 1.3 + (i % 3) * .35, { '+': '#fef08a', '#': '#ef4444', '-': '#991b1b' }, fade, i % 2);
-    }
-    if (p >= .4) {
-     const h = D.clamp((p - .4) / .6), hf = 1 - h;
-     for (let f = -3; f <= 3; f++) {
-      const rx = T.x + f * 18 * D.z, ry = T.y + 32 * D.z - Math.sin(h * Math.PI) * (35 + (f % 2) * 22) * D.z;
-      D.stamp('flame', rx, ry, 1.9, { '+': '#fef9c3', '#': '#f97316', '-': '#b91c1c' }, hf, (f + ti) % 2);
+  const list = targets.length ? targets : [u];
+  return runPixelFX(ctx, { label: 'Heat Wave', col: '#fb923c', dur: 1480, hitAt: .48, shake: 9 }, (D, p) => {
+   const M = D.midOf(u), ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
+   const tx = ts.reduce((s, t) => s + t.x, 0) / ts.length;
+   const ty = ts.reduce((s, t) => s + t.y, 0) / ts.length;
+   const dx = tx - M.x, dy = ty - M.y, dist = Math.hypot(dx, dy) || 1;
+   const ux = dx / dist, uy = dy / dist, px_ = -uy, py_ = ux;
+   // Warm golden-amber shimmering thermal haze (no flames!)
+   D.tintScreen('#f97316', .24 * env);
+   const g = D.g;
+   if (g && g.beginPath) {
+    g.save();
+    g.lineCap = 'round';
+    // 7 undulating ribbons of scorching hot wind sweeping from user across the foes
+    for (let i = 0; i < 7; i++) {
+     const st = i * .055, q = D.clamp((p - st) / .68);
+     if (q <= 0 || q >= 1) continue;
+     const ribFade = Math.sin(q * Math.PI);
+     const lat = (i - 3) * 26 * D.z;
+     const cx0 = D.lerp(M.x - ux * 30 * D.z, tx + ux * 115 * D.z, q) + px_ * lat;
+     const cy0 = D.lerp(M.y - uy * 30 * D.z, ty + uy * 115 * D.z, q) + py_ * lat;
+     const col = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fdba74' : '#fb923c';
+     // Soft wide heat shimmer band
+     g.globalAlpha = ribFade * .28;
+     g.strokeStyle = col;
+     g.lineWidth = (22 + (i % 2) * 8) * D.z;
+     g.beginPath();
+     for (let s = 0; s <= 12; s++) {
+      const f = s / 12;
+      const sx = cx0 - ux * f * 135 * D.z + px_ * Math.sin(f * Math.PI * 3 + p * 12 + i) * 14 * D.z;
+      const sy = cy0 - uy * f * 135 * D.z + py_ * Math.sin(f * Math.PI * 3 + p * 12 + i) * 14 * D.z;
+      if (s === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
      }
-     D.ring(T.x, T.y + 30 * D.z, (25 + 75 * h) * D.z, (10 + 28 * h) * D.z, '#fb923c', D.u * 1.6, hf);
+     g.stroke();
+     // Crisp inner hot-air streamline
+     g.globalAlpha = ribFade * .85;
+     g.strokeStyle = i % 2 ? '#fff7ed' : '#fde047';
+     g.lineWidth = (3.5 - (i % 2) * 1) * D.z;
+     g.stroke();
     }
-   });
+    g.restore();
+   }
+   // Shimmering heat-wave wash rings over each target
+   if (p >= .38) {
+    const h = D.clamp((p - .38) / .62), hf = 1 - h;
+    ts.forEach((T) => {
+     D.flash(T.x, T.y, (32 + 64 * h) * D.z, '#fdba74', hf * .42);
+     D.ring(T.x, T.y + 10 * D.z, (26 + 96 * h) * D.z, (12 + 34 * h) * D.z, '#fed7aa', D.u * 2.1, hf);
+     D.ring(T.x, T.y - 12 * D.z, (18 + 72 * h) * D.z, (8 + 26 * h) * D.z, '#fb923c', D.u * 1.5, hf);
+    });
+   }
   });
  },
 
@@ -1115,35 +1146,62 @@ const CUSTOM_MOVES = {
  },
 
  moonblast(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Moonblast', col: '#f472b6', dur: 1620, hitAt: .62, shake: 12 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Moonblast', col: '#f472b6', dur: 1680, hitAt: .6, shake: 16, hitstop: 50 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u), fade = Math.sin(p * Math.PI);
-   D.tintScreen('#09051a', .48 * fade);
-   if (p < .24) {
-    // Moon coalesces in front of the user
-    const q = p / .24;
-    D.disk(M.x, M.y - 18 * D.z, 34 * D.z * q, '#fde68a', .26 * q);
-    D.stamp('moon', M.x, M.y - 18 * D.z, Math.max(.6, 2.8 * q), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, q);
-   } else if (p < .66) {
-    // Glowing moon travels directly from user to target in a graceful arc
-    const q = D.clamp((p - .24) / .4);
-    const arcY = -Math.sin(q * Math.PI) * 72 * D.z;
-    const mx = D.lerp(M.x, T.x, q), my = D.lerp(M.y - 18 * D.z, T.y, q) + arcY;
-    for (let i = 1; i <= 5; i++) {
-     const bq = Math.max(0, q - i * .06);
-     const tx = D.lerp(M.x, T.x, bq), ty = D.lerp(M.y - 18 * D.z, T.y, bq) - Math.sin(bq * Math.PI) * 72 * D.z;
-     D.disk(tx, ty, (20 - i * 3) * D.z, i % 2 ? '#f472b6' : '#fef08a', .42 - i * .07);
+   const g = D.g;
+   D.tintScreen('#09051a', .54 * fade);
+   // Helper to paint a radiant, cratered FULL MOON (not a crescent!)
+   const drawFullMoon = (cx, cy, r, a) => {
+    if (a <= 0 || !g || !g.createRadialGradient) return;
+    g.save();
+    // Soft outer pink-silver moonlight corona
+    const halo = g.createRadialGradient(cx, cy, r * .7, cx, cy, r * 2.1);
+    halo.addColorStop(0, 'rgba(254,249,195,.7)');
+    halo.addColorStop(.45, 'rgba(244,114,182,.32)');
+    halo.addColorStop(1, 'rgba(244,114,182,0)');
+    g.globalAlpha = a; g.fillStyle = halo;
+    g.beginPath(); g.arc(cx, cy, r * 2.1, 0, Math.PI * 2); g.fill();
+    // Full glowing spherical moon body
+    const body = g.createRadialGradient(cx - r * .28, cy - r * .28, r * .1, cx, cy, r);
+    body.addColorStop(0, '#ffffff');
+    body.addColorStop(.55, '#fef9c3');
+    body.addColorStop(.88, '#e2e8f0');
+    body.addColorStop(1, '#cbd5e1');
+    g.fillStyle = body;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    // Subtle full-moon maria craters
+    g.fillStyle = 'rgba(148,163,184,.36)';
+    [[-.32, -.16, .22], [.26, .18, .26], [-.1, .34, .16], [.34, -.28, .13], [.02, -.14, .12]].forEach(([ox, oy, cr]) => {
+     g.beginPath(); g.arc(cx + ox * r, cy + oy * r, cr * r, 0, Math.PI * 2); g.fill();
+    });
+    g.restore();
+   };
+   if (p < .26) {
+    // Full moon materializes above the user
+    const q = p / .26;
+    D.speedlines(M.x, M.y - 34 * D.z, 14, '#fef08a', 18 * D.z, 92 * D.z * (1 - q * .3), D.u * .9, q * .45, p * 3);
+    drawFullMoon(M.x, M.y - 34 * D.z, Math.max(4, 34 * D.z * q), q);
+   } else if (p < .64) {
+    // Full moon hurls cleanly from user to target in a sweeping arc
+    const q = D.clamp((p - .26) / .38);
+    const arcY = -Math.sin(q * Math.PI) * 82 * D.z;
+    const mx = D.lerp(M.x, T.x, q), my = D.lerp(M.y - 34 * D.z, T.y, q) + arcY;
+    for (let i = 1; i <= 6; i++) {
+     const bq = Math.max(0, q - i * .055);
+     const tx = D.lerp(M.x, T.x, bq), ty = D.lerp(M.y - 34 * D.z, T.y, bq) - Math.sin(bq * Math.PI) * 82 * D.z;
+     D.disk(tx, ty, (26 - i * 3.4) * D.z, i % 2 ? '#f472b6' : '#fef08a', .44 - i * .065);
     }
-    D.disk(mx, my, 34 * D.z, '#fde68a', .32);
-    D.stamp('moon', mx, my, 2.6 + .6 * Math.sin(q * Math.PI), { '+': '#fffbeb', '#': '#fef08a', '-': '#cbd5e1' }, 1);
+    drawFullMoon(mx, my, (34 + 6 * Math.sin(q * Math.PI)) * D.z, 1);
    }
    if (p >= .58) {
     const h = D.clamp((p - .58) / .42), hf = 1 - h;
-    if (h < .22) D.tintScreen('#fbcfe8', .35 * (1 - h / .22));
-    D.disk(T.x, T.y, 68 * D.z * (1 - h * .4), '#fbcfe8', hf * .65);
-    D.ring(T.x, T.y, (22 + 112 * h) * D.z, (14 + 74 * h) * D.z, '#f472b6', D.u * 2.4, hf);
+    D.flash(T.x, T.y, (42 + 125 * h) * D.z, '#f472b6', hf * .88);
+    D.starburst(T.x, T.y, 16 * D.z, (58 + 78 * h) * D.z, 12, '#fef08a', h * 1.1, hf * .82);
+    D.speedlines(T.x, T.y, 20, '#fbcfe8', 28 * D.z, (78 + 145 * h) * D.z, D.u * 1.2, hf * .7, .4);
+    D.ring(T.x, T.y, (22 + 132 * h) * D.z, (14 + 86 * h) * D.z, '#f472b6', D.u * 2.8, hf);
     for (let s = 0; s < 10; s++) {
-     const a = (s / 10) * Math.PI * 2 + h * 2, r = (18 + 88 * h) * D.z;
-     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .78, 1.25, { '+': '#fff', '#': s % 2 ? '#f472b6' : '#fde047' }, hf);
+     const a = (s / 10) * Math.PI * 2 + h * 2, r = (18 + 94 * h) * D.z;
+     D.stamp('star4', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .78, 1.3, { '+': '#fff', '#': s % 2 ? '#f472b6' : '#fde047' }, hf);
     }
    }
   });
@@ -2137,23 +2195,10 @@ const CUSTOM_MOVES = {
  },
 
  muddywater(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Muddy Water', col: '#92400e', dur: 1480, hitAt: .52, shake: 10 }, (D, p) => {
-   const M = D.midOf(u), ts = targets.map((e) => D.midOf(e));
-   const tx = ts.reduce((s, t) => s + t.x, 0) / Math.max(1, ts.length), ty = ts.reduce((s, t) => s + t.y, 0) / Math.max(1, ts.length);
-   if (p < .62) {
-    const q = D.clamp(p / .56), sx = D.lerp(M.x, tx, q), sy = D.lerp(M.y, ty, q);
-    for (let k = -3; k <= 3; k++) {
-     D.disk(sx + k * 24 * D.z, sy + Math.sin(p * 12 + k) * 10 * D.z, 26 * D.z, k % 2 ? '#78350f' : '#a16207', .88);
-     D.disk(sx + k * 24 * D.z, sy - 14 * D.z, 12 * D.z, '#d6d3d1', .6);
-    }
-   }
-   if (p >= .46) {
-    const h = D.clamp((p - .46) / .54), fade = 1 - h;
-    ts.forEach((T) => {
-     D.ring(T.x, T.y + 26 * D.z, (18 + 86 * h) * D.z, (8 + 30 * h) * D.z, '#b45309', D.u * 2, fade);
-     for (let i = 0; i < 6; i++) D.disk(T.x + Math.cos(i) * 56 * D.z * h, T.y + Math.sin(i) * 32 * D.z * h, 7 * D.z, '#78350f', fade);
-    });
-   }
+  return CUSTOM_MOVES.surf(ctx, u, targets, {
+   label: 'Muddy Water', col: '#92400e', tint: '#451a03',
+   band: ['#e7d3b3', '#b45309', '#92400e', '#78350f', '#451a03'],
+   foam: ['#f5e6cf', '#d6b384'], ring: '#b45309', drop: '#d6b384'
   });
  },
 
@@ -3720,47 +3765,63 @@ const CUSTOM_MOVES = {
   });
  },
 
- surf(ctx, u, targets) {
+ surf(ctx, u, targets, palette) {
   const list = targets.length ? targets : [u];
-  return runPixelFX(ctx, { label: 'Surf', col: '#0ea5e9', dur: 1560, hitAt: .52, shake: 14 }, (D, p) => {
+  const pal = palette || {
+   label: 'Surf', col: '#0ea5e9', tint: '#0c4a6e',
+   band: ['#e0f2fe', '#7dd3fc', '#38bdf8', '#0284c7', '#0369a1'],
+   foam: ['#ffffff', '#bae6fd'], ring: '#7dd3fc', drop: '#e0f2fe'
+  };
+  return runPixelFX(ctx, { label: pal.label, col: pal.col, dur: 1620, hitAt: .48, shake: 14 }, (D, p) => {
    const M = D.midOf(u), ts = list.map(D.midOf), env = Math.sin(p * Math.PI);
-   D.tintScreen('#0c4a6e', .34 * env);
-   // Compute average target position so the wave flows cleanly from user toward targets
+   D.tintScreen(pal.tint, .34 * env);
    const tx = ts.reduce((s, t) => s + t.x, 0) / ts.length;
    const ty = ts.reduce((s, t) => s + t.y, 0) / ts.length;
-   const dx = tx - M.x, dy = ty - M.y;
-   const dist = Math.hypot(dx, dy) || 1;
-   const ux = dx / dist, uy = dy / dist;
-   const px_ = -uy, py_ = ux; // perpendicular crest axis
-   const q = D.clamp(p / .78);
-   const fade = p < .72 ? 1 : D.clamp((1 - p) / .28);
-   // Start slightly behind user, surge cleanly through the targets
-   const headX = D.lerp(M.x - ux * 60 * D.z, tx + ux * 80 * D.z, q);
-   const headY = D.lerp(M.y - uy * 60 * D.z, ty + uy * 80 * D.z, q);
-   const halfSpan = (145 + 75 * q) * D.z;
-   // Multi-layered surging wave body trailing behind the crest
-   for (let k = 4; k >= 0; k--) {
-    const bx = headX - ux * k * 18 * D.z;
-    const by = headY - uy * k * 18 * D.z;
-    const col = k === 0 ? '#e0f2fe' : k === 1 ? '#7dd3fc' : k === 2 ? '#38bdf8' : k === 3 ? '#0284c7' : '#0369a1';
-    const w = D.u * (k === 0 ? 4 : k === 1 ? 6.5 : 8);
-    D.line(bx - px_ * halfSpan, by - py_ * halfSpan, bx + px_ * halfSpan, by + py_ * halfSpan, col, w, fade * (1 - k * .14));
+   const dx = tx - M.x, dy = ty - M.y, dist = Math.hypot(dx, dy) || 1;
+   const ux = dx / dist, uy = dy / dist, px_ = -uy, py_ = ux;
+   // Wave surges smoothly over targets, washes past, and gradually fades out
+   const q = D.clamp(p / .84);
+   const fade = p < .56 ? D.clamp(p / .14) : D.clamp((1 - p) / .44);
+   const headX = D.lerp(M.x - ux * 75 * D.z, tx + ux * 115 * D.z, q);
+   const headY = D.lerp(M.y - uy * 75 * D.z, ty + uy * 115 * D.z, q);
+   const halfSpan = (155 + 85 * q) * D.z;
+   const g = D.g;
+   if (g && g.beginPath) {
+    g.save();
+    g.lineCap = 'round';
+    // Translucent wash body trailing smoothly behind the crest
+    for (let k = 4; k >= 0; k--) {
+     const bx = headX - ux * k * 24 * D.z, by = headY - uy * k * 24 * D.z;
+     g.globalAlpha = fade * (k === 0 ? .95 : (.72 - k * .11));
+     g.strokeStyle = pal.band[k];
+     g.lineWidth = (k === 0 ? 12 : 22 + k * 4) * D.z;
+     g.beginPath();
+     for (let s = 0; s <= 12; s++) {
+      const f = (s / 12) * 2 - 1;
+      const curl = Math.sin(f * Math.PI * 2 + p * 8 + k) * 9 * D.z;
+      const wx = bx + px_ * f * halfSpan + ux * curl;
+      const wy = by + py_ * f * halfSpan + uy * curl;
+      if (s === 0) g.moveTo(wx, wy); else g.lineTo(wx, wy);
+     }
+     g.stroke();
+    }
+    g.restore();
    }
-   // Rolling whitecap foam crest along the leading edge
-   for (let i = -5; i <= 5; i++) {
-    const t = i / 5;
+   // Rolling foam crest that gently dissipates as the wave washes out
+   for (let i = -6; i <= 6; i++) {
+    const t = i / 6;
     const fx = headX + px_ * t * halfSpan * .95;
     const fy = headY + py_ * t * halfSpan * .95 + Math.sin(p * 16 + i) * 7 * D.z;
-    D.disk(fx, fy, (11 + (Math.abs(i) % 2) * 4) * D.z, i % 2 ? '#ffffff' : '#bae6fd', fade * .92);
+    D.disk(fx, fy, (12 + (Math.abs(i) % 2) * 4) * D.z, i % 2 ? pal.foam[0] : pal.foam[1], fade * .9);
    }
-   // Impact splash rings & spray droplets on each target
+   // Impact wash rings & receding droplets on each target
    if (p >= .42) {
     const h = D.clamp((p - .42) / .58), f = 1 - h;
     ts.forEach((T) => {
-     D.ring(T.x, T.y + 18 * D.z, (22 + 104 * h) * D.z, (11 + 44 * h) * D.z, '#7dd3fc', D.u * 2.6, f);
+     D.ring(T.x, T.y + 18 * D.z, (22 + 112 * h) * D.z, (11 + 48 * h) * D.z, pal.ring, D.u * 2.5, f);
      for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + p * 2;
-      D.disk(T.x + Math.cos(a) * 58 * D.z * h, T.y + Math.sin(a) * 28 * D.z * h - Math.sin(h * Math.PI) * 28 * D.z, 5.5 * D.z, '#e0f2fe', f);
+      D.disk(T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 30 * D.z * h - Math.sin(h * Math.PI) * 26 * D.z, 5.5 * D.z, pal.drop, f);
      }
     });
    }
