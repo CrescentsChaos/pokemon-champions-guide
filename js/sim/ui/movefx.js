@@ -60,29 +60,92 @@ function pixelShow(ctx, type, ci, motion, U, targets, col, z, targetEls, animFn)
   }
   targets.forEach((T, ti) => {
    const dx = T.x - U.x, dy = T.y - U.y, feet = T.y + 42 * z;
-   if (ci === 1 && p >= .22 && p < .7) { const q = clamp((p - .22) / .3), fade = 1 - clamp((p - .54) / .16);
-    if (t0 === 'electric') { for (let i = 0; i < 3; i++) line(T.x + (i - 1) * 24 * z, 0, T.x, T.y, i === 1 ? '#fff' : c, unit * (i === 1 ? 3 : 1), fade * q, 40 * z); }
-    else if (beamy) { const ex = U.x + dx * q, ey = U.y + dy * q; line(U.x, U.y, ex, ey, c, unit * 6, fade * .55); line(U.x, U.y, ex, ey, c2, unit * 3, fade); line(U.x, U.y, ex, ey, '#fff', unit, fade); }
-    for (let i = 0; i < 16; i++) { const w = clamp(q * 1.6 - i * .04); if (w <= 0 || w >= 1) continue; const wave = Math.sin(w * 12 + i) * (10 + i) * z; sprite(U.x + dx * w + wave * .4, U.y + dy * w + wave - (lobbed ? Math.sin(w * Math.PI) * 120 * z : 0), .7 + (i % 3) * .3, 1, dx < 0); } }
-   if (ci === 2) { const fade = Math.sin(p * Math.PI); ring(T.x, feet, (30 + 40 * p) * z * pw, (8 + 10 * p) * z * pw, c, fade); ring(T.x, feet, 70 * z * (1 - p), 18 * z * (1 - p), c2, fade);
-    for (let i = 0; i < 12; i++) { const q = (p * 1.4 + i / 12) % 1, a = i * .52 + p * 7; sprite(T.x + Math.cos(a) * 50 * z, feet - q * 110 * z + Math.sin(a) * 8, .55 + .25 * (i % 2), fade * (1 - q * .5)); }
-    for (let i = 0; i < 6; i++) line(T.x + (i - 2.5) * 18 * z, feet, T.x + (i - 2.5) * 18 * z, feet - 90 * z * fade, c2, unit, fade * .35); }
+   if (ci === 1 && p >= .2 && p < .74) {
+    const q = clamp((p - .2) / .3), fade = 1 - clamp((p - .56) / .18);
+    if (t0 === 'electric' && g.beginPath) {
+     g.save(); g.strokeStyle = c; g.lineWidth = unit * 3; g.lineJoin = 'round';
+     for (let i = -1; i <= 1; i++) {
+      g.globalAlpha = fade * (i === 0 ? 1 : .65);
+      g.strokeStyle = i === 0 ? '#ffffff' : c;
+      g.beginPath(); g.moveTo(T.x + i * 28 * z, 0);
+      for (let s = 1; s <= 7; s++) { const frac = s / 7; g.lineTo(lerp(T.x + i * 28 * z, T.x, frac) + (s < 7 ? (rand() - .5) * 38 * z : 0), T.y * frac); }
+      g.stroke();
+     }
+     g.restore();
+    } else if (beamy && g.beginPath) {
+     const ex = U.x + dx * q, ey = U.y + dy * q;
+     g.save(); g.lineCap = 'round';
+     g.globalAlpha = fade * .28; g.strokeStyle = c; g.lineWidth = unit * 11; g.beginPath(); g.moveTo(U.x, U.y); g.lineTo(ex, ey); g.stroke();
+     g.globalAlpha = fade * .9; g.strokeStyle = c; g.lineWidth = unit * 5.5; g.beginPath(); g.moveTo(U.x, U.y); g.lineTo(ex, ey); g.stroke();
+     g.globalAlpha = fade; g.strokeStyle = c2; g.lineWidth = unit * 3; g.beginPath(); g.moveTo(U.x, U.y); g.lineTo(ex, ey); g.stroke();
+     g.globalAlpha = fade; g.strokeStyle = '#ffffff'; g.lineWidth = unit * 1.4; g.beginPath(); g.moveTo(U.x, U.y); g.lineTo(ex, ey); g.stroke();
+     g.restore();
+    } else if (t0 === 'flying' && g.beginPath) {
+     g.save(); g.strokeStyle = c2; g.lineWidth = unit * 2; g.globalAlpha = fade * .8;
+     for (let lv = 0; lv < 5; lv++) { g.beginPath(); g.ellipse(T.x, feet - lv * 22 * z, (22 + lv * 11) * z, 9 * z, Math.sin(p * 12 + lv) * .15, 0, Math.PI * 2); g.stroke(); }
+     g.restore();
+    }
+    for (let i = 0; i < 14; i++) { const w = clamp(q * 1.6 - i * .045); if (w <= 0 || w >= 1) continue; const wave = Math.sin(w * 12 + i) * (10 + i) * z; sprite(U.x + dx * w + wave * .4, U.y + dy * w + wave - (lobbed ? Math.sin(w * Math.PI) * 120 * z : 0), .7 + (i % 3) * .3, 1, dx < 0); }
+   }
+   if (ci === 2) {
+    const fade = Math.sin(p * Math.PI);
+    if (g.createRadialGradient) {
+     const gr = g.createRadialGradient(T.x, T.y, 0, T.x, T.y, 78 * z);
+     gr.addColorStop(0, c2); gr.addColorStop(1, 'rgba(0,0,0,0)');
+     g.globalAlpha = fade * .32; g.fillStyle = gr; g.beginPath(); g.arc(T.x, T.y, 78 * z, 0, Math.PI * 2); g.fill();
+    }
+    ring(T.x, feet, (30 + 44 * p) * z * pw, (8 + 12 * p) * z * pw, c, fade);
+    ring(T.x, feet, 72 * z * (1 - p), 19 * z * (1 - p), c2, fade);
+    for (let i = 0; i < 12; i++) { const q = (p * 1.4 + i / 12) % 1, a = i * .52 + p * 7; sprite(T.x + Math.cos(a) * 52 * z, feet - q * 114 * z + Math.sin(a) * 8, .55 + .25 * (i % 2), fade * (1 - q * .5)); }
+   }
    const h = clamp((p - hitAt - ti * .03) / (1 - hitAt)); if (ci === 2 || h <= 0 || h >= 1) return;
    const out = 1 - Math.pow(1 - h, 3), fade = 1 - h * h;
-   if (h < .15) sprite(T.x, T.y, (5 + h * 12) * pw, 1 - h * 5);
-   if (motion === 'slash') for (let i = -1; i <= 1; i++) { const q = clamp(h * 4 - (i + 1) * .35), x = T.x + i * 22 * z + 45 * z, y = T.y - 55 * z; if (q > 0) { line(x, y, x - 90 * z * q, y + 110 * z * q, c, unit * 3, fade); line(x, y, x - 90 * z * q, y + 110 * z * q, '#fff', unit, fade); } }
-   ring(T.x, T.y, 110 * z * out * pw, 80 * z * out * pw, '#fff', fade); ring(T.x, T.y, 75 * z * out * pw, 55 * z * out * pw, c2, fade);
-   for (let i = 0; i < 26; i++) { const a = rand2(i) * 6.283, v = (50 + rand2(i + 40) * 90) * z * pw, x = T.x + Math.cos(a) * v * out, y = T.y + Math.sin(a) * v * out * .8 + 130 * z * h * h; if (i % 3) px(x, y, unit * 2, unit * 2, i % 2 ? c : c2, fade); else sprite(x, y, .7, fade, i % 2); }
-   for (let i = 0; i < 9; i++) { const x = T.x + (i - 4) * 17 * z * (.4 + out); if (t0 === 'fire' || t0 === 'ice' || t0 === 'ground' || t0 === 'rock') { const hgt = (30 + rand2(i + 9) * 60) * z * pw * Math.sin(h * Math.PI); for (let k = 0; k < hgt; k += unit) px(x, feet - k, Math.max(unit, unit * 4 * (1 - k / hgt)), unit, k > hgt * .6 ? c2 : c, fade); } else px(x, feet, unit * 3, unit, c2, fade); }
+   if (g.createRadialGradient) {
+    const gr = g.createRadialGradient(T.x, T.y, 0, T.x, T.y, (36 + 78 * out) * z * pw);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(.32, c); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = fade * .68; g.fillStyle = gr; g.beginPath(); g.arc(T.x, T.y, (36 + 78 * out) * z * pw, 0, Math.PI * 2); g.fill();
+   }
+   if (motion === 'slash' && g.beginPath) {
+    g.save(); g.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) {
+     const ang = -0.6 + i * 0.45;
+     g.globalAlpha = fade; g.strokeStyle = c; g.lineWidth = unit * 4.5;
+     g.beginPath(); g.arc(T.x, T.y, (42 + i * 10 + 18 * out) * z, ang - .7, ang + .7); g.stroke();
+     g.strokeStyle = '#ffffff'; g.lineWidth = unit * 1.6;
+     g.beginPath(); g.arc(T.x, T.y, (42 + i * 10 + 18 * out) * z, ang - .58, ang + .58); g.stroke();
+    }
+    g.restore();
+   }
+   if (g.beginPath) {
+    // Anime radial impact lines
+    g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = unit * .7;
+    for (let s = 0; s < 14; s++) {
+     const sa = (s / 14) * Math.PI * 2 + .2, r0 = (24 + 14 * out) * z, r1 = (54 + 85 * out) * z * pw;
+     g.globalAlpha = fade * .52; g.beginPath(); g.moveTo(T.x + Math.cos(sa) * r0, T.y + Math.sin(sa) * r0); g.lineTo(T.x + Math.cos(sa) * r1, T.y + Math.sin(sa) * r1); g.stroke();
+    }
+    g.restore();
+   }
+   ring(T.x, T.y, 118 * z * out * pw, 84 * z * out * pw, '#fff', fade);
+   ring(T.x, T.y, 78 * z * out * pw, 56 * z * out * pw, c2, fade);
+   for (let i = 0; i < 20; i++) { const a = rand2(i) * 6.283, v = (48 + rand2(i + 40) * 92) * z * pw, x = T.x + Math.cos(a) * v * out, y = T.y + Math.sin(a) * v * out * .8 + 115 * z * h * h; if (i % 3) px(x, y, unit * 2, unit * 2, i % 2 ? c : c2, fade); else sprite(x, y, .72, fade, i % 2); }
+   if (t0 === 'ground' || t0 === 'rock' || t0 === 'fighting') {
+    if (g.beginPath) {
+     g.save(); g.strokeStyle = t0 === 'fighting' ? c2 : '#291507'; g.lineWidth = unit * 1.1; g.globalAlpha = fade * .75;
+     for (let k = 0; k < 6; k++) { const ka = (k / 6) * Math.PI * 2; g.beginPath(); g.moveTo(T.x, feet); g.lineTo(T.x + Math.cos(ka) * 70 * z * out, feet + Math.sin(ka) * 24 * z * out); g.stroke(); }
+     g.restore();
+    }
+   }
   });
  };
  function rand2(i) { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); }
  return new Promise((resolve) => {
-  let p = 0, tick = 0, last = Date.now();
+  const nowFn = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  const raf = typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame.bind(root) : (fn) => setTimeout(fn, 16);
+  let p = 0, tick = 0, last = nowFn();
   const done = () => { cv.remove(); resolve(); };
   const step = () => {
    if (!scene.isConnected) return done();
-   const now = Date.now(); p += (now - last) / (total * Math.max(.05, ctx.k())); last = now; tick++;
+   const now = nowFn(); p += Math.min(50, Math.max(0, now - last)) / (total * Math.max(.05, ctx.k())); last = now; tick++;
    if (!struck && p >= hitAt) {
     struck = true;
     if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
@@ -105,7 +168,7 @@ function pixelShow(ctx, type, ci, motion, U, targets, col, z, targetEls, animFn)
     }
    }
    try { frame(Math.min(1, p), tick); } catch (err) { return done(); }
-   if (p >= 1) done(); else setTimeout(step, 30);
+   if (p >= 1) done(); else raf(step);
   };
   step();
  });
@@ -353,23 +416,163 @@ function runPixelFX(ctx, opts, drawFn) {
   scene.appendChild(tag);
  }
 
+ const speedlines = (cx, cy, count, col, r0, r1, w, a, rot) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const n = count || 18, th = rot || 0;
+  g.save(); g.strokeStyle = col; g.lineWidth = Math.max(1, w || u); g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+   const ang = th + (i / n) * Math.PI * 2 + (rand2(i, 19) - .5) * .12;
+   const lenMod = .65 + rand2(i, 23) * .6;
+   const a0 = r0 + (r1 - r0) * .08 * rand2(i, 31), a1 = r0 + (r1 - r0) * lenMod;
+   g.globalAlpha = al * (.45 + rand2(i, 29) * .55);
+   g.beginPath(); g.moveTo(cx + Math.cos(ang) * a0, cy + Math.sin(ang) * a0); g.lineTo(cx + Math.cos(ang) * a1, cy + Math.sin(ang) * a1); g.stroke();
+  }
+  g.restore();
+ };
+ const crescent = (cx, cy, r, ang, spread, col, core, w, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const sp = spread || 1.4, lw = w || u * 5;
+  g.save(); g.lineCap = 'round';
+  g.globalAlpha = al * .35; g.strokeStyle = col; g.lineWidth = lw * 2.2;
+  g.beginPath(); g.arc(cx, cy, r, ang - sp * .5, ang + sp * .5); g.stroke();
+  g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = lw;
+  g.beginPath(); g.arc(cx, cy, r, ang - sp * .5, ang + sp * .5); g.stroke();
+  if (core) {
+   g.globalAlpha = al; g.strokeStyle = core; g.lineWidth = Math.max(1.5, lw * .38);
+   g.beginPath(); g.arc(cx, cy, r, ang - sp * .42, ang + sp * .42); g.stroke();
+  }
+  g.restore();
+ };
+ const flash = (cx, cy, r, col, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.createRadialGradient) return;
+  g.save();
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(2, r));
+  gr.addColorStop(0, '#ffffff');
+  gr.addColorStop(.28, col);
+  gr.addColorStop(.68, col + '44');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = al; g.fillStyle = gr;
+  g.beginPath(); g.arc(cx, cy, Math.max(2, r), 0, Math.PI * 2); g.fill();
+  g.restore();
+ };
+ const beam = (x1, y1, x2, y2, w, outerCol, midCol, coreCol, phase, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const dist = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / dist, uy = (y2 - y1) / dist;
+  g.save(); g.lineCap = 'round';
+  g.globalAlpha = al * .3; g.strokeStyle = outerCol; g.lineWidth = w * 2.1;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  g.globalAlpha = al * .9; g.strokeStyle = outerCol; g.lineWidth = w;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  g.globalAlpha = al; g.strokeStyle = midCol; g.lineWidth = w * .58;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  g.globalAlpha = al; g.strokeStyle = coreCol || '#ffffff'; g.lineWidth = Math.max(2, w * .26);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  // Traveling energy pulse rings along the beam axis
+  const rings = Math.max(2, Math.floor(dist / (46 * z)));
+  for (let i = 0; i < rings; i++) {
+   const t = ((i / rings) + (phase || 0) * 1.8) % 1;
+   const rx = lerp(x1, x2, t), ry = lerp(y1, y2, t);
+   g.globalAlpha = al * Math.sin(t * Math.PI) * .9;
+   g.strokeStyle = coreCol || '#ffffff'; g.lineWidth = Math.max(1.5, w * .18);
+   g.beginPath(); g.ellipse(rx, ry, w * .34, w * .82, Math.atan2(uy, ux), 0, Math.PI * 2); g.stroke();
+  }
+  g.restore();
+ };
+ const cracks = (cx, cy, r, count, col, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const n = count || 7;
+  g.save(); g.strokeStyle = col || '#1c1917'; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+   const ang = (i / n) * Math.PI * 2 + (rand2(i, 41) - .5) * .35;
+   const len = r * (.62 + rand2(i, 43) * .55);
+   g.globalAlpha = al; g.lineWidth = Math.max(1.5, (2.6 - (i % 2) * .8) * z);
+   g.beginPath(); g.moveTo(cx, cy);
+   for (let s = 1; s <= 4; s++) {
+    const q = s / 4, jg = (rand2(i * 7 + s, 47) - .5) * 16 * z;
+    g.lineTo(cx + Math.cos(ang) * len * q - Math.sin(ang) * jg, cy + Math.sin(ang) * len * q * .42 + Math.cos(ang) * jg * .42);
+   }
+   g.stroke();
+  }
+  g.restore();
+ };
+ const vortex = (cx, cy, rx, ry, turns, col, w, a, rot) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  g.save(); g.strokeStyle = col; g.lineWidth = Math.max(1.5, w || u * 1.8); g.lineCap = 'round'; g.globalAlpha = al;
+  const steps = 42, th = rot || 0, tr = turns || 2.5;
+  g.beginPath();
+  for (let i = 0; i <= steps; i++) {
+   const q = i / steps, ang = th + q * Math.PI * 2 * tr;
+   const px_ = cx + Math.cos(ang) * rx * q, py_ = cy + Math.sin(ang) * ry * q;
+   if (i === 0) g.moveTo(px_, py_); else g.lineTo(px_, py_);
+  }
+  g.stroke();
+  g.restore();
+ };
+ const starburst = (cx, cy, rIn, rOut, pts, col, rot, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const n = pts || 10, th = rot || 0;
+  g.save(); g.globalAlpha = al; g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+   const ang = th + (i / (n * 2)) * Math.PI * 2;
+   const r = i % 2 === 0 ? rOut * (.8 + rand2(i, 53) * .35) : rIn;
+   const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+   if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.closePath(); g.fill(); g.restore();
+ };
+ const bolt = (x1, y1, x2, y2, col, core, w, jag, seed, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.beginPath) return;
+  const segs = 10, dist = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / dist, ny = (x2 - x1) / dist;
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+   const t = i / segs;
+   const j = (i === 0 || i === segs) ? 0 : (rand2(i * 11 + (seed || 1), 61) - .5) * (jag || 36 * z);
+   pts.push([lerp(x1, x2, t) + nx * j, lerp(y1, y2, t) + ny * j]);
+  }
+  const strokePts = (color, lw, alpha) => {
+   g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = lw; g.lineJoin = 'round'; g.lineCap = 'round';
+   g.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.stroke();
+  };
+  g.save();
+  strokePts(col, (w || u * 3) * 2.4, al * .32);
+  strokePts(col, w || u * 3, al);
+  strokePts(core || '#ffffff', Math.max(1.5, (w || u * 3) * .42), al);
+  g.restore();
+ };
+ const pillar = (cx, bottomY, w, h, outerCol, innerCol, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || !g.createLinearGradient) return;
+  g.save();
+  const gr = g.createLinearGradient(cx - w, 0, cx + w, 0);
+  gr.addColorStop(0, outerCol + '00');
+  gr.addColorStop(.2, outerCol);
+  gr.addColorStop(.5, innerCol || '#ffffff');
+  gr.addColorStop(.8, outerCol);
+  gr.addColorStop(1, outerCol + '00');
+  g.globalAlpha = al; g.fillStyle = gr;
+  g.fillRect(cx - w, bottomY - h, w * 2, h);
+  g.restore();
+ };
+
  const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
- const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g };
- let struck = false;
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g, speedlines, crescent, flash, beam, cracks, vortex, starburst, bolt, pillar };
+ let struck = false, hitstopLeft = 0;
 
  return new Promise((resolve) => {
   const nowFn = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   let p = 0, tick = 0, last = nowFn();
   const done = () => { if (tag) tag.remove(); cv.remove(); resolve(); };
+  const raf = typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame.bind(root) : (fn) => setTimeout(fn, 16);
   const step = () => {
    if (!scene.isConnected) return done();
    const now = nowFn();
    const dt = Math.min(50, Math.max(0, now - last));
-   p += dt / (total * Math.max(.05, ctx.k()));
    last = now; tick++;
+   if (hitstopLeft > 0) { hitstopLeft -= dt; raf(step); return; }
+   p += dt / (total * Math.max(.05, ctx.k()));
    if (!struck && p >= hitAt) {
     struck = true;
     if (ctx.onImpact) { ctx.onImpact(); ctx.onImpact = null; }
+    if (opts.hitstop) hitstopLeft = opts.hitstop;
     if (opts.shake && scene.animate) {
      const mag = opts.shake;
      scene.animate([0, -mag, mag, -mag * .7, mag * .6, -mag * .3, 0].map((v, idx) => ({ translate: `${v * z}px ${(idx % 2 ? 3 : -1) * z}px` })), { duration: 360 * ctx.k() });
@@ -378,7 +581,7 @@ function runPixelFX(ctx, opts, drawFn) {
    g.clearRect(0, 0, W, H);
    try { drawFn(helpers, Math.min(1, p), tick); } catch (err) { return done(); }
    g.globalAlpha = 1;
-   if (p >= 1) done(); else setTimeout(step, 28);
+   if (p >= 1) done(); else raf(step);
   };
   step();
  });
@@ -860,24 +1063,23 @@ const CUSTOM_MOVES = {
   return runPixelFX(ctx, { label: 'Close Combat', col: '#ef4444', dur: 1350, hitAt: .72, shake: 12 }, (D, p) => {
    targets.forEach((el) => {
     const T = D.midOf(el);
-    // 10-hit blistering punch barrage followed by huge final impact burst
+    // Dramatic anime rush speedlines + 10-hit blistering punch barrage + manga starburst finisher
+    if (p < .72) D.speedlines(T.x, T.y, 18, '#fde047', 48 * D.z, 170 * D.z, D.u * .9, .32 * Math.sin(p / .72 * Math.PI), p * 4);
     for (let b = 0; b < 10; b++) {
      const t0 = .12 + b * .058, bp = D.clamp((p - t0) / .14);
      if (bp <= 0 || bp >= 1) continue;
-     const ang = D.rand2(b, 21) * Math.PI * 2, ox = Math.cos(ang) * 36 * D.z, oy = Math.sin(ang) * 28 * D.z;
-     D.stamp('fist', T.x + ox * (1 - bp), T.y + oy * (1 - bp), 1.65, { '#': '#ef4444', '+': '#fff', '-': '#7f1d1d' }, 1 - bp * .5, b % 2);
-     D.diamond(T.x + ox * .4, T.y + oy * .4, 24 * D.z * Math.sin(bp * Math.PI), b % 2 ? '#fde047' : '#fff', 1);
-     D.line(T.x + ox * 1.3, T.y + oy * 1.3, T.x, T.y, '#fb923c', D.u * 1.5, 1 - bp);
+     const ang = D.rand2(b, 21) * Math.PI * 2, ox = Math.cos(ang) * 44 * D.z, oy = Math.sin(ang) * 32 * D.z;
+     D.crescent(T.x, T.y, 38 * D.z, ang + Math.PI, 1.35, b % 2 ? '#ef4444' : '#fb923c', '#ffffff', D.u * 3.5, 1 - bp);
+     D.stamp('fist', T.x + ox * (1 - bp), T.y + oy * (1 - bp), 1.8, { '#': '#ef4444', '+': '#fff', '-': '#7f1d1d' }, 1 - bp * .45, b % 2);
+     D.starburst(T.x + ox * .3, T.y + oy * .3, 6 * D.z, 26 * D.z * Math.sin(bp * Math.PI), 6, b % 2 ? '#fde047' : '#fff', ang, 1 - bp * .3);
     }
     if (p >= .68) {
      const h = D.clamp((p - .68) / .32), fade = 1 - h;
-     if (h < .25) D.tintScreen('#fff', .28 * (1 - h / .25));
-     D.ring(T.x, T.y, (22 + 108 * h) * D.z, (16 + 82 * h) * D.z, '#ef4444', D.u * 2.4, fade);
-     D.ring(T.x, T.y, (16 + 74 * h) * D.z, (12 + 56 * h) * D.z, '#ffffff', D.u * 1.4, fade);
-     for (let s = 0; s < 12; s++) {
-      const a = (s / 12) * Math.PI * 2, r = (24 + 84 * h) * D.z;
-      D.px(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .8, D.u * 2.2, D.u * 2.2, s % 2 ? '#facc15' : '#ef4444', fade);
-     }
+     D.flash(T.x, T.y, (38 + 115 * h) * D.z, '#ef4444', fade * .85);
+     D.speedlines(T.x, T.y, 26, '#ffffff', 32 * D.z, (90 + 185 * h) * D.z, D.u * 1.4, fade * .85, .3);
+     D.starburst(T.x, T.y, 18 * D.z, (64 + 66 * h) * D.z, 10, '#fef08a', h * .5, fade * .9);
+     D.ring(T.x, T.y, (22 + 124 * h) * D.z, (16 + 92 * h) * D.z, '#ef4444', D.u * 2.8, fade);
+     D.cracks(T.x, T.y + 34 * D.z, 92 * D.z * Math.min(1, h * 2.2), 7, '#450a0a', fade * .8);
     }
    });
   });
@@ -1759,22 +1961,23 @@ const CUSTOM_MOVES = {
   fxMoveAnim(ctx, u, [
    { translate: '0 0' }, { translate: '0 -24px', offset: .22 }, { translate: '0 6px', scale: '1.14 .84', offset: .4 }, { translate: '0 0', scale: '1' }
   ], 1050, 0);
-  return runPixelFX(ctx, { label: 'Earthquake', col: '#d97706', dur: 1500, hitAt: .42, shake: 14 }, (D, p, tick) => {
+  return runPixelFX(ctx, { label: 'Earthquake', col: '#d97706', dur: 1520, hitAt: .42, shake: 18, hitstop: 55 }, (D, p) => {
    const ts = targets.map((e) => D.midOf(e));
-   D.tintScreen('#451a03', .22 * Math.sin(p * Math.PI));
+   D.tintScreen('#451a03', .28 * Math.sin(p * Math.PI));
    if (p >= .35) {
     const h = D.clamp((p - .35) / .65), fade = 1 - h;
-    // Arena-wide tectonic shockwaves & fault cracks across floor
+    // Arena-wide tectonic shockwaves, glowing fault fissures & launching boulders
+    D.cracks(D.W * .5, D.H * .66, 260 * D.z * Math.min(1, h * 2), 10, '#291507', fade * .9);
+    D.cracks(D.W * .5, D.H * .66, 195 * D.z * Math.min(1, h * 2), 6, '#f59e0b', fade * .55);
     for (let w = 0; w < 3; w++) {
      const wq = D.clamp((p - .35 - w * .12) / .45);
-     if (wq > 0 && wq < 1) D.ring(D.W * .5, D.H * .68, wq * 360 * D.z, wq * 120 * D.z, w % 2 ? '#f59e0b' : '#b45309', D.u * 2.4, 1 - wq);
+     if (wq > 0 && wq < 1) D.ring(D.W * .5, D.H * .66, wq * 380 * D.z, wq * 128 * D.z, w % 2 ? '#fde68a' : '#d97706', D.u * 2.8, 1 - wq);
     }
     ts.forEach((T, ti) => {
-     for (let c = -2; c <= 2; c++) {
-      D.line(T.x, T.y + 32 * D.z, T.x + c * 28 * D.z, T.y + 48 * D.z, '#291507', D.u * 2, fade, 10 * D.z, ti * 5 + c);
-     }
+     D.cracks(T.x, T.y + 34 * D.z, 84 * D.z * Math.min(1, h * 2.5), 7, '#1c1917', fade);
+     D.flash(T.x, T.y + 24 * D.z, 68 * D.z * Math.sin(h * Math.PI), '#d97706', fade * .5);
      for (let i = 0; i < 6; i++) {
-      D.stamp('rock', T.x + (i - 2.5) * 24 * D.z, T.y + 22 * D.z - Math.sin(h * Math.PI) * (24 + (i % 3) * 14) * D.z, 1.25, { '+': '#fde68a', '#': '#b45309', '-': '#451a03' }, fade);
+      D.stamp('rock', T.x + (i - 2.5) * 28 * D.z, T.y + 22 * D.z - Math.sin(h * Math.PI) * (34 + (i % 3) * 18) * D.z, 1.4, { '+': '#fde68a', '#': '#b45309', '-': '#451a03' }, fade);
      }
     });
    }
@@ -1782,27 +1985,24 @@ const CUSTOM_MOVES = {
  },
 
  solarbeam(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Solar Beam', col: '#84cc16', dur: 1500, hitAt: .54, shake: 11 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Solar Beam', col: '#84cc16', dur: 1560, hitAt: .52, shake: 14, hitstop: 50 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#1a2e05', .26 * Math.sin(p * Math.PI));
    if (p < .38) {
     const q = p / .38;
-    for (let i = 0; i < 12; i++) {
-     const a = (i / 12) * Math.PI * 2 + q * 4, r = (1 - q) * 84 * D.z + 12 * D.z;
-     D.disk(M.x + Math.cos(a) * r, M.y + Math.sin(a) * r * .7, 5 * D.z, i % 2 ? '#fef08a' : '#84cc16', q);
-    }
-    D.disk(M.x, M.y, 24 * D.z * q, '#a3e635', .95); D.disk(M.x, M.y, 13 * D.z * q, '#ffffff', 1);
+    D.speedlines(M.x, M.y, 16, '#bef264', 24 * D.z, 115 * D.z * (1 - q * .35), D.u * .9, q * .55, -p * 3);
+    D.flash(M.x, M.y, 52 * D.z * q, '#a3e635', .9);
    }
-   if (p >= .32 && p < .8) {
-    const q = D.clamp((p - .32) / .22), fade = 1 - D.clamp((p - .62) / .18);
-    const ex = D.lerp(M.x, T.x, q), ey = D.lerp(M.y, T.y, q);
-    D.line(M.x, M.y, ex, ey, '#65a30d', D.u * 8, fade * .65);
-    D.line(M.x, M.y, ex, ey, '#bef264', D.u * 5, fade * .9);
-    D.line(M.x, M.y, ex, ey, '#ffffff', D.u * 2, fade);
+   if (p >= .32 && p < .84) {
+    const q = D.clamp((p - .32) / .18), fade = 1 - D.clamp((p - .66) / .18);
+    D.beam(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), 22 * D.z, '#65a30d', '#bef264', '#ffffff', p, fade);
    }
-   if (p >= .5) {
-    const h = D.clamp((p - .5) / .5), fade = 1 - h;
-    D.tintScreen('#ecfccb', .25 * Math.sin(h * Math.PI));
-    D.ring(T.x, T.y, (20 + 104 * h) * D.z, (14 + 76 * h) * D.z, '#bef264', D.u * 2, fade);
+   if (p >= .48) {
+    const h = D.clamp((p - .48) / .52), fade = 1 - h;
+    D.flash(T.x, T.y, (34 + 128 * h) * D.z, '#bef264', fade * .85);
+    D.starburst(T.x, T.y, 16 * D.z, (52 + 84 * h) * D.z, 12, '#fef08a', h * 1.4, fade * .8);
+    D.speedlines(T.x, T.y, 20, '#ffffff', 36 * D.z, (88 + 150 * h) * D.z, D.u * 1.2, fade * .7, .4);
+    D.ring(T.x, T.y, (20 + 120 * h) * D.z, (14 + 86 * h) * D.z, '#bef264', D.u * 2.5, fade);
    }
   });
  },
@@ -1958,23 +2158,23 @@ const CUSTOM_MOVES = {
  },
 
  icebeam(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Ice Beam', col: '#67e8f9', dur: 1400, hitAt: .52, shake: 9 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Ice Beam', col: '#67e8f9', dur: 1460, hitAt: .48, shake: 11, hitstop: 40 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
-   if (p < .76) {
-    const q = D.clamp(p / .32), fade = 1 - D.clamp((p - .58) / .18);
-    const ex = D.lerp(M.x, T.x, q), ey = D.lerp(M.y, T.y, q);
-    D.line(M.x, M.y, ex, ey, '#0284c7', D.u * 6, fade * .65);
-    D.line(M.x, M.y, ex, ey, '#bae6fd', D.u * 3.5, fade * .95);
-    D.line(M.x, M.y, ex, ey, '#ffffff', D.u * 1.4, fade);
-    for (let k = 0; k < 5; k++) {
-     const bq = ((p * 2.5 + k / 5) % 1) * q;
-     D.stamp('flake', D.lerp(M.x, T.x, bq), D.lerp(M.y, T.y, bq) + Math.sin(p * 18 + k) * 14 * D.z, .85, { '+': '#fff', '#': '#7dd3fc' }, fade);
+   D.tintScreen('#082f49', .32 * Math.sin(p * Math.PI));
+   if (p < .8) {
+    const q = D.clamp(p / .28), fade = 1 - D.clamp((p - .6) / .2);
+    D.beam(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), 15 * D.z, '#0284c7', '#7dd3fc', '#ffffff', p * 1.4, fade);
+    for (let k = 0; k < 7; k++) {
+     const bq = ((p * 2.5 + k / 7) % 1) * q;
+     D.stamp('flake', D.lerp(M.x, T.x, bq), D.lerp(M.y, T.y, bq) + Math.sin(p * 18 + k) * 16 * D.z, .95, { '+': '#fff', '#': '#7dd3fc' }, fade);
     }
    }
-   if (p >= .46) {
-    const h = D.clamp((p - .46) / .54), fade = 1 - h;
-    for (let s = -1; s <= 1; s++) D.stamp('crystal', T.x + s * 22 * D.z, T.y + 12 * D.z, 1.85, { '+': '#fff', '#': '#67e8f9', '-': '#0369a1' }, fade);
-    D.ring(T.x, T.y, (16 + 82 * h) * D.z, (12 + 60 * h) * D.z, '#bae6fd', D.u * 1.6, fade);
+   if (p >= .44) {
+    const h = D.clamp((p - .44) / .56), fade = 1 - h;
+    D.flash(T.x, T.y, (28 + 90 * h) * D.z, '#67e8f9', fade * .75);
+    D.starburst(T.x, T.y, 14 * D.z, (42 + 64 * h) * D.z, 6, '#e0f2fe', h * .6, fade * .75);
+    for (let s = -1; s <= 1; s++) D.stamp('crystal', T.x + s * 24 * D.z, T.y + 12 * D.z, 2.0, { '+': '#fff', '#': '#67e8f9', '-': '#0369a1' }, fade);
+    D.ring(T.x, T.y, (16 + 96 * h) * D.z, (12 + 68 * h) * D.z, '#bae6fd', D.u * 2.2, fade);
    }
   });
  },
@@ -3443,57 +3643,48 @@ const CUSTOM_MOVES = {
    { translate: '-8px 4px', scale: '1.08 .92', filter: 'brightness(1.8) drop-shadow(0 0 22px #fef08a)', offset: .68 },
    { translate: '0 0', scale: '1', filter: 'none' }
   ], 1480, 0);
-  return runPixelFX(ctx, { label: 'Hyper Beam', col: '#f59e0b', dur: 1620, hitAt: .46, shake: 15 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Hyper Beam', col: '#f59e0b', dur: 1680, hitAt: .44, shake: 20, hitstop: 65 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
-   D.tintScreen('#451a03', .36 * Math.sin(p * Math.PI));
+   D.tintScreen('#451a03', .44 * Math.sin(p * Math.PI));
    if (p < .34) {
     const q = p / .34;
-    for (let i = 0; i < 8; i++) {
-     const a = (i / 8) * Math.PI * 2 + q * 5;
-     D.disk(M.x + Math.cos(a) * 56 * D.z * (1 - q), M.y + Math.sin(a) * 56 * D.z * (1 - q), 5 * D.z, i % 2 ? '#fef08a' : '#f97316', .95);
-    }
-    D.disk(M.x, M.y, 26 * D.z * q, '#ea580c', .92);
-    D.disk(M.x, M.y, 15 * D.z * q, '#ffffff', 1);
+    D.speedlines(M.x, M.y, 20, '#fef08a', 26 * D.z, 140 * D.z * (1 - q * .4), D.u, q * .7, p * 4);
+    D.flash(M.x, M.y, 58 * D.z * q, '#f59e0b', .95);
    }
-   if (p >= .28 && p < .88) {
-    const q = D.clamp((p - .28) / .18), fade = p < .7 ? 1 : D.clamp((.88 - p) / .18);
-    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q);
-    D.line(M.x, M.y, bx, by, '#f59e0b', D.u * 9, fade * .8);
-    D.line(M.x, M.y, bx, by, '#fb923c', D.u * 5.8, fade * .92);
-    D.line(M.x, M.y, bx, by, '#fef9c3', D.u * 2.8, fade);
-    for (let k = 0; k < 4; k++) {
-     const t = ((p * 3.5 + k * .25) % 1) * q;
-     D.ring(D.lerp(M.x, T.x, t), D.lerp(M.y, T.y, t), 20 * D.z, 34 * D.z, '#fef08a', D.u * 1.4, fade * .8);
-    }
+   if (p >= .28 && p < .9) {
+    const q = D.clamp((p - .28) / .16), fade = p < .72 ? 1 : D.clamp((.9 - p) / .18);
+    D.beam(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), 28 * D.z, '#dc2626', '#facc15', '#ffffff', p * 1.6, fade);
    }
    if (p >= .42) {
     const h = D.clamp((p - .42) / .58), fade = 1 - h;
-    D.ring(T.x, T.y, (22 + 122 * h) * D.z, (14 + 78 * h) * D.z, '#facc15', D.u * 2.6, fade);
-    D.disk(T.x, T.y, (24 + 54 * h) * D.z, '#f97316', fade * .72);
-    D.stamp('star4', T.x, T.y, 2.4, { '+': '#fff', '#': '#fde047' }, fade);
+    D.flash(T.x, T.y, (42 + 150 * h) * D.z, '#f97316', fade * .9);
+    D.starburst(T.x, T.y, 22 * D.z, (70 + 100 * h) * D.z, 14, '#fef08a', h * .8, fade * .85);
+    D.speedlines(T.x, T.y, 28, '#ffffff', 42 * D.z, (96 + 210 * h) * D.z, D.u * 1.4, fade * .8, .2);
+    D.ring(T.x, T.y, (22 + 146 * h) * D.z, (14 + 92 * h) * D.z, '#facc15', D.u * 3, fade);
    }
   });
  },
 
  flamethrower(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Flamethrower', col: '#f97316', dur: 1420, hitAt: .48, shake: 9 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Flamethrower', col: '#f97316', dur: 1460, hitAt: .46, shake: 11 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
-   D.tintScreen('#431407', .24 * Math.sin(p * Math.PI));
-   const count = 14;
-   for (let i = 0; i < count; i++) {
-    const t0 = i * .035, q = D.clamp((p - t0) / .52);
+   D.tintScreen('#431407', .32 * Math.sin(p * Math.PI));
+   if (p < .82) {
+    const q = D.clamp(p / .32), fade = 1 - D.clamp((p - .64) / .18);
+    D.beam(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), 14 * D.z, '#dc2626', '#f97316', '#fef9c3', p * 2, fade * .55);
+   }
+   for (let i = 0; i < 16; i++) {
+    const t0 = i * .032, q = D.clamp((p - t0) / .52);
     if (q <= 0 || q >= 1) continue;
-    const fx = D.lerp(M.x, T.x, q) + Math.sin(q * Math.PI * 5 + i) * 14 * D.z;
-    const fy = D.lerp(M.y, T.y, q) + Math.cos(q * Math.PI * 4 + i * .8) * 12 * D.z;
-    D.stamp('flame', fx, fy, 1.0 + q * 1.15, { '+': '#fef9c3', '#': i % 2 ? '#f97316' : '#ef4444', '-': '#991b1b' }, 1 - q * .25);
+    const fx = D.lerp(M.x, T.x, q) + Math.sin(q * Math.PI * 5 + i) * 16 * D.z;
+    const fy = D.lerp(M.y, T.y, q) + Math.cos(q * Math.PI * 4 + i * .8) * 14 * D.z;
+    D.stamp('flame', fx, fy, 1.05 + q * 1.25, { '+': '#fef9c3', '#': i % 2 ? '#f97316' : '#ef4444', '-': '#991b1b' }, 1 - q * .2);
    }
    if (p >= .42) {
     const h = D.clamp((p - .42) / .58), fade = 1 - h;
-    for (let i = 0; i < 6; i++) {
-     const a = (i / 6) * Math.PI * 2 + h * 2.5;
-     D.stamp('flame', T.x + Math.cos(a) * 52 * D.z * h, T.y + Math.sin(a) * 32 * D.z * h - h * 24 * D.z, 1.3, { '+': '#fef08a', '#': '#ea580c', '-': '#7f1d1d' }, fade);
-    }
-    D.ring(T.x, T.y, (18 + 78 * h) * D.z, (12 + 44 * h) * D.z, '#fb923c', D.u * 1.8, fade);
+    D.flash(T.x, T.y, (28 + 86 * h) * D.z, '#f97316', fade * .75);
+    D.vortex(T.x, T.y + 18 * D.z, 54 * D.z * h + 16 * D.z, 18 * D.z * h + 8 * D.z, 2.2, '#fde047', D.u * 2.2, fade, p * 8);
+    D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 48 * h) * D.z, '#fb923c', D.u * 2.2, fade);
    }
   });
  },
@@ -3504,23 +3695,23 @@ const CUSTOM_MOVES = {
    { translate: '-6px 3px', scale: '1.14 .88', filter: 'drop-shadow(0 0 14px #38bdf8)', offset: .3 },
    { translate: '0 0', scale: '1', filter: 'none' }
   ], 1180, 0);
-  return runPixelFX(ctx, { label: 'Hydro Pump', col: '#0284c7', dur: 1460, hitAt: .44, shake: 13 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Hydro Pump', col: '#0284c7', dur: 1500, hitAt: .42, shake: 16, hitstop: 45 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
-   if (p < .82) {
-    const q = D.clamp(p / .32), fade = p < .62 ? 1 : D.clamp((.82 - p) / .2);
-    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q);
-    D.line(M.x, M.y, bx, by, '#0284c7', D.u * 7.5, fade * .88);
-    D.line(M.x, M.y, bx, by, '#38bdf8', D.u * 4.5, fade * .95);
-    D.line(M.x, M.y, bx, by, '#e0f2fe', D.u * 2.0, fade);
-    for (let i = 0; i < 8; i++) {
-     const t = ((p * 2.8 + i * .12) % 1) * q;
-     const off = Math.sin(t * Math.PI * 6 + i) * 14 * D.z;
-     D.disk(D.lerp(M.x, T.x, t) + off, D.lerp(M.y, T.y, t) - off * .6, 6 * D.z, i % 2 ? '#e0f2fe' : '#38bdf8', fade * .9);
+   D.tintScreen('#0c4a6e', .3 * Math.sin(p * Math.PI));
+   if (p < .84) {
+    const q = D.clamp(p / .28), fade = p < .64 ? 1 : D.clamp((.84 - p) / .2);
+    D.beam(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), 22 * D.z, '#0369a1', '#38bdf8', '#e0f2fe', p * 2.2, fade);
+    for (let i = 0; i < 10; i++) {
+     const t = ((p * 2.8 + i * .1) % 1) * q;
+     const off = Math.sin(t * Math.PI * 6 + i) * 18 * D.z;
+     D.disk(D.lerp(M.x, T.x, t) + off, D.lerp(M.y, T.y, t) - off * .6, 6.5 * D.z, i % 2 ? '#e0f2fe' : '#38bdf8', fade * .9);
     }
    }
-   if (p >= .4) {
-    const h = D.clamp((p - .4) / .6), fade = 1 - h;
-    D.ring(T.x, T.y, (20 + 104 * h) * D.z, (12 + 54 * h) * D.z, '#7dd3fc', D.u * 2.4, fade);
+   if (p >= .38) {
+    const h = D.clamp((p - .38) / .62), fade = 1 - h;
+    D.flash(T.x, T.y, (32 + 104 * h) * D.z, '#38bdf8', fade * .78);
+    D.speedlines(T.x, T.y, 18, '#e0f2fe', 28 * D.z, (80 + 135 * h) * D.z, D.u * 1.1, fade * .7, .25);
+    D.ring(T.x, T.y, (20 + 124 * h) * D.z, (12 + 62 * h) * D.z, '#7dd3fc', D.u * 2.8, fade);
     for (let i = 0; i < 8; i++) {
      const a = (i / 8) * Math.PI * 2;
      D.disk(T.x + Math.cos(a) * 68 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h - Math.sin(h * Math.PI) * 26 * D.z, 8 * D.z, i % 2 ? '#bae6fd' : '#0284c7', fade);
@@ -3577,24 +3768,23 @@ const CUSTOM_MOVES = {
  },
 
  thunder(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Thunder', col: '#facc15', dur: 1420, hitAt: .46, shake: 15 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Thunder', col: '#facc15', dur: 1480, hitAt: .44, shake: 20, hitstop: 55 }, (D, p) => {
    const T = D.midOf(targets[0] || u);
-   D.tintScreen('#0f172a', .44 * Math.sin(p * Math.PI));
-   if (p >= .26 && p < .78) {
-    const fade = p < .56 ? 1 : D.clamp((.78 - p) / .22);
-    const seed = 3 + Math.floor(p * 12);
-    D.line(T.x, 0, T.x, T.y + 16 * D.z, '#facc15', D.u * 6.5, fade * .85, 18 * D.z, seed);
-    D.line(T.x, 0, T.x, T.y + 16 * D.z, '#ffffff', D.u * 2.8, fade, 18 * D.z, seed);
-    D.line(T.x - 32 * D.z, 0, T.x, T.y, '#fde047', D.u * 2.6, fade * .8, 12 * D.z, seed + 5);
-    D.line(T.x + 32 * D.z, 0, T.x, T.y, '#fde047', D.u * 2.6, fade * .8, 12 * D.z, seed + 9);
+   D.tintScreen('#0f172a', .52 * Math.sin(p * Math.PI));
+   if (p >= .24 && p < .8) {
+    const fade = p < .58 ? 1 : D.clamp((.8 - p) / .22);
+    const seed = 3 + Math.floor(p * 14);
+    D.pillar(T.x, T.y + 24 * D.z, 34 * D.z, T.y + 40 * D.z, '#facc15', '#ffffff', fade * .32);
+    D.bolt(T.x, 0, T.x, T.y + 20 * D.z, '#facc15', '#ffffff', D.u * 4.5, 42 * D.z, seed, fade);
+    D.bolt(T.x - 42 * D.z, 0, T.x, T.y, '#fde047', '#fefce8', D.u * 2.2, 28 * D.z, seed + 5, fade * .85);
+    D.bolt(T.x + 42 * D.z, 0, T.x, T.y, '#fde047', '#fefce8', D.u * 2.2, 28 * D.z, seed + 9, fade * .85);
    }
    if (p >= .4) {
     const h = D.clamp((p - .4) / .6), fade = 1 - h;
-    D.ring(T.x, T.y + 12 * D.z, (24 + 112 * h) * D.z, (12 + 54 * h) * D.z, '#fde047', D.u * 2.4, fade);
-    for (let i = 0; i < 6; i++) {
-     const a = (i / 6) * Math.PI * 2 + h * 4;
-     D.stamp('bolt', T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 40 * D.z * h, 1.5, { '+': '#fff', '#': '#facc15' }, fade);
-    }
+    D.flash(T.x, T.y, (38 + 135 * h) * D.z, '#facc15', fade * .9);
+    D.starburst(T.x, T.y, 18 * D.z, (60 + 82 * h) * D.z, 8, '#fef08a', h * 1.1, fade * .8);
+    D.cracks(T.x, T.y + 34 * D.z, 92 * D.z * Math.min(1, h * 2.2), 7, '#fef08a', fade * .7);
+    D.ring(T.x, T.y + 12 * D.z, (24 + 128 * h) * D.z, (12 + 62 * h) * D.z, '#fde047', D.u * 2.8, fade);
    }
   });
  },
@@ -7886,5 +8076,49 @@ function ending(scene, kind, own) {
  else title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
 }
 
-root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, tera, dynamax, hit, crit, miss, ailment, berry, AIL };
+async function multiHitStrike(ctx, userEl, targetEl, type, cat, hitNum, totalHits) {
+ if (!ctx || !ctx.scene || !targetEl) return;
+ const set = FX[String(type).toLowerCase()] || FX.normal;
+ const ci = /^phys/i.test(cat) ? 0 : /^spec/i.test(cat) ? 1 : 2;
+ const [, , c, c2] = set[ci].split(' ');
+ const scalePow = 0.88 + Math.min(4, Math.max(0, (hitNum || 2) - 1)) * 0.14;
+ const angBase = ((hitNum || 2) * 1.17) % (Math.PI * 2);
+ // Snappy attacker follow-up lunge
+ if (userEl && userEl !== targetEl && userEl.getBoundingClientRect) {
+  const U0 = userEl.getBoundingClientRect(), R0 = targetEl.getBoundingClientRect();
+  fxMoveAnim(ctx, userEl, [
+   { translate: '0 0' },
+   { translate: `${(R0.left - U0.left) * 0.36}px ${(R0.top - U0.top) * 0.36}px`, scale: '1.1 .92', offset: .35 },
+   { translate: '0 0', scale: '1' }
+  ], 240, 0);
+ }
+ // Floating hit counter badge above target (e.g. HIT 2!, HIT 3!)
+ const F = make(ctx);
+ const b = ctx.scene.getBoundingClientRect();
+ const r = (targetEl.querySelector && targetEl.querySelector('.bx-sprite') || targetEl).getBoundingClientRect();
+ const z = b.width / 640;
+ const tx = r.left + r.width / 2 - b.left, ty = r.top + r.height / 2 - b.top;
+ const badge = document.createElement('b');
+ badge.textContent = `HIT ${hitNum}!`;
+ badge.style.cssText = `position:absolute;left:${tx + ((hitNum % 2 ? -1 : 1) * 18 * z)}px;top:${ty - (38 + Math.min(20, hitNum * 4)) * z}px;translate:-50% 0;color:#fff;background:${c};border:2px solid #fff;box-shadow:0 0 12px ${c};border-radius:10px;padding:1px 8px;font-size:${Math.round(11 + Math.min(4, hitNum))}px;font-weight:900;letter-spacing:.8px;white-space:nowrap;pointer-events:none;z-index:12`;
+ F.layer.appendChild(badge);
+ F.anim(badge, [{ opacity: 0, scale: '.5', translate: '0 8px' }, { opacity: 1, scale: '1.18', translate: '0 -4px', offset: .28 }, { opacity: 1, scale: '1', translate: '0 -8px', offset: .72 }, { opacity: 0, scale: '.9', translate: '0 -18px' }], 420);
+ const elemStamp = { fire: 'flame', water: 'fin', grass: 'leaf', ice: 'flake', electric: 'bolt', fighting: 'fist', rock: 'rock', ground: 'rock', ghost: 'spirit', fairy: 'star4', bug: 'bug', poison: 'skull', flying: 'feather' }[String(type).toLowerCase()] || 'star4';
+ await runPixelFX(ctx, { label: '', col: c, dur: 290, hitAt: .18, shake: Math.round(7 * scalePow), hitstop: 18 }, (D, p) => {
+  const T = D.midOf(targetEl), fade = 1 - p;
+  D.flash(T.x, T.y, (28 + 64 * p) * D.z * scalePow, c, fade * .85);
+  D.starburst(T.x, T.y, 8 * D.z * scalePow, (34 + 42 * p) * D.z * scalePow, 8, c2 || '#fef08a', angBase + p * .6, fade * .85);
+  D.crescent(T.x, T.y, (26 + 32 * p) * D.z * scalePow, angBase, 1.5, c, '#ffffff', D.u * 3.6, fade);
+  D.speedlines(T.x, T.y, 12, '#ffffff', 16 * D.z, (46 + 68 * p) * D.z * scalePow, D.u * 1.1, fade * .72, angBase);
+  D.ring(T.x, T.y, (16 + 76 * p) * D.z * scalePow, (11 + 52 * p) * D.z * scalePow, c2 || '#fff', D.u * 2.2, fade);
+  for (let i = 0; i < 4; i++) {
+   const a = angBase + (i / 4) * Math.PI * 2;
+   D.stamp(elemStamp, T.x + Math.cos(a) * (18 + 44 * p) * D.z * scalePow, T.y + Math.sin(a) * (14 + 32 * p) * D.z * scalePow, 0.95 * scalePow, { '+': '#fff', '#': c, '-': c2 || c }, fade);
+  }
+ });
+ fxHitSprite(ctx, targetEl, c, 240);
+ setTimeout(() => F.layer.remove(), 460 * ctx.k());
+}
+
+root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, ending, mega, tera, dynamax, hit, crit, miss, ailment, berry, multiHitStrike, AIL };
 })(typeof window !== 'undefined' ? window : globalThis);
