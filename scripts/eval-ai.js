@@ -48,7 +48,10 @@ async function child() {
 
   const L = (f) => JSON.parse(fs.readFileSync(path.join(root, 'assets', f + '.json'), 'utf8'));
   const builds = new Map(L('builds').map((b) => [String(b.id), b]));
-  let teams = Object.entries(L('best_teams').Doubles).map(([name, ids]) => {
+  const D = require('../js/sim/data.js');
+  let teams = Object.entries(L('best_teams').Doubles).map(([name, raw]) => {
+    const p = new S.PRNG('pool:' + name); // a pool of more than 6 always gives the same 6 here
+    const ids = D.drawTeam(D.teamEntry(raw), { rand: (n) => p.int(n), info: (id) => { const b = builds.get(id); const s = b && S.Team.buildStatus(S.data, b, { tera: false }); const sp = s && s.legal && S.data.species(s.slot.species); return sp ? { species: 'n' + sp.id, item: D.norm(s.slot.item) } : null; } });
     const got = ids.map((id) => builds.has(id) && S.Team.buildStatus(S.data, builds.get(id), { tera: false }));
     return got.every((g) => g && g.legal) ? { name, slots: got.map((g) => g.slot) } : null;
   }).filter(Boolean);

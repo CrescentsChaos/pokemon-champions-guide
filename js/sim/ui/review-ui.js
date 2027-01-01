@@ -41,7 +41,7 @@
     // ------------------------------------------------------------------ spectating
     function toReplay(m) {
         var pl = m.players || []; var names = m.names || {};
-        var teams = [0, 1].map(function (i) { var s = m.teams && m.teams[pl[i]]; var o = null; try { o = s ? JSON.parse(s) : null; } catch (e) { o = null; } return o && Array.isArray(o.slots) ? { name: o.name || names[i] || 'Player ' + (i + 1), slots: o.slots } : null; });
+        var teams = [0, 1].map(function (i) { var s = m.teams && m.teams[pl[i]]; var o = null; try { o = s ? JSON.parse(s) : null; } catch (e) { o = null; } return o && Array.isArray(o.slots) ? { name: o.name || names[i] || 'Player ' + (i + 1), slots: o.slots, trainer: o.trainer } : null; });
         if (!teams[0] || !teams[1]) return null;
         var r = m.r || {}, rounds = Object.keys(r).map(Number).sort(function (a, b) { return a - b; }), choices = [];
         rounds.forEach(function (k) {

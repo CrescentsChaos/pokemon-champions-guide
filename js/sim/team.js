@@ -114,6 +114,8 @@
                 else items.set(key, s.species);
             }
         });
+        const musts = slots.filter((s) => s.mustBring).length;
+        if (musts > rules.bring) errors.push(musts + ' Pokemon are marked must bring, but only ' + rules.bring + ' are brought in this battle type');
         return { ok: errors.length === 0, errors, warnings };
     }
 

@@ -11,6 +11,10 @@
     const STAT = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', acc: 'Acc', eva: 'Eva' };
     const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
     const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const Data = (typeof module === 'object' && module.exports) ? require('../data.js') : (typeof globalThis !== 'undefined' ? globalThis : window).Sim.Data;
+    const DEFAULT_TRAINERS = ['red', 'blue']; // by side
+    /** Suggestions for the trainer box; any other Showdown trainer sprite name works too. */
+    const TRAINER_IDEAS = ['red', 'blue', 'ethan', 'lyra', 'brendan', 'may', 'lucas', 'dawn', 'hilbert', 'hilda', 'nate', 'rosa', 'calem', 'serena', 'elio', 'selene', 'victor', 'gloria', 'n', 'aaron', 'cynthia', 'steven', 'wallace', 'lance', 'alder', 'iris', 'diantha', 'leon', 'geeta', 'nemona', 'arven', 'penny', 'brock', 'misty', 'raihan', 'marnie', 'hop', 'oak', 'giovanni', 'volo'];
     function trueRandInt(n, win) {
         if (!(n > 0)) return 0;
         const c = (win && win.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto);
@@ -76,7 +80,75 @@
             const _Props = (this.win && this.win.Sim && this.win.Sim.Props) || (globalThis.Sim && globalThis.Sim.Props);
             if (_Props && _Props.loadStadium) _Props.loadStadium(this.scene && this.scene !== 'auto' ? this.scene : 'meadow');
         }
-        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', proPage: 0, random: null }; }
+        _newSel() { return { mode: 'best', ids: [], best: 0, saved: 0, paste: '', filter: '', proq: '', proPage: 0, random: null, drawSeed: VM.randomSeed() }; }
+
+        // -------------------------------------------------------------- trainer sprites and Pro Team pools
+        /** What the player typed for each side ('' = automatic). Read once from storage. */
+        trainerChoices() {
+            if (!this.trainers) {
+                this.trainers = ['', ''];
+                try { const ls = this.win.localStorage; if (ls) this.trainers = [0, 1].map((i) => Data.trainerSlug(ls.getItem('sim_trainer_' + i))); } catch (e) { /* storage is optional */ }
+            }
+            return this.trainers;
+        }
+        setTrainer(i, value) {
+            const id = Data.trainerSlug(value); this.trainerChoices()[i] = id;
+            try { if (this.win.localStorage) this.win.localStorage.setItem('sim_trainer_' + i, id); } catch (e) { /* storage is optional */ }
+        }
+        /** The Pro Team's own trainer for the current selection, else the side's default. */
+        autoTrainer(i) {
+            const x = this.sel[i]; const b = x.mode === 'best' ? this.best[x.best] : null;
+            return (b && b.trainer) || DEFAULT_TRAINERS[i];
+        }
+        /** Sprite id side i battles with: the player's own choice first, then the Pro Team's ('none' hides it). */
+        trainerFor(i) {
+            const own = (this.ranked && i === 1) ? '' : this.trainerChoices()[i]; // a ladder opponent keeps its team's trainer
+            return own || this.autoTrainer(i);
+        }
+        /** <img> of a trainer, or null for 'none'. An unknown name falls back to the side's default sprite, then hides. */
+        trainerImg(id, side, cls) {
+            const url = Data.trainerUrl(id); if (!url || id === 'none') return null;
+            const img = this.h('img', { class: cls, src: url, alt: '', draggable: 'false', 'data-trainer': id });
+            let retried = id === DEFAULT_TRAINERS[side];
+            if (img.addEventListener) img.addEventListener('error', () => { if (retried) { img.style.display = 'none'; return; } retried = true; img.src = Data.trainerUrl(DEFAULT_TRAINERS[side]); });
+            return img;
+        }
+        /** Trainer sprite picker for side i. refresh() redraws the preview after the team selection changes. */
+        trainerField(i) {
+            const h = this.h.bind(this); const listId = 'sim-trainers-' + i;
+            const who = i === 0 ? (this.mode === 'watch' ? 'Side 1' : 'Your') : (this.mode === 'watch' ? 'Side 2' : this.mode === 'hotseat' ? 'Player 2' : 'Opponent');
+            const label = who + ' trainer sprite';
+            const input = h('input', { type: 'text', class: 'sim-input', list: listId, 'aria-label': label, autocomplete: 'off', spellcheck: 'false' });
+            input.value = this.trainerChoices()[i];
+            const shot = h('span', { class: 'sim-trainer-shot' }); const note = h('span', { class: 'sim-muted sim-trainer-note', role: 'status' });
+            const refresh = () => {
+                const id = this.trainerFor(i); shot.textContent = ''; note.textContent = id === 'none' ? 'Hidden in battle.' : '';
+                input.setAttribute('placeholder', 'Automatic: ' + this.autoTrainer(i));
+                const url = Data.trainerUrl(id); if (!url || id === 'none') return;
+                const img = h('img', { class: 'sim-trainer-img', src: url, alt: id });
+                if (img.addEventListener) img.addEventListener('error', () => { img.style.display = 'none'; note.textContent = 'No sprite called "' + id + '". Check the spelling.'; });
+                shot.appendChild(img);
+            };
+            input.addEventListener('change', () => {
+                const typed = String(input.value || '').trim();
+                if (typed && !Data.trainerSlug(typed)) { note.textContent = 'Use a Showdown trainer name such as aaron, or its sprite link.'; return; }
+                this.setTrainer(i, typed); input.value = this.trainerChoices()[i]; refresh();
+            });
+            refresh();
+            const el = h('div', { class: 'sim-trainer' }, [shot, h('label', { class: 'sim-trainer-pick' }, [h('span', { text: 'Trainer sprite' }), input]),
+                h('datalist', { id: listId }, TRAINER_IDEAS.concat('none').map((v) => h('option', { value: v }))), note]);
+            return { el, refresh };
+        }
+        /** The slots Pro Team b fields for side i: pools (more than 6) are drawn for the current rules. */
+        proSlotsFor(i, b) {
+            return b.isPool ? VM.proSlots(this.data, b.entry, this.formatRules(), b.name + '|' + i + '|' + this.sel[i].drawSeed) : b.slots;
+        }
+        /** Everything a Pro Team can field (the whole pool). */
+        proMembers(b) {
+            if (!b.isPool) return b.slots;
+            return b.members || (b.members = VM.proPool(this.data, b.entry));
+        }
+        redraw(i) { this.sel[i].drawSeed = VM.randomSeed(); this.render(); }
 
         // -------------------------------------------------------------- tiny DOM helper
         h(tag, attrs, kids) {
@@ -227,7 +299,7 @@
             const s = this.sel[i];
             let team;
             if (s.mode === 'library') team = VM.fromBuildIds(this.data, s.ids);
-            else if (s.mode === 'best') { const b = this.best[s.best]; team = b ? { slots: b.slots } : { slots: [], validation: { ok: false, errors: ['No Pro Teams available'] } }; }
+            else if (s.mode === 'best') { const b = this.best[s.best]; team = b ? { slots: this.proSlotsFor(i, b) } : { slots: [], validation: { ok: false, errors: ['No Pro Teams available'] } }; }
             else if (s.mode === 'saved') { const t = this.saved[s.saved]; team = t ? { slots: t.slots, warnings: t.parseWarnings } : { slots: [], validation: { ok: false, errors: ['No saved teams in the Team Builder yet'] } }; }
             else if (s.mode === 'random') team = s.random ? { slots: s.random } : { slots: [], validation: { ok: false, errors: ['Press "Roll a random team"'] } };
             else { const r = VM.fromPaste(this.data, s.paste); team = { slots: r.slots, warnings: r.parseWarnings }; }
@@ -420,7 +492,9 @@
             const title = this.mode === 'watch' ? (i === 0 ? 'Side 1 team (AI)' : 'Side 2 team (AI)') : (i === 0 ? 'Your team' : (mode === 'hotseat' ? 'Player 2 team' : 'Opponent team'));
             const modeSel = h('select', { class: 'sim-input', 'aria-label': title + ' source' }, [['best', 'Pro Teams'], ['library', 'Builds library'], ['saved', 'Saved (Team Builder)'], ['paste', 'Paste (PokePaste)'], ['random', 'Random legal team']].map(([v, t]) => h('option', { value: v, text: t })));
             modeSel.value = s.mode; modeSel.addEventListener('change', () => { s.mode = modeSel.value; this.render(); });
+            const trainer = this.trainerField(i);
             const summaryHost = h('div', { class: 'sim-summary-host' }); const paint = () => {
+                trainer.refresh();
                 const isHiddenFoe = this.hideFoe && i === 1 && this.mode !== 'hotseat' && this.mode !== 'watch';
                 summaryHost.textContent = ''; summaryHost.appendChild(isHiddenFoe ? h('p', { class: 'sim-muted', text: 'Hidden until revealed in battle.' }) : this.teamSummary(i));
                 const topHost = this.root && this.root.querySelector ? this.root.querySelector('[data-chosen-host="' + i + '"]') : null;
@@ -446,24 +520,28 @@
                 fill(); body = h('div', {}, [f, h('p', { class: 'sim-muted', text: s.ids.length + ' / 6 chosen' }), list]);
             }
             paint();
-            return h('section', { class: 'sim-card sim-picker-card ' + (i === 0 ? 'sim-side-own' : 'sim-side-foe') }, [h('div', { class: 'sim-picker-head' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel])]), body, summaryHost]);
+            return h('section', { class: 'sim-card sim-picker-card ' + (i === 0 ? 'sim-side-own' : 'sim-side-foe') }, [h('div', { class: 'sim-picker-head' }, [h('h3', { text: title }), h('label', { class: 'sim-field' }, ['Team source ', modeSel])]), trainer.el, body, summaryHost]);
         }
         /** Sprites, species list, legality and (collapsed) full sets of the team currently chosen for side i. */
         teamSummary(i) {
             const h = this.h.bind(this); const t = this.teamFor(i); const v = t.validation;
-            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon', title: this.displaySpeciesName(x.species) }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const strip = t.slots.length ? h('div', { class: 'sim-team-sprites', 'aria-hidden': 'true' }, t.slots.map((x) => h('span', { class: 'sim-team-mon' + (x.mustBring ? ' must' : ''), title: this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))) : null;
+            const pro = this.sel[i].mode === 'best' ? this.best[this.sel[i].best] : null;
+            const musts = t.slots.filter((x) => x.mustBring).map((x) => this.displaySpeciesName(x.species));
+            const poolNote = pro && pro.isPool ? h('div', { class: 'sim-pool-note' }, [h('span', { class: 'sim-muted', text: t.slots.length + ' drawn from a pool of ' + pro.entry.pool.length + '.' }), this.btn('Draw another ' + t.slots.length, () => this.redraw(i), { class: 'sim-btn sim-pill' })]) : null;
+            const mustNote = musts.length ? h('p', { class: 'sim-must-note', text: 'Must bring: ' + musts.join(', ') }) : null;
             const sets = t.slots.length ? h('details', { class: 'sim-sets' }, [h('summary', { text: 'Show sets' }), h('ul', { class: 'sim-sets-list' }, t.slots.map((x) => h('li', {}, [
                 h('strong', { text: this.displaySpeciesName(x.species) }), (x.item ? ' @ ' + x.item : ''), (x.ability ? ' | ' + x.ability : ''), (x.nature ? ' | ' + x.nature : ''),
                 (() => { const sp = this.data.species(x.species); const tera = x.tera || (sp && sp.Type_1); return tera ? ' | Tera: ' + tera + (x.tera ? '' : ' (default)') : ''; })(),
                 (x.moves && x.moves.length ? h('div', { class: 'sim-muted', text: x.moves.join(' / ') }) : null)])))]) : null;
-            return h('div', { class: 'sim-summary' }, [strip, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') || 'none'])]),
+            return h('div', { class: 'sim-summary' }, [strip, poolNote, mustNote, h('div', { class: 'sim-summary-meta' }, [v.ok ? h('span', { class: 'sim-ok', text: 'Legal' }) : null, h('span', { class: 'sim-summary-names' }, [h('strong', { text: t.slots.length + ' Pokemon: ' }), t.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') || 'none'])]),
                 v.ok ? null : h('ul', { class: 'sim-bad' }, v.errors.slice(0, 6).map((e) => h('li', { text: e }))), (v.errors.length > 6 ? h('p', { class: 'sim-muted', text: '…and ' + (v.errors.length - 6) + ' more' }) : null), sets]);
         }
         /** Does Pro Team b match the search text? Every word must hit the team name or one of its Pokemon (spaces, dashes and case are ignored). */
         proMatches(b, q) {
             const n = (x) => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
             const words = String(q || '').toLowerCase().split(/\s+/).map(n).filter(Boolean); if (!words.length) return true;
-            const hay = [n(b.name)].concat(b.slots.flatMap((x) => [n(x.species), n(this.displaySpeciesName(x.species))]));
+            const hay = [n(b.name)].concat(this.proMembers(b).flatMap((x) => [n(x.species), n(this.displaySpeciesName(x.species))]));
             return words.every((w) => hay.some((x) => x.includes(w)));
         }
         /** Searchable Pro Teams list: every row shows the whole team (sprites + names), so you can see it while you search. */
@@ -495,12 +573,13 @@
                 s.proPage = Math.max(0, Math.min(s.proPage || 0, pages - 1));
                 const slice = matched.slice(s.proPage * PAGE_SIZE, (s.proPage + 1) * PAGE_SIZE);
                 slice.forEach(({ b, k }) => {
-                    const validation = require_team().validateTeam(this.data, b.slots, this.formatRules());
+                    const validation = require_team().validateTeam(this.data, this.proSlotsFor(i, b), this.formatRules());
+                    const members = this.proMembers(b);
                     const on = s.best === k; const rb = h('input', { type: 'radio', name: 'pro-team-' + i, value: String(k), checked: on, 'aria-label': b.name });
                     const row = h('label', { class: 'sim-pro-row' + (on ? ' selected' : '') + (validation.ok ? '' : ' illegal'), title: validation.ok ? '' : validation.errors.slice(0, 3).join('; '), 'data-pro-index': String(k) }, [rb,
-                        h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }),
-                            h('div', { class: 'sim-pro-sprites', 'aria-hidden': 'true' }, b.slots.map((x) => h('span', { class: 'sim-pro-mon', title: x.species }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))),
-                            h('div', { class: 'sim-muted sim-pro-names', text: b.slots.map((x) => this.displaySpeciesName(x.species)).join(', ') })])]);
+                        h('div', { class: 'sim-pro-info' }, [h('strong', { class: 'sim-pro-name', text: b.name }), validation.ok ? null : h('span', { class: 'sim-tag', text: 'not legal' }), b.isPool ? h('span', { class: 'sim-tag', text: 'pool of ' + b.entry.pool.length }) : null,
+                            h('div', { class: 'sim-pro-sprites', 'aria-hidden': 'true' }, members.map((x) => h('span', { class: 'sim-pro-mon' + (x.mustBring ? ' must' : ''), title: x.species + (x.mustBring ? ' (must bring)' : '') }, this.spriteImg(x.species, { loading: 'lazy' }, x.item)))),
+                            h('div', { class: 'sim-muted sim-pro-names', text: members.map((x) => this.displaySpeciesName(x.species) + (x.mustBring ? ' (must bring)' : '')).join(', ') })])]);
                     rb.addEventListener('change', () => { if (!rb.checked) return; s.best = k; rows.forEach((r) => { r.el.className = r.el.className.replace(/ selected/g, '') + (r.k === k ? ' selected' : ''); }); paint(); this.say('Selected ' + b.name); });
                     rows.push({ el: row, k }); list.appendChild(row);
                 });
@@ -516,7 +595,7 @@
         /** Pick a random (legal, when there are legal ones) Pro Team for side i; clears the search so the pick is visible. */
         randomPro(i) {
             const s = this.sel[i]; if (!this.best.length) return;
-            const legal = this.best.map((b, k) => (require_team().validateTeam(this.data, b.slots, this.formatRules()).ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
+            const legal = this.best.map((b, k) => (require_team().validateTeam(this.data, this.proSlotsFor(i, b), this.formatRules()).ok ? k : -1)).filter((k) => k >= 0); let pool = legal.length ? legal : this.best.map((b, k) => k);
             if (pool.length > 1) pool = pool.filter((k) => k !== s.best);
             s.best = pool[trueRandInt(pool.length, this.win)]; s.proq = ''; s.proPage = Math.floor(s.best / 20); s.mode = 'best';
             this.say('Randomized: ' + this.best[s.best].name); this.render();
@@ -570,13 +649,13 @@
                 const c0 = this.choice(this.watchAi[0]), c1 = this.choice(this.watchAi[1]);
                 const n0 = (this.teamNames[0] && this.teamNames[0] !== 'Random team') ? this.trainerName(this.teamNames[0]) : c0.name;
                 const n1 = (this.teamNames[1] && this.teamNames[1] !== 'Random team') ? this.trainerName(this.teamNames[1]) : c1.name;
-                const setup = { seed: this.seed, mode: 'watch', rules: this.formatRules(), teams: [{ name: n0 + ' (' + c0.name + ')', slots: teams[0].slots }, { name: n1 + ' (' + c1.name + ')', slots: teams[1].slots }] };
+                const setup = { seed: this.seed, mode: 'watch', rules: this.formatRules(), teams: [{ name: n0 + ' (' + c0.name + ')', slots: teams[0].slots, trainer: this.trainerFor(0) }, { name: n1 + ' (' + c1.name + ')', slots: teams[1].slots, trainer: this.trainerFor(1) }] };
                 if (this.coach) { this.coach.cancel(); this.coach = null; }
                 this.say('Starting AI vs AI match…');
                 this.startWatch(setup);
                 return;
             }
-            const setup = { seed: this.seed, mode: this.mode, rules: this.formatRules(), teams: [{ name: 'You', slots: teams[0].slots }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots }] };
+            const setup = { seed: this.seed, mode: this.mode, rules: this.formatRules(), teams: [{ name: 'You', slots: teams[0].slots, trainer: this.trainerFor(0) }, { name: this.mode === 'hotseat' ? 'Player 2' : this.sel[1].mode === 'best' ? this.trainerName(this.best[this.sel[1].best] && this.best[this.sel[1].best].name) : 'Opponent', slots: teams[1].slots, trainer: this.trainerFor(1) }] };
             if (this.mode === 'hotseat') setup.teams[0].name = 'Player 1';
             this.session = new VM.Session(this.env, this.data, setup, { ai: this.agent(this.aiKind) }); this.session.onBot = () => this.afterChange(); this.draft = null; this.previewPick = []; this.pass = null; this.passed1 = false; this.lastLogLen = 0; this.flash = null;
             if (this.coach) { this.coach.cancel(); this.coach = null; }
@@ -603,10 +682,10 @@
         /** Plain-JSON snapshot of the setup choices; the home page's Quick Battle stores it, boot.js restores it with applyQuick(). */
         exportQuick() {
             return {
-                v: 1, battleType: this.battleType || 'doubles', seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, dynamax: !!this.dynamax, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine,
+                v: 1, battleType: this.battleType || 'doubles', seed: this.seed, mode: this.mode, aiKind: this.aiKind, tera: !!this.tera, dynamax: !!this.dynamax, formatId: this.formatId, formatConfig: this.formatRules(), coachMode: this.coachMode, coachEngine: this.coachEngine, trainers: this.trainerChoices().slice(),
                 sel: this.sel.map((x, i) => ({
                     mode: x.mode, ids: x.ids.slice(), best: x.best, bestName: (this.best[x.best] || {}).name || '', saved: x.saved, savedName: (this.saved[x.saved] || {}).name || '',
-                    paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null
+                    paste: x.mode === 'paste' ? x.paste : '', random: x.mode === 'random' ? x.random : null, drawSeed: x.drawSeed
                 }))
             };
         }
@@ -633,6 +712,7 @@
             } else { this.formatConfig.tera = this.tera; this.formatConfig.dynamax = this.dynamax; }
             if (['silent', 'hint', 'off'].includes(cfg.coachMode)) this.coachMode = cfg.coachMode;
             if (['auto', 'heuristic'].includes(cfg.coachEngine)) this.coachEngine = cfg.coachEngine;
+            if (Array.isArray(cfg.trainers)) this.trainers = [0, 1].map((i) => Data.trainerSlug(cfg.trainers[i]));
             cfg.sel.forEach((c, i) => {
                 const x = this.sel[i]; if (!c || !['best', 'library', 'saved', 'paste', 'random'].includes(c.mode)) return;
                 x.mode = c.mode;
@@ -640,6 +720,7 @@
                 let m = c.savedName ? this.saved.findIndex((b) => b.name === c.savedName) : -1; if (m < 0 && Number.isInteger(c.saved) && this.saved[c.saved]) m = c.saved; x.saved = Math.max(0, m);
                 x.ids = Array.isArray(c.ids) ? c.ids.map(String).slice(0, 6) : []; x.paste = typeof c.paste === 'string' ? c.paste : ''; x.random = Array.isArray(c.random) ? c.random : null;
                 x.proPage = Math.floor(x.best / 20);
+                if (typeof c.drawSeed === 'string') x.drawSeed = c.drawSeed;
             });
             return true;
         }
@@ -1084,7 +1165,7 @@
             const t = this.teamFor(0);
             if (!t.validation.ok) { b.error = 'Your team is not ready: ' + t.validation.errors.slice(0, 3).join('; '); this.renderBatch(); return; }
             const all = b.opp === 'all' ? this.best : [this.best[+b.opp]].filter(Boolean);
-            const legal = all.filter((x) => x.validation && require_team().validateTeam(this.data, x.slots, this.formatRules()).ok);
+            const legal = all.map((x) => ({ name: x.name, slots: this.proSlotsFor(1, x) })).filter((x) => require_team().validateTeam(this.data, x.slots, this.formatRules()).ok);
             if (!legal.length) { b.error = 'None of the selected Pro Teams is legal, so there is nothing to play against.'; this.renderBatch(); return; }
             b.skipped = all.length - legal.length; const picked = this.sideAI.map((id) => this.choice(id)); b.label = this.teamLabel(0);
             b.matchup = picked[0].name + ' vs ' + picked[1].name; b.base = this.ai.stats ? Object.assign({}, this.ai.stats) : null;
@@ -1771,17 +1852,28 @@
             if (this.pass !== side && s.mode === 'hotseat' && side === 1 && !this.passed1) { return h('section', { class: 'sim-card' }, [h('h2', { text: 'Pass the device to ' + bt.sides[1].name }), this.btn('I am ' + bt.sides[1].name + ' - show my team', () => { this.passed1 = true; this.render(); }, { 'data-autofocus': '1' })]); }
             const pick = this.previewPick; const open = this.sheet === 'open';
             const tab = (label, val) => this.h('button', { type: 'button', class: 'sheet-tab' + (this.sheet === val ? ' on' : ''), 'aria-pressed': this.sheet === val ? 'true' : 'false', on: { click: () => { this.sheet = val; this.render(); } } }, label);
+            // 6v6 brings everyone, so only the lead has to be picked; unpicked Pokemon follow in team order.
+            const leadOnly = req.leads === 1 && req.bring === req.team.length && req.bring > 1;
+            const must = req.must || [];
             const own = bt.sides[side].team.map((m) => {
-                const k = pick.indexOf(m.teamIdx); const on = k >= 0;
-                return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (on ? ', picked' : ''),
-                    on: { click: () => { const cur = this.previewPick; if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx); else if (cur.length < req.bring) this.previewPick = cur.concat([m.teamIdx]); this.render(); } } }, [
+                const k = pick.indexOf(m.teamIdx); const on = k >= 0; const required = must.includes(m.teamIdx);
+                return h('button', { type: 'button', class: 'sim-pick sheet-cell own' + (on ? ' on' : '') + (required ? ' must' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': m.name + (required ? ', must bring' : '') + (on ? ', picked' : ''),
+                    on: { click: () => {
+                        const cur = this.previewPick;
+                        if (cur.includes(m.teamIdx)) this.previewPick = cur.filter((x) => x !== m.teamIdx);
+                        else if (cur.length < req.bring) {
+                            // keep room for the Pokemon that must be brought
+                            const waiting = must.filter((x) => x !== m.teamIdx && !cur.includes(x)).length;
+                            if (!leadOnly && req.bring - cur.length - 1 < waiting) { this.say('Pick the must-bring Pokemon first.'); return; }
+                            this.previewPick = cur.concat([m.teamIdx]);
+                        }
+                        this.render(); } } }, [
+                    required ? h('span', { class: 'sim-must', text: 'Must bring' }) : null,
                     on ? h('span', { class: 'sim-order', text: k < req.leads ? (req.leads === 1 ? 'Lead' : 'Lead ' + (k + 1)) : 'Back ' + (k - req.leads + 1) }) : null, this.sheetDetails(m), this.sheetMon(m, false, false)]);
             });
             const foes = bt.sides[foe].team.map((m) => h('div', { class: 'sheet-cell foe' }, [this.sheetMon(m, false, this.hideFoe),
                 open && !this.hideFoe ? this.sheetDetails(m) : h('div', { class: 'sheet-hidden', 'aria-label': 'Hidden until revealed', text: 'Hidden' })]));
-            // 6v6 brings everyone, so only the lead has to be picked; unpicked Pokemon follow in team order.
-            const leadOnly = req.leads === 1 && req.bring === req.team.length && req.bring > 1;
-            const ready = leadOnly ? pick.length >= 1 : pick.length === req.bring;
+            const ready = leadOnly ? pick.length >= 1 : pick.length === req.bring && must.every((i) => pick.includes(i));
             const fullOrder = () => this.previewPick.concat(leadOnly ? req.team.map((t) => t.teamIdx).filter((i) => !this.previewPick.includes(i)) : []);
             const hideBox = h('input', { type: 'checkbox', checked: this.hideFoe, 'aria-label': 'Hide opponent team' }); hideBox.addEventListener('change', () => { this.hideFoe = hideBox.checked; this.render(); });
             const canHint = this.coach && this.coach.mode === 'hint' && side === this.coach.side;
@@ -1789,10 +1881,11 @@
                 h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Team sheet mode' }, [tab('Open team sheet', 'open'), tab('Closed team sheet', 'closed'), this.onlineBar ? this.onlineBar() : null]),
                 h('h2', { class: 'sr-only', text: 'Team preview: ' + bt.sides[side].name }),
                 h('div', { class: 'sheet-cols' }, [
-                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag you', text: bt.sides[side].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[side] })]), h('div', { class: 'sheet-grid' }, own)]),
+                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [this.trainerImg(this.battleTrainer(side), side, 'sheet-trainer'), h('span', { class: 'sheet-tag you', text: bt.sides[side].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[side] })]), h('div', { class: 'sheet-grid' }, own)]),
                     h('div', { class: 'sheet-vs', 'aria-hidden': 'true', text: 'VS' }),
-                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [h('span', { class: 'sheet-tag foe', text: bt.sides[foe].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[foe] }), h('label', { class: 'sim-check sheet-hide' }, [hideBox, ' Hide'])]), h('div', { class: 'sheet-grid' }, foes)])]),
+                    h('div', { class: 'sheet-side' }, [h('div', { class: 'sheet-head' }, [this.trainerImg(this.battleTrainer(foe), foe, 'sheet-trainer'), h('span', { class: 'sheet-tag foe', text: bt.sides[foe].name.toUpperCase() }), h('span', { class: 'sheet-team', text: this.teamNames[foe] }), h('label', { class: 'sim-check sheet-hide' }, [hideBox, ' Hide'])]), h('div', { class: 'sheet-grid' }, foes)])]),
                 h('p', { class: 'sheet-help', text: leadOnly ? 'Pick your lead. The rest of your team comes along; pick more to set their order.' : 'Choose ' + req.bring + ' Pokemon. ' + (req.leads === 1 ? 'The first one you pick is your lead.' : 'The first ' + req.leads + ' you pick are your leads.') }),
+                must.length && !leadOnly ? h('p', { class: 'sheet-help sim-must-note', text: 'Must bring: ' + must.map((i) => bt.sides[side].team[i].name).join(', ') + '.' }) : null,
                 canHint ? this.viewCoachHintWrap() : null,
                 h('div', { class: 'sim-actions' }, [this.btn(leadOnly ? 'Confirm' : 'Confirm ' + pick.length + ' / ' + req.bring, () => { const order = fullOrder(); this.previewPick = []; this.submit(side, order); }, { class: 'sim-btn primary', disabled: !ready, 'data-autofocus': '1' }),
                     canHint ? this.btn(this.coachHintOpen ? 'Hide Coach Hint' : 'Coach Hint', () => { this.coachHintOpen = !this.coachHintOpen; this.refreshCoachViews(true); }, { class: 'sim-btn bx-coach-btn' + (this.coachHintOpen ? ' on' : '') }) : null,
@@ -2069,6 +2162,12 @@
             FieldFX.mount(cv, { layer: layer, weather: v.field.weather, terrain: v.field.terrain, rooms: v.field.rooms || [], own: v.sides[own].conds, foe: v.sides[1 - own].conds }, this.reduced);
             return cv;
         }
+        /** Trainer sprite id of one side of the battle on screen (replays and old saves without one get the default). */
+        battleTrainer(side) {
+            const teams = this.screen === 'replay' && this.replayer ? this.replayer.replay.teams : this.session && this.session.setup.teams;
+            const t = teams && teams[side];
+            return (t && Data.trainerSlug(t.trainer)) || DEFAULT_TRAINERS[side];
+        }
         /**
          * The pixel-style battlefield. Layers, back to front: sky, props(sky), hills, ground, props(back), platforms, props(floor), terrain effect,
          * Pokemon, weather effect, props(front), room effects, HUD. Weather, terrain and rooms are independent layers, so any mix can be on at once.
@@ -2076,7 +2175,7 @@
         arena(v, own) {
             const h = this.h.bind(this); const foe = 1 - own; const sc = this.sceneName(v); const f = v.field || { rooms: [] };
             this._sceneMons = new Map();
-            const cls = 'bx-scene bx-fxed sc-' + sc + (this.session && this.session.battle.activeSlots === 1 ? ' singles' : '') + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
+            const cls = 'bx-scene bx-fxed sc-' + sc + (v.singles ? ' singles' : '') + (f.weather ? ' w-' + f.weather : '') + (f.terrain ? ' t-' + f.terrain : '') + (f.rooms || []).map((r) => ' r-' + r).join('') + (this.reduced ? ' still' : '');
             const tip = h('div', { class: 'bx-tooltip', role: 'tooltip', 'data-tooltip': '1', hidden: true });
             this._tipEl = tip;
             const scene = h('div', { class: cls, 'data-scene': sc, 'data-weather': f.weather || '', 'data-terrain': f.terrain || '', 'data-rooms': (f.rooms || []).join(','), on: { click: () => this.hideMonTooltip(scene) } }, [
@@ -2089,6 +2188,7 @@
                 h('span', { class: 'bx-ground', 'aria-hidden': 'true' }),
                 h('span', { class: 'bx-court', 'aria-hidden': 'true' }),
                 this.fxLayer('ground', v, own),
+                this.trainerImg(this.battleTrainer(foe), foe, 'bx-trainer foe'), this.trainerImg(this.battleTrainer(own), own, 'bx-trainer own'),
                 v.sides[foe].active.map((m, k) => this.fieldMon(m, false, k, foe)), v.sides[own].active.map((m, k) => this.fieldMon(m, true, k, own)),
                 this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),

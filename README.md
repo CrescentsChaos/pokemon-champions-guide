@@ -16,3 +16,28 @@ Run `node scripts/train-hybrid.js --help` for the terminal quick-start and optio
 ## Player profile
 
 `profile/` is the signed-in player's hub (rating, battle history and replays, teams, statistics, Competitive Intelligence, achievements, leaderboards, tournaments, friends, settings). It needs the updated `database.rules.json` published in Firebase; see the *Player profile* section of [docs/online-setup.md](./docs/online-setup.md). `npm run test:profile` runs its tests.
+
+## Pro Teams (`assets/best_teams.json`) and trainer sprites
+
+A team can still be a plain list of build ids, or an object:
+
+```json
+{
+  "Doubles": {
+    "Plain team": ["01", "02", "03", "04", "05", "06"],
+    "Aaron": {
+      "trainer": "aaron",
+      "pokemon": ["01", "02", "03", "04", "05", "06", "07", "08"],
+      "mustBring": ["01"],
+      "include": ["02"]
+    }
+  }
+}
+```
+
+- `pokemon`: the pool. With more than 6, a team of 6 is drawn following the species and item clauses ("Draw another 6" redraws it). A plain list with more than 6 ids is a pool too.
+- `mustBring` (optional): always among the 6, and must be picked at team preview. No more than the battle type brings (4 in Doubles, 3 in Singles 3v3).
+- `include` (optional): always among the 6, but does not have to be picked.
+- `trainer` (optional): a name from `https://play.pokemonshowdown.com/sprites/trainers/<name>.png`. A player's own choice on the setup screen overrides it.
+
+Check the file with `node scripts/check-data-integrity.js`. Redeploy the ranked server (`server/`) so it enforces `mustBring` too.

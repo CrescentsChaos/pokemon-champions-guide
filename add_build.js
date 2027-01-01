@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
+const { teamEntry } = require('./js/sim/data.js');
 
 const BUILDS = path.join(__dirname, 'assets', 'builds.json');
 const TEAMS = path.join(__dirname, 'assets', 'best_teams.json');
@@ -104,7 +105,13 @@ function mergeDuplicates(builds, teams) {
     }
     builds.splice(0, builds.length, ...left);
     for (const list of Object.values(teams)) {
-        for (const name of Object.keys(list)) list[name] = list[name].map(to);
+        for (const name of Object.keys(list)) {
+            const team = list[name];
+            if (Array.isArray(team)) list[name] = team.map(to);
+            else for (const key of ['pokemon', 'mustBring', 'include']) {    // trainer is left as written
+                if (team[key] !== undefined) team[key] = [...new Set([].concat(team[key]).map(String).map(to))];
+            }
+        }
     }
     return moved.size;
 }
@@ -217,7 +224,7 @@ async function main() {
     // Same six builds in any order = same team
     const signature = ids => [...ids].sort().join(',');
     const twins = isTeam
-        ? Object.keys(teams[format] || {}).filter(n => signature(teams[format][n]) === signature(teamIds))
+        ? Object.keys(teams[format] || {}).filter(n => signature(teamEntry(teams[format][n]).pool) === signature(teamIds))
         : [];
     if (twins.length) console.log(`\nWARNING: this team already exists as "${twins.join('", "')}".`);
 

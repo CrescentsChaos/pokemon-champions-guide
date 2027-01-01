@@ -359,7 +359,7 @@
         // ----- teams
         async publishTeam(team) {
             const mine = val(await this.ref('teams/' + this.uid).once('value'));
-            if (!mine) await this.ref('teams/' + this.uid).set(JSON.stringify({ name: team.name || 'Team', slots: team.slots }));
+            if (!mine) await this.ref('teams/' + this.uid).set(JSON.stringify({ name: team.name || 'Team', slots: team.slots, trainer: team.trainer || '' }));
         }
         /** Resolves with [teamForSide0, teamForSide1] once both players have published theirs. */
         waitTeams(timeoutMs) {

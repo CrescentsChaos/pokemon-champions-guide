@@ -83,7 +83,7 @@
         var legal = this.best.map(function (b, k) { return b.validation.ok ? k : -1; }).filter(function (k) { return k >= 0; });
         if (!legal.length) { this.errors.push('No legal Pro Teams are available for the AI to use.'); this.render(); return; }
         var pick = legal[Math.floor(Math.random() * legal.length)];
-        this.sel[1].mode = 'best'; this.sel[1].best = pick;
+        this.sel[1].mode = 'best'; this.sel[1].best = pick; this.sel[1].drawSeed = VM.randomSeed();
         this.mode = 'ai'; this.aiKind = kind; this.tera = false; this.seed = VM.randomSeed();
         this.ranked = { kind: 'ai', aiKind: kind, oppRating: oppRating, oppName: Elo.AI_NAMES[kind] || kind, settled: false }; this.ratingResult = null;
         this.start();
@@ -255,7 +255,7 @@
                 var A = root.PCGAccount; var st = A.state(); var name = st.user.name;
                 var lobby = new Online.Lobby({ db: hd.db, uid: user.uid, name: name, serverTs: hd.serverTs });
                 self.teardownOnline();
-                self.online = { lobby: lobby, kind: kind, state: 'connecting', info: {}, name: name, uid: user.uid, hd: hd, team: { name: self.teamLabel(0), slots: mine.slots } };
+                self.online = { lobby: lobby, kind: kind, state: 'connecting', info: {}, name: name, uid: user.uid, hd: hd, team: { name: self.teamLabel(0), slots: mine.slots, trainer: self.trainerFor(0) } };
                 self.screen = 'lobby'; self.render();
                 lobby.on('status', function (s) { if (self.online && self.online.lobby === lobby) { self.online.state = s.state; self.online.info = s; self.updateLobby(); } });
                 lobby.on('error', function (e) { if (self.online && self.online.lobby === lobby) { self.online.error = A.friendly(e); self.updateLobby(); } });
@@ -332,7 +332,7 @@
             var ready = mine ? match.publishTeam(mine) : Promise.resolve();
             return ready.then(function () { return match.waitTeams(resuming ? 15000 : 90000); });
         }).then(function (teams) {
-            var setup = { seed: match.meta.seed, mode: 'online', localSide: match.side, rules: match.rules, teams: [{ name: match.names[0], slots: teams[0].slots }, { name: match.names[1], slots: teams[1].slots }] };
+            var setup = { seed: match.meta.seed, mode: 'online', localSide: match.side, rules: match.rules, teams: [{ name: match.names[0], slots: teams[0].slots, trainer: teams[0].trainer }, { name: match.names[1], slots: teams[1].slots, trainer: teams[1].trainer }] };
             self.teamNames = [teams[0].name || match.names[0], teams[1].name || match.names[1]]; self.tera = !!match.rules.tera;
             var session;
             try { session = new VM.Session(self.env, self.data, setup, { net: match }); }

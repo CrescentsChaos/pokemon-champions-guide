@@ -59,7 +59,7 @@
                 var name = A.state().user.name;
                 var lobby = new Online.Lobby({ db: hd.db, uid: user.uid, name: name, serverTs: hd.serverTs });
                 self.teardownOnline();
-                self.online = { lobby: lobby, kind: 'ranked', state: 'connecting', info: {}, name: name, uid: user.uid, hd: hd, team: { name: self.teamLabel(0), slots: mine.slots } };
+                self.online = { lobby: lobby, kind: 'ranked', state: 'connecting', info: {}, name: name, uid: user.uid, hd: hd, team: { name: self.teamLabel(0), slots: mine.slots, trainer: self.trainerFor(0) } };
                 self.screen = 'lobby'; self.render();
                 var here = function () { return self.online && self.online.lobby === lobby; };
                 lobby.on('status', function (s) { if (here()) { self.online.state = s.state; self.online.info = s; self.updateLobby(); } });

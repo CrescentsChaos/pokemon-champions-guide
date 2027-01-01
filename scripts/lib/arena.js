@@ -98,7 +98,8 @@ function agentOf(inst, kind, flags) {
 // ---------------------------------------------------------------------------------------------------------------- teams
 function loadTeams(S, o) {
   const L = (f) => readJson(path.join(root, 'assets', f + '.json')); const builds = new Map(L('builds').map((b) => [String(b.id), b]));
-  return Object.entries(L('best_teams').Doubles).map(([name, ids]) => {
+  return Object.entries(L('best_teams').Doubles).map(([name, raw]) => {
+    const D = require(path.join(root, 'js/sim/data.js')); const p = new S.PRNG('pool:' + name); const ids = D.drawTeam(D.teamEntry(raw), { rand: (n) => p.int(n), info: (id) => { const b = builds.get(id); const s = b && S.Team.buildStatus(S.data, b, { tera: !!(o && o.tera) }); const sp = s && s.legal && S.data.species(s.slot.species); return sp ? { species: 'n' + sp.id, item: D.norm(s.slot.item) } : null; } });
     const got = ids.map((id) => builds.has(id) && S.Team.buildStatus(S.data, builds.get(id), { tera: !!(o && o.tera) }));
     return got.every((g) => g && g.legal) ? { name, slots: got.map((g) => g.slot) } : null;
   }).filter(Boolean);

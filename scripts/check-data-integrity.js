@@ -176,11 +176,22 @@ function main() {
     const formatNames = Object.keys(raw.best_teams || {});
     formatNames.forEach((fmt) => {
         const group = raw.best_teams[fmt] || {};
-        Object.entries(group).forEach(([teamName, buildIds]) => {
+        Object.entries(group).forEach(([teamName, raw]) => {
             teamsChecked++;
             const slots = [];
             let missingBuild = false;
-            (Array.isArray(buildIds) ? buildIds : []).forEach((id) => {
+            const DataLib = require('../js/sim/data.js');
+            const entry = DataLib.teamEntry(raw);
+            if (raw && !Array.isArray(raw)) {
+                if (raw.trainer && !entry.trainer) addWarn('teams', `[${fmt}] "${teamName}": "${raw.trainer}" is not a trainer sprite name`);
+                const written = (raw.pokemon || []).map(String);
+                [].concat(raw.mustBring || [], raw.include || []).map(String).filter((id) => !written.includes(id))
+                    .forEach((id) => addWarn('teams', `[${fmt}] "${teamName}": ${id} is in mustBring/include but not in pokemon`));
+                if (entry.mustBring.length + entry.include.length > 6) addErr('teams', `[${fmt}] "${teamName}": more than 6 Pokemon are mustBring/include`);
+            }
+            // every pool member is checked on its own; the species/item rules apply to one drawn team
+            const isPool = entry.pool.length > 6;
+            entry.pool.forEach((id) => {
                 const b = data.buildById.get(String(id));
                 if (!b) {
                     addErr('teams', `[${fmt}] "${teamName}": missing build id ${id}`);
@@ -193,10 +204,21 @@ function main() {
                     missingBuild = true;
                     return;
                 }
+                if (isPool && !bs.legal) addWarn('teams', `[${fmt}] "${teamName}": build id ${id} cannot be drawn (${bs.errors.join('; ')})`);
+                if (entry.mustBring.includes(id)) bs.slot.mustBring = true;
                 slots.push(bs.slot);
             });
             if (missingBuild || !slots.length) { teamsIllegal++; return; }
-            const v = TeamMod.validateTeam(data, slots);
+            let team = slots;
+            if (isPool) {
+                const byId = new Map(entry.pool.map((id, i) => [id, slots[i]]));
+                const ids = DataLib.drawTeam(entry, { info: (id) => {
+                    const s = byId.get(id); const sp = data.species(s.species);
+                    return sp && !TeamMod.validateSlot(data, s, {}).errors.length ? { species: 'n' + sp.id, item: DataLib.norm(s.item) } : null;
+                } });
+                team = ids.map((id) => byId.get(id));
+            }
+            const v = TeamMod.validateTeam(data, team);
             if (!v.ok) {
                 teamsIllegal++;
                 v.errors.forEach((e) => addWarn('teams', `[${fmt}] "${teamName}": ${e}`));

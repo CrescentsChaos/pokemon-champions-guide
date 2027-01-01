@@ -2103,6 +2103,7 @@
     <script src="../js/battle/ko-chance.js"></script>
     <script src="../js/battle/pokemon-state.js"></script>
     <script src="../js/damage-calc.js"></script>
+    <script src="../js/sim/data.js"></script>
     <script src="../js/analysis.js?v=11"></script>
     <script src="../js/team-report.js?v=1"></script>
     <script src="../js/build-narrative.js?v=16"></script>
@@ -4102,8 +4103,10 @@
             const entries = [];
             formats.forEach(format => {
                 const teams = bestTeamsData?.[format] || {};
-                Object.entries(teams).forEach(([name, ids]) => {
-                    const members = (ids || []).slice(0, 6).map(id => {
+                Object.entries(teams).forEach(([name, raw]) => {
+                    const team = Sim.Data.teamEntry(raw);
+                    const ids = team.pool;
+                    const members = ids.map(id => {
                         const build = byId.get(String(id));
                         if (!build) {
                             return { id, missing: true, species: `Missing #${id}`, item: '', build: null, parsed: null };
@@ -4114,12 +4117,13 @@
                             missing: false,
                             species: meta.species || build.pokemon,
                             item: meta.item || '',
+                            mustBring: team.mustBring.includes(String(id)),
                             ability: '',
                             build,
                             parsed: null // parse lazily on import
                         };
                     });
-                    entries.push({ name, format, ids: ids || [], members });
+                    entries.push({ name, format, ids, members, entry: team });
                 });
             });
             _bestTeamEntriesCache = entries;
@@ -4203,7 +4207,7 @@
                                     onerror="handleSpriteError(this, '${(m.species || '').replace(/'/g, "\\'")}', false)">
                             </div>
                             <span class="best-team-mon__name">${m.species || '—'}</span>
-                            <span class="best-team-mon__item">${m.item ? '@ ' + m.item : (m.missing ? 'build missing' : '—')}</span>
+                            <span class="best-team-mon__item">${m.item ? '@ ' + m.item : (m.missing ? 'build missing' : '—')}</span>${m.mustBring ? '<span class="best-team-mon__item"><b>Must bring</b></span>' : ''}
                         </div>`;
                 }).join('') + Array(Math.max(0, 6 - entry.members.length)).fill(`
                         <div class="best-team-mon best-team-mon--missing">
@@ -4218,7 +4222,7 @@
                 return `
                     <article class="best-team-card">
                         <div class="best-team-card__top">
-                            <h3 class="best-team-card__title">${entry.name.replace(/</g, '&lt;')}</h3>
+                            <h3 class="best-team-card__title">${entry.entry.trainer && entry.entry.trainer !== 'none' ? `<img src="${Sim.Data.trainerUrl(entry.entry.trainer)}" alt="" width="40" height="40" style="vertical-align:middle;image-rendering:pixelated" onerror="this.remove()"> ` : ''}${entry.name.replace(/</g, '&lt;')}${entry.entry.pool.length > 6 ? ` (6 of ${entry.entry.pool.length})` : ''}</h3>
                             <span class="${badgeClass}">${entry.format}</span>
                         </div>
                         <div class="best-team-sprites">${mons}</div>
@@ -4234,8 +4238,26 @@
             });
         }
 
+        /** A pool of more than 6 is drawn down to 6 each time it is loaded (must-bring builds are always in). */
+        function drawBestTeam(entry) {
+            if (entry.entry.pool.length <= 6) return entry;
+            const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const byId = new Map(entry.members.map(m => [String(m.id), m]));
+            const ids = Sim.Data.drawTeam(entry.entry, {
+                rand: (n) => Math.floor(Math.random() * n),
+                info: (id) => {
+                    const m = byId.get(id);
+                    if (!m || m.missing) return null;
+                    const p = (allPokemon || []).find(x => key(x.Name) === key(m.species));
+                    return { species: p && p.id != null ? 'n' + p.id : key(m.species), item: key(m.item) };
+                }
+            });
+            return { ...entry, ids, members: ids.map(id => byId.get(id)) };
+        }
+
         function importBestTeam(entry) {
             if (!entry) return;
+            entry = drawBestTeam(entry);
             const loaded = entry.members.filter(m => m.build && !m.missing);
 
             if (bestTeamsDest === 'opponent') {

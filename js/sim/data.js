@@ -28,6 +28,71 @@
     // Drampanite's description says "Mega Diancie" (data typo); Floettite says "Mega Eternal Floette".
     const MEGA_STONE_OVERRIDES = { drampanite: 'Drampa-Mega', floettite: 'Floette-Eternal-Mega' };
 
+    // ---- Pro Team entries (best_teams.json) and trainer sprites ----
+    const MAX_TEAM = 6;
+    const TRAINER_BASE = 'https://play.pokemonshowdown.com/sprites/trainers/';
+
+    /**
+     * Trainer sprite id from what a person typed: "aaron", "Aaron", "aaron.png" or the full Showdown URL.
+     * Anything else gives '' (only Showdown's trainer folder is ever loaded, so an online opponent cannot point you elsewhere).
+     */
+    function trainerSlug(value) {
+        let s = String(value == null ? '' : value).trim().toLowerCase();
+        s = s.replace(/^(?:https?:\/\/)?play\.pokemonshowdown\.com\/sprites\/trainers\//, '').replace(/\.png$/, '').replace(/\s+/g, '');
+        return /^[a-z0-9_-]{1,60}$/.test(s) ? s : '';
+    }
+    const trainerUrl = (value) => { const s = trainerSlug(value); return s ? TRAINER_BASE + s + '.png' : ''; };
+
+    /**
+     * One best_teams.json entry, in either form:
+     *   ["01", "02", ...]                                            (more than 6 ids = a pool, 6 are drawn)
+     *   { "trainer": "aaron", "pokemon": [...], "mustBring": [...], "include": [...] }
+     * mustBring: always among the 6 and must be picked at team preview. include: always among the 6, free to leave behind.
+     */
+    function teamEntry(raw) {
+        const obj = raw && !Array.isArray(raw) && typeof raw === 'object' ? raw : { pokemon: raw };
+        const list = (v) => Array.from(new Set((Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(String)));
+        const mustBring = list(obj.mustBring), include = list(obj.include).filter((id) => !mustBring.includes(id));
+        // a plain list of up to 6 is kept exactly as written, so the team checks still report a repeated id
+        const written = (Array.isArray(obj.pokemon) ? obj.pokemon : []).map(String);
+        const pool = written.length && written.length <= MAX_TEAM ? written : list(obj.pokemon);
+        mustBring.concat(include).forEach((id) => { if (!pool.includes(id)) pool.push(id); });
+        return { pool, mustBring, include, trainer: trainerSlug(obj.trainer) };
+    }
+
+    /**
+     * The ids (at most 6, in pool order) that make up a team drawn from a pool.
+     * mustBring and include ids are always taken. The rest are random and respect the species and item clauses.
+     * o: { rand(n), info(id) -> { species, item } | null (null = cannot be drawn), speciesClause, itemClause }
+     */
+    function drawTeam(entry, o) {
+        const pool = entry.pool;
+        if (pool.length <= MAX_TEAM) return pool.slice();
+        o = o || {};
+        const rand = o.rand || (() => 0), info = o.info || (() => ({}));
+        const fixed = entry.mustBring.concat(entry.include);
+        const rest = pool.filter((id) => !fixed.includes(id) && info(id));
+        const want = Math.min(MAX_TEAM, fixed.length + rest.length);
+        let best = fixed.slice();
+        // greedy fill over a shuffled pool; retried because an early pick can block the clauses for later ones
+        for (let attempt = 0; attempt < 200 && best.length < want; attempt++) {
+            const order = rest.slice();
+            for (let i = order.length - 1; i > 0; i--) { const j = rand(i + 1); const t = order[i]; order[i] = order[j]; order[j] = t; }
+            const species = new Set(), items = new Set(), got = [];
+            const take = (id, forced) => {
+                const m = info(id) || {};
+                if (!forced && ((o.speciesClause !== false && m.species && species.has(m.species)) || (o.itemClause !== false && m.item && items.has(m.item)))) return;
+                if (m.species) species.add(m.species);
+                if (m.item) items.add(m.item);
+                got.push(id);
+            };
+            fixed.forEach((id) => take(id, true));
+            order.forEach((id) => { if (got.length < MAX_TEAM) take(id, false); });
+            if (got.length > best.length) best = got;
+        }
+        return pool.filter((id) => best.includes(id));
+    }
+
     function create(raw, opts) {
         opts = opts || {};
         const warnings = [];
@@ -123,5 +188,5 @@
         return D;
     }
 
-    return { create, norm, MEGA_SUFFIX_RE };
+    return { create, norm, MEGA_SUFFIX_RE, MAX_TEAM, trainerSlug, trainerUrl, teamEntry, drawTeam };
 });

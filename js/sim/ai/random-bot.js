@@ -16,7 +16,13 @@
         if (req.type === 'preview') {
             const idx = req.team.map((t) => t.teamIdx);
             for (let i = idx.length - 1; i > 0; i--) { const j = rand(i + 1); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
-            return idx.slice(0, req.bring);
+            const picked = idx.slice(0, req.bring);
+            // must-bring Pokemon take the place of random picks, at random positions (leads included)
+            (req.must || []).filter((m) => !picked.includes(m)).forEach((m) => {
+                const free = picked.map((v, i) => (req.must.includes(v) ? -1 : i)).filter((i) => i >= 0);
+                if (free.length) picked[free[rand(free.length)]] = m;
+            });
+            return picked;
         }
         if (req.type === 'switch') {
             const bench = req.bench.map((b) => b.teamIdx); const out = [];

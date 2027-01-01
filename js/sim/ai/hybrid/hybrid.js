@@ -178,6 +178,7 @@
     const pairs = (l) => l.flatMap((a, i) => l.slice(i + 1).map((b) => [a, b])), ids = me.map((_, i) => i), opts = [];
     pairs(ids).forEach((lead) => pairs(ids.filter((i) => !lead.includes(i))).forEach((back) => {
       const all = lead.concat(back), P = (l) => l.map((i) => prof[i]);
+      if (req.must && !req.must.every((i) => all.includes(i))) return; // best_teams.json "mustBring"
       // answers to the opposing Pokemon that are LIKELY to come, weighted by how likely
       const cover = (set) => foes.reduce((t, _, j) => t + pB[j] * Math.max(...set.map((i) => edge[i][j])), 0) / pSum;
       const synergy = (A.weatherSynergy(P(all)) + A.leadSynergy(P(lead), P(back))) / SYN;

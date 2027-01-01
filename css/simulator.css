@@ -320,7 +320,28 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 .bx-mon { position: absolute; display: flex; justify-content: center; width: 18%; z-index: 4; transform: translateX(-50%); cursor: help; }
 .bx-mon.foe { bottom: 45%; } .bx-mon.foe.s0 { left: 52%; bottom: 46%; z-index: 1; } .bx-mon.foe.s1 { left: 76%; bottom: 49%; z-index: 2; }
 .bx-mon.own { bottom: 11%; } .bx-mon.own.s0 { left: 28%; bottom: 11%; z-index: 3; } .bx-mon.own.s1 { left: 57%; bottom: 11%; z-index: 4; }
-.bx-scene.singles .bx-mon.foe.s0 { left: 66%; } .bx-scene.singles .bx-mon.own.s0 { left: 36%; }
+/* Singles: halfway between the two Doubles spots (foe 52%/76% at 46%/49% up, own 28%/57% at 11% up) */
+.bx-scene.singles .bx-mon.foe.s0 { left: 64%; bottom: 47.5%; } .bx-scene.singles .bx-mon.own.s0 { left: 42.5%; bottom: 11%; }
+
+/* trainers stand behind their Pokemon; z-index 1 and earlier in the DOM, so a Pokemon always paints over them */
+.bx-trainer { position: absolute; z-index: 1; width: auto; max-width: none; aspect-ratio: 1; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .55)); }
+.bx-trainer.foe { right: 1.5%; bottom: 55%; height: 24%; }
+.bx-trainer.own { left: 1.5%; bottom: 9%; height: 34%; transform: scaleX(-1); } /* faces the opponent */
+.bx-scene.bx-defeat .bx-trainer.own { filter: grayscale(1) brightness(.62); }
+
+/* trainer picker, pool and must-bring */
+.sim-trainer { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .75rem; }
+.sim-trainer-shot { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 10px; background: rgb(var(--ink-rgb, 255, 255, 255) / .055); border: 1px solid var(--glass-border, rgba(127, 127, 127, .22)); }
+.sim-trainer-img { width: 54px; height: 54px; object-fit: contain; image-rendering: pixelated; }
+.sim-trainer-pick { display: flex; flex-direction: column; gap: .2rem; flex: 1; min-width: 150px; font-size: .8rem; font-weight: 700; }
+.sim-trainer-note { flex-basis: 100%; font-size: .78rem; }
+.sim-trainer-note:empty { display: none; }
+.sheet-trainer { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+.sim-pool-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .4rem; }
+.sim-must-note { margin: 0 0 .4rem; font-size: .82rem; font-weight: 700; color: #d99a00; }
+.sim-team-mon.must, .sim-pro-mon.must { border-color: #eab308; box-shadow: 0 0 0 1px #eab308; }
+.sim-pick.sheet-cell.must { outline: 2px solid #eab308; outline-offset: -2px; }
+.sim-must { align-self: flex-start; justify-self: start; width: max-content; font: 800 .68rem ui-monospace, Menlo, monospace; padding: 2px 6px; border-radius: 4px; background: #eab308; color: #181202; }
 .bx-mon:hover .bx-sprite, .bx-mon:focus-visible .bx-sprite { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 255, 255, .45)); }
 .bx-mon:focus-visible, .bx-plate:focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
 .bx-sprite { position: relative; z-index: 1; image-rendering: pixelated; max-width: none; transform-origin: bottom center; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, .55)); }

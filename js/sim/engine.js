@@ -106,8 +106,12 @@
             }
             const side = { idx, name: team.name || ('Player ' + (idx + 1)), team: [], bring: [], active: [null, null], cond: {}, megaUsed: false, teraUsed: false, dynamaxUsed: false };
             side.team = team.slots.map((slot, i) => this._makeMon(slot, idx, i));
+            side.mustBring = team.slots.map((slot, i) => (slot.mustBring ? i : -1)).filter((i) => i >= 0);
             return side;
         }
+
+        /** Team indices a side has to pick at team preview (best_teams.json "mustBring"). */
+        _mustBring(side) { return (side.mustBring || []); }
 
         _makeMon(slot, sideIdx, teamIdx) {
             let sp = this.data.species(slot.species);
@@ -368,7 +372,8 @@
             if (!p || this.ended || !p.sides.includes(sideIdx) || p.got[sideIdx] !== undefined) return null;
             const side = this.sides[sideIdx];
             if (p.type === 'preview') {
-                return { type: 'preview', side: sideIdx, bring: Math.min(this.rules.bring, side.team.length), leads: this.rules.leads,
+                const bring = Math.min(this.rules.bring, side.team.length), must = this._mustBring(side).slice(0, bring);
+                return { type: 'preview', side: sideIdx, bring, leads: this.rules.leads, ...(must.length ? { must } : {}),
                     team: side.team.map((m) => ({ teamIdx: m.teamIdx, name: m.name, species: m.baseRec.Name, item: m.item, ability: m.ability, types: m.types.slice() })) };
             }
             if (p.type === 'switch') return this._switchRequest(sideIdx, p.slots[sideIdx]);
@@ -493,6 +498,8 @@
                     if (seen.has(i)) return { ok: false, error: 'Duplicate team index ' + i };
                     seen.add(i);
                 }
+                const missing = this._mustBring(side).slice(0, need).find((i) => !seen.has(i));
+                if (missing !== undefined) return { ok: false, error: side.team[missing].name + ' must be brought' };
                 return { ok: true, value: order.slice() };
             }
             if (p.type === 'switch') {

@@ -87,7 +87,7 @@ test('library builds: status split into legal / disabled with reasons', () => {
     assert.ok(legal > 250 && legal < dbl.length, 'legal=' + legal + ' of ' + dbl.length);
     st.filter((s) => !s.legal).forEach((s) => assert.ok(s.errors.length > 0));
     // best_teams
-    Object.values(data.bestTeams.Doubles).forEach((ids) => ids.forEach((id) => assert.ok(data.buildById.get(String(id)), 'best team build ' + id + ' exists')));
+    Object.values(data.bestTeams.Doubles).forEach((raw) => require('../../js/sim/data.js').teamEntry(raw).pool.forEach((id) => assert.ok(data.buildById.get(String(id)), 'best team build ' + id + ' exists')));
 });
 
 test('engine rejects illegal teams with the validator messages', () => {

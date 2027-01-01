@@ -2012,8 +2012,10 @@ function getCalcBestTeamEntries() {
     const entries = [];
     ['Doubles', 'Singles'].forEach(format => {
         const teams = bestTeamsData?.[format] || {};
-        Object.entries(teams).forEach(([name, ids]) => {
-            const members = (ids || []).slice(0, 6).map(id => {
+        Object.entries(teams).forEach(([name, raw]) => {
+            const team = Sim.Data.teamEntry(raw);
+            const ids = team.pool;
+            const members = ids.map(id => {
                 const build = buildsDB.find(b => String(b.id) === String(id));
                 if (!build) {
                     return { id, missing: true, species: `Missing #${id}`, item: '', build: null };
@@ -2024,10 +2026,11 @@ function getCalcBestTeamEntries() {
                     missing: false,
                     species: head.species || build.pokemon,
                     item: head.item || '',
+                    mustBring: team.mustBring.includes(String(id)),
                     build
                 };
             });
-            entries.push({ name, format, source: 'curated', ids: ids || [], members });
+            entries.push({ name, format, source: 'curated', ids, members, trainer: team.trainer });
         });
     });
 
@@ -2151,14 +2154,14 @@ function renderCalcBestTeamsList() {
                     <img class="calc-best-team-mon__sprite" src="${sprite}" alt=""
                         onerror="handleSpriteError(this, '${(m.species || '').replace(/'/g, "\\'")}', false)">
                     <span class="calc-best-team-mon__name">${displaySpeciesName(m.species || '—').replace(/</g, '&lt;')}</span>
-                    <span class="calc-best-team-mon__item">${m.item ? '@ ' + m.item.replace(/</g, '&lt;') : (m.missing ? 'missing' : '—')}</span>
+                    <span class="calc-best-team-mon__item">${m.item ? '@ ' + m.item.replace(/</g, '&lt;') : (m.missing ? 'missing' : '—')}</span>${m.mustBring ? '<span class="calc-best-team-mon__item"><b>Must bring</b></span>' : ''}
                 </button>`;
         }).join('');
 
         return `
             <article class="calc-best-team-card">
                 <div class="calc-best-team-card__top">
-                    <h4 class="calc-best-team-card__title">${entry.name.replace(/</g, '&lt;')}</h4>
+                    <h4 class="calc-best-team-card__title">${entry.trainer && entry.trainer !== 'none' ? `<img src="${Sim.Data.trainerUrl(entry.trainer)}" alt="" width="40" height="40" style="vertical-align:middle;image-rendering:pixelated" onerror="this.remove()"> ` : ''}${entry.name.replace(/</g, '&lt;')}</h4>
                     <span class="${badgeClass}">${entry.format}</span>
                 </div>
                 <div class="calc-best-team-sprites">${mons}</div>

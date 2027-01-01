@@ -140,3 +140,12 @@ html[data-motion="off"] .qb-vs span, html[data-motion="off"] .qb-skel span, html
     .qb-seg { width: 100%; } .qb-seg-btn { flex: 1 1 45%; }
     .qb-seed { width: 100%; } .qb-seed-row { width: 100%; } .qb-rule { flex: 1 1 100%; }
 }
+
+/* trainer picker, pool and must-bring inside the home page's team pickers */
+.qb .sim-trainer { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .75rem; }
+.qb .sim-trainer-shot { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 10px; border: 1px solid var(--glass-border); }
+.qb .sim-trainer-img { width: 54px; height: 54px; object-fit: contain; image-rendering: pixelated; }
+.qb .sim-trainer-pick { display: flex; flex-direction: column; gap: .2rem; flex: 1; min-width: 150px; font-size: .8rem; font-weight: 700; }
+.qb .sim-pool-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.qb .sim-must-note { font-weight: 700; color: #d99a00; }
+.qb .sim-team-mon.must, .qb .sim-pro-mon.must { outline: 2px solid #eab308; }

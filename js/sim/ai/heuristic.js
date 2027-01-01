@@ -3365,7 +3365,8 @@
                 tags, score: leadScore(ctx, leads) + (tags.disruption ? 2 * disruption : 0)
             });
         });
-        chooseSubset(all, k).forEach((set) => {
+        const must = req.must || [];
+        chooseSubset(all, k).filter((set) => must.every((t) => set.some((o) => o.mon.teamIdx === t))).forEach((set) => {
             const profs = set.map((o) => o.arch); let syn = 0, wset = null;
             wxs.forEach((w) => { const x = weatherSynergy(profs, w); if (x > syn) { syn = x; wset = w; } });
             syn = weatherSynergy(profs); const T = tabFor(wset);
@@ -3444,9 +3445,12 @@
     /** Validates a choice against the request and repairs anything illegal, so the AI can never be rejected. */
     function sanitize(req, choice, ctx) {
         if (req.type === 'preview') {
-            const ok = Array.isArray(choice) && choice.length === req.bring && new Set(choice).size === choice.length && choice.every((i) => req.team.some((t) => t.teamIdx === i));
+            const must = req.must || [];
+            const ok = Array.isArray(choice) && choice.length === req.bring && new Set(choice).size === choice.length && choice.every((i) => req.team.some((t) => t.teamIdx === i)) && must.every((i) => choice.includes(i));
             if (ok) return choice;
-            const rest = req.team.map((t) => t.teamIdx); return (Array.isArray(choice) ? choice.filter((i, p) => rest.includes(i) && choice.indexOf(i) === p) : []).concat(rest).filter((i, p, a) => a.indexOf(i) === p).slice(0, req.bring);
+            const rest = req.team.map((t) => t.teamIdx); const filled = (Array.isArray(choice) ? choice.filter((i, p) => rest.includes(i) && choice.indexOf(i) === p) : []).concat(rest).filter((i, p, a) => a.indexOf(i) === p);
+            const keep = filled.filter((i) => !must.includes(i)).slice(0, Math.max(0, req.bring - must.length));
+            return filled.filter((i) => must.includes(i) || keep.includes(i)).slice(0, req.bring);
         }
         if (req.type === 'switch') {
             const valid = new Set(req.bench.map((b) => b.teamIdx)); const out = req.slots.map(() => null); const used = new Set(); let n = 0;
@@ -3485,7 +3489,7 @@
             if (req.type === 'preview') {
                 const ids = req.team.map((t) => t.teamIdx);
                 for (let i = ids.length - 1; i > 0; i--) { const j = rand(i + 1); const tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp; }
-                return ids.slice(0, req.bring);
+                return sanitize(req, ids.slice(0, req.bring), null);
             }
             return sanitize(req, null, null);
         }

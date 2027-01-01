@@ -22,9 +22,35 @@
     function bestTeams(data, format) {
         const group = (data.bestTeams && data.bestTeams[format]) || {};
         return Object.keys(group).map((name) => {
-            const slots = group[name].map((id) => { const b = data.buildById.get(String(id)); return b ? Team.slotsFromBuild(b).slot : null; }).filter(Boolean);
-            return { name, slots, validation: Team.validateTeam(data, slots) };
+            const entry = DataMod.teamEntry(group[name]);
+            const slots = proSlots(data, entry, null, name);
+            return { name, entry, trainer: entry.trainer, isPool: entry.pool.length > DataMod.MAX_TEAM, slots, validation: Team.validateTeam(data, slots) };
         });
+    }
+    const proSlot = (data, entry, id) => {
+        const b = data.buildById.get(String(id)); const slot = b ? Team.slotsFromBuild(b).slot : null;
+        if (slot && entry.mustBring.includes(String(id))) slot.mustBring = true;
+        return slot;
+    };
+    /** The (at most 6) slots a Pro Team entry fields under `rules`. The same drawKey always draws the same Pokemon. */
+    function proSlots(data, entry, rules, drawKey) {
+        const rng = new PRNG('pool:' + drawKey); const slots = new Map();
+        const get = (id) => { if (!slots.has(id)) slots.set(id, proSlot(data, entry, id)); return slots.get(id); };
+        const opts = {
+            rand: (n) => rng.int(n), speciesClause: !rules || rules.speciesClause !== false, itemClause: !rules || rules.itemClause !== false,
+            info: (id) => {
+                const s = get(id); if (!s || Team.validateSlot(data, s, rules || {}).errors.length) return null;
+                const sp = data.species(s.species); return { species: sp ? 'n' + (sp.id != null ? sp.id : norm(sp.Name)) : '', item: norm(s.item) };
+            }
+        };
+        let ids = DataMod.drawTeam(entry, opts);
+        // too few usable Pokemon: field the first six anyway, so the team check can say what is wrong with them
+        if (entry.pool.length > DataMod.MAX_TEAM && ids.length < ((rules && rules.bring) || 4)) ids = entry.pool.slice(0, DataMod.MAX_TEAM);
+        return ids.map(get).filter(Boolean);
+    }
+    /** Every Pokemon of a Pro Team's pool (for lists and search), flagged with mustBring / include. */
+    function proPool(data, entry) {
+        return entry.pool.map((id) => { const s = proSlot(data, entry, id); if (s && entry.include.includes(id)) s.include = true; return s; }).filter(Boolean);
     }
     /** Teams saved by the Team Builder (localStorage 'pkm_library': [{id, name, pokemon, paste}]). */
     function savedTeams(data, library) {
@@ -240,7 +266,7 @@
         const fs = fieldState(bt);
         return {
             field: { weather: fs.weather, terrain: fs.terrain, primal: fs.primal, rooms: fs.rooms },
-            turn: bt.turn, phase: bt.phase, ended: bt.ended, winner: bt.winner, seed: bt.seed, badges: fieldBadges(bt),
+            turn: bt.turn, phase: bt.phase, ended: bt.ended, winner: bt.winner, seed: bt.seed, badges: fieldBadges(bt), singles: bt.activeSlots === 1,
             sides: bt.sides.map((s, i) => ({
                 idx: i, name: s.name, megaUsed: s.megaUsed, teraUsed: s.teraUsed, conds: fs.sides[i],
                 active: s.active.map((m) => monView(bt, m, viewerSide)),
@@ -463,5 +489,5 @@
 
     function randomSeed() { return String(Math.floor(Math.random() * 4294967295)); }
 
-    return { libraryBuilds, bestTeams, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, revealed, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
+    return { libraryBuilds, bestTeams, proSlots, proPool, savedTeams, fromPaste, fromBuildIds, Session, ReplayPlayer, BatchRun, randomAI, battleView, fieldState, revealed, monView, fieldBadges, damagePreview, movePreviews, logByTurn, randomLegalTeam, randomSeed, REPLAY_VERSION };
 });
