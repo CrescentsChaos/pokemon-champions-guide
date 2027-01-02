@@ -10022,25 +10022,174 @@ async function swap(ctx, el, entering) {
  F.layer.remove();
 }
 
-/** Mega Evolution: energy spirals in, the Pokemon is sealed in a prism sphere that bursts to reveal the new form. change() swaps the sprite. */
+/** Helper: draw a distinct authentic Scarlet/Violet Tera Jewel crown on Canvas 2D for every Tera Type. */
+function drawTeraCrown(g, cx, cy, r, tk, t) {
+ if (!g || !g.beginPath) return;
+ const [c1, c2] = TERA_PAL[tk] || TERA_PAL.normal;
+ const pulse = 1 + Math.sin((t || 0) * 5) * 0.05;
+ g.save();
+ g.translate(cx, cy);
+ g.scale(pulse, pulse);
+ // Outer gemstone halo
+ const hg = g.createRadialGradient(0, -r * 0.2, r * 0.1, 0, -r * 0.2, r * 1.65);
+ hg.addColorStop(0, '#ffffffcc');
+ hg.addColorStop(0.45, c1 + '99');
+ hg.addColorStop(1, 'rgba(0,0,0,0)');
+ g.fillStyle = hg;
+ g.beginPath(); g.arc(0, -r * 0.2, r * 1.65, 0, Math.PI * 2); g.fill();
+ // Shared crystalline tiara base
+ const bg = g.createLinearGradient(-r, 0, r, 0);
+ bg.addColorStop(0, c2); bg.addColorStop(0.5, '#ffffff'); bg.addColorStop(1, c2);
+ g.fillStyle = bg; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.2, r * 0.08);
+ g.beginPath();
+ g.moveTo(-r * 0.92, r * 0.22);
+ g.lineTo(-r * 0.65, -r * 0.18);
+ g.lineTo(0, -r * 0.05);
+ g.lineTo(r * 0.65, -r * 0.18);
+ g.lineTo(r * 0.92, r * 0.22);
+ g.closePath(); g.fill(); g.stroke();
+ // Type-specific centerpiece jewel motif
+ g.fillStyle = c1; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.2, r * 0.075);
+ if (tk === 'fire') {
+  g.beginPath(); g.moveTo(0, r * 0.12); g.bezierCurveTo(r * 0.72, -r * 0.22, r * 0.55, -r * 1.0, 0, -r * 1.52); g.bezierCurveTo(-r * 0.55, -r * 1.0, -r * 0.72, -r * 0.22, 0, r * 0.12); g.fill(); g.stroke();
+  g.fillStyle = '#fef08a'; g.beginPath(); g.moveTo(0, r * 0.02); g.bezierCurveTo(r * 0.34, -r * 0.2, r * 0.26, -r * 0.65, 0, -r * 0.96); g.bezierCurveTo(-r * 0.26, -r * 0.65, -r * 0.34, -r * 0.2, 0, r * 0.02); g.fill();
+ } else if (tk === 'water') {
+  for (let s = -1; s <= 1; s++) {
+   g.beginPath(); g.moveTo(0, r * 0.05); g.quadraticCurveTo(s * r * 0.55, -r * 1.15, s * r * 0.82, -r * 0.52); g.quadraticCurveTo(s * r * 0.42, -r * 0.68, 0, -r * 0.12); g.fill(); g.stroke();
+  }
+  g.beginPath(); g.moveTo(0, -r * 1.38); g.quadraticCurveTo(r * 0.34, -r * 0.7, 0, -r * 0.38); g.quadraticCurveTo(-r * 0.34, -r * 0.7, 0, -r * 1.38); g.fill(); g.stroke();
+ } else if (tk === 'grass') {
+  for (let i = 0; i < 5; i++) {
+   const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+   g.beginPath(); g.ellipse(Math.cos(a) * r * 0.36, -r * 0.76 + Math.sin(a) * r * 0.36, r * 0.28, r * 0.18, a, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  g.fillStyle = '#fef08a'; g.beginPath(); g.arc(0, -r * 0.76, r * 0.2, 0, Math.PI * 2); g.fill();
+ } else if (tk === 'electric') {
+  g.fillStyle = '#fef08a'; g.beginPath(); g.arc(0, -r * 0.82, r * 0.5, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#94a3b8'; g.fillRect(-r * 0.22, -r * 0.36, r * 0.44, r * 0.28);
+ } else if (tk === 'psychic') {
+  g.fillStyle = '#fdf2f8'; g.beginPath(); g.moveTo(-r * 0.78, -r * 0.72); g.quadraticCurveTo(0, -r * 1.32, r * 0.78, -r * 0.72); g.quadraticCurveTo(0, -r * 0.12, -r * 0.78, -r * 0.72); g.fill(); g.stroke();
+  g.fillStyle = '#be185d'; g.beginPath(); g.arc(0, -r * 0.72, r * 0.28, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1e1b4b'; g.beginPath(); g.arc(0, -r * 0.72, r * 0.12, 0, Math.PI * 2); g.fill();
+ } else if (tk === 'fairy') {
+  g.beginPath(); g.moveTo(0, -r * 0.18); g.bezierCurveTo(r * 0.92, -r * 0.62, r * 0.82, -r * 1.45, 0, -r * 0.92); g.bezierCurveTo(-r * 0.82, -r * 1.45, -r * 0.92, -r * 0.62, 0, -r * 0.18); g.fill(); g.stroke();
+ } else if (tk === 'dragon') {
+  g.beginPath(); g.moveTo(-r * 0.78, -r * 0.35); g.lineTo(-r * 1.05, -r * 1.25); g.lineTo(-r * 0.28, -r * 0.72); g.lineTo(0, -r * 1.42); g.lineTo(r * 0.28, -r * 0.72); g.lineTo(r * 1.05, -r * 1.25); g.lineTo(r * 0.78, -r * 0.35); g.closePath(); g.fill(); g.stroke();
+ } else if (tk === 'dark') {
+  g.fillStyle = '#18181b'; g.beginPath(); g.arc(0, -r * 0.76, r * 0.56, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#94a3b8'; g.beginPath(); g.arc(r * 0.18, -r * 0.82, r * 0.42, 0, Math.PI * 2); g.fill();
+ } else if (tk === 'ghost') {
+  g.beginPath(); g.moveTo(0, -r * 0.12); g.bezierCurveTo(r * 0.66, -r * 0.35, r * 0.58, -r * 1.12, 0, -r * 1.56); g.bezierCurveTo(-r * 0.58, -r * 1.12, -r * 0.66, -r * 0.35, 0, -r * 0.12); g.fill(); g.stroke();
+  g.fillStyle = '#e0e7ff'; g.beginPath(); g.arc(-r * 0.18, -r * 0.68, r * 0.1, 0, Math.PI * 2); g.arc(r * 0.18, -r * 0.68, r * 0.1, 0, Math.PI * 2); g.fill();
+ } else if (tk === 'ice') {
+  for (let s = -1; s <= 1; s++) {
+   const h = s === 0 ? -r * 1.48 : -r * 1.06;
+   g.beginPath(); g.moveTo(s * r * 0.44 - r * 0.18, -r * 0.15); g.lineTo(s * r * 0.44, h); g.lineTo(s * r * 0.44 + r * 0.18, -r * 0.15); g.closePath(); g.fill(); g.stroke();
+  }
+ } else if (tk === 'rock') {
+  [[-0.42, -0.78, 0.34], [0.42, -0.72, 0.3], [0, -1.02, 0.4]].forEach(([ox, oy, sr]) => {
+   g.beginPath(); g.moveTo(ox * r, (oy - sr) * r); g.lineTo((ox + sr) * r, oy * r); g.lineTo(ox * r, (oy + sr) * r); g.lineTo((ox - sr) * r, oy * r); g.closePath(); g.fill(); g.stroke();
+  });
+ } else if (tk === 'ground') {
+  g.beginPath(); g.moveTo(-r * 0.8, -r * 0.18); g.lineTo(-r * 0.48, -r * 0.96); g.lineTo(r * 0.48, -r * 0.96); g.lineTo(r * 0.8, -r * 0.18); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-r * 0.38, -r * 0.96); g.lineTo(0, -r * 1.38); g.lineTo(r * 0.38, -r * 0.96); g.closePath(); g.fill(); g.stroke();
+ } else if (tk === 'flying') {
+  [[-0.46, -0.92, 0.3], [0.46, -0.92, 0.3], [0, -1.16, 0.38]].forEach(([ox, oy, sr]) => {
+   g.beginPath(); g.moveTo(0, -r * 0.12); g.lineTo(ox * r, (oy + sr) * r); g.stroke();
+   g.beginPath(); g.arc(ox * r, oy * r, sr * r, 0, Math.PI * 2); g.fill(); g.stroke();
+  });
+ } else if (tk === 'bug') {
+  g.beginPath(); g.ellipse(-r * 0.42, -r * 0.86, r * 0.44, r * 0.24, -0.45, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(r * 0.42, -r * 0.86, r * 0.44, r * 0.24, 0.45, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0, -r * 0.78, r * 0.2, r * 0.44, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+ } else if (tk === 'steel') {
+  // Twin battle-axe blade crest
+  g.beginPath(); g.moveTo(-r * 0.16, -r * 0.12); g.lineTo(-r * 0.16, -r * 1.25); g.lineTo(r * 0.16, -r * 1.25); g.lineTo(r * 0.16, -r * 0.12); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-r * 0.16, -r * 0.55); g.quadraticCurveTo(-r * 0.96, -r * 0.88, -r * 0.16, -r * 1.18); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(r * 0.16, -r * 0.55); g.quadraticCurveTo(r * 0.96, -r * 0.88, r * 0.16, -r * 1.18); g.fill(); g.stroke();
+ } else if (tk === 'fighting') {
+  g.beginPath(); g.roundRect(-r * 0.48, -r * 1.16, r * 0.96, r * 0.78, r * 0.18); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-r * 0.48, -r * 0.82); g.lineTo(r * 0.48, -r * 0.82); g.stroke();
+ } else if (tk === 'stellar') {
+  const hues = ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a78bfa', '#fb923c'];
+  for (let i = 0; i < 6; i++) {
+   const a = (i / 6) * Math.PI * 2 + (t || 0) * 1.4;
+   g.fillStyle = hues[i];
+   g.beginPath(); g.moveTo(0, -r * 0.78); g.lineTo(Math.cos(a) * r * 0.72, -r * 0.78 + Math.sin(a) * r * 0.72); g.lineTo(Math.cos(a + 0.35) * r * 0.4, -r * 0.78 + Math.sin(a + 0.35) * r * 0.4); g.closePath(); g.fill(); g.stroke();
+  }
+ } else {
+  // Normal: radiant crystalline star crown
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+   const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+   const rr = i % 2 === 0 ? r * 0.74 : r * 0.28;
+   if (i === 0) g.moveTo(Math.cos(a) * rr, -r * 0.82 + Math.sin(a) * rr);
+   else g.lineTo(Math.cos(a) * rr, -r * 0.82 + Math.sin(a) * rr);
+  }
+  g.closePath(); g.fill(); g.stroke();
+ }
+ g.restore();
+}
+
+/** Mega Evolution: multicolored Mega Stone flash, accelerating crystalline rings, silhouette transition, final light-ray explosion, and persistent .is-mega aura. */
 async function mega(ctx, el, change) {
- let img = el.querySelector('.bx-sprite') || el; const F = make(ctx), p = spot(ctx, el), z = p.z;
- const hues = ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a78bfa'];
- const dim = F.part('flat', '#000', '#000', 0, 0, 1); dim.style.cssText = 'position:absolute;inset:0;background:#0b0620;opacity:0';
- F.anim(dim, [{ opacity: 0 }, { opacity: .65, offset: .15 }, { opacity: .65, offset: .85 }, { opacity: 0 }], 2300);
- for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 4, c = hues[i % 5]; F.anim(F.part('dot', c, '#fff', p.x, p.y, 14 * z), [F.at(Math.cos(a) * 130 * z, Math.sin(a) * 95 * z, .4, 0, 0), F.at(Math.cos(a + 2) * 65 * z, Math.sin(a + 2) * 50 * z, 1.2), F.at(0, 0, .3, 0, 0)], 800, i * 18); }
- img.animate([{ filter: 'none' }, { filter: 'brightness(8) drop-shadow(0 0 14px #fff)' }], { duration: 900 * ctx.k(), fill: 'forwards' });
- await F.wait(700);
- const orb = F.part('dot', '#a78bfa', '#fff', p.x, p.y, 125 * z); orb.style.background = 'conic-gradient(#f472b6,#facc15,#34d399,#38bdf8,#a78bfa,#f472b6)';
- F.anim(orb, [F.at(0, 0, .1, 0, 0), F.at(0, 0, 1, 180), F.at(0, 0, 1.08, 360), F.at(0, 0, 1.9, 480, 0)], 1000);
- await F.wait(600);
+ let img = el.querySelector('.bx-sprite') || el;
+ const F = make(ctx), p = spot(ctx, el), z = p.z;
+ const hues = ['#38bdf8', '#22d3ee', '#ffffff', '#f472b6', '#a78bfa', '#facc15'];
+ const dim = F.part('flat', '#000', '#000', 0, 0, 1);
+ dim.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#0f172a,#020617);opacity:0';
+ F.anim(dim, [{ opacity: 0 }, { opacity: .66, offset: .16 }, { opacity: .62, offset: .82 }, { opacity: 0 }], 2350);
+ // Mega Stone initial multicolored flash
+ const flashStone = F.part('dot', '#ffffff', '#38bdf8', p.x, p.y, 92 * z);
+ flashStone.style.background = 'conic-gradient(#f472b6,#facc15,#34d399,#38bdf8,#a78bfa,#f472b6)';
+ F.anim(flashStone, [F.at(0, 0, .1, 0, 0), F.at(0, 0, 1.3, 180, .95), F.at(0, 0, .4, 360, 0)], 680);
+ // Gathering blue/cyan/white/rainbow crystalline particles
+ for (let i = 0; i < 32; i++) {
+  const a = (i / 32) * Math.PI * 4, c = hues[i % hues.length];
+  F.anim(F.part(i % 2 ? 'shard' : 'dot', c, '#fff', p.x, p.y, (12 + (i % 3) * 5) * z), [
+   F.at(Math.cos(a) * 145 * z, Math.sin(a) * 105 * z, .35, a * 57, 0),
+   F.at(Math.cos(a + 2.2) * 68 * z, Math.sin(a + 2.2) * 48 * z, 1.25, a * 57 + 120, 1),
+   F.at(0, 0, .25, a * 57 + 240, 0)
+  ], 860, i * 16);
+ }
+ // 3 tilted luminous accelerating energy rings
+ for (let r = 0; r < 3; r++) {
+  const ring = document.createElement('div');
+  const sz = (128 + r * 30) * z;
+  ring.style.cssText = `position:absolute;left:${p.x - sz / 2}px;top:${p.y - sz * 0.28}px;width:${sz}px;height:${sz * 0.56}px;border-radius:50%;border:${Math.max(2, 3 * z)}px solid ${r === 1 ? '#ffffff' : hues[r]};box-shadow:0 0 18px ${hues[r]},inset 0 0 10px ${hues[r]};pointer-events:none;opacity:0`;
+  F.layer.appendChild(ring);
+  F.anim(ring, [
+   { transform: `rotate(${(r - 1) * 32}deg) rotateX(45deg) scale(.35)`, opacity: 0 },
+   { transform: `rotate(${(r - 1) * 32 + 180}deg) rotateX(55deg) scale(1.1)`, opacity: .95, offset: .5 },
+   { transform: `rotate(${(r - 1) * 32 + 540}deg) rotateX(65deg) scale(1.5)`, opacity: 0 }
+  ], 1300, r * 120);
+ }
+ // Pokemon becomes a glowing silhouette
+ img.animate([{ filter: 'none' }, { filter: 'brightness(10) saturate(0) drop-shadow(0 0 22px #38bdf8)' }], { duration: 920 * ctx.k(), fill: 'forwards' });
+ await F.wait(760);
+ const orb = F.part('dot', '#38bdf8', '#fff', p.x, p.y, 134 * z);
+ orb.style.background = 'conic-gradient(#38bdf8,#ffffff,#f472b6,#facc15,#34d399,#a78bfa,#38bdf8)';
+ F.anim(orb, [F.at(0, 0, .15, 0, 0), F.at(0, 0, 1.05, 220, .95), F.at(0, 0, 2.2, 520, 0)], 920);
+ await F.wait(560);
  img.getAnimations().forEach((a) => a.cancel());
  img = change() || img;
- for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; F.anim(F.part('shard', hues[i % 5], '#fff', p.x, p.y, 34 * z), [F.at(0, 0, .3, a * 57 + 90), F.at(Math.cos(a) * 120 * z, Math.sin(a) * 90 * z, 1.2, a * 57 + 90, 0)], 600, 100); }
- F.anim(ctx.scene, [0, -7, 7, -4, 4, 0].map((x) => ({ translate: x + 'px 0' })), 400, 100, { fill: 'none' });
- img.animate([{ filter: 'brightness(8)', scale: '.8' }, { filter: 'brightness(1.6) drop-shadow(0 0 18px #c4b5fd)', scale: '1.25', offset: .45 }, { filter: 'none', scale: '1' }], { duration: 800 * ctx.k() });
- label(F, p, 'MEGA EVOLUTION!', '#7c3aed');
- await F.wait(1000); F.layer.remove();
+ el.classList.add('is-mega');
+ // Final radial light-ray explosion & crystalline shards
+ for (let i = 0; i < 18; i++) {
+  const a = (i / 18) * Math.PI * 2;
+  F.anim(F.part('shard', hues[i % hues.length], '#fff', p.x, p.y, 38 * z), [
+   F.at(0, 0, .35, a * 57 + 90, 1),
+   F.at(Math.cos(a) * 140 * z, Math.sin(a) * 102 * z, 1.25, a * 57 + 90, 0)
+  ], 680, 60);
+ }
+ F.anim(ctx.scene, [0, -7, 7, -4, 4, 0].map((x) => ({ translate: x + 'px 0' })), 380, 60, { fill: 'none' });
+ img.animate([
+  { filter: 'brightness(8) drop-shadow(0 0 26px #e0f2fe)', scale: '.84' },
+  { filter: 'brightness(1.65) drop-shadow(0 0 22px #38bdf8)', scale: '1.22', offset: .45 },
+  { filter: 'none', scale: '1' }
+ ], { duration: 820 * ctx.k() });
+ await F.wait(980);
+ F.layer.remove();
 }
 
 const TERA_PAL = {
@@ -10053,7 +10202,7 @@ const TERA_PAL = {
  stellar: ['#38bdf8', '#f472b6']
 };
 
-/** Terastallization: crystal crown forms, sprite is infused with the Tera type color, emits type-specific elemental FX, and optionally swaps form (Terapagos-Stellar). */
+/** Terastallization: floor crystal light, sweeping gemstone coating, rainbow burst, distinct type-specific Tera Jewel crown, and persistent .is-tera aura. */
 async function tera(ctx, el, typeName, change) {
  let img = el.querySelector('.bx-sprite') || el;
  const F = make(ctx), p = spot(ctx, el), z = p.z;
@@ -10061,107 +10210,116 @@ async function tera(ctx, el, typeName, change) {
  const [c1, c2] = TERA_PAL[tk] || TERA_PAL.normal;
  const stellar = tk === 'stellar';
  const hues = ['#f472b6', '#facc15', '#34d399', '#38bdf8', '#a78bfa', '#fb923c'];
- // Brief atmospheric dim
+ // Canvas overlay for the sharp faceted Tera Jewel crown & prism rays
+ const cv = document.createElement('canvas');
+ cv.width = Math.max(1, ctx.scene.clientWidth || 700);
+ cv.height = Math.max(1, ctx.scene.clientHeight || 394);
+ cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+ F.layer.appendChild(cv);
+ const cg = cv.getContext && cv.getContext('2d');
  const dim = F.part('flat', '#000', '#000', 0, 0, 1);
  dim.style.cssText = `position:absolute;inset:0;background:${stellar ? 'radial-gradient(circle at 50% 45%,#1e1b4b,#020617)' : '#050914'};opacity:0`;
- F.anim(dim, [{ opacity: 0 }, { opacity: .62, offset: .18 }, { opacity: .58, offset: .82 }, { opacity: 0 }], 2100);
- // Converging crystal prism shards
+ F.layer.insertBefore(dim, cv);
+ F.anim(dim, [{ opacity: 0 }, { opacity: .64, offset: .18 }, { opacity: .58, offset: .82 }, { opacity: 0 }], 2200);
+ // Rising crystal light from beneath the Pokemon
  for (let i = 0; i < 24; i++) {
   const a = (i / 24) * Math.PI * 2, c = stellar ? hues[i % hues.length] : (i % 2 ? c1 : c2);
-  F.anim(F.part('shard', c, '#fff', p.x, p.y, 18 * z), [
-   F.at(Math.cos(a) * 128 * z, Math.sin(a) * 92 * z, .4, a * 57, 0),
-   F.at(Math.cos(a + 1.2) * 58 * z, Math.sin(a + 1.2) * 42 * z, 1.1, a * 57 + 90, 1),
-   F.at(0, 0, .25, a * 57 + 180, 0)
-  ], 760, i * 16);
+  F.anim(F.part('shard', c, '#fff', p.x, p.y + 34 * z, 18 * z), [
+   F.at(Math.cos(a) * 124 * z, Math.sin(a) * 32 * z, .35, a * 57, 0),
+   F.at(Math.cos(a + 1.1) * 58 * z, -44 * z + Math.sin(a + 1.1) * 28 * z, 1.15, a * 57 + 90, 1),
+   F.at(0, -48 * z, .25, a * 57 + 180, 0)
+  ], 820, i * 16);
  }
- img.animate([{ filter: 'none' }, { filter: `brightness(6) drop-shadow(0 0 18px ${c1})` }], { duration: 760 * ctx.k(), fill: 'forwards' });
+ img.animate([{ filter: 'none' }, { filter: `brightness(6) contrast(1.4) drop-shadow(0 0 20px ${c1})` }], { duration: 780 * ctx.k(), fill: 'forwards' });
  await F.wait(640);
- // Expanding crystalline shell ring
+ // Rainbow crystal shell ring burst
  const shell = document.createElement('div');
- shell.style.cssText = `position:absolute;left:${p.x - 62 * z}px;top:${p.y - 62 * z}px;width:${124 * z}px;height:${124 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${c1};background:${stellar ? 'conic-gradient(#f472b688,#facc1588,#34d39988,#38bdf888,#a78bfa88,#f472b688)' : `radial-gradient(circle, ${c1}aa, ${c2}66 60%, transparent)`};box-shadow:0 0 28px ${c1};pointer-events:none`;
- F.layer.appendChild(shell);
+ shell.style.cssText = `position:absolute;left:${p.x - 68 * z}px;top:${p.y - 68 * z}px;width:${136 * z}px;height:${136 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${c1};background:${stellar ? 'conic-gradient(#f472b688,#facc1588,#34d39988,#38bdf888,#a78bfa88,#f472b688)' : `radial-gradient(circle, ${c1}bb, ${c2}66 60%, transparent)`};box-shadow:0 0 32px ${c1};pointer-events:none`;
+ F.layer.insertBefore(shell, cv);
  F.anim(shell, [
   { transform: 'scale(.15) rotate(0deg)', opacity: 0 },
-  { transform: 'scale(1.05) rotate(120deg)', opacity: 1, offset: .45 },
-  { transform: 'scale(2.1) rotate(240deg)', opacity: 0 }
+  { transform: 'scale(1.1) rotate(120deg)', opacity: 1, offset: .45 },
+  { transform: 'scale(2.2) rotate(240deg)', opacity: 0 }
  ], 880);
- await F.wait(380);
+ await F.wait(360);
  img.getAnimations().forEach((a) => a.cancel());
  if (typeof change === 'function') img = change() || img;
- // Type-specific elemental burst around the Pokemon
- const burstCount = stellar ? 20 : 16;
- for (let i = 0; i < burstCount; i++) {
-  const a = (i / burstCount) * Math.PI * 2;
+ // Type-specific elemental crystal burst
+ for (let i = 0; i < 18; i++) {
+  const a = (i / 18) * Math.PI * 2;
   const col = stellar ? hues[i % hues.length] : (i % 2 ? c1 : c2);
-  let shape = 'spark';
-  if (tk === 'water' || tk === 'poison') shape = 'dot';
-  else if (tk === 'ice' || tk === 'rock' || tk === 'steel' || tk === 'crystal' || stellar) shape = 'shard';
-  else if (tk === 'fire' || tk === 'electric' || tk === 'dragon' || tk === 'ghost') shape = 'dot';
-  else if (tk === 'grass' || tk === 'bug' || tk === 'flying') shape = 'shard';
-  const dist = (78 + (i % 3) * 26) * z;
-  const rise = tk === 'fire' || tk === 'ghost' || tk === 'fairy' || tk === 'psychic' ? -36 * z : tk === 'water' || tk === 'rock' || tk === 'ice' ? 20 * z : 0;
-  F.anim(F.part(shape, col, '#fff', p.x, p.y, (14 + (i % 3) * 6) * z), [
-   F.at(0, 0, .35, a * 57, 0),
-   F.at(Math.cos(a) * dist * .6, Math.sin(a) * dist * .45 + rise * .5, 1.25, a * 57 + 60, 1),
-   F.at(Math.cos(a) * dist, Math.sin(a) * dist * .7 + rise, .2, a * 57 + 160, 0)
-  ], 760, i * 18);
+  const dist = (84 + (i % 3) * 28) * z;
+  F.anim(F.part('shard', col, '#fff', p.x, p.y, (14 + (i % 3) * 6) * z), [
+   F.at(0, 0, .35, a * 57, 1),
+   F.at(Math.cos(a) * dist, Math.sin(a) * dist * .72, 1.15, a * 57 + 140, 0)
+  ], 780, i * 16);
  }
- // Secondary rising elemental ring (Fire embers, Water splash, Electric arcs, etc.)
- for (let j = 0; j < 8; j++) {
-  const ox = (j - 3.5) * 18 * z;
-  const col = stellar ? hues[j % hues.length] : (j % 2 ? '#fff' : c1);
-  F.anim(F.part('dot', col, '#fff', p.x + ox, p.y + 28 * z, 9 * z), [
-   F.at(0, 0, .5, 0, 0),
-   F.at(rnd(16) * z, -52 * z, 1.15, 0, 1),
-   F.at(rnd(24) * z, -96 * z, .2, 0, 0)
-  ], 780, j * 40);
+ // Animate distinct Tera Jewel crown descending & locking above Pokemon's head
+ if (cg) {
+  const start = performance.now(), dur = 940 * ctx.k();
+  const drawStep = () => {
+   const q = Math.min(1, (performance.now() - start) / dur);
+   cg.clearRect(0, 0, cv.width, cv.height);
+   const crownY = p.y - (78 + (1 - Math.pow(1 - q, 3)) * 54) * z;
+   cg.globalAlpha = Math.min(1, q * 2.4) * (q < 0.85 ? 1 : (1 - q) / 0.15);
+   drawTeraCrown(cg, p.x, crownY, 26 * z, tk, q * 3);
+   if (q < 1 && cv.isConnected) requestAnimationFrame(drawStep);
+  };
+  requestAnimationFrame(drawStep);
  }
  F.anim(ctx.scene, [0, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 340, 0, { fill: 'none' });
  img.animate([
-  { filter: `brightness(5) drop-shadow(0 0 22px ${c1})`, scale: '.88' },
-  { filter: `brightness(1.6) drop-shadow(0 0 18px ${c1})`, scale: '1.2', offset: .45 },
+  { filter: `brightness(5) drop-shadow(0 0 24px ${c1})`, scale: '.88' },
+  { filter: `brightness(1.7) drop-shadow(0 0 20px ${c1})`, scale: '1.18', offset: .45 },
   { filter: 'none', scale: '1' }
  ], { duration: 760 * ctx.k() });
- label(F, p, stellar ? 'STELLAR TERA!' : 'TERA ' + String(typeName || 'NORMAL').toUpperCase() + '!', stellar ? '#7c3aed' : c2);
- await F.wait(960);
+ await F.wait(1020);
  F.layer.remove();
 }
 
-/** Dynamax / Gigantamax: crimson energy pillar, expanding rings, swirling realistic Dynamax clouds, optional G-Max sprite swap, and 2x scale-up. */
+/** Dynamax / Gigantamax: concentrated red-magenta energy sphere, crimson waves, swirling volumetric clouds, lightning streaks, continuous scaling, optional G-Max swap, and persistent .is-dynamax aura. */
 async function dynamax(ctx, el, change, isGmax) {
  let img = el.querySelector('.bx-sprite') || el;
  const F = make(ctx), p = spot(ctx, el), z = p.z;
- // Crimson atmospheric pulse
  const dim = F.part('flat', '#000', '#000', 0, 0, 1);
  dim.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#3b0a22,#09040b);opacity:0';
- F.anim(dim, [{ opacity: 0 }, { opacity: .68, offset: .2 }, { opacity: .55, offset: .78 }, { opacity: 0 }], 1900);
- // Rising crimson Dynamax pillar
+ F.anim(dim, [{ opacity: 0 }, { opacity: .72, offset: .2 }, { opacity: .58, offset: .8 }, { opacity: 0 }], 2050);
+ // Concentrated red-magenta energy sphere forming around the Pokemon
+ const sphere = document.createElement('div');
+ sphere.style.cssText = `position:absolute;left:${p.x - 68 * z}px;top:${p.y - 68 * z}px;width:${136 * z}px;height:${136 * z}px;border-radius:50%;background:radial-gradient(circle, rgba(255,241,242,.95), rgba(244,63,94,.78) 48%, rgba(190,18,60,.45) 72%, transparent);box-shadow:0 0 36px #e11d48;pointer-events:none;opacity:0`;
+ F.layer.appendChild(sphere);
+ F.anim(sphere, [
+  { transform: 'scale(.25)', opacity: 0 },
+  { transform: 'scale(1.15)', opacity: .95, offset: .32 },
+  { transform: 'scale(2.35)', opacity: 0 }
+ ], 1250);
+ // Rising crimson energy pillar
  const beam = document.createElement('div');
- beam.style.cssText = `position:absolute;left:${p.x - 54 * z}px;top:0;width:${108 * z}px;height:${p.y + 42 * z}px;background:linear-gradient(90deg,transparent,#e11d4899,#fb7185cc,#ffffffaa,#fb7185cc,#e11d4899,transparent);filter:blur(${2 * z}px);pointer-events:none;opacity:0`;
+ beam.style.cssText = `position:absolute;left:${p.x - 56 * z}px;top:0;width:${112 * z}px;height:${p.y + 44 * z}px;background:linear-gradient(90deg,transparent,#e11d4899,#fb7185cc,#ffffffaa,#fb7185cc,#e11d4899,transparent);filter:blur(${2 * z}px);pointer-events:none;opacity:0`;
  F.layer.appendChild(beam);
  F.anim(beam, [
   { opacity: 0, transform: 'scaleX(.25)' },
-  { opacity: .95, transform: 'scaleX(1.15)', offset: .28 },
-  { opacity: .75, transform: 'scaleX(.9)', offset: .72 },
-  { opacity: 0, transform: 'scaleX(1.8)' }
- ], 1250);
- // Expanding magenta energy rings
- for (let r = 0; r < 3; r++) {
+  { opacity: .95, transform: 'scaleX(1.2)', offset: .28 },
+  { opacity: .78, transform: 'scaleX(.9)', offset: .72 },
+  { opacity: 0, transform: 'scaleX(1.9)' }
+ ], 1320);
+ // Expanding crimson energy rings
+ for (let r = 0; r < 4; r++) {
   const ring = document.createElement('div');
-  ring.style.cssText = `position:absolute;left:${p.x - 72 * z}px;top:${p.y - 26 * z}px;width:${144 * z}px;height:${52 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${r % 2 ? '#fda4af' : '#f43f5e'};box-shadow:0 0 22px #e11d48;pointer-events:none;opacity:0`;
+  ring.style.cssText = `position:absolute;left:${p.x - 74 * z}px;top:${p.y - 26 * z}px;width:${148 * z}px;height:${52 * z}px;border-radius:50%;border:${Math.max(2, 4 * z)}px solid ${r % 2 ? '#fda4af' : '#f43f5e'};box-shadow:0 0 24px #e11d48;pointer-events:none;opacity:0`;
   F.layer.appendChild(ring);
   F.anim(ring, [
-   { transform: 'scale(.35)', opacity: 0 },
-   { transform: 'scale(1.15)', opacity: .95, offset: .35 },
-   { transform: 'scale(2.4)', opacity: 0 }
-  ], 860, r * 180);
+   { transform: 'scale(.3)', opacity: 0 },
+   { transform: 'scale(1.2)', opacity: .95, offset: .35 },
+   { transform: 'scale(2.55)', opacity: 0 }
+  ], 900, r * 150);
  }
- // Swirling realistic volumetric Dynamax cloud vortex (dark crimson underside, rosy body, bright wisps)
+ // Swirling multi-layer volumetric Dynamax cloud vortex
  for (let i = 0; i < 24; i++) {
-  const layer = i % 3; // 0 = deep base, 1 = mid body, 2 = bright highlight
+  const layer = i % 3;
   const a = (i / 24) * Math.PI * 2;
   const puff = document.createElement('div');
-  const w = (38 + (i % 4) * 16 + layer * 8) * z;
+  const w = (40 + (i % 4) * 16 + layer * 8) * z;
   const h = w * (0.48 + (i % 2) * 0.14);
   const bg = layer === 0
    ? 'radial-gradient(ellipse at 50% 60%, rgba(136,19,55,.88) 0%, rgba(76,5,25,.65) 55%, transparent 82%)'
@@ -10172,25 +10330,34 @@ async function dynamax(ctx, el, change, isGmax) {
   F.layer.appendChild(puff);
   F.anim(puff, [
    F.at(Math.cos(a) * 26 * z, Math.sin(a) * 8 * z + 10 * z, .55, 0, 0),
-   F.at(Math.cos(a + 1.2) * (76 + layer * 18) * z, Math.sin(a + 1.2) * 22 * z - (28 + layer * 16) * z, 1.35, 0, .92),
-   F.at(Math.cos(a + 2.5) * (110 + layer * 24) * z, Math.sin(a + 2.5) * 28 * z - (58 + layer * 18) * z, 1.05, 0, 0)
-  ], 1280, i * 28);
+   F.at(Math.cos(a + 1.3) * (80 + layer * 18) * z, Math.sin(a + 1.3) * 24 * z - (28 + layer * 16) * z, 1.35, 0, .92),
+   F.at(Math.cos(a + 2.6) * (115 + layer * 24) * z, Math.sin(a + 2.6) * 28 * z - (60 + layer * 18) * z, 1.05, 0, 0)
+  ], 1340, i * 26);
  }
- // Sprite grows to 2x with crimson glow (and swaps to G-Max sprite at peak flash)
+ // Subtle crimson lightning-like energy streaks
+ for (let l = 0; l < 6; l++) {
+  const a = (l / 6) * Math.PI * 2;
+  F.anim(F.part('shard', l % 2 ? '#fda4af' : '#f43f5e', '#fff', p.x, p.y - 16 * z, 28 * z), [
+   F.at(Math.cos(a) * 42 * z, Math.sin(a) * 28 * z, .4, a * 57, 0),
+   F.at(Math.cos(a) * 112 * z, Math.sin(a) * 76 * z, 1.25, a * 57, 1),
+   F.at(Math.cos(a) * 145 * z, Math.sin(a) * 98 * z, .3, a * 57, 0)
+  ], 540, 260 + l * 45);
+ }
+ // Continuous scaling animation preserving exact silhouette (+ optional Gigantamax form swap)
  img.animate([
   { transform: 'scale(1)', transformOrigin: 'center bottom', filter: 'none' },
-  { transform: 'scale(1.15)', transformOrigin: 'center bottom', filter: 'brightness(2.8) drop-shadow(0 0 22px #f43f5e)', offset: .28 },
-  { transform: 'scale(2.22)', transformOrigin: 'center bottom', filter: 'brightness(1.8) drop-shadow(0 0 28px #e11d48)', offset: .68 },
+  { transform: 'scale(1.18)', transformOrigin: 'center bottom', filter: 'brightness(3.0) drop-shadow(0 0 24px #f43f5e)', offset: .28 },
+  { transform: 'scale(2.26)', transformOrigin: 'center bottom', filter: 'brightness(2.0) drop-shadow(0 0 32px #e11d48)', offset: .68 },
   { transform: 'scale(2)', transformOrigin: 'center bottom', filter: 'drop-shadow(0 0 12px #f43f5e) drop-shadow(0 0 24px #be123c)' }
- ], { duration: 1200 * ctx.k() });
- F.anim(ctx.scene, [0, -8, 8, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 520, 180, { fill: 'none' });
- label(F, p, isGmax ? 'GIGANTAMAX!' : 'DYNAMAX!', '#e11d48');
+ ], { duration: 1320 * ctx.k() });
+ F.anim(ctx.scene, [0, -8, 8, -6, 6, -3, 3, 0].map((x) => ({ translate: x + 'px 0' })), 540, 180, { fill: 'none' });
  if (typeof change === 'function') {
-  await F.wait(420);
+  await F.wait(460);
   img = change() || img;
-  await F.wait(930);
+  if (isGmax) el.classList.add('is-gmax');
+  await F.wait(960);
  } else {
-  await F.wait(1350);
+  await F.wait(1420);
  }
  F.layer.remove();
 }

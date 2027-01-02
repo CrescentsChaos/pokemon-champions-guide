@@ -1006,3 +1006,27 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 @keyframes bx-dmax-ring {
     50% { transform: scale(1.08); opacity: .6; }
 }
+
+/* Persistent Mega Evolution subtle looping crystalline aura */
+.bx-mon.is-mega .bx-sprite {
+    filter: drop-shadow(0 0 6px rgba(224, 242, 254, .9)) drop-shadow(0 0 16px rgba(56, 189, 248, .65));
+    animation: bx-mega-glow calc(2.8s * var(--bx-spd, 1)) ease-in-out infinite;
+}
+.bx-mon.is-mega::after {
+    content: "";
+    position: absolute;
+    left: 10%; right: 10%; bottom: -4px; height: 18px;
+    border-radius: 50%;
+    border: 1.8px solid rgba(125, 211, 252, .85);
+    box-shadow: 0 0 12px rgba(56, 189, 248, .75), inset 0 0 8px rgba(224, 242, 254, .55);
+    pointer-events: none;
+    z-index: 0;
+    animation: bx-mega-ring calc(2.4s * var(--bx-spd, 1)) ease-in-out infinite;
+}
+.bx-mon.is-mega.ko::after { opacity: 0 !important; }
+@keyframes bx-mega-glow {
+    50% { filter: drop-shadow(0 0 10px rgba(255, 255, 255, .95)) drop-shadow(0 0 22px rgba(56, 189, 248, .82)) brightness(1.06); }
+}
+@keyframes bx-mega-ring {
+    50% { transform: scale(1.07); opacity: .62; }
+}
