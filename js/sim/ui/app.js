@@ -267,7 +267,8 @@
         go(screen) {
             if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
-            if (screen === 'battle' && this.screen !== 'battle') this.startBattleMusic(true);
+            const isPlayScreen = (s) => s === 'battle' || s === 'replay';
+            if (isPlayScreen(screen) && !isPlayScreen(this.screen)) this.startBattleMusic(true);
             else if (screen === 'setup' || screen === 'result') this.stopBattleMusic();
             this.screen = screen; this.syncPageSubtitle(); this.render();
             if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
@@ -302,7 +303,7 @@
                     audio.loop = false;
                     audio.preload = 'auto';
                     audio.addEventListener('ended', () => {
-                        if (this.screen === 'battle' && this._bgm === audio) this.startBattleMusic(true);
+                        if ((this.screen === 'battle' || this.screen === 'replay') && this._bgm === audio) this.startBattleMusic(true);
                     });
                     this._bgm = audio;
                 }
@@ -315,7 +316,7 @@
                         if (this._bgmUnlock || !this.doc || !this.doc.addEventListener) return;
                         const unlock = () => {
                             this._bgmUnlock = false;
-                            if (this.screen === 'battle' && this._bgm && !this.musicMuted && this.musicVol > 0) {
+                            if ((this.screen === 'battle' || this.screen === 'replay') && this._bgm && !this.musicMuted && this.musicVol > 0) {
                                 this._bgm.play().catch(() => {});
                             }
                         };
@@ -344,10 +345,10 @@
             if (this._bgm) {
                 this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
                 this._bgm.muted = !!this.musicMuted;
-                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle' && this._bgm.paused) {
+                if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay') && this._bgm.paused) {
                     this._bgm.play().catch(() => {});
                 }
-            } else if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') {
+            } else if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay')) {
                 this.startBattleMusic(false);
             }
         }
@@ -357,9 +358,9 @@
             if (this._bgm) {
                 this._bgm.muted = !!this.musicMuted;
                 this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
-                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') this._bgm.play().catch(() => {});
+                if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay')) this._bgm.play().catch(() => {});
                 else if (this.musicMuted) { try { this._bgm.pause(); } catch (e) { /* ignore */ } }
-            } else if (!this.musicMuted && this.screen === 'battle') {
+            } else if (!this.musicMuted && (this.screen === 'battle' || this.screen === 'replay')) {
                 this.startBattleMusic(false);
             }
         }
@@ -2416,7 +2417,7 @@
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [this.balls(v.sides[own]), v.sides[own].active.map((m, k) => this.plate(m, true, k, own))]),
                 this.notes(v),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'T' + v.turn])]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'Turn ' + v.turn])]),
                 tip]);
             const Props = (this.win && this.win.Sim && this.win.Sim.Props) || globalThis.Sim && globalThis.Sim.Props;
             if (Props && Props.loadStadium) {
@@ -2944,7 +2945,7 @@
                     this.btn('\u25b6\ufe0e|', () => { this.stopReplay(); this.advanceReplay(); }, { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'Next turn (Right)', 'aria-label': 'Next turn', 'data-autofocus': '1' }),
                     this.btn('\u23ed', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'End', 'aria-label': 'To end' })
                 ]),
-                h('div', { class: 'bx-scrub-row' }, [scrubber, h('span', { class: 'bx-scrub-lbl', text: 'T' + bt.turn + '/' + totalTurns })])
+                h('div', { class: 'bx-scrub-row' }, [scrubber, h('span', { class: 'bx-scrub-lbl', text: 'Turn ' + bt.turn + '/' + totalTurns })])
             ]);
             const keysHint = this._showKeys ? h('div', { class: 'bx-keys-pop', role: 'tooltip' }, [
                 'Space: Play/Pause · \u2190/\u2192: Turn · R: Restart · 1\u20134: Move · Double-click field: Skip anim'
@@ -2952,7 +2953,7 @@
             return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [
                 h('div', { class: 'bt-bar' }, [
                     this.btn('\u2039 Back', () => { this.stopReplay(); this.go('setup'); }, { class: 'sim-btn' }),
-                    h('strong', { class: 'bt-turn', text: 'Replay · T' + bt.turn + (r.atEnd ? ' (End)' : '') }),
+                    h('strong', { class: 'bt-turn', text: 'Replay · Turn ' + bt.turn + (r.atEnd ? ' (End)' : '') }),
                     h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed }),
                     h('span', { class: 'sim-spacer' }),
                     this.btn('?', () => { this._showKeys = !this._showKeys; this.render(); }, { class: 'sim-btn bx-icon-btn', title: 'Shortcuts & skip hint (?)', 'aria-label': 'Keyboard shortcuts', 'aria-pressed': String(!!this._showKeys) })

@@ -5771,19 +5771,6 @@ button.sheet-cell:hover {
 /* Normalized sprite pixel rendering */
 .bx-mon .bx-sprite { image-rendering: pixelated; }
 
-/* Subtle side portrait badges for trainers */
-.bx-trainer {
-    height: 14% !important;
-    padding: 2px;
-    border-radius: 999px;
-    border: 1px solid var(--vgc-border);
-    background: rgba(15, 23, 42, .62);
-    opacity: .88;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
-}
-.bx-trainer.foe { right: 1.5%; bottom: auto; top: 14%; }
-.bx-trainer.own { left: 1.5%; bottom: 2.5%; transform: scaleX(-1); }
-
 /* Single compact transport icon bar */
 .bx-ctrl.bx-transport {
     display: inline-flex;
@@ -5845,7 +5832,7 @@ button.sheet-cell:hover {
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Consolidated top field-state strip (weather, terrain, rooms, Tailwind) */
+/* Consolidated top field-state strip — clean inline text, no pill clutter */
 .bx-field-strip {
     position: absolute;
     top: 6px;
@@ -5855,26 +5842,32 @@ button.sheet-cell:hover {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 4px;
-    max-width: 62%;
+    gap: 10px;
+    max-width: 64%;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: rgba(11, 17, 32, .84);
-    border: 1px solid var(--vgc-border);
-    backdrop-filter: blur(6px);
+    padding: 2px 10px;
+    border-radius: 4px;
+    background: rgba(11, 17, 32, .62);
+    border: 1px solid rgba(148, 163, 184, .16);
+    backdrop-filter: blur(4px);
 }
 .bx-field-strip::-webkit-scrollbar { display: none; }
 .bx-field-strip .bx-chip {
     white-space: nowrap;
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, .14);
-    background: rgba(30, 41, 59, .78);
-    color: #f1f5f9;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #e2e8f0;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+}
+.bx-field-strip .bx-chip + .bx-chip::before {
+    content: "\00b7";
+    margin-right: 10px;
+    color: #64748b;
 }
 
 /* Doubles readability guards: never truncate Pokemon names, clean single-row metadata */

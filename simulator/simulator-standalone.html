@@ -9052,19 +9052,6 @@ button.sheet-cell:hover {
 /* Normalized sprite pixel rendering */
 .bx-mon .bx-sprite { image-rendering: pixelated; }
 
-/* Subtle side portrait badges for trainers */
-.bx-trainer {
-    height: 14% !important;
-    padding: 2px;
-    border-radius: 999px;
-    border: 1px solid var(--vgc-border);
-    background: rgba(15, 23, 42, .62);
-    opacity: .88;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
-}
-.bx-trainer.foe { right: 1.5%; bottom: auto; top: 14%; }
-.bx-trainer.own { left: 1.5%; bottom: 2.5%; transform: scaleX(-1); }
-
 /* Single compact transport icon bar */
 .bx-ctrl.bx-transport {
     display: inline-flex;
@@ -9126,7 +9113,7 @@ button.sheet-cell:hover {
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Consolidated top field-state strip (weather, terrain, rooms, Tailwind) */
+/* Consolidated top field-state strip — clean inline text, no pill clutter */
 .bx-field-strip {
     position: absolute;
     top: 6px;
@@ -9136,26 +9123,32 @@ button.sheet-cell:hover {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 4px;
-    max-width: 62%;
+    gap: 10px;
+    max-width: 64%;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: rgba(11, 17, 32, .84);
-    border: 1px solid var(--vgc-border);
-    backdrop-filter: blur(6px);
+    padding: 2px 10px;
+    border-radius: 4px;
+    background: rgba(11, 17, 32, .62);
+    border: 1px solid rgba(148, 163, 184, .16);
+    backdrop-filter: blur(4px);
 }
 .bx-field-strip::-webkit-scrollbar { display: none; }
 .bx-field-strip .bx-chip {
     white-space: nowrap;
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, .14);
-    background: rgba(30, 41, 59, .78);
-    color: #f1f5f9;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #e2e8f0;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+}
+.bx-field-strip .bx-chip + .bx-chip::before {
+    content: "\00b7";
+    margin-right: 10px;
+    color: #64748b;
 }
 
 /* Doubles readability guards: never truncate Pokemon names, clean single-row metadata */
@@ -33952,7 +33945,8 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
         go(screen) {
             if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
-            if (screen === 'battle' && this.screen !== 'battle') this.startBattleMusic(true);
+            const isPlayScreen = (s) => s === 'battle' || s === 'replay';
+            if (isPlayScreen(screen) && !isPlayScreen(this.screen)) this.startBattleMusic(true);
             else if (screen === 'setup' || screen === 'result') this.stopBattleMusic();
             this.screen = screen; this.syncPageSubtitle(); this.render();
             if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
@@ -33987,7 +33981,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     audio.loop = false;
                     audio.preload = 'auto';
                     audio.addEventListener('ended', () => {
-                        if (this.screen === 'battle' && this._bgm === audio) this.startBattleMusic(true);
+                        if ((this.screen === 'battle' || this.screen === 'replay') && this._bgm === audio) this.startBattleMusic(true);
                     });
                     this._bgm = audio;
                 }
@@ -34000,7 +33994,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                         if (this._bgmUnlock || !this.doc || !this.doc.addEventListener) return;
                         const unlock = () => {
                             this._bgmUnlock = false;
-                            if (this.screen === 'battle' && this._bgm && !this.musicMuted && this.musicVol > 0) {
+                            if ((this.screen === 'battle' || this.screen === 'replay') && this._bgm && !this.musicMuted && this.musicVol > 0) {
                                 this._bgm.play().catch(() => {});
                             }
                         };
@@ -34029,10 +34023,10 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (this._bgm) {
                 this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
                 this._bgm.muted = !!this.musicMuted;
-                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle' && this._bgm.paused) {
+                if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay') && this._bgm.paused) {
                     this._bgm.play().catch(() => {});
                 }
-            } else if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') {
+            } else if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay')) {
                 this.startBattleMusic(false);
             }
         }
@@ -34042,9 +34036,9 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             if (this._bgm) {
                 this._bgm.muted = !!this.musicMuted;
                 this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
-                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') this._bgm.play().catch(() => {});
+                if (!this.musicMuted && this.musicVol > 0 && (this.screen === 'battle' || this.screen === 'replay')) this._bgm.play().catch(() => {});
                 else if (this.musicMuted) { try { this._bgm.pause(); } catch (e) { /* ignore */ } }
-            } else if (!this.musicMuted && this.screen === 'battle') {
+            } else if (!this.musicMuted && (this.screen === 'battle' || this.screen === 'replay')) {
                 this.startBattleMusic(false);
             }
         }
@@ -36101,7 +36095,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [this.balls(v.sides[own]), v.sides[own].active.map((m, k) => this.plate(m, true, k, own))]),
                 this.notes(v),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'T' + v.turn])]),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'Turn ' + v.turn])]),
                 tip]);
             const Props = (this.win && this.win.Sim && this.win.Sim.Props) || globalThis.Sim && globalThis.Sim.Props;
             if (Props && Props.loadStadium) {
@@ -36629,7 +36623,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
                     this.btn('\u25b6\ufe0e|', () => { this.stopReplay(); this.advanceReplay(); }, { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'Next turn (Right)', 'aria-label': 'Next turn', 'data-autofocus': '1' }),
                     this.btn('\u23ed', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'End', 'aria-label': 'To end' })
                 ]),
-                h('div', { class: 'bx-scrub-row' }, [scrubber, h('span', { class: 'bx-scrub-lbl', text: 'T' + bt.turn + '/' + totalTurns })])
+                h('div', { class: 'bx-scrub-row' }, [scrubber, h('span', { class: 'bx-scrub-lbl', text: 'Turn ' + bt.turn + '/' + totalTurns })])
             ]);
             const keysHint = this._showKeys ? h('div', { class: 'bx-keys-pop', role: 'tooltip' }, [
                 'Space: Play/Pause · \u2190/\u2192: Turn · R: Restart · 1\u20134: Move · Double-click field: Skip anim'
@@ -36637,7 +36631,7 @@ root.MoveFX = { FX, PX_SPRITES, CUSTOM_MOVES, move, protect, stat, faint, swap, 
             return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [
                 h('div', { class: 'bt-bar' }, [
                     this.btn('\u2039 Back', () => { this.stopReplay(); this.go('setup'); }, { class: 'sim-btn' }),
-                    h('strong', { class: 'bt-turn', text: 'Replay · T' + bt.turn + (r.atEnd ? ' (End)' : '') }),
+                    h('strong', { class: 'bt-turn', text: 'Replay · Turn ' + bt.turn + (r.atEnd ? ' (End)' : '') }),
                     h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed }),
                     h('span', { class: 'sim-spacer' }),
                     this.btn('?', () => { this._showKeys = !this._showKeys; this.render(); }, { class: 'sim-btn bx-icon-btn', title: 'Shortcuts & skip hint (?)', 'aria-label': 'Keyboard shortcuts', 'aria-pressed': String(!!this._showKeys) })
