@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Move Animation Test Kit — Pokémon Champions</title>
+<link rel="stylesheet" href="../css/simulator.css">
+<style>
+  :root {
+    --tk-bg: #070b14;
+    --tk-panel: #0e1526;
+    --tk-panel2: #141d33;
+    --tk-border: #243252;
+    --tk-text: #e2e8f0;
+    --tk-muted: #94a3b8;
+    --tk-accent: #38bdf8;
+    --tk-gold: #facc15;
+    --tk-red: #ef4444;
+    --tk-green: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--tk-bg); color: var(--tk-text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .tk-app {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    grid-template-rows: 54px 1fr;
+    height: 100vh;
+    width: 100vw;
+  }
+  .tk-header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 18px;
+    background: var(--tk-panel);
+    border-bottom: 1px solid var(--tk-border);
+  }
+  .tk-brand { font-size: 16px; font-weight: 800; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+  .tk-badge {
+    font-size: 10px; font-weight: 800; letter-spacing: .6px;
+    padding: 2px 7px; border-radius: 99px;
+    background: #1e293b; color: var(--tk-accent); border: 1px solid #334155;
+  }
+  .tk-header-stats { margin-left: auto; font-size: 12px; color: var(--tk-muted); display: flex; gap: 14px; align-items: center; }
+  .tk-header-stats b { color: var(--tk-text); }
+  .tk-sidebar {
+    background: var(--tk-panel);
+    border-right: 1px solid var(--tk-border);
+    display: flex; flex-direction: column;
+    min-height: 0;
+  }
+  .tk-search-box { padding: 10px; border-bottom: 1px solid var(--tk-border); display: flex; flex-direction: column; gap: 8px; }
+  .tk-input, .tk-select {
+    width: 100%; padding: 7px 10px; border-radius: 8px;
+    background: var(--tk-bg); color: var(--tk-text);
+    border: 1px solid var(--tk-border); font-size: 12.5px; outline: none;
+  }
+  .tk-input:focus, .tk-select:focus { border-color: var(--tk-accent); }
+  .tk-tabs { display: flex; gap: 4px; }
+  .tk-tab {
+    flex: 1; padding: 5px 6px; font-size: 11px; font-weight: 700;
+    background: var(--tk-bg); color: var(--tk-muted);
+    border: 1px solid var(--tk-border); border-radius: 7px; cursor: pointer;
+  }
+  .tk-tab.active { background: #0c4a6e; color: #e0f2fe; border-color: var(--tk-accent); }
+  .tk-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+  .tk-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 7px; cursor: pointer;
+    background: transparent; border: 1px solid transparent;
+    color: var(--tk-text); text-align: left; font-size: 12.5px; width: 100%;
+  }
+  .tk-item:hover { background: var(--tk-panel2); }
+  .tk-item.active { background: #0c4a6e; border-color: var(--tk-accent); }
+  .tk-item-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tk-item-tag {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    padding: 1px 6px; border-radius: 99px; background: #1e293b; color: var(--tk-muted);
+    flex-shrink: 0;
+  }
+  .tk-item-tag.custom { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+  .tk-item-tag.fallback { background: #1e1b4b; color: #a5b4fc; border: 1px solid #3730a3; }
+  .tk-item-tag.fx { background: #422006; color: #fde047; border: 1px solid #854d0e; }
+
+  .tk-main {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 14px; overflow-y: auto; min-width: 0;
+  }
+  .tk-stage-wrap {
+    width: 100%; max-width: 920px; margin: 0 auto;
+    border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--tk-border);
+    box-shadow: 0 18px 40px rgba(0,0,0,.55);
+    background: #000;
+    position: relative;
+  }
+  .tk-stage-wrap .bx-scene {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+    margin: 0;
+  }
+  .tk-stage-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; pointer-events: none; z-index: 0;
+  }
+  .tk-fx-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .tk-now-playing {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    max-width: 920px; width: 100%; margin: 0 auto;
+    padding: 10px 14px; border-radius: 10px;
+    background: var(--tk-panel); border: 1px solid var(--tk-border);
+  }
+  .tk-now-title { font-size: 15px; font-weight: 800; }
+  .tk-meta-pill {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+    background: #1e293b; color: #cbd5e1;
+  }
+  .tk-controls {
+    max-width: 920px; width: 100%; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    padding: 12px; border-radius: 10px;
+    background: var(--tk-panel); border: 1px solid var(--tk-border);
+  }
+  .tk-ctrl { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--tk-muted); font-weight: 700; }
+  .tk-ctrl-row { display: flex; gap: 6px; align-items: center; }
+  .tk-actions {
+    max-width: 920px; width: 100%; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .tk-btn {
+    padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--tk-border);
+    background: var(--tk-panel2); color: var(--tk-text);
+  }
+  .tk-btn:hover { border-color: var(--tk-accent); }
+  .tk-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .tk-btn.primary:hover { background: #0369a1; }
+  .tk-btn.active { background: #14532d; border-color: #22c55e; color: #dcfce7; }
+  .tk-btn.danger { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; }
+  .tk-log {
+    max-width: 920px; width: 100%; margin: 0 auto;
+    padding: 8px 12px; border-radius: 8px;
+    background: var(--tk-bg); border: 1px solid var(--tk-border);
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--tk-muted);
+    max-height: 92px; overflow-y: auto;
+  }
+  .tk-log div { padding: 1px 0; }
+  .tk-log .ok { color: #4ade80; }
+  .tk-log .err { color: #f87171; }
+  .tk-log .info { color: #38bdf8; }
+  .tk-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tk-text); cursor: pointer; font-weight: 600; }
+  .bx-mon { transition: filter .2s ease; }
+  .bx-mon .bx-sprite { image-rendering: pixelated; }
+  .tk-hp-mini {
+    position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%);
+    width: 82px; height: 7px; background: #0f172a; border: 1px solid #334155;
+    border-radius: 99px; overflow: hidden;
+  }
+  .tk-hp-mini > i { display: block; height: 100%; width: 100%; background: #22c55e; transition: width .18s ease; }
+  .tk-elements-panel {
+    max-width: 920px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .tk-el-inspector {
+    background: var(--tk-panel); border: 1px solid var(--tk-border);
+    border-radius: 12px; padding: 16px;
+    display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start;
+  }
+  .tk-el-preview-box {
+    width: 230px; height: 230px; border-radius: 10px;
+    border: 1px solid var(--tk-border);
+    display: flex; align-items: center; justify-content: center;
+    background-image: linear-gradient(45deg, #162033 25%, transparent 25%), linear-gradient(-45deg, #162033 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #162033 75%), linear-gradient(-45deg, transparent 75%, #162033 75%);
+    background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    background-color: #0b1120;
+    position: relative; overflow: hidden;
+  }
+  .tk-el-preview-box.bg-light {
+    background-color: #e2e8f0;
+    background-image: linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+  }
+  .tk-el-preview-box.bg-green { background: #14532d; }
+  .tk-el-preview-box canvas, .tk-el-preview-box img {
+    max-width: 84%; max-height: 84%; image-rendering: pixelated; object-fit: contain;
+  }
+  .tk-el-meta { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .tk-el-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tk-el-title { font-size: 20px; font-weight: 800; }
+  .tk-el-specs {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px;
+  }
+  .tk-spec-card {
+    background: var(--tk-bg); border: 1px solid var(--tk-border);
+    border-radius: 8px; padding: 8px 10px;
+  }
+  .tk-spec-card small { display: block; color: var(--tk-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .tk-spec-card b { display: block; font-size: 13px; margin-top: 2px; color: var(--tk-text); font-family: ui-monospace, Consolas, monospace; }
+  .tk-el-usedby { display: flex; flex-wrap: wrap; gap: 5px; max-height: 78px; overflow-y: auto; }
+  .tk-chip-btn {
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    background: #1e293b; color: #e2e8f0; border: 1px solid #334155; cursor: pointer;
+  }
+  .tk-chip-btn:hover { border-color: var(--tk-accent); color: #fff; }
+  .tk-el-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px;
+  }
+  .tk-el-card {
+    background: var(--tk-panel); border: 1px solid var(--tk-border);
+    border-radius: 10px; padding: 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    transition: border-color .15s, transform .15s;
+  }
+  .tk-el-card:hover { border-color: var(--tk-accent); transform: translateY(-1px); }
+  .tk-el-card.active { border-color: var(--tk-accent); background: #0c2238; box-shadow: 0 0 0 1px var(--tk-accent); }
+  .tk-el-thumb {
+    width: 68px; height: 68px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: #0b1120; border: 1px solid #1e293b;
+  }
+  .tk-el-thumb canvas, .tk-el-thumb img { max-width: 82%; max-height: 82%; image-rendering: pixelated; object-fit: contain; }
+  .tk-el-card-name { font-size: 12.5px; font-weight: 700; color: var(--tk-text); }
+  .tk-el-card-info { font-size: 10.5px; color: var(--tk-muted); font-family: ui-monospace, Consolas, monospace; text-align: center; }
+  .tk-el-badge { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: #1e293b; color: #94a3b8; }
+  .tk-el-badge.custom { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+  .tk-compare-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  @media (max-width: 820px) {
+    html, body { overflow: auto; }
+    .tk-app { grid-template-columns: 1fr; grid-template-rows: 52px auto 1fr; height: auto; }
+    .tk-sidebar { max-height: 260px; border-right: none; border-bottom: 1px solid var(--tk-border); }
+    .tk-el-inspector { grid-template-columns: 1fr; justify-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="tk-app">
+  <header class="tk-header">
+    <div class="tk-brand">
+      🎬 Move Animation Test Kit
+      <span class="tk-badge">LIVE ASSETS</span>
+    </div>
+    <div class="tk-header-stats">
+      <span>Custom: <b id="statCustom">0</b></span>
+      <span>Types: <b>18</b></span>
+      <span>Sprites: <b id="statSprites">0</b></span>
+      <span id="statProps">Props: checking…</span>
+    </div>
+  </header>
+
+  <aside class="tk-sidebar">
+    <div class="tk-search-box">
+      <input id="searchInput" class="tk-input" type="search" placeholder="Search moves, types, or FX…">
+      <div class="tk-tabs">
+        <button class="tk-tab active" data-tab="custom">Custom</button>
+        <button class="tk-tab" data-tab="types">Type FX</button>
+        <button class="tk-tab" data-tab="special">Special</button>
+        <button class="tk-tab" data-tab="elements">Elements</button>
+      </div>
+    </div>
+    <div id="moveList" class="tk-list"></div>
+  </aside>
+
+  <main class="tk-main">
+    <div class="tk-stage-wrap">
+      <div id="scene" class="bx-scene bx-fxed has-custom-bg">
+        <img id="stageBg" class="tk-stage-bg" src="../assets/props/stadium.png" alt="Stadium background" decoding="sync">
+        <canvas id="fxGround" class="tk-fx-canvas" style="z-index:1"></canvas>
+        <canvas id="fxAir" class="tk-fx-canvas" style="z-index:3"></canvas>
+
+        <div id="foe0" class="bx-mon foe s0" data-side="1" data-slot="0" data-uid="1:0">
+          <img class="bx-sprite" alt="Foe 1">
+          <div class="tk-hp-mini"><i id="hp-1-0"></i></div>
+          <span class="bx-shadow"></span>
+        </div>
+        <div id="foe1" class="bx-mon foe s1" data-side="1" data-slot="1" data-uid="1:1">
+          <img class="bx-sprite" alt="Foe 2">
+          <div class="tk-hp-mini"><i id="hp-1-1"></i></div>
+          <span class="bx-shadow"></span>
+        </div>
+        <div id="own0" class="bx-mon own s0" data-side="0" data-slot="0" data-uid="0:0">
+          <img class="bx-sprite" alt="Own 1">
+          <div class="tk-hp-mini"><i id="hp-0-0"></i></div>
+          <span class="bx-shadow"></span>
+        </div>
+        <div id="own1" class="bx-mon own s1" data-side="0" data-slot="1" data-uid="0:1">
+          <img class="bx-sprite" alt="Own 2">
+          <div class="tk-hp-mini"><i id="hp-0-1"></i></div>
+          <span class="bx-shadow"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tk-actions">
+      <button id="btnPlay" class="tk-btn primary">▶ Play</button>
+      <button id="btnPrev" class="tk-btn">◀ Prev</button>
+      <button id="btnNext" class="tk-btn">Next ▶</button>
+      <button id="btnLoop" class="tk-btn">↻ Loop</button>
+      <button id="btnPlayAll" class="tk-btn">⏭ Showcase All</button>
+      <button id="btnResetHp" class="tk-btn">Reset HP</button>
+      <label class="tk-check"><input id="chkSpread" type="checkbox"> Hit both foes</label>
+      <label class="tk-check"><input id="chkShiny" type="checkbox"> Shiny sprites</label>
+      <label class="tk-check"><input id="chkFromFoe" type="checkbox"> Cast from foe</label>
+    </div>
+
+    <div class="tk-now-playing">
+      <span id="nowTitle" class="tk-now-title">Select a move to preview</span>
+      <span id="nowKind" class="tk-meta-pill">—</span>
+      <span id="nowType" class="tk-meta-pill">—</span>
+      <span id="nowCat" class="tk-meta-pill">—</span>
+      <span id="nowHits" class="tk-meta-pill">1 hit</span>
+      <span id="nowStatus" class="tk-meta-pill" style="margin-left:auto">Idle</span>
+    </div>
+
+    <div class="tk-controls">
+      <label class="tk-ctrl">Attacker
+        <select id="selAttacker" class="tk-select"></select>
+      </label>
+      <label class="tk-ctrl">Target
+        <select id="selTarget" class="tk-select"></select>
+      </label>
+      <label class="tk-ctrl">Speed
+        <select id="selSpeed" class="tk-select">
+          <option value="0.25">0.25× (Slow-Mo)</option>
+          <option value="0.5">0.5×</option>
+          <option value="0.75" selected>0.75× (Default)</option>
+          <option value="1">1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
+      <label class="tk-ctrl">Hits (Multi-Hit Test)
+        <select id="selHits" class="tk-select">
+          <option value="1" selected>1 hit</option>
+          <option value="2">2 hits</option>
+          <option value="3">3 hits</option>
+          <option value="4">4 hits</option>
+          <option value="5">5 hits</option>
+        </select>
+      </label>
+      <label class="tk-ctrl">Effectiveness
+        <select id="selMult" class="tk-select">
+          <option value="0.5">0.5× (Resist)</option>
+          <option value="1" selected>1× (Neutral)</option>
+          <option value="2">2× (Super Effective)</option>
+          <option value="4">4× (Quad Weak)</option>
+        </select>
+      </label>
+      <label class="tk-ctrl">Knock Off Item
+        <select id="selItem" class="tk-select">
+          <option value="Leftovers" selected>Leftovers</option>
+          <option value="Choice Scarf">Choice Scarf</option>
+          <option value="Life Orb">Life Orb</option>
+          <option value="Focus Sash">Focus Sash</option>
+          <option value="Assault Vest">Assault Vest</option>
+          <option value="Sitrus Berry">Sitrus Berry</option>
+          <option value="">None (No item)</option>
+        </select>
+      </label>
+      <label class="tk-ctrl">Weather
+        <select id="selWeather" class="tk-select">
+          <option value="">Clear</option>
+          <option value="sun">Sun</option>
+          <option value="harshsun">Harsh Sun</option>
+          <option value="rain">Rain</option>
+          <option value="heavyrain">Heavy Rain</option>
+          <option value="sand">Sandstorm</option>
+          <option value="snow">Snow</option>
+        </select>
+      </label>
+      <label class="tk-ctrl">Terrain
+        <select id="selTerrain" class="tk-select">
+          <option value="">None</option>
+          <option value="electric">Electric</option>
+          <option value="grassy">Grassy</option>
+          <option value="misty">Misty</option>
+          <option value="psychic">Psychic</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="elementsPanel" class="tk-elements-panel" hidden>
+      <div class="tk-el-inspector">
+        <div id="elPreviewBox" class="tk-el-preview-box">
+          <canvas id="elPreviewCanvas" width="192" height="192"></canvas>
+          <img id="elPreviewImg" alt="" hidden>
+        </div>
+        <div class="tk-el-meta">
+          <div class="tk-el-title-row">
+            <span id="elTitle" class="tk-el-title">—</span>
+            <span id="elSourceBadge" class="tk-el-badge">Built-in</span>
+          </div>
+          <div class="tk-el-specs">
+            <div class="tk-spec-card"><small>Pixel Grid Size</small><b id="elGridSize">—</b></div>
+            <div class="tk-spec-card"><small>Aspect Ratio</small><b id="elRatio">—</b></div>
+            <div class="tk-spec-card"><small>Recommended PNG</small><b id="elRecSize">—</b></div>
+            <div class="tk-spec-card"><small>Replace File Path</small><b id="elPath" style="font-size:11px">—</b></div>
+          </div>
+          <div class="tk-compare-row">
+            <button id="btnElBg" class="tk-btn">BG: Dark Checker</button>
+            <button id="btnElGrid" class="tk-btn active">Pixel Grid: ON</button>
+            <label class="tk-btn" style="display:inline-flex;align-items:center;gap:6px">
+              Preview Local PNG
+              <input id="elFileInput" type="file" accept="image/png,image/webp,image/gif" hidden>
+            </label>
+            <button id="btnElClearLocal" class="tk-btn" hidden>Clear Local</button>
+          </div>
+          <div>
+            <small style="color:var(--tk-muted);font-weight:700;font-size:10.5px;text-transform:uppercase">Used by Custom Moves (<span id="elUsedCount">0</span>)</small>
+            <div id="elUsedBy" class="tk-el-usedby" style="margin-top:5px"></div>
+          </div>
+        </div>
+      </div>
+      <div id="elGrid" class="tk-el-grid"></div>
+    </div>
+
+    <div id="logBox" class="tk-log"></div>
+  </main>
+</div>
+
+<script src="../js/sim/props.js"></script>
+<script src="../js/sim/ui/fieldfx.js"></script>
+<script src="../js/sim/ui/movefx.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const SPECIES = [
+    'Charizard', 'Garchomp', 'Flutter Mane', 'Incineroar', 'Rillaboom', 'Urshifu',
+    'Mimikyu', 'Palafin-Hero', 'Kyogre', 'Groudon', 'Rayquaza', 'Miraidon',
+    'Koraidon', 'Weavile', 'Skeledirge', 'Meowscarada', 'Tinkaton', 'Gholdengo',
+    'Zacian-Crowned', 'Zamazenta-Crowned', 'Calyrex-Shadow', 'Calyrex-Ice',
+    'Dragapult', 'Kingambit', 'Heatran', 'Zapdos', 'Dragonite', 'Gardevoir'
+  ];
+  const TYPES = ['Normal','Fire','Water','Grass','Electric','Ice','Fighting','Poison','Ground','Flying','Psychic','Bug','Rock','Ghost','Dragon','Dark','Steel','Fairy'];
+  const CATS = ['Physical','Special','Status'];
+  const SPECIAL_FX = [
+    { id: 'protect', name: 'Protect', kind: 'protect' },
+    { id: 'detect', name: 'Detect', kind: 'protect' },
+    { id: 'spikyshield', name: 'Spiky Shield', kind: 'protect' },
+    { id: 'mega', name: 'Mega Evolution', kind: 'mega' },
+    { id: 'tera-fire', name: 'Terastallize (Fire)', kind: 'tera', teraType: 'Fire' },
+    { id: 'tera-water', name: 'Terastallize (Water)', kind: 'tera', teraType: 'Water' },
+    { id: 'tera-stellar', name: 'Terastallize (Stellar)', kind: 'tera', teraType: 'Stellar' },
+    { id: 'dynamax', name: 'Dynamax', kind: 'dynamax' },
+    { id: 'stat-up', name: 'Stat Boost (+2 Atk)', kind: 'stat', stat: 'atk', delta: 2 },
+    { id: 'stat-down', name: 'Stat Drop (−2 SpA)', kind: 'stat', stat: 'spa', delta: -2 },
+    { id: 'berry', name: 'Eat Sitrus Berry', kind: 'berry', berry: 'Sitrus Berry' },
+    { id: 'ail-brn', name: 'Ailment: Burn', kind: 'ailment', ail: 'brn' },
+    { id: 'ail-par', name: 'Ailment: Paralysis', kind: 'ailment', ail: 'par' },
+    { id: 'ail-psn', name: 'Ailment: Poison', kind: 'ailment', ail: 'psn' },
+    { id: 'ail-frz', name: 'Ailment: Freeze', kind: 'ailment', ail: 'frz' },
+    { id: 'ail-slp', name: 'Ailment: Sleep', kind: 'ailment', ail: 'slp' },
+    { id: 'crit', name: 'Critical Hit', kind: 'crit' },
+    { id: 'miss', name: 'Miss / Avoid', kind: 'miss' }
+  ];
+
+  const el = (id) => document.getElementById(id);
+  const scene = el('scene');
+  const logBox = el('logBox');
+  const moveDB = new Map();
+  let customKeys = [];
+  let activeTab = 'custom';
+  let currentList = [];
+  let selectedIdx = 0;
+  let playing = false;
+  let loopOn = false;
+  let showcaseOn = false;
+
+  const hpState = { '0:0': 100, '0:1': 100, '1:0': 100, '1:1': 100 };
+
+  function log(msg, cls) {
+    const d = document.createElement('div');
+    d.className = cls || '';
+    d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    logBox.appendChild(d);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function slug(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
+  }
+
+  function spriteUrl(name, back, shiny) {
+    const dir = back ? (shiny ? 'ani-back-shiny' : 'ani-back') : (shiny ? 'ani-shiny' : 'ani');
+    const key = slug(name).replace('-crowned', 'crowned');
+    return `https://play.pokemonshowdown.com/sprites/${dir}/${key}.gif`;
+  }
+
+  function setSprites() {
+    const atk = el('selAttacker').value;
+    const tgt = el('selTarget').value;
+    const shiny = el('chkShiny').checked;
+    const map = [
+      ['own0', atk, true],
+      ['own1', 'Rillaboom', true],
+      ['foe0', tgt, false],
+      ['foe1', 'Incineroar', false]
+    ];
+    map.forEach(([id, sp, back]) => {
+      const img = el(id).querySelector('.bx-sprite');
+      img.src = spriteUrl(sp, back, shiny);
+      img.onerror = () => {
+        if (shiny) img.src = spriteUrl(sp, back, false);
+      };
+    });
+  }
+
+  function resetHp() {
+    Object.keys(hpState).forEach((k) => {
+      hpState[k] = 100;
+      const bar = el('hp-' + k.replace(':', '-'));
+      if (bar) { bar.style.width = '100%'; bar.style.background = '#22c55e'; }
+    });
+  }
+
+  function dropHp(uid, amount) {
+    hpState[uid] = Math.max(8, hpState[uid] - amount);
+    const bar = el('hp-' + uid.replace(':', '-'));
+    if (bar) {
+      bar.style.width = hpState[uid] + '%';
+      bar.style.background = hpState[uid] > 50 ? '#22c55e' : hpState[uid] > 20 ? '#eab308' : '#ef4444';
+    }
+  }
+
+  function mountField() {
+    const w = el('selWeather').value || null;
+    const t = el('selTerrain').value || null;
+    const state = (layer) => ({ layer, weather: w, terrain: t, rooms: [], own: {}, foe: {} });
+    if (window.Sim && window.Sim.FieldFX) {
+      window.Sim.FieldFX.mount(el('fxGround'), state('ground'), false);
+      window.Sim.FieldFX.mount(el('fxAir'), state('air'), false);
+    }
+  }
+
+  function makeCtx(name, mult) {
+    const spd = Number(el('selSpeed').value) || 0.75;
+    return {
+      scene,
+      name,
+      mult: Number(mult) || 1,
+      k: () => 1 / spd,
+      onImpact: null,
+      knockedItem: null,
+      knockedItemImg: null
+    };
+  }
+
+  function loadItemImg(itemName) {
+    if (!itemName) return null;
+    const clean = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const im = new Image();
+    let retried = false;
+    im.crossOrigin = 'anonymous';
+    im.onerror = () => {
+      if (!retried) { retried = true; im.src = `https://www.serebii.net/itemdex/sprites/${clean}.png`; }
+    };
+    im.src = `https://www.serebii.net/itemdex/sprites/sv/${clean}.png`;
+    return im;
+  }
+
+  let spriteKeys = [];
+  let selectedSpriteKey = null;
+  let elBgMode = 0; // 0 dark, 1 light, 2 green
+  let elShowGrid = true;
+  const localSpriteOverrides = new Map();
+  const spriteUsageMap = new Map();
+
+  const SAMPLE_PAL = {
+    fist: { '+': '#fef08a', '#': '#ef4444', '-': '#7f1d1d' },
+    star4: { '+': '#ffffff', '#': '#facc15', '-': '#ca8a04' },
+    crystal: { '+': '#e0f2fe', '#': '#38bdf8', '-': '#0369a1' },
+    leaf: { '+': '#bbf7d0', '#': '#22c55e', '-': '#14532d' },
+    feather: { '+': '#ffffff', '#': '#bae6fd', '-': '#0284c7' },
+    shroom: { '+': '#fef08a', '#': '#a855f7', '-': '#4c1d95' },
+    note1: { '+': '#fef08a', '#': '#ec4899', '-': '#831843' },
+    note2: { '+': '#fef08a', '#': '#fb923c', '-': '#9a3412' },
+    rock: { '+': '#e7e5e4', '#': '#a8a29e', '-': '#44403c' },
+    flame: { '+': '#fef9c3', '#': '#f97316', '-': '#991b1b' },
+    flake: { '+': '#ffffff', '#': '#7dd3fc', '-': '#0369a1' },
+    skull: { '+': '#f3e8ff', '#': '#a855f7', '-': '#3b0764' },
+    bang: { '+': '#ffffff', '#': '#facc15', '-': '#dc2626' },
+    moon: { '+': '#fffbeb', '#': '#fef08a', '-': '#94a3b8' },
+    log: { '+': '#fde68a', '#': '#92400e', '-': '#451a03' },
+    hoof: { '+': '#e2e8f0', '#': '#64748b', '-': '#1e293b' },
+    fin: { '+': '#e0f2fe', '#': '#0ea5e9', '-': '#0c4a6e' },
+    spirit: { '+': '#ede9fe', '#': '#7c3aed', '-': '#1e1b4b' },
+    dish: { '+': '#fffbeb', '#': '#fb923c', '-': '#dc2626' },
+    coin: { '+': '#fef9c3', '#': '#eab308', '-': '#854d0e' },
+    fang: { '+': '#ffffff', '#': '#e2e8f0', '-': '#475569' },
+    sword: { '+': '#ffffff', '#': '#38bdf8', '-': '#1e3a8a' },
+    thorn: { '+': '#f3e8ff', '#': '#a855f7', '-': '#4c1d95' },
+    doll: { '+': '#bbf7d0', '#': '#4ade80', '-': '#166534' },
+    kick: { '+': '#ffffff', '#': '#f97316', '-': '#7c2d12' },
+    zzz: { '+': '#ffffff', '#': '#7dd3fc', '-': '#0284c7' },
+    bug: { '+': '#ecfccb', '#': '#84cc16', '-': '#3f6212' },
+    shell: { '+': '#e0f2fe', '#': '#0284c7', '-': '#0f172a' },
+    bolt: { '+': '#ffffff', '#': '#facc15', '-': '#ca8a04' },
+    lance: { '+': '#f5f3ff', '#': '#8b5cf6', '-': '#2e1065' },
+    heart: { '+': '#ffffff', '#': '#f472b6', '-': '#9d174d' },
+    padlock: { '+': '#fef08a', '#': '#94a3b8', '-': '#334155' },
+    tear: { '+': '#e0f2fe', '#': '#38bdf8', '-': '#0369a1' },
+    shield: { '+': '#fef08a', '#': '#ca8a04', '-': '#334155' },
+    cudgel: { '+': '#bbf7d0', '#': '#16a34a', '-': '#14532d' },
+    anger: { '+': '#fef08a', '#': '#ef4444', '-': '#7f1d1d' }
+  };
+
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+  function spriteMeta(key) {
+    const raw = (window.MoveFX && window.MoveFX.PX_SPRITES && window.MoveFX.PX_SPRITES[key]) || '';
+    const rows = raw.split('|');
+    const h = rows.length || 1;
+    const w = rows[0] ? rows[0].length : 1;
+    const d = gcd(w, h) || 1;
+    const scale128 = Math.max(1, Math.round(128 / Math.max(w, h)));
+    return { key, rows, w, h, ratio: `${w / d}:${h / d}`, recW: w * scale128, recH: h * scale128, path: `assets/props/fx-${key}.png` };
+  }
+
+  function drawPxSpriteToCanvas(cv, key, showGrid) {
+    const meta = spriteMeta(key);
+    const pal = SAMPLE_PAL[key] || { '+': '#ffffff', '#': '#38bdf8', '-': '#1e3a8a' };
+    const ctx = cv.getContext('2d');
+    const cw = cv.width, ch = cv.height;
+    ctx.clearRect(0, 0, cw, ch);
+    const cell = Math.max(1, Math.floor(Math.min(cw / meta.w, ch / meta.h)));
+    const ox = Math.floor((cw - cell * meta.w) / 2);
+    const oy = Math.floor((ch - cell * meta.h) / 2);
+    meta.rows.forEach((row, ry) => {
+      for (let rx = 0; rx < row.length; rx++) {
+        const ch0 = row[rx].trim();
+        if (!ch0 || ch0 === '.') continue;
+        ctx.fillStyle = pal[ch0] || pal['#'] || '#fff';
+        ctx.fillRect(ox + rx * cell, oy + ry * cell, cell, cell);
+      }
+    });
+    if (showGrid && cell >= 4) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= meta.w; x++) {
+        ctx.beginPath(); ctx.moveTo(ox + x * cell + 0.5, oy); ctx.lineTo(ox + x * cell + 0.5, oy + meta.h * cell); ctx.stroke();
+      }
+      for (let y = 0; y <= meta.h; y++) {
+        ctx.beginPath(); ctx.moveTo(ox, oy + y * cell + 0.5); ctx.lineTo(ox + meta.w * cell, oy + y * cell + 0.5); ctx.stroke();
+      }
+    }
+  }
+
+  function renderElementsInspector() {
+    if (!selectedSpriteKey && spriteKeys.length) selectedSpriteKey = spriteKeys[0];
+    if (!selectedSpriteKey) return;
+    const meta = spriteMeta(selectedSpriteKey);
+    const localUrl = localSpriteOverrides.get(selectedSpriteKey);
+    const PR = window.Sim && window.Sim.Props;
+    const customImg = PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(selectedSpriteKey) : null;
+
+    el('elTitle').textContent = selectedSpriteKey;
+    el('elGridSize').textContent = `${meta.w} × ${meta.h} px`;
+    el('elRatio').textContent = meta.ratio;
+    el('elRecSize').textContent = `${meta.recW} × ${meta.recH} px`;
+    el('elPath').textContent = meta.path;
+
+    const badge = el('elSourceBadge');
+    const pCv = el('elPreviewCanvas'), pImg = el('elPreviewImg');
+    if (localUrl) {
+      badge.textContent = 'Local Preview';
+      badge.className = 'tk-el-badge custom';
+      pCv.hidden = true; pImg.hidden = false; pImg.src = localUrl;
+      el('btnElClearLocal').hidden = false;
+    } else if (customImg && customImg.src) {
+      badge.textContent = 'Custom PNG Loaded';
+      badge.className = 'tk-el-badge custom';
+      pCv.hidden = true; pImg.hidden = false; pImg.src = customImg.src;
+      el('btnElClearLocal').hidden = true;
+    } else {
+      badge.textContent = 'Built-in Pixel Art';
+      badge.className = 'tk-el-badge';
+      pImg.hidden = true; pCv.hidden = false;
+      drawPxSpriteToCanvas(pCv, selectedSpriteKey, elShowGrid);
+      el('btnElClearLocal').hidden = true;
+    }
+
+    const box = el('elPreviewBox');
+    box.className = 'tk-el-preview-box' + (elBgMode === 1 ? ' bg-light' : elBgMode === 2 ? ' bg-green' : '');
+
+    const used = spriteUsageMap.get(selectedSpriteKey) || [];
+    el('elUsedCount').textContent = used.length;
+    const usedEl = el('elUsedBy');
+    usedEl.innerHTML = '';
+    if (!used.length) {
+      const span = document.createElement('span');
+      span.style.cssText = 'font-size:11.5px;color:var(--tk-muted)';
+      span.textContent = 'Shared / reserved element';
+      usedEl.appendChild(span);
+    } else {
+      used.forEach((mk) => {
+        const b = document.createElement('button');
+        b.className = 'tk-chip-btn';
+        const rec = moveDB.get(mk);
+        b.textContent = rec ? rec.name : mk;
+        b.onclick = () => {
+          document.querySelectorAll('.tk-tab').forEach((tb) => tb.classList.toggle('active', tb.getAttribute('data-tab') === 'custom'));
+          activeTab = 'custom';
+          setMainPanelMode(false);
+          el('searchInput').value = '';
+          buildList();
+          const idx = currentList.findIndex((x) => x.id === mk);
+          if (idx >= 0) { selectedIdx = idx; updateActiveRow(); playCurrent(); }
+        };
+        usedEl.appendChild(b);
+      });
+    }
+
+    document.querySelectorAll('.tk-el-card').forEach((c) => {
+      c.classList.toggle('active', c.getAttribute('data-key') === selectedSpriteKey);
+    });
+  }
+
+  function renderElementsGrid() {
+    const q = el('searchInput').value.trim().toLowerCase();
+    const grid = el('elGrid');
+    grid.innerHTML = '';
+    const PR = window.Sim && window.Sim.Props;
+    spriteKeys.filter((k) => !q || k.includes(q)).forEach((key) => {
+      const meta = spriteMeta(key);
+      const localUrl = localSpriteOverrides.get(key);
+      const customImg = PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(key) : null;
+      const card = document.createElement('div');
+      card.className = 'tk-el-card' + (key === selectedSpriteKey ? ' active' : '');
+      card.setAttribute('data-key', key);
+
+      const thumb = document.createElement('div');
+      thumb.className = 'tk-el-thumb';
+      if (localUrl || (customImg && customImg.src)) {
+        const im = document.createElement('img');
+        im.src = localUrl || customImg.src;
+        thumb.appendChild(im);
+      } else {
+        const cv = document.createElement('canvas');
+        cv.width = 56; cv.height = 56;
+        drawPxSpriteToCanvas(cv, key, false);
+        thumb.appendChild(cv);
+      }
+
+      const nm = document.createElement('div');
+      nm.className = 'tk-el-card-name';
+      nm.textContent = key;
+
+      const info = document.createElement('div');
+      info.className = 'tk-el-card-info';
+      info.textContent = `${meta.w}×${meta.h} · ${meta.ratio}\n${meta.recW}×${meta.recH}`;
+      info.style.whiteSpace = 'pre-line';
+
+      const b = document.createElement('span');
+      b.className = 'tk-el-badge' + ((localUrl || (customImg && customImg.src)) ? ' custom' : '');
+      b.textContent = localUrl ? 'Local' : (customImg && customImg.src) ? 'Custom' : 'Built-in';
+
+      card.append(thumb, nm, info, b);
+      card.onclick = () => { selectedSpriteKey = key; renderElementsInspector(); };
+      grid.appendChild(card);
+    });
+    renderElementsInspector();
+  }
+
+  function setMainPanelMode(isElements) {
+    const stageWrap = document.querySelector('.tk-stage-wrap');
+    const actions = document.querySelector('.tk-actions');
+    const nowPlaying = document.querySelector('.tk-now-playing');
+    const controls = document.querySelector('.tk-controls');
+    if (stageWrap) stageWrap.hidden = isElements;
+    if (actions) actions.hidden = isElements;
+    if (nowPlaying) nowPlaying.hidden = isElements;
+    if (controls) controls.hidden = isElements;
+    el('elementsPanel').hidden = !isElements;
+  }
+
+  function buildList() {
+    const q = el('searchInput').value.trim().toLowerCase();
+    const listEl = el('moveList');
+    listEl.innerHTML = '';
+
+    if (activeTab === 'elements') {
+      setMainPanelMode(true);
+      const filtered = spriteKeys.filter((k) => !q || k.includes(q));
+      filtered.forEach((key) => {
+        const meta = spriteMeta(key);
+        const b = document.createElement('button');
+        b.className = 'tk-item' + (key === selectedSpriteKey ? ' active' : '');
+        b.innerHTML = `<span class="tk-item-name">${key}</span><span class="tk-item-tag fx">${meta.w}×${meta.h} (${meta.ratio})</span>`;
+        b.onclick = () => {
+          selectedSpriteKey = key;
+          listEl.querySelectorAll('.tk-item').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          renderElementsInspector();
+        };
+        listEl.appendChild(b);
+      });
+      renderElementsGrid();
+      return;
+    }
+
+    setMainPanelMode(false);
+    if (activeTab === 'custom') {
+      currentList = customKeys
+        .map((k) => {
+          const rec = moveDB.get(k);
+          return {
+            id: k,
+            name: rec ? rec.name : k,
+            type: rec ? rec.type : 'Normal',
+            cat: rec ? (rec.damage_class || 'Physical') : 'Physical',
+            kind: 'custom'
+          };
+        })
+        .filter((x) => !q || x.name.toLowerCase().includes(q) || x.id.includes(q) || x.type.toLowerCase().includes(q));
+    } else if (activeTab === 'types') {
+      currentList = [];
+      TYPES.forEach((t) => CATS.forEach((c) => {
+        const name = `${t} (${c})`;
+        if (!q || name.toLowerCase().includes(q)) {
+          currentList.push({ id: `${t}-${c}`.toLowerCase(), name, type: t, cat: c, kind: 'fallback' });
+        }
+      }));
+    } else {
+      currentList = SPECIAL_FX
+        .filter((x) => !q || x.name.toLowerCase().includes(q))
+        .map((x) => Object.assign({}, x, { type: x.teraType || 'Normal', cat: 'Special' }));
+    }
+
+    currentList.forEach((entry, idx) => {
+      const b = document.createElement('button');
+      b.className = 'tk-item' + (idx === selectedIdx ? ' active' : '');
+      b.innerHTML = `<span class="tk-item-name">${entry.name}</span><span class="tk-item-tag ${entry.kind === 'custom' ? 'custom' : entry.kind === 'fallback' ? 'fallback' : 'fx'}">${entry.kind === 'custom' ? 'CUSTOM' : entry.kind === 'fallback' ? entry.cat.slice(0, 4) : 'FX'}</span>`;
+      b.onclick = () => { selectedIdx = idx; updateActiveRow(); playCurrent(); };
+      listEl.appendChild(b);
+    });
+  }
+
+  function updateActiveRow() {
+    const btns = el('moveList').querySelectorAll('.tk-item');
+    btns.forEach((b, i) => b.classList.toggle('active', i === selectedIdx));
+    if (btns[selectedIdx]) btns[selectedIdx].scrollIntoView({ block: 'nearest' });
+  }
+
+  async function playCurrent() {
+    if (playing || !currentList.length) return;
+    const entry = currentList[Math.max(0, Math.min(currentList.length - 1, selectedIdx))];
+    if (!entry) return;
+
+    playing = true;
+    el('nowTitle').textContent = entry.name;
+    el('nowKind').textContent = entry.kind === 'custom' ? 'Custom MoveFX' : entry.kind === 'fallback' ? 'Fallback Type FX' : 'Special FX';
+    el('nowType').textContent = entry.type || '—';
+    el('nowCat').textContent = entry.cat || '—';
+    const hitsWanted = Number(el('selHits').value) || 1;
+    el('nowHits').textContent = `${hitsWanted} hit${hitsWanted > 1 ? 's' : ''}`;
+    el('nowStatus').textContent = 'Playing…';
+
+    const fromFoe = el('chkFromFoe').checked;
+    const spread = el('chkSpread').checked;
+    const userEl = el(fromFoe ? 'foe0' : 'own0');
+    const targets = spread ? [el(fromFoe ? 'own0' : 'foe0'), el(fromFoe ? 'own1' : 'foe1')] : [el(fromFoe ? 'own0' : 'foe0')];
+    const mult = Number(el('selMult').value) || 1;
+    const ctx = makeCtx(entry.name, mult);
+    const fx = window.MoveFX;
+
+    try {
+      if (entry.kind === 'protect') {
+        await fx.protect(ctx, userEl);
+      } else if (entry.kind === 'mega') {
+        await fx.mega(ctx, userEl, () => userEl.querySelector('.bx-sprite'));
+      } else if (entry.kind === 'tera') {
+        await fx.tera(ctx, userEl, entry.teraType);
+      } else if (entry.kind === 'dynamax') {
+        await fx.dynamax(ctx, userEl, false);
+      } else if (entry.kind === 'stat') {
+        await fx.stat(ctx, userEl, entry.stat, entry.delta);
+      } else if (entry.kind === 'berry') {
+        await fx.berry(ctx, userEl, entry.berry);
+      } else if (entry.kind === 'ailment') {
+        await fx.ailment(ctx, targets[0], entry.ail);
+      } else if (entry.kind === 'crit') {
+        await fx.crit(ctx, targets[0]);
+      } else if (entry.kind === 'miss') {
+        await fx.miss(ctx, targets[0]);
+      } else {
+        if (entry.id === 'knockoff') {
+          const it = el('selItem').value;
+          ctx.knockedItem = it || null;
+          ctx.knockedItemImg = it ? loadItemImg(it) : null;
+        }
+        ctx.hitTotal = hitsWanted;
+        ctx.onImpact = () => {
+          targets.forEach((t) => {
+            dropHp(t.getAttribute('data-uid'), Math.round(18 * mult));
+            fx.hit(ctx, t);
+          });
+        };
+        await fx.move(ctx, userEl, targets, entry.type, entry.cat);
+        if (hitsWanted > 1 && fx.multiHitStrike) {
+          for (let h = 2; h <= hitsWanted; h++) {
+            const t = targets[0];
+            dropHp(t.getAttribute('data-uid'), Math.round(12 * mult));
+            await fx.multiHitStrike(ctx, userEl, t, entry.type, entry.cat, h, hitsWanted);
+          }
+        }
+      }
+      log(`Played ${entry.name} (${entry.kind})`, 'ok');
+      el('nowStatus').textContent = 'Done';
+    } catch (err) {
+      console.error(err);
+      log(`Error in ${entry.name}: ${err.message}`, 'err');
+      el('nowStatus').textContent = 'Error';
+    } finally {
+      playing = false;
+    }
+
+    if (showcaseOn) {
+      selectedIdx = (selectedIdx + 1) % currentList.length;
+      updateActiveRow();
+      setTimeout(playCurrent, 180);
+    } else if (loopOn) {
+      setTimeout(playCurrent, 220);
+    }
+  }
+
+  async function init() {
+    SPEC_OPTIONS: {
+      SPECIES.forEach((sp) => {
+        el('selAttacker').add(new Option(sp, sp, false, sp === 'Charizard'));
+        el('selTarget').add(new Option(sp, sp, false, sp === 'Garchomp'));
+      });
+    }
+    setSprites();
+    mountField();
+
+    const fx = window.MoveFX;
+    if (fx) {
+      customKeys = Object.keys(fx.CUSTOM_MOVES || {}).sort();
+      spriteKeys = Object.keys(fx.PX_SPRITES || {}).sort();
+      selectedSpriteKey = spriteKeys[0] || null;
+      el('statCustom').textContent = customKeys.length;
+      el('statSprites').textContent = spriteKeys.length;
+      // Map which custom moves use each PX_SPRITES key
+      customKeys.forEach((mk) => {
+        const src = String(fx.CUSTOM_MOVES[mk] || '');
+        const matches = src.matchAll(/\.stamp\(\s*['"]([a-z0-9_]+)['"]/gi);
+        for (const m of matches) {
+          const sk = m[1];
+          if (!spriteUsageMap.has(sk)) spriteUsageMap.set(sk, []);
+          const arr = spriteUsageMap.get(sk);
+          if (!arr.includes(mk)) arr.push(mk);
+        }
+      });
+      // Probe any custom overrides in assets/props/fx-<key>.png
+      if (window.Sim && window.Sim.Props && window.Sim.Props.loadFxSprite) {
+        spriteKeys.forEach((sk) => {
+          window.Sim.Props.loadFxSprite(sk).then(() => {
+            if (activeTab === 'elements') renderElementsGrid();
+          }).catch(() => {});
+        });
+      }
+    }
+
+    try {
+      const r = await fetch('../assets/moves.json');
+      if (r.ok) {
+        const arr = await r.json();
+        arr.forEach((m) => moveDB.set(String(m.name).toLowerCase().replace(/[^a-z0-9]/g, ''), m));
+        log(`Loaded ${arr.length} move records from assets/moves.json`, 'info');
+      }
+    } catch (e) {
+      log('Opened directly (no fetch for moves.json) — all 323 custom MoveFX still ready!', 'info');
+    }
+
+    if (window.Sim && window.Sim.Props) {
+      try {
+        if (window.Sim.Props.init) await window.Sim.Props.init();
+        el('statProps').textContent = 'Props: connected ✓';
+      } catch (e) {
+        el('statProps').textContent = 'Props: default assets';
+      }
+    } else {
+      el('statProps').textContent = 'Props: standalone';
+    }
+
+    buildList();
+    log('Test kit ready. Click any move on the left to play it live.', 'ok');
+  }
+
+  document.querySelectorAll('.tk-tab').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tk-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTab = btn.getAttribute('data-tab');
+      selectedIdx = 0;
+      buildList();
+    };
+  });
+  el('searchInput').oninput = () => { selectedIdx = 0; buildList(); };
+  el('btnPlay').onclick = playCurrent;
+  el('btnPrev').onclick = () => { if (!currentList.length) return; selectedIdx = (selectedIdx - 1 + currentList.length) % currentList.length; updateActiveRow(); playCurrent(); };
+  el('btnNext').onclick = () => { if (!currentList.length) return; selectedIdx = (selectedIdx + 1) % currentList.length; updateActiveRow(); playCurrent(); };
+  el('btnResetHp').onclick = resetHp;
+  el('btnLoop').onclick = () => {
+    loopOn = !loopOn;
+    el('btnLoop').classList.toggle('active', loopOn);
+    if (loopOn && !playing) playCurrent();
+  };
+  el('btnPlayAll').onclick = () => {
+    showcaseOn = !showcaseOn;
+    el('btnPlayAll').classList.toggle('active', showcaseOn);
+    el('btnPlayAll').textContent = showcaseOn ? '⏸ Stop Showcase' : '⏭ Showcase All';
+    if (showcaseOn && !playing) playCurrent();
+  };
+  el('selAttacker').onchange = setSprites;
+  el('selTarget').onchange = setSprites;
+  el('chkShiny').onchange = setSprites;
+  el('selWeather').onchange = mountField;
+  el('selTerrain').onchange = mountField;
+  el('btnElBg').onclick = () => {
+    elBgMode = (elBgMode + 1) % 3;
+    el('btnElBg').textContent = elBgMode === 0 ? 'BG: Dark Checker' : elBgMode === 1 ? 'BG: Light Checker' : 'BG: Green Screen';
+    renderElementsInspector();
+  };
+  el('btnElGrid').onclick = () => {
+    elShowGrid = !elShowGrid;
+    el('btnElGrid').classList.toggle('active', elShowGrid);
+    el('btnElGrid').textContent = 'Pixel Grid: ' + (elShowGrid ? 'ON' : 'OFF');
+    renderElementsInspector();
+  };
+  el('elFileInput').onchange = (ev) => {
+    const f = ev.target && ev.target.files && ev.target.files[0];
+    if (!f || !selectedSpriteKey) return;
+    const url = URL.createObjectURL(f);
+    localSpriteOverrides.set(selectedSpriteKey, url);
+    log(`Previewing local PNG for "${selectedSpriteKey}" (replace at assets/props/fx-${selectedSpriteKey}.png)`, 'info');
+    renderElementsGrid();
+    ev.target.value = '';
+  };
+  el('btnElClearLocal').onclick = () => {
+    if (!selectedSpriteKey) return;
+    localSpriteOverrides.delete(selectedSpriteKey);
+    renderElementsGrid();
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); playCurrent(); }
+    else if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { el('btnNext').click(); }
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { el('btnPrev').click(); }
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

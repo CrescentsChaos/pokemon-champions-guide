@@ -1543,6 +1543,37 @@
                         this.revealLog(bt, firstLines);
                     }; // hit 1 damage lines appear with the first HP drop
                     ctx.knockedItem = null; ctx.knockedItemImg = null;
+                    ctx.noItem = false; ctx.assuranceBoosted = false; ctx.avalancheBoosted = false; ctx.screensBroken = false;
+                    ctx.isGhost = false; ctx.hpFrac = 1; ctx.targetHpFrac = 1;
+                    const userBt = this.findBtMon(bt, e.mon);
+                    if (userBt) {
+                        ctx.isGhost = bt.typesOf ? bt.typesOf(userBt).includes('Ghost') : (userBt.types || []).includes('Ghost');
+                        ctx.hpFrac = userBt.maxHp ? Math.max(0.15, userBt.hp / userBt.maxHp) : 1;
+                    }
+                    if (e.targets && e.targets.length) {
+                        const tgtBt0 = this.findBtMon(bt, e.targets[0]);
+                        if (tgtBt0 && tgtBt0.maxHp) ctx.targetHpFrac = Math.max(0.15, tgtBt0.hp / tgtBt0.maxHp);
+                    }
+                    if (/^acrobatics$/i.test(e.move) && userBt) ctx.noItem = !userBt.item || !!userBt.itemConsumed;
+                    if (/^assurance$/i.test(e.move) && e.targets && e.targets.length) {
+                        const tgtBt = this.findBtMon(bt, e.targets[0]);
+                        if (tgtBt && tgtBt.damagedTurn === bt.turn) ctx.assuranceBoosted = true;
+                        for (let j = i - 1; j >= 0 && entries[j].kind !== 'turn'; j--) {
+                            if (entries[j].kind === 'damage' && entries[j].mon === e.targets[0]) { ctx.assuranceBoosted = true; break; }
+                        }
+                    }
+                    if (/^avalanche$/i.test(e.move)) {
+                        if (userBt && userBt.damagedTurn === bt.turn) ctx.avalancheBoosted = true;
+                        for (let j = i - 1; j >= 0 && entries[j].kind !== 'turn'; j--) {
+                            if (entries[j].kind === 'damage' && entries[j].mon === e.mon) { ctx.avalancheBoosted = true; break; }
+                        }
+                    }
+                    if (/^brick break$/i.test(e.move)) {
+                        for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) {
+                            const x = entries[j];
+                            if (x.kind === 'field' && (x.removed || /shattered/i.test(x.text || ''))) { ctx.screensBroken = true; break; }
+                        }
+                    }
                     if (/^knock off$/i.test(e.move)) {
                         for (let j = i + 1; j < entries.length && entries[j].kind !== 'move' && entries[j].kind !== 'turn'; j++) {
                             const x = entries[j];
@@ -1564,7 +1595,7 @@
                             }
                         }
                     }
-                    ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; ctx.knockedItem = null; ctx.knockedItemImg = null; ctx.hitTotal = 1; }
+                    ctx.name = e.move; try { await fx.move(ctx, m, hit, e.moveType, e.category); } finally { ctx.name = null; ctx.onImpact = null; ctx.knockedItem = null; ctx.knockedItemImg = null; ctx.noItem = false; ctx.assuranceBoosted = false; ctx.avalancheBoosted = false; ctx.screensBroken = false; ctx.hitTotal = 1; }
                     if (extraHits.length) {
                         for (let hi = 0; hi < extraHits.length; hi++) {
                             if (!scene.isConnected) break;
