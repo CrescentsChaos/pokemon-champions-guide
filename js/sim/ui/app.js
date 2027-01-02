@@ -1581,13 +1581,19 @@
                                 const mIt = x.item || (/knocked off .+?'s (.+?)!$/.exec(x.text || '') || [])[1];
                                 if (mIt) {
                                     ctx.knockedItem = mIt;
-                                    const clean = String(mIt).toLowerCase().replace(/[^a-z0-9]/g, '');
-                                    if (typeof Image === 'function' && clean) {
+                                    const raw = String(mIt).toLowerCase().trim();
+                                    const slug = raw.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                                    const clean = raw.replace(/[^a-z0-9]/g, '');
+                                    if (typeof Image === 'function' && (slug || clean)) {
                                         const im = new Image();
-                                        let retried = false;
-                                        im.crossOrigin = 'anonymous';
-                                        im.onerror = () => { if (!retried) { retried = true; im.src = 'https://www.serebii.net/itemdex/sprites/' + clean + '.png'; } };
-                                        im.src = 'https://www.serebii.net/itemdex/sprites/sv/' + clean + '.png';
+                                        const srcs = [
+                                            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/' + slug + '.png',
+                                            'https://www.serebii.net/itemdex/sprites/sv/' + clean + '.png',
+                                            'https://www.serebii.net/itemdex/sprites/' + clean + '.png'
+                                        ];
+                                        let idx = 0;
+                                        im.onerror = () => { idx++; if (idx < srcs.length) im.src = srcs[idx]; };
+                                        im.src = srcs[0];
                                         ctx.knockedItemImg = im;
                                     }
                                 }

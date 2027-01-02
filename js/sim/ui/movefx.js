@@ -2224,17 +2224,25 @@ const CUSTOM_MOVES = {
      const ix = T.x + h * 135 * D.z * (T.own ? -1 : 1);
      const iy = T.y - Math.sin(h * Math.PI) * 105 * D.z + h * 48 * D.z;
      if (itemImg && itemImg.complete && itemImg.naturalWidth > 0 && D.g && D.g.drawImage) {
-      const sz = Math.round(34 * D.z);
+      const sz = Math.round(42 * D.z);
       D.g.save();
       D.g.globalAlpha = Math.max(0, 1 - h * 0.85);
       D.g.translate(ix, iy);
       D.g.rotate(h * Math.PI * 3.2 * (T.own ? -1 : 1));
-      D.disk(0, 0, sz * 0.56, '#fef08a', (1 - h) * 0.35);
+      D.hdOrb(0, 0, sz * 0.56, '#fef9c3', '#fde047', '#f59e0b', (1 - h) * 0.35);
       D.g.imageSmoothingEnabled = false;
       D.g.drawImage(itemImg, -sz / 2, -sz / 2, sz, sz);
       D.g.restore();
-     } else {
-      D.stamp('star4', ix, iy, 1.35, { '+': '#fef08a', '#': '#f59e0b' }, fade);
+     } else if (D.g && D.g.beginPath) {
+      // Offline / slow-load fallback: crisp item capsule orb instead of a star
+      D.g.save();
+      D.g.globalAlpha = Math.max(0, 1 - h * 0.85);
+      D.g.translate(ix, iy);
+      D.g.rotate(h * Math.PI * 3.2 * (T.own ? -1 : 1));
+      D.hdOrb(0, 0, 14 * D.z, '#fef9c3', '#fb923c', '#b45309', 1);
+      D.g.strokeStyle = '#ffffff'; D.g.lineWidth = Math.max(1.5, 2 * D.z);
+      D.g.beginPath(); D.g.moveTo(-12 * D.z, 0); D.g.lineTo(12 * D.z, 0); D.g.stroke();
+      D.g.restore();
      }
     }
    }
@@ -2290,19 +2298,24 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: '0 14px', scale: '1.08 .88', offset: .2 },
-   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.16 .9', offset: .48 },
-   { translate: '0 0', scale: '1' }
-  ], 1120, 0);
-  return runPixelFX(ctx, { label: 'Kowtow Cleave', col: '#6366f1', dur: 1260, hitAt: .46, shake: 10 }, (D, p) => {
+   { translate: '0 14px', scale: '1.1 .86', filter: 'brightness(.7) drop-shadow(0 0 18px #6366f1)', offset: .22 },
+   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.2 .88', filter: 'brightness(1.3) drop-shadow(0 0 24px #a855f7)', offset: .48 },
+   { translate: '0 0', scale: '1', filter: 'none' }
+  ], 1160, 0);
+  return runPixelFX(ctx, { label: 'Kowtow Cleave', col: '#6366f1', dur: 1380, hitAt: .46, shake: 16, hitstop: 48 }, (D, p) => {
    const T = D.midOf(T0);
-   D.tintScreen('#05050f', .34 * Math.sin(p * Math.PI));
-   if (p >= .42) {
-    const h = D.clamp((p - .42) / .58), fade = 1 - h, sq = D.clamp(h * 3);
-    D.line(T.x, T.y - 78 * D.z, T.x, D.lerp(T.y - 78 * D.z, T.y + 52 * D.z, sq), '#7c3aed', D.u * 4.5, fade);
-    D.line(T.x, T.y - 78 * D.z, T.x, D.lerp(T.y - 78 * D.z, T.y + 52 * D.z, sq), '#f8fafc', D.u * 1.6, fade);
-    D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 54 * h) * D.z, '#a855f7', D.u * 1.8, fade);
-    for (let i = 0; i < 6; i++) D.stamp('star4', T.x + (i % 2 ? 1 : -1) * (18 + h * 44) * D.z, T.y - 20 * D.z + i * 10 * D.z, 1.0, { '+': '#fff', '#': '#c084fc' }, fade);
+   D.tintScreen('#05050f', .42 * Math.sin(p * Math.PI));
+   if (p >= .38) {
+    const h = D.clamp((p - .38) / .62), fade = 1 - h;
+    D.crescent(T.x, T.y, 68 * D.z, -Math.PI * .78 + h * .55, 1.9, '#312e81', '#e0e7ff', D.u * 5.8, fade);
+    D.hdSpike(T.x, T.y - 84 * D.z, T.x, T.y + 58 * D.z, 10 * D.z, '#e0e7ff', '#7c3aed', '#090418', fade);
+    D.flash(T.x, T.y, (32 + 110 * h) * D.z, '#a855f7', fade * .85);
+    D.starburst(T.x, T.y, 12, (24 + 92 * h) * D.z, (12 + 38 * h) * D.z, '#c4b5fd', fade * .8, h * 1.4);
+    D.hdRing(T.x, T.y + 12 * D.z, (22 + 108 * h) * D.z, (12 + 48 * h) * D.z, '#818cf8', D.u * 2.6, fade);
+    for (let i = 0; i < 6; i++) {
+     const side = i % 2 ? 1 : -1;
+     D.hdStar(T.x + side * (22 + h * 64) * D.z, T.y - 24 * D.z + i * 11 * D.z, 12 * D.z, 4 * D.z, 4, '#ffffff', '#c084fc', fade, p * 4 + i);
+    }
    }
   });
  },
@@ -2311,21 +2324,27 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: `${(R0.left - U0.left) * .82}px ${(R0.top - U0.top) * .82}px`, scale: '1.22 .84', filter: 'brightness(.5) drop-shadow(0 0 10px #a855f7)', offset: .28 },
+   { translate: `${(R0.left - U0.left) * .84}px ${(R0.top - U0.top) * .84}px`, scale: '1.24 .82', filter: 'brightness(.45) drop-shadow(0 0 18px #a855f7)', offset: .28 },
    { translate: '0 0', scale: '1', filter: 'none' }
-  ], 820, 0);
-  return runPixelFX(ctx, { label: 'Sucker Punch', col: '#a855f7', dur: 980, hitAt: .3, shake: 10 }, (D, p) => {
+  ], 880, 0);
+  return runPixelFX(ctx, { label: 'Sucker Punch', col: '#a855f7', dur: 1080, hitAt: .3, shake: 15, hitstop: 42 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(T0);
-   if (p < .34) {
-    const q = p / .34;
-    D.line(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), '#1e1b4b', D.u * 4, .85);
-    D.line(M.x, M.y, D.lerp(M.x, T.x, q), D.lerp(M.y, T.y, q), '#e879f9', D.u * 1.5, .95);
+   D.tintScreen('#090414', .34 * Math.sin(p * Math.PI));
+   if (p < .36) {
+    const q = D.clamp(p / .3);
+    for (let k = 1; k <= 4; k++) {
+     const tk = Math.max(0, q - k * .11);
+     D.hdOrb(D.lerp(M.x, T.x, tk), D.lerp(M.y, T.y, tk), (18 - k * 2.5) * D.z, '#e879f9', '#6d28d9', '#090414', .7 - k * .12);
+    }
    }
-   if (p >= .28) {
-    const h = D.clamp((p - .28) / .72), fade = 1 - h;
+   if (p >= .26) {
+    const h = D.clamp((p - .26) / .74), fade = 1 - h;
+    D.flash(T.x, T.y, (30 + 96 * h) * D.z, '#e879f9', fade * .88);
+    D.starburst(T.x, T.y, 12, (22 + 88 * h) * D.z, (12 + 34 * h) * D.z, '#f5d0fe', fade * .85, h * 1.6);
+    D.hdOrb(T.x, T.y, (28 + 18 * h) * D.z, '#f5d0fe', '#4c1d95', '#090414', fade * .82);
+    D.hdRing(T.x, T.y, (20 + 106 * h) * D.z, (12 + 64 * h) * D.z, '#a855f7', D.u * 2.8, fade);
+    D.speedlines(T.x, T.y, 14, '#e879f9', 16 * D.z, (42 + 88 * h) * D.z, D.u * 1.6, fade * .85, 0);
     D.stamp('fist', T.x, T.y, 2.5, { '+': '#f5d0fe', '#': '#4c1d95', '-': '#090514' }, fade);
-    D.ring(T.x, T.y, (16 + 82 * h) * D.z, (12 + 60 * h) * D.z, '#a855f7', D.u * 2, fade);
-    D.stamp('bang', T.x + 28 * D.z, T.y - 32 * D.z, 1.35, { '#': '#fef08a' }, fade);
    }
   });
  },
@@ -2334,27 +2353,28 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0', rotate: '0deg' },
-   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, rotate: '540deg', scale: '1.22', filter: 'drop-shadow(0 0 22px #dc2626)', offset: .5 },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, rotate: '540deg', scale: '1.22', filter: 'drop-shadow(0 0 26px #dc2626)', offset: .5 },
    { translate: '0 0', rotate: '720deg', scale: '1', filter: 'none' }
-  ], 1240, 0);
-  return runPixelFX(ctx, { label: 'Darkest Lariat', col: '#ef4444', dur: 1420, hitAt: .48, shake: 18, hitstop: 46 }, (D, p) => {
+  ], 1280, 0);
+  return runPixelFX(ctx, { label: 'Darkest Lariat', col: '#ef4444', dur: 1480, hitAt: .48, shake: 20, hitstop: 52 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(T0);
-   D.tintScreen('#09050f', .42 * Math.sin(p * Math.PI));
+   D.tintScreen('#09050f', .48 * Math.sin(p * Math.PI));
    const q = D.clamp(p / .48), cx = p < .52 ? D.lerp(M.x, T.x, q) : T.x, cy = p < .52 ? D.lerp(M.y, T.y, q) : T.y;
    if (p < .86) {
     const fade = 1 - D.clamp((p - .56) / .3);
-    D.vortex(cx, cy, 56 * D.z, 22 * D.z, 2.8, '#dc2626', D.u * 3.2, fade, p * 18);
-    D.crescent(cx, cy, 52 * D.z, p * 18, 2.2, '#7c3aed', '#fecaca', D.u * 5.2, fade);
+    D.vortex(cx, cy, 62 * D.z, 24 * D.z, 2.8, '#dc2626', D.u * 3.4, fade, p * 18);
+    D.crescent(cx, cy, 58 * D.z, p * 18, 2.3, '#581c87', '#fecaca', D.u * 5.6, fade);
     for (let i = 0; i < 6; i++) {
      const a = p * 18 + (i * Math.PI) / 3;
-     D.stamp('flame', cx + Math.cos(a) * 58 * D.z, cy + Math.sin(a) * 22 * D.z, 1.25, { '+': '#fecaca', '#': '#dc2626', '-': '#18181b' }, fade);
+     D.hdFlame(cx + Math.cos(a) * 62 * D.z, cy + Math.sin(a) * 24 * D.z, 24 * D.z, '#fecaca', '#dc2626', '#18181b', fade, a * .1);
     }
    }
    if (p >= .46) {
     const h = D.clamp((p - .46) / .54), fade = 1 - h;
-    D.flash(T.x, T.y, (36 + 114 * h) * D.z, '#dc2626', fade * .86);
-    D.starburst(T.x, T.y, 16 * D.z, (52 + 76 * h) * D.z, 10, '#fecaca', h * .9, fade * .82);
-    D.ring(T.x, T.y, (20 + 128 * h) * D.z, (12 + 74 * h) * D.z, '#ef4444', D.u * 3, fade);
+    D.flash(T.x, T.y, (40 + 128 * h) * D.z, '#dc2626', fade * .88);
+    D.starburst(T.x, T.y, 12, (32 + 116 * h) * D.z, (14 + 48 * h) * D.z, '#fecaca', fade * .84, h * 1.4);
+    D.hdRing(T.x, T.y, (24 + 142 * h) * D.z, (14 + 78 * h) * D.z, '#ef4444', D.u * 3.2, fade);
+    D.hdSmoke(T.x, T.y, (30 + 68 * h) * D.z, '#7c3aed', '#09040f', fade * .48);
    }
   });
  },
@@ -2386,24 +2406,29 @@ const CUSTOM_MOVES = {
  },
 
  snarl(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Snarl', col: '#7c3aed', dur: 1320, hitAt: .46, shake: 7 }, (D, p) => {
-   const M = D.midOf(u), ts = targets.map((e) => D.midOf(e));
-   const tx = ts.reduce((s, t) => s + t.x, 0) / Math.max(1, ts.length), ty = ts.reduce((s, t) => s + t.y, 0) / Math.max(1, ts.length);
-   const ang = Math.atan2(ty - M.y, tx - M.x);
-   for (let w = 0; w < 4; w++) {
-    const wp = D.clamp((p - w * .12) / .52);
-    if (wp <= 0 || wp >= 1) continue;
-    const dist = wp * Math.hypot(tx - M.x, ty - M.y) * 1.12, fade = 1 - wp * .7;
-    for (let s = -3; s < 3; s++) {
-     const a1 = ang + s * .18, a2 = ang + (s + 1) * .18;
-     const j = (s % 2 ? 1 : -1) * 9 * D.z;
-     D.line(M.x + Math.cos(a1) * (dist + j), M.y + Math.sin(a1) * (dist + j), M.x + Math.cos(a2) * (dist - j), M.y + Math.sin(a2) * (dist - j), w % 2 ? '#a855f7' : '#ef4444', D.u * 2.2, fade);
+  fxMoveAnim(ctx, u, [
+   { scale: '1', filter: 'none' },
+   { scale: '1.16 .88', filter: 'brightness(.8) drop-shadow(0 0 18px #7c3aed)', offset: .28 },
+   { scale: '1.1 .94', filter: 'brightness(1.25) drop-shadow(0 0 24px #ef4444)', offset: .52 },
+   { scale: '1', filter: 'none' }
+  ], 1160, 0);
+  return runPixelFX(ctx, { label: 'Snarl', col: '#7c3aed', dur: 1420, hitAt: .46, shake: 12, hitstop: 36 }, (D, p) => {
+   const M = D.midOf(u), ts = (targets && targets.length ? targets : [u]).map((e) => D.midOf(e));
+   D.tintScreen('#0f0518', .36 * Math.sin(p * Math.PI));
+   ts.forEach((T) => {
+    const ang = Math.atan2(T.y - M.y, T.x - M.x), dist = Math.hypot(T.x - M.x, T.y - M.y);
+    for (let w = 0; w < 4; w++) {
+     const wp = D.clamp((p - w * .11) / .52);
+     if (wp <= 0 || wp >= 1) continue;
+     D.crescent(M.x + Math.cos(ang) * dist * wp, M.y + Math.sin(ang) * dist * wp, (26 + wp * 44) * D.z, ang, 1.35, w % 2 ? '#a855f7' : '#dc2626', '#f5d0fe', D.u * 3.8, 1 - wp * .75);
     }
-   }
-   if (p >= .44) {
-    const h = D.clamp((p - .44) / .56), fade = 1 - h;
-    ts.forEach((T) => D.ring(T.x, T.y, (14 + 68 * h) * D.z, (10 + 48 * h) * D.z, '#9333ea', D.u * 1.8, fade));
-   }
+    if (p >= .42) {
+     const h = D.clamp((p - .42) / .58), fade = 1 - h;
+     D.hdOrb(T.x, T.y, (22 + 34 * h) * D.z, '#e9d5ff', '#7c3aed', '#1e1b4b', fade * .5);
+     D.hdRing(T.x, T.y, (18 + 82 * h) * D.z, (12 + 52 * h) * D.z, '#a855f7', D.u * 2.4, fade);
+     if (h > .22) D.hdArrow(T.x, T.y - 34 * D.z + h * 24 * D.z, 18 * D.z, 1, '#c084fc', '#f5d0fe', fade);
+    }
+   });
   });
  },
 
@@ -3715,18 +3740,21 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.24 .82', filter: 'drop-shadow(0 0 18px #dc2626)', offset: .45 },
+   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.26 .8', filter: 'brightness(.6) drop-shadow(0 0 26px #dc2626)', offset: .45 },
    { translate: '0 0', scale: '1', filter: 'none' }
-  ], 1120, 0);
-  return runPixelFX(ctx, { label: 'Wicked Blow', col: '#7f1d1d', dur: 1320, hitAt: .46, shake: 15 }, (D, p) => {
+  ], 1180, 0);
+  return runPixelFX(ctx, { label: 'Wicked Blow', col: '#7f1d1d', dur: 1420, hitAt: .46, shake: 22, hitstop: 60 }, (D, p) => {
    const T = D.midOf(T0);
-   if (p >= .4) {
-    const h = D.clamp((p - .4) / .6), fade = 1 - h;
-    D.tintScreen('#09040a', .48 * Math.sin(h * Math.PI));
-    D.stamp('fist', T.x, T.y, 2.8, { '+': '#fca5a5', '#': '#dc2626' }, fade, T.own);
-    D.ring(T.x, T.y, (16 + 114 * h) * D.z, (12 + 76 * h) * D.z, '#ef4444', D.u * 2.6, fade);
-    D.line(T.x - 74 * D.z, T.y, T.x + 74 * D.z, T.y, '#000000', D.u * 4, fade);
-    D.line(T.x - 74 * D.z, T.y, T.x + 74 * D.z, T.y, '#fecaca', D.u * 1.4, fade);
+   D.tintScreen('#09040a', .56 * Math.sin(p * Math.PI));
+   if (p >= .38) {
+    const h = D.clamp((p - .38) / .62), fade = 1 - h;
+    D.hdOrb(T.x, T.y, (30 + 44 * h) * D.z, '#dc2626', '#18181b', '#000000', fade * .86);
+    D.flash(T.x, T.y, (42 + 132 * h) * D.z, '#ef4444', fade * .9);
+    D.starburst(T.x, T.y, 12, (28 + 118 * h) * D.z, (12 + 44 * h) * D.z, '#fecaca', fade * .86, h * 1.5);
+    D.hdRing(T.x, T.y, (20 + 138 * h) * D.z, (14 + 84 * h) * D.z, '#ef4444', D.u * 3.4, fade);
+    D.hdSpike(T.x - 86 * D.z, T.y, T.x + 86 * D.z, T.y, 9 * D.z, '#fecaca', '#dc2626', '#09040a', fade);
+    D.speedlines(T.x, T.y, 16, '#fca5a5', 18 * D.z, (52 + 112 * h) * D.z, D.u * 1.8, fade, 0);
+    D.stamp('fist', T.x, T.y, 2.9, { '+': '#fecaca', '#': '#991b1b', '-': '#09040a' }, fade, T.own);
    }
   });
  },
@@ -4567,18 +4595,20 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 14px #7e22ce)', offset: .42 },
+   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.2 .85', filter: 'drop-shadow(0 0 22px #7e22ce)', offset: .42 },
    { translate: '0 0', scale: '1', filter: 'none' }
-  ], 1020, 0);
-  return runPixelFX(ctx, { label: 'Throat Chop', col: '#9333ea', dur: 1180, hitAt: .44, shake: 11 }, (D, p) => {
+  ], 1060, 0);
+  return runPixelFX(ctx, { label: 'Throat Chop', col: '#9333ea', dur: 1260, hitAt: .44, shake: 14, hitstop: 42 }, (D, p) => {
    const T = D.midOf(T0);
+   D.tintScreen('#09040f', .34 * Math.sin(p * Math.PI));
    if (p >= .32) {
     const h = D.clamp((p - .32) / .68), fade = 1 - h;
-    D.line(T.x - 62 * D.z, T.y - 6 * D.z, T.x + 62 * D.z, T.y - 6 * D.z, '#09040a', D.u * 4.5, fade);
-    D.line(T.x - 62 * D.z, T.y - 6 * D.z, T.x + 62 * D.z, T.y - 6 * D.z, '#c084fc', D.u * 2.0, fade);
+    D.crescent(T.x, T.y - 6 * D.z, 62 * D.z, -.25 + h * .5, 1.8, '#4c1d95', '#e9d5ff', D.u * 5.2, fade);
+    D.hdSpike(T.x - 68 * D.z, T.y - 6 * D.z, T.x + 68 * D.z, T.y - 6 * D.z, 8 * D.z, '#e9d5ff', '#9333ea', '#09040a', fade);
+    D.flash(T.x, T.y - 6 * D.z, (28 + 86 * h) * D.z, '#a855f7', fade * .8);
+    D.hdRing(T.x, T.y - 4 * D.z, (22 + 96 * h) * D.z, (12 + 48 * h) * D.z, '#a855f7', D.u * 2.4, fade);
+    D.hdSmoke(T.x, T.y - 12 * D.z, (24 + 54 * h) * D.z, '#7e22ce', '#09040a', fade * .46);
     D.stamp('palmRight', T.x - 16 * D.z + h * 34 * D.z, T.y - 8 * D.z, 2.0, { '+': '#e9d5ff', '#': '#581c87', '-': '#09040a' }, fade, T.own);
-    D.ring(T.x, T.y - 4 * D.z, (18 + 82 * h) * D.z, (10 + 44 * h) * D.z, '#a855f7', D.u * 1.8, fade);
-    D.stamp('bang', T.x, T.y - 26 * D.z * h, 1.35, { '#': '#f87171' }, fade);
    }
   });
  },
@@ -4917,23 +4947,24 @@ const CUSTOM_MOVES = {
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
    { translate: `${(R0.left - U0.left) * .3}px ${(R0.top - U0.top) * .3 - 22}px`, opacity: .4, offset: .24 },
-   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.22 .84', opacity: 1, filter: 'drop-shadow(0 0 16px #a855f7)', offset: .5 },
+   { translate: `${(R0.left - U0.left) * .78}px ${(R0.top - U0.top) * .78}px`, scale: '1.24 .82', opacity: 1, filter: 'drop-shadow(0 0 24px #a855f7)', offset: .5 },
    { translate: '0 0', scale: '1', opacity: 1, filter: 'none' }
-  ], 1080, 0);
-  return runPixelFX(ctx, { label: 'Foul Play', col: '#7e22ce', dur: 1280, hitAt: .48, shake: 12 }, (D, p) => {
+  ], 1120, 0);
+  return runPixelFX(ctx, { label: 'Foul Play', col: '#7e22ce', dur: 1360, hitAt: .48, shake: 16, hitstop: 46 }, (D, p) => {
    const T = D.midOf(T0);
-   if (p >= .18 && p < .6) {
-    const q = D.clamp((p - .18) / .42);
-    D.tintScreen('#09040a', .26 * Math.sin(q * Math.PI));
-    D.ring(T.x, T.y, 64 * D.z * (1 - q * .35), 26 * D.z * (1 - q * .35), '#a855f7', D.u * 1.8, Math.sin(q * Math.PI));
+   D.tintScreen('#09040f', .38 * Math.sin(p * Math.PI));
+   if (p >= .16 && p < .62) {
+    const q = D.clamp((p - .16) / .46);
+    D.vortex(T.x, T.y, 68 * D.z * (1 - q * .35), 26 * D.z * (1 - q * .35), 2.4, '#a855f7', D.u * 2.4, Math.sin(q * Math.PI), p * 10);
    }
    if (p >= .42) {
     const h = D.clamp((p - .42) / .58), fade = 1 - h;
-    D.line(T.x - 62 * D.z, T.y - 44 * D.z, T.x + 62 * D.z, T.y + 44 * D.z, '#09040a', D.u * 4.5, fade);
-    D.line(T.x - 62 * D.z, T.y - 44 * D.z, T.x + 62 * D.z, T.y + 44 * D.z, '#c084fc', D.u * 2.0, fade);
-    D.line(T.x + 62 * D.z, T.y - 44 * D.z, T.x - 62 * D.z, T.y + 44 * D.z, '#e879f9', D.u * 2.0, fade);
-    D.stamp('skull', T.x, T.y - 18 * D.z * h, 1.5, { '+': '#f5d0fe', '#': '#7e22ce', '-': '#1e1038' }, fade);
-    D.ring(T.x, T.y, (18 + 94 * h) * D.z, (12 + 54 * h) * D.z, '#9333ea', D.u * 2.2, fade);
+    D.crescent(T.x, T.y, 62 * D.z, Math.PI * .22, 1.8, '#581c87', '#e9d5ff', D.u * 5.2, fade);
+    D.crescent(T.x, T.y, 62 * D.z, -Math.PI * .78, 1.8, '#7e22ce', '#f5d0fe', D.u * 5.2, fade);
+    D.flash(T.x, T.y, (34 + 106 * h) * D.z, '#a855f7', fade * .82);
+    D.hdGhostFace(T.x, T.y - 22 * D.z * h, (26 + 10 * h) * D.z, fade * .9);
+    D.hdRing(T.x, T.y, (22 + 114 * h) * D.z, (12 + 62 * h) * D.z, '#c084fc', D.u * 2.8, fade);
+    D.hdSmoke(T.x, T.y, (28 + 56 * h) * D.z, '#6b21a8', '#09040f', fade * .48);
    }
   });
  },
@@ -4982,13 +5013,14 @@ const CUSTOM_MOVES = {
     const ang = (idx / Math.max(1, hits)) * Math.PI * 2 + .5;
     const ox = Math.cos(ang) * 34 * D.z * (1 - h * .6), oy = Math.sin(ang) * 24 * D.z * (1 - h * .6);
     // Dark silhouette afterimage streak
-    D.crescent(T.x, T.y, (30 + 22 * h) * D.z, ang + Math.PI, 1.5, idx === hits - 1 ? '#7c3aed' : '#312e81', '#e2e8f0', D.u * 4, fade);
-    D.flash(T.x + ox * .5, T.y + oy * .5, (24 + 54 * h) * D.z, idx === hits - 1 ? '#a855f7' : '#64748b', fade * .72);
-    D.stamp('fist', T.x + ox, T.y + oy, idx === hits - 1 ? 2.4 : 1.9, { '+': '#e2e8f0', '#': idx === hits - 1 ? '#7c3aed' : '#475569', '-': '#09040f' }, fade, idx % 2 === 1);
-    D.starburst(T.x, T.y, 10 * D.z, (30 + 36 * h) * D.z, 7, '#f8fafc', ang + h, fade * .78);
+    D.crescent(T.x, T.y, (34 + 26 * h) * D.z, ang + Math.PI, 1.6, idx === hits - 1 ? '#7c3aed' : '#312e81', '#e2e8f0', D.u * 4.4, fade);
+    D.flash(T.x + ox * .5, T.y + oy * .5, (28 + 64 * h) * D.z, idx === hits - 1 ? '#a855f7' : '#64748b', fade * .78);
+    D.hdSmoke(T.x + ox * .4, T.y + oy * .4, (22 + 34 * h) * D.z, '#581c87', '#09040f', fade * .45);
+    D.stamp('fist', T.x + ox, T.y + oy, idx === hits - 1 ? 2.6 : 2.0, { '+': '#e2e8f0', '#': idx === hits - 1 ? '#7c3aed' : '#475569', '-': '#09040f' }, fade, idx % 2 === 1);
+    D.starburst(T.x, T.y, 12, (26 + 44 * h) * D.z, (10 + 18 * h) * D.z, '#f8fafc', fade * .82, ang + h);
    });
    // Subtle shadow aura connecting attacker bench
-   D.ring(M.x, M.y + 22 * D.z, (24 + 28 * Math.sin(p * Math.PI)) * D.z, (10 + 10 * Math.sin(p * Math.PI)) * D.z, '#6d28d9', D.u * 1.8, Math.sin(p * Math.PI) * .7);
+   D.hdRing(M.x, M.y + 22 * D.z, (26 + 32 * Math.sin(p * Math.PI)) * D.z, (10 + 12 * Math.sin(p * Math.PI)) * D.z, '#7c3aed', D.u * 2.2, Math.sin(p * Math.PI) * .78);
   });
  },
 
@@ -5170,18 +5202,23 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 14px #7c3aed)', offset: .4 },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.2 .84', filter: 'brightness(.7) drop-shadow(0 0 22px #a855f7)', offset: .4 },
    { translate: '0 0', scale: '1', filter: 'none' }
-  ], 1020, 0);
-  return runPixelFX(ctx, { label: 'Night Slash', col: '#7c3aed', dur: 1180, hitAt: .44, shake: 11 }, (D, p) => {
+  ], 1060, 0);
+  return runPixelFX(ctx, { label: 'Night Slash', col: '#7c3aed', dur: 1280, hitAt: .44, shake: 15, hitstop: 44 }, (D, p) => {
    const T = D.midOf(T0);
    if (p >= .28) {
     const h = D.clamp((p - .28) / .72), fade = 1 - h;
-    D.tintScreen('#09040a', .26 * Math.sin(h * Math.PI));
-    D.line(T.x - 66 * D.z, T.y - 46 * D.z, T.x + 66 * D.z, T.y + 46 * D.z, '#09040a', D.u * 5, fade);
-    D.line(T.x - 66 * D.z, T.y - 46 * D.z, T.x + 66 * D.z, T.y + 46 * D.z, '#c084fc', D.u * 2.2, fade);
-    D.line(T.x + 66 * D.z, T.y - 42 * D.z, T.x - 66 * D.z, T.y + 42 * D.z, '#e879f9', D.u * 1.8, fade);
-    D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 52 * h) * D.z, '#a855f7', D.u * 2, fade);
+    D.tintScreen('#09040a', .42 * Math.sin(h * Math.PI));
+    D.crescent(T.x, T.y, 68 * D.z, Math.PI * .22, 1.9, '#3b0764', '#f5d0fe', D.u * 5.6, fade);
+    D.crescent(T.x, T.y, 64 * D.z, -Math.PI * .78, 1.9, '#7e22ce', '#e879f9', D.u * 4.8, fade);
+    D.flash(T.x, T.y, (32 + 104 * h) * D.z, '#a855f7', fade * .84);
+    D.starburst(T.x, T.y, 12, (24 + 92 * h) * D.z, (12 + 36 * h) * D.z, '#e9d5ff', fade * .82, h * 1.6);
+    D.hdRing(T.x, T.y, (22 + 114 * h) * D.z, (12 + 64 * h) * D.z, '#c084fc', D.u * 2.8, fade);
+    for (let i = 0; i < 6; i++) {
+     const a = (i / 6) * Math.PI * 2 + h * 1.2;
+     D.hdStar(T.x + Math.cos(a) * (24 + h * 72) * D.z, T.y + Math.sin(a) * (16 + h * 46) * D.z, 11 * D.z, 3.8 * D.z, 4, '#ffffff', '#e879f9', fade, p * 5 + i);
+    }
    }
   });
  },
