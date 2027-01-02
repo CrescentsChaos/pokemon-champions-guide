@@ -63,6 +63,8 @@
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 0.75;
             this.musicVol = 0.45; this.musicMuted = false; this._bgm = null; this._bgmTrack = null;
             this._bgmTracks = ['music-1.mp3', 'music-2.mp3', 'music-3.mp3', 'music-4.mp3', 'music-5.mp3'];
+            this._sfxExts = ['wav', 'mp3', 'ogg', 'm4a', 'aac', 'flac', 'webm', 'opus'];
+            this._sfxCache = {};
             this.coachMode = 'silent'; this.coachEngine = 'auto'; this.coach = null; this.coachHintOpen = false; this.coachFilter = 'all'; this._coachEl = null;
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
             try {
@@ -1334,7 +1336,7 @@
             if (this.busy && this._playSession === s && this._playScene && this._playScene.isConnected) return; // picked up when the current playback ends
             const entries = bt.log.slice(this.lastLogLen).filter((e) => e.kind !== 'rng'); const fresh = entries.map((e) => e.text); this.lastLogLen = bt.log.length;
             if (fresh.length) this.say(fresh.slice(-6).join(' '));
-            this.logTurn = null; { const j = fresh.join(' '); if (/fainted/.test(j)) this.blip('faint'); else if (/super effective/.test(j)) this.blip('super'); else if (/lost \d+ HP/.test(j)) this.blip('hit'); }
+            this.logTurn = null; this.playSfxForLog(fresh.join(' '));
             const scene = this.root && this.root.querySelector && this.root.querySelector('.bx-scene');
             const fx = this.win.MoveFX; const live = fx && !this.reduced && scene && scene.animate && this.screen === 'battle';
             if (live) { this.busy = true; this._playScene = scene; this._playSession = s; this._hidden = new Set(entries); this.playback(scene, bt, entries).catch(() => {}).then(() => { this.busy = false; this._hidden = null; if (this.session !== s || !scene.isConnected) return;
@@ -2465,8 +2467,120 @@
                     return sel;
                 })()])];
         }
-        blip(kind) {
-            if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
+        playSfx(name, fallbackKind) {
+            if (!this.sound || !name) return;
+            if (typeof Audio !== 'function') { if (fallbackKind) this.blip(fallbackKind, true); return; }
+            const cache = this._sfxCache || (this._sfxCache = {});
+            const exts = this._sfxExts || ['wav', 'mp3', 'ogg', 'm4a', 'aac', 'flac', 'webm', 'opus'];
+            const playUrl = (url) => {
+                try {
+                    const a = new Audio(url);
+                    a.volume = 0.6;
+                    const pr = a.play();
+                    if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+                } catch (e) { /* audio is optional */ }
+            };
+            if (Object.prototype.hasOwnProperty.call(cache, name)) {
+                if (cache[name]) playUrl(cache[name]);
+                else if (fallbackKind) this.blip(fallbackKind, true);
+                return;
+            }
+            const tryExt = (idx) => {
+                if (idx >= exts.length) {
+                    cache[name] = false;
+                    if (fallbackKind) this.blip(fallbackKind, true);
+                    return;
+                }
+                const url = '../assets/music/effects/' + name + '.' + exts[idx];
+                try {
+                    const probe = new Audio(url);
+                    probe.volume = 0.6;
+                    let settled = false;
+                    const fail = () => {
+                        if (settled) return;
+                        settled = true;
+                        tryExt(idx + 1);
+                    };
+                    const ok = () => {
+                        if (settled) return;
+                        settled = true;
+                        cache[name] = url;
+                    };
+                    probe.addEventListener('error', fail, { once: true });
+                    probe.addEventListener('canplay', ok, { once: true });
+                    const pr = probe.play();
+                    if (pr && typeof pr.then === 'function') {
+                        pr.then(ok, (err) => {
+                            // If autoplay policy blocked rather than bad source, keep URL cached
+                            if (err && err.name === 'NotAllowedError') { settled = true; cache[name] = url; }
+                            else fail();
+                        });
+                    }
+                } catch (e) {
+                    tryExt(idx + 1);
+                }
+            };
+            tryExt(0);
+        }
+        playSfxForLog(text) {
+            if (!this.sound || !text) return;
+            const s = String(text);
+            const match = (re, name, fb) => { if (re.test(s)) { this.playSfx(name, fb); return true; } return false; };
+            if (match(/fainted/i, 'faint', 'faint')) return;
+            if (match(/Focus Sash/i, 'focus-sash')) return;
+            if (match(/Sturdy/i, 'sturdy')) return;
+            if (match(/disguise was busted|Disguise/i, 'disguise-break')) return;
+            if (match(/balloon popped|Air Balloon/i, 'air-balloon-pop')) return;
+            if (match(/Weakness Policy/i, 'weakness-policy')) return;
+            if (match(/Psychic Terrain/i, 'psychic-terrain-block')) return;
+            if (match(/critical hit/i, 'critical-hit', 'super')) return;
+            if (match(/super effective/i, 'super-effective', 'super')) return;
+            if (match(/not very effective/i, 'not-very-effective', 'hit')) return;
+            if (match(/doesn't affect|had no effect|is immune/i, 'no-effect')) return;
+            if (match(/missed|avoided the attack/i, 'missed-attack')) return;
+            if (match(/protected itself/i, 'protected-attack')) return;
+            if (match(/But it failed!.*(Protect|Detect|Spiky Shield|King's Shield|Baneful Bunker|Silk Trap|Burning Bulwark|Obstruct|Max Guard)/i, 'protect-fail')) return;
+            if (match(/put in a substitute/i, 'substitute-create')) return;
+            if (match(/substitute faded/i, 'substitute-destroy')) return;
+            if (match(/flinched/i, 'flinch')) return;
+            if (match(/Rapid Spin/i, 'rapid-spin-clear')) return;
+            if (match(/Defog/i, 'defog-clear')) return;
+            if (match(/Stealth Rock|pointed stones dug/i, 'stealth-rock')) return;
+            if (match(/hurt by the spikes|Spikes/i, 'spikes-damage')) return;
+            if (match(/Toxic Spikes/i, 'toxic-spikes')) return;
+            if (match(/Sticky Web/i, 'sticky-web')) return;
+            if (match(/Rocky Helmet/i, 'rocky-helmet')) return;
+            if (match(/Rough Skin|Iron Barbs/i, 'rough-skin-iron-barbs')) return;
+            if (match(/Life Orb/i, 'life-orb-recoil')) return;
+            if (match(/Leftovers/i, 'leftovers-recovery')) return;
+            if (match(/Black Sludge/i, 'black-sludge')) return;
+            if (match(/Trick|Switcheroo/i, 'item-exchange')) return;
+            if (match(/Encore/i, 'encore-activate')) return;
+            if (match(/Taunt/i, 'taunt-activate')) return;
+            if (match(/disabled/i, 'move-disabled')) return;
+            if (match(/must recharge/i, 'recharge-required')) return;
+            if (match(/no PP left/i, 'pp-depleted')) return;
+            if (match(/Berry/i, 'berry-consume')) return;
+            if (match(/ate its|consumed its|used its/i, 'item-consume')) return;
+            if (match(/Trick Room|Wonder Room|Magic Room/i, 'room-change')) return;
+            if (match(/Light Screen|Reflect|Aurora Veil/i, 'screen-change')) return;
+            if (match(/Sunlight|Rain|Sandstorm|Snow|Hail|Desolate Land|Primordial Sea|Delta Stream/i, 'weather-change')) return;
+            if (match(/Grassy Terrain|Electric Terrain|Misty Terrain|Psychic Terrain/i, 'terrain-change')) return;
+            if (match(/was cured|cured its/i, 'status-cure')) return;
+            if (match(/was burned|was poisoned|badly poisoned|was paralyzed|fell asleep|was frozen/i, 'status-inflict')) return;
+            if (match(/rose|sharply rose|drastically rose/i, 'stat-increase')) return;
+            if (match(/fell|harshly fell|severely fell/i, 'stat-decrease')) return;
+            if (match(/sent out|switched in/i, 'switch-pokemon')) return;
+            if (match(/withdrew|returned/i, 'pokemon-recall')) return;
+            if (match(/lost \d+ HP/i, 'hp-decrease', 'hit')) return;
+        }
+        blip(kind, _rawOnly) {
+            if (!this.sound) return;
+            if (!_rawOnly) {
+                const map = { faint: 'faint', super: 'super-effective', hit: 'hp-decrease', crit: 'critical-hit' };
+                if (map[kind]) { this.playSfx(map[kind], kind); return; }
+            }
+            const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
             try {
                 this.audio = this.audio || new AC(); const a = this.audio;
                 const tone = (f, t, dur, vol) => { const o = a.createOscillator(); const g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur); };
@@ -2917,7 +3031,7 @@
             if (!live) { this.logTurn = null; this.render(); return; }
             this.busy = true; this._playScene = scene; this._playReplay = r; this._hidden = new Set(entries);
             const joined = entries.map((e) => e.text).join(' ');
-            if (/fainted/.test(joined)) this.blip('faint'); else if (/super effective/.test(joined)) this.blip('super'); else if (/lost \d+ HP/.test(joined)) this.blip('hit');
+            this.playSfxForLog(joined);
             try { await this.playback(scene, bt, entries); } catch (e) { /* a broken effect should not freeze the replay */ }
             this.busy = false; this._hidden = null; this._playReplay = null;
             if (this.screen !== 'replay' || this.replayer !== r) return;

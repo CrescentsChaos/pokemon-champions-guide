@@ -409,8 +409,8 @@
             <button id="btnElBg" class="tk-btn">BG: Dark Checker</button>
             <button id="btnElGrid" class="tk-btn active">Pixel Grid: ON</button>
             <label class="tk-btn" style="display:inline-flex;align-items:center;gap:6px">
-              Preview Local PNG
-              <input id="elFileInput" type="file" accept="image/png,image/webp,image/gif" hidden>
+              Preview Local Image
+              <input id="elFileInput" type="file" accept="image/png,image/webp,image/gif,image/svg+xml,image/jpeg" hidden>
             </label>
             <button id="btnElClearLocal" class="tk-btn" hidden>Clear Local</button>
           </div>
@@ -429,6 +429,7 @@
 
 <script src="../js/sim/props.js"></script>
 <script src="../js/sim/ui/fieldfx.js"></script>
+<script src="../js/sim/ui/movefx-assets.js"></script>
 <script src="../js/sim/ui/movefx.js"></script>
 <script>
 (function () {
@@ -616,14 +617,33 @@
 
   function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 
+  function isHdAsset(key) {
+    return !!(window.MoveFXAssets && window.MoveFXAssets.ASSETS && window.MoveFXAssets.ASSETS[key]);
+  }
+
   function spriteMeta(key) {
+    if (isHdAsset(key)) {
+      return { key, isHd: true, w: 128, h: 128, ratio: '1:1', recW: 128, recH: 128, path: `assets/props/fx-${key}.png (or .webp/.gif/.svg/.jpg)` };
+    }
     const raw = (window.MoveFX && window.MoveFX.PX_SPRITES && window.MoveFX.PX_SPRITES[key]) || '';
     const rows = raw.split('|');
     const h = rows.length || 1;
     const w = rows[0] ? rows[0].length : 1;
     const d = gcd(w, h) || 1;
     const scale128 = Math.max(1, Math.round(128 / Math.max(w, h)));
-    return { key, rows, w, h, ratio: `${w / d}:${h / d}`, recW: w * scale128, recH: h * scale128, path: `assets/props/fx-${key}.png` };
+    return { key, isHd: false, rows, w, h, ratio: `${w / d}:${h / d}`, recW: w * scale128, recH: h * scale128, path: `assets/props/fx-${key}.png` };
+  }
+
+  function drawHdAssetToCanvas(cv, key) {
+    const ctx = cv.getContext('2d');
+    const cw = cv.width, ch = cv.height;
+    ctx.clearRect(0, 0, cw, ch);
+    if (window.MoveFXAssets && window.MoveFXAssets.ASSETS && window.MoveFXAssets.ASSETS[key]) {
+      const s = Math.min(cw, ch) * 0.36;
+      try {
+        window.MoveFXAssets.ASSETS[key](ctx, cw / 2, ch / 2, s, { a: 1 });
+      } catch (e) { /* ignore */ }
+    }
   }
 
   function drawPxSpriteToCanvas(cv, key, showGrid) {
@@ -661,10 +681,11 @@
     const meta = spriteMeta(selectedSpriteKey);
     const localUrl = localSpriteOverrides.get(selectedSpriteKey);
     const PR = window.Sim && window.Sim.Props;
-    const customImg = PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(selectedSpriteKey) : null;
+    const hdUrl = meta.isHd && window.MoveFXAssets && window.MoveFXAssets.hasOverride && window.MoveFXAssets.hasOverride(selectedSpriteKey) ? window.MoveFXAssets.getOverrideUrl(selectedSpriteKey) : '';
+    const customImg = !meta.isHd && PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(selectedSpriteKey) : null;
 
-    el('elTitle').textContent = selectedSpriteKey;
-    el('elGridSize').textContent = `${meta.w} × ${meta.h} px`;
+    el('elTitle').textContent = selectedSpriteKey + (meta.isHd ? ' (HD)' : '');
+    el('elGridSize').textContent = meta.isHd ? 'Vector HD (scalable)' : `${meta.w} × ${meta.h} px`;
     el('elRatio').textContent = meta.ratio;
     el('elRecSize').textContent = `${meta.recW} × ${meta.recH} px`;
     el('elPath').textContent = meta.path;
@@ -672,14 +693,25 @@
     const badge = el('elSourceBadge');
     const pCv = el('elPreviewCanvas'), pImg = el('elPreviewImg');
     if (localUrl) {
-      badge.textContent = 'Local Preview';
+      badge.textContent = 'Local Preview (Active)';
       badge.className = 'tk-el-badge custom';
       pCv.hidden = true; pImg.hidden = false; pImg.src = localUrl;
       el('btnElClearLocal').hidden = false;
+    } else if (hdUrl) {
+      badge.textContent = 'Custom Image Loaded';
+      badge.className = 'tk-el-badge custom';
+      pCv.hidden = true; pImg.hidden = false; pImg.src = hdUrl;
+      el('btnElClearLocal').hidden = true;
     } else if (customImg && customImg.src) {
       badge.textContent = 'Custom PNG Loaded';
       badge.className = 'tk-el-badge custom';
       pCv.hidden = true; pImg.hidden = false; pImg.src = customImg.src;
+      el('btnElClearLocal').hidden = true;
+    } else if (meta.isHd) {
+      badge.textContent = 'Built-in HD Asset';
+      badge.className = 'tk-el-badge';
+      pImg.hidden = true; pCv.hidden = false;
+      drawHdAssetToCanvas(pCv, selectedSpriteKey);
       el('btnElClearLocal').hidden = true;
     } else {
       badge.textContent = 'Built-in Pixel Art';
@@ -730,20 +762,27 @@
     const grid = el('elGrid');
     grid.innerHTML = '';
     const PR = window.Sim && window.Sim.Props;
-    spriteKeys.filter((k) => !q || k.includes(q)).forEach((key) => {
+    spriteKeys.filter((k) => !q || k.toLowerCase().includes(q)).forEach((key) => {
       const meta = spriteMeta(key);
       const localUrl = localSpriteOverrides.get(key);
-      const customImg = PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(key) : null;
+      const hdUrl = meta.isHd && window.MoveFXAssets && window.MoveFXAssets.hasOverride && window.MoveFXAssets.hasOverride(key) ? window.MoveFXAssets.getOverrideUrl(key) : '';
+      const customImg = !meta.isHd && PR && PR.fxSpriteLoaded ? PR.fxSpriteLoaded(key) : null;
       const card = document.createElement('div');
       card.className = 'tk-el-card' + (key === selectedSpriteKey ? ' active' : '');
       card.setAttribute('data-key', key);
 
       const thumb = document.createElement('div');
       thumb.className = 'tk-el-thumb';
-      if (localUrl || (customImg && customImg.src)) {
+      const ovUrl = localUrl || hdUrl || (customImg && customImg.src) || '';
+      if (ovUrl) {
         const im = document.createElement('img');
-        im.src = localUrl || customImg.src;
+        im.src = ovUrl;
         thumb.appendChild(im);
+      } else if (meta.isHd) {
+        const cv = document.createElement('canvas');
+        cv.width = 64; cv.height = 64;
+        drawHdAssetToCanvas(cv, key);
+        thumb.appendChild(cv);
       } else {
         const cv = document.createElement('canvas');
         cv.width = 56; cv.height = 56;
@@ -757,12 +796,12 @@
 
       const info = document.createElement('div');
       info.className = 'tk-el-card-info';
-      info.textContent = `${meta.w}×${meta.h} · ${meta.ratio}\n${meta.recW}×${meta.recH}`;
+      info.textContent = meta.isHd ? `HD Vector\nReplace: 128×128` : `${meta.w}×${meta.h} · ${meta.ratio}\n${meta.recW}×${meta.recH}`;
       info.style.whiteSpace = 'pre-line';
 
       const b = document.createElement('span');
-      b.className = 'tk-el-badge' + ((localUrl || (customImg && customImg.src)) ? ' custom' : '');
-      b.textContent = localUrl ? 'Local' : (customImg && customImg.src) ? 'Custom' : 'Built-in';
+      b.className = 'tk-el-badge' + (ovUrl ? ' custom' : '');
+      b.textContent = localUrl ? 'Local' : (hdUrl || (customImg && customImg.src)) ? 'Custom' : meta.isHd ? 'HD' : 'Pixel';
 
       card.append(thumb, nm, info, b);
       card.onclick = () => { selectedSpriteKey = key; renderElementsInspector(); };
@@ -944,16 +983,19 @@
     mountField();
 
     const fx = window.MoveFX;
+    const hdLib = window.MoveFXAssets;
     if (fx) {
       customKeys = Object.keys(fx.CUSTOM_MOVES || {}).sort();
-      spriteKeys = Object.keys(fx.PX_SPRITES || {}).sort();
+      const pxKeys = Object.keys(fx.PX_SPRITES || {}).sort();
+      const hdKeys = hdLib && hdLib.names ? hdLib.names.slice().sort() : [];
+      spriteKeys = hdKeys.concat(pxKeys.filter((k) => !hdKeys.includes(k)));
       selectedSpriteKey = spriteKeys[0] || null;
       el('statCustom').textContent = customKeys.length;
       el('statSprites').textContent = spriteKeys.length;
-      // Map which custom moves use each PX_SPRITES key
+      // Map which custom moves use each PX_SPRITES or HD MoveFXAssets key
       customKeys.forEach((mk) => {
         const src = String(fx.CUSTOM_MOVES[mk] || '');
-        const matches = src.matchAll(/\.stamp\(\s*['"]([a-z0-9_]+)['"]/gi);
+        const matches = src.matchAll(/\.(?:stamp|asset)\(\s*['"]([a-z0-9_]+)['"]/gi);
         for (const m of matches) {
           const sk = m[1];
           if (!spriteUsageMap.has(sk)) spriteUsageMap.set(sk, []);
@@ -961,9 +1003,14 @@
           if (!arr.includes(mk)) arr.push(mk);
         }
       });
-      // Probe any custom overrides in assets/props/fx-<key>.png
+      // Probe any custom overrides in assets/props/fx-<key>.<ext>
+      if (hdLib && hdLib.probeAll) {
+        hdLib.probeAll(() => {
+          if (activeTab === 'elements') renderElementsGrid();
+        });
+      }
       if (window.Sim && window.Sim.Props && window.Sim.Props.loadFxSprite) {
-        spriteKeys.forEach((sk) => {
+        pxKeys.forEach((sk) => {
           window.Sim.Props.loadFxSprite(sk).then(() => {
             if (activeTab === 'elements') renderElementsGrid();
           }).catch(() => {});
@@ -1043,13 +1090,19 @@
     if (!f || !selectedSpriteKey) return;
     const url = URL.createObjectURL(f);
     localSpriteOverrides.set(selectedSpriteKey, url);
-    log(`Previewing local PNG for "${selectedSpriteKey}" (replace at assets/props/fx-${selectedSpriteKey}.png)`, 'info');
+    if (isHdAsset(selectedSpriteKey) && window.MoveFXAssets && window.MoveFXAssets.setOverride) {
+      window.MoveFXAssets.setOverride(selectedSpriteKey, url);
+    }
+    log(`Previewing local image for "${selectedSpriteKey}" (replace at assets/props/fx-${selectedSpriteKey}.png / .webp / .gif / .svg / .jpg)`, 'info');
     renderElementsGrid();
     ev.target.value = '';
   };
   el('btnElClearLocal').onclick = () => {
     if (!selectedSpriteKey) return;
     localSpriteOverrides.delete(selectedSpriteKey);
+    if (isHdAsset(selectedSpriteKey) && window.MoveFXAssets && window.MoveFXAssets.clearOverride) {
+      window.MoveFXAssets.clearOverride(selectedSpriteKey);
+    }
     renderElementsGrid();
   };
 

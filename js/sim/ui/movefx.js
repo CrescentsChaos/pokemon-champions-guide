@@ -1212,8 +1212,11 @@ function runPixelFX(ctx, opts, drawFn) {
   g.restore();
  };
 
+ const _assetLib = (root.Sim && root.Sim.MoveFXAssets) || root.MoveFXAssets || null;
+ const asset = (name, cx, cy, s, o) => { if (_assetLib && _assetLib.draw) _assetLib.draw(name, g, cx, cy, s, o); };
+ const ASSETS = _assetLib ? _assetLib.ASSETS : {};
  const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
- const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g, speedlines, crescent, flash, beam, cracks, vortex, starburst, bolt, pillar, hdOrb, hdRing, hdPillar, hdCrystal, hdBoulder, hdSpike, hdFlame, hdCoin, hdHeart, hdStar, hdArrow, hdApple, hdGhostFace, hdBarrierPanel, hdLeaf, hdSmoke, hdButterfly, hdCake, hdBubble, hdDroplet, hdSplash, hdWave, hdGemRock, hdGear, hdShieldPlate, hdSpark, hdFeather, hdWingGust, hdSonicRing, hdLog, hdWoodSplinter, hdPetal, hdSeed, hdIcicle, hdSnowflake, hdIceCluster };
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g, speedlines, crescent, flash, beam, cracks, vortex, starburst, bolt, pillar, hdOrb, hdRing, hdPillar, hdCrystal, hdBoulder, hdSpike, hdFlame, hdCoin, hdHeart, hdStar, hdArrow, hdApple, hdGhostFace, hdBarrierPanel, hdLeaf, hdSmoke, hdButterfly, hdCake, hdBubble, hdDroplet, hdSplash, hdWave, hdGemRock, hdGear, hdShieldPlate, hdSpark, hdFeather, hdWingGust, hdSonicRing, hdLog, hdWoodSplinter, hdPetal, hdSeed, hdIcicle, hdSnowflake, hdIceCluster, asset, ASSETS };
  let struck = false, hitstopLeft = 0;
 
  return new Promise((resolve) => {
