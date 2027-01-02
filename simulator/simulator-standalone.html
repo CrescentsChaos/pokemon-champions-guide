@@ -24120,8 +24120,70 @@ function runPixelFX(ctx, opts, drawFn) {
   g.restore();
  };
 
+ // ==================== NEW HD GRASS & WOOD ASSETS ====================
+ const hdLog = (cx, cy, s, rot, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || s <= 0 || !g.beginPath) return;
+  g.save(); g.translate(cx, cy); if (rot) g.rotate(rot);
+  // Heavy bark cylinder with wood-grain shading
+  const bg = g.createLinearGradient(0, -s * .48, 0, s * .48);
+  bg.addColorStop(0, '#a16207'); bg.addColorStop(.32, '#78350f'); bg.addColorStop(.78, '#451a03'); bg.addColorStop(1, '#291003');
+  g.globalAlpha = al; g.fillStyle = bg;
+  g.beginPath(); g.roundRect(-s * 1.1, -s * .42, s * 2.2, s * .84, s * .18); g.fill();
+  // Bark grain grooves
+  g.strokeStyle = 'rgba(28,12,4,.55)'; g.lineWidth = Math.max(1.2, s * .06);
+  g.beginPath(); g.moveTo(-s * .7, -s * .14); g.lineTo(s * .6, -s * .14);
+  g.moveTo(-s * .4, s * .16); g.lineTo(s * .75, s * .16); g.stroke();
+  // Glowing emerald moss band wrapping the log
+  g.fillStyle = '#22c55e';
+  g.beginPath(); g.roundRect(-s * .28, -s * .45, s * .56, s * .9, s * .12); g.fill();
+  g.fillStyle = '#86efac';
+  g.beginPath(); g.roundRect(-s * .22, -s * .42, s * .44, s * .24, s * .08); g.fill();
+  // Cut end-grain face with concentric tree rings
+  g.fillStyle = '#fde68a';
+  g.beginPath(); g.ellipse(s * 1.02, 0, s * .26, s * .4, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#92400e'; g.lineWidth = Math.max(1, s * .05); g.stroke();
+  g.beginPath(); g.ellipse(s * 1.02, 0, s * .13, s * .2, 0, 0, Math.PI * 2); g.stroke();
+  g.restore();
+ };
+
+ const hdWoodSplinter = (cx, cy, s, rot, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || s <= 0 || !g.beginPath) return;
+  g.save(); g.translate(cx, cy); if (rot) g.rotate(rot);
+  g.globalAlpha = al; g.fillStyle = '#78350f';
+  g.beginPath(); g.moveTo(-s, 0); g.lineTo(-s * .2, -s * .22); g.lineTo(s, -s * .05); g.lineTo(s * .25, s * .2); g.closePath(); g.fill();
+  g.fillStyle = '#d97706';
+  g.beginPath(); g.moveTo(-s * .9, -s * .02); g.lineTo(-s * .2, -s * .2); g.lineTo(s * .85, -s * .05); g.closePath(); g.fill();
+  g.restore();
+ };
+
+ const hdPetal = (cx, cy, s, rot, light, mid, dark, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || s <= 0 || !g.bezierCurveTo) return;
+  g.save(); g.translate(cx, cy); if (rot) g.rotate(rot);
+  const gr = g.createLinearGradient(-s, 0, s, 0);
+  gr.addColorStop(0, light || '#fdf2f8'); gr.addColorStop(.55, mid || '#f472b6'); gr.addColorStop(1, dark || '#be185d');
+  g.globalAlpha = al; g.fillStyle = gr;
+  g.beginPath(); g.moveTo(-s * .9, 0);
+  g.bezierCurveTo(-s * .35, -s * .68, s * .65, -s * .55, s * .95, 0);
+  g.bezierCurveTo(s * .65, s * .55, -s * .35, s * .68, -s * .9, 0); g.fill();
+  g.restore();
+ };
+
+ const hdSeed = (cx, cy, s, rot, a) => {
+  const al = a == null ? 1 : clamp(a); if (al <= 0 || s <= 0 || !g.bezierCurveTo) return;
+  g.save(); g.translate(cx, cy); if (rot) g.rotate(rot);
+  const gr = g.createRadialGradient(-s * .2, -s * .2, s * .08, 0, 0, s);
+  gr.addColorStop(0, '#ecfccb'); gr.addColorStop(.5, '#65a30d'); gr.addColorStop(1, '#365314');
+  g.globalAlpha = al; g.fillStyle = gr;
+  g.beginPath(); g.moveTo(0, -s * 1.05);
+  g.bezierCurveTo(s * .72, -s * .2, s * .62, s * .75, 0, s * .95);
+  g.bezierCurveTo(-s * .62, s * .75, -s * .72, -s * .2, 0, -s * 1.05); g.fill();
+  g.strokeStyle = '#dcfce7'; g.lineWidth = Math.max(1, s * .08);
+  g.beginPath(); g.moveTo(0, -s * .85); g.lineTo(0, s * .75); g.stroke();
+  g.restore();
+ };
+
  const total = opts.dur || 1350, hitAt = opts.hitAt == null ? .55 : opts.hitAt;
- const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g, speedlines, crescent, flash, beam, cracks, vortex, starburst, bolt, pillar, hdOrb, hdRing, hdPillar, hdCrystal, hdBoulder, hdSpike, hdFlame, hdCoin, hdHeart, hdStar, hdArrow, hdApple, hdGhostFace, hdBarrierPanel, hdLeaf, hdSmoke, hdButterfly, hdCake, hdBubble, hdDroplet, hdSplash, hdWave, hdGemRock, hdGear, hdShieldPlate, hdSpark, hdFeather, hdWingGust, hdSonicRing };
+ const helpers = { W, H, z, u, clamp, lerp, snap, rand2, px, rect: px, disk, ring, line, hex, hexFill, stamp, diamond, tintScreen, midOf, allMons, g, speedlines, crescent, flash, beam, cracks, vortex, starburst, bolt, pillar, hdOrb, hdRing, hdPillar, hdCrystal, hdBoulder, hdSpike, hdFlame, hdCoin, hdHeart, hdStar, hdArrow, hdApple, hdGhostFace, hdBarrierPanel, hdLeaf, hdSmoke, hdButterfly, hdCake, hdBubble, hdDroplet, hdSplash, hdWave, hdGemRock, hdGear, hdShieldPlate, hdSpark, hdFeather, hdWingGust, hdSonicRing, hdLog, hdWoodSplinter, hdPetal, hdSeed };
  let struck = false, hitstopLeft = 0;
 
  return new Promise((resolve) => {
@@ -24686,27 +24748,25 @@ const CUSTOM_MOVES = {
 
  grassyglide(ctx, u, targets) {
   const T0 = targets[0] || u, M0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
-  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${(R0.left - M0.left) * .7}px ${(R0.top - M0.top) * .7}px`, scale: '1.16 .88', filter: 'drop-shadow(0 0 12px #4ade80)', offset: .45 }, { translate: '0 0', scale: '1', filter: 'none' }], 1050, 0);
-  return runPixelFX(ctx, { label: 'Grassy Glide', col: '#22c55e', dur: 1200, hitAt: .46, shake: 8 }, (D, p) => {
+  fxMoveAnim(ctx, u, [{ translate: '0 0' }, { translate: `${(R0.left - M0.left) * .72}px ${(R0.top - M0.top) * .72}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 18px #4ade80)', offset: .45 }, { translate: '0 0', scale: '1', filter: 'none' }], 1080, 0);
+  return runPixelFX(ctx, { label: 'Grassy Glide', col: '#22c55e', dur: 1260, hitAt: .46, shake: 13, hitstop: 36 }, (D, p) => {
    const M = D.midOf(u);
    targets.forEach((el) => {
-    const T = D.midOf(el), trail = D.clamp(p / .5);
-    // Lush emerald grass stream erupting along glide path
-    for (let i = 0; i < 16; i++) {
-     const q = i / 15;
+    const T = D.midOf(el), trail = D.clamp(p / .48);
+    for (let i = 0; i < 14; i++) {
+     const q = i / 13;
      if (q > trail) continue;
-     const x = D.lerp(M.x, T.x, q), y = D.lerp(M.y + 24 * D.z, T.y + 24 * D.z, q) + Math.sin(q * Math.PI) * 16 * D.z;
-     D.line(x - 10 * D.z, y + 6 * D.z, x + 12 * D.z, y - 18 * D.z, i % 2 ? '#4ade80' : '#22c55e', D.u * 1.5, 1 - D.clamp((p - .75) / .25));
-     D.stamp('leaf', x, y - 12 * D.z, .95, { '#': '#22c55e', '+': '#d9f99d', '-': '#15803d' }, 1 - D.clamp((p - .75) / .25), i % 2);
+     const x = D.lerp(M.x, T.x, q), y = D.lerp(M.y + 24 * D.z, T.y + 24 * D.z, q) + Math.sin(q * Math.PI) * 14 * D.z;
+     D.hdLeaf(x, y - 10 * D.z, 15 * D.z, '#dcfce7', i % 2 ? '#4ade80' : '#22c55e', '#14532d', q * 4 + p * 6, 1 - D.clamp((p - .74) / .26));
     }
     if (p >= .42) {
      const h = D.clamp((p - .42) / .58), fade = 1 - h;
-     D.line(T.x - 62 * D.z, T.y + 38 * D.z, T.x + 62 * D.z, T.y - 44 * D.z, '#4ade80', D.u * 2.8, fade);
-     D.line(T.x - 56 * D.z, T.y + 32 * D.z, T.x + 56 * D.z, T.y - 38 * D.z, '#ffffff', D.u * 1.2, fade);
-     D.ring(T.x, T.y, (18 + 86 * h) * D.z, (12 + 58 * h) * D.z, '#86efac', D.u * 1.5, fade);
-     for (let l = 0; l < 10; l++) {
-      const a = (l / 10) * Math.PI * 2 + h * 3, r = (20 + 68 * h) * D.z;
-      D.stamp('leaf', T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .75, 1.0, { '#': '#4ade80', '+': '#ecfccb', '-': '#16a34a' }, fade, l % 2);
+     D.crescent(T.x, T.y, 62 * D.z, -0.55, 1.9, '#16a34a', '#ecfccb', D.u * 5.2, fade);
+     D.flash(T.x, T.y, (30 + 96 * h) * D.z, '#86efac', fade * .82);
+     D.hdRing(T.x, T.y, (20 + 104 * h) * D.z, (12 + 64 * h) * D.z, '#4ade80', D.u * 2.6, fade);
+     for (let l = 0; l < 12; l++) {
+      const a = (l / 12) * Math.PI * 2 + h * 3, r = (22 + 86 * h) * D.z;
+      D.hdLeaf(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r * .72, 14 * D.z, '#dcfce7', '#4ade80', '#166534', a + h * 4, fade);
      }
     }
    });
@@ -24914,24 +24974,42 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0', scale: '1' },
-   { translate: `${(R0.left - U0.left) * .5}px ${(R0.top - U0.top) * .5 - 52}px`, scale: '1.15 .88', rotate: '-18deg', offset: .42 },
-   { translate: `${(R0.left - U0.left) * .72}px ${(R0.top - U0.top) * .72}px`, scale: '1.22 .82', rotate: '14deg', offset: .58 },
-   { translate: '0 0', scale: '1', rotate: '0deg' }
-  ], 1150, 0);
-  return runPixelFX(ctx, { label: 'Wood Hammer', col: '#22c55e', dur: 1350, hitAt: .54, shake: 12 }, (D, p) => {
+   { translate: `${(R0.left - U0.left) * .45}px ${(R0.top - U0.top) * .45 - 66}px`, scale: '1.16 .88', rotate: '-22deg', filter: 'brightness(1.25) drop-shadow(0 0 22px #22c55e)', offset: .42 },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.28 .78', rotate: '18deg', filter: 'brightness(1.6) drop-shadow(0 0 28px #4ade80)', offset: .56 },
+   { translate: '0 0', scale: '1', rotate: '0deg', filter: 'none' }
+  ], 1220, 0);
+  return runPixelFX(ctx, { label: 'Wood Hammer', col: '#22c55e', dur: 1520, hitAt: .52, shake: 24, hitstop: 60 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(T0);
-   if (p < .56) {
-    const q = D.clamp(p / .54), arc = Math.sin(q * Math.PI) * 78 * D.z;
-    const hx = D.lerp(M.x, T.x, q), hy = D.lerp(M.y, T.y - 18 * D.z, q) - arc;
-    D.stamp('log', hx, hy, 2.5, { '+': '#bbf7d0', '#': '#92400e', '-': '#451a03' }, 1);
-    D.stamp('leaf', hx - 16 * D.z, hy + 8 * D.z, 1.0, { '+': '#dcfce7', '#': '#22c55e', '-': '#166534' }, .9);
+   D.tintScreen('#052e16', .34 * Math.sin(p * Math.PI));
+   // Phase 1: Massive moss-wrapped timber log arcs high & slams straight down
+   if (p < .58) {
+    const q = D.clamp(p / .52);
+    const arc = Math.sin(q * Math.PI) * 98 * D.z;
+    const hx = D.lerp(M.x, T.x, q), hy = D.lerp(M.y, T.y - 16 * D.z, q) - arc;
+    const rot = D.lerp(-1.25, 0.42, q);
+    D.hdOrb(hx, hy, 42 * D.z, '#dcfce7', '#22c55e', '#14532d', .42);
+    D.hdLog(hx, hy, (38 + 14 * q) * D.z, rot, 1);
+    for (let i = 0; i < 6; i++) {
+     D.hdLeaf(hx + Math.cos(p * 12 + i) * 38 * D.z, hy + Math.sin(p * 10 + i) * 28 * D.z, 14 * D.z, '#dcfce7', '#4ade80', '#14532d', p * 6 + i, .9);
+    }
    }
-   if (p >= .52) {
-    const h = D.clamp((p - .52) / .48), fade = 1 - h;
-    D.ring(T.x, T.y + 28 * D.z, (24 + 98 * h) * D.z, (10 + 34 * h) * D.z, '#4ade80', D.u * 2, fade);
+   // Phase 2: Heavy timber slam shockwave, splinters, ground dust & leaf explosion
+   if (p >= .48) {
+    const h = D.clamp((p - .48) / .52), fade = 1 - h;
+    D.flash(T.x, T.y, (48 + 145 * h) * D.z, '#86efac', fade * .88);
+    D.starburst(T.x, T.y, 12, (30 + 125 * h) * D.z, (14 + 48 * h) * D.z, '#fef08a', fade * .82, h * 1.4);
+    D.hdRing(T.x, T.y + 28 * D.z, (28 + 158 * h) * D.z, (12 + 52 * h) * D.z, '#4ade80', D.u * 3.4, fade);
+    D.hdRing(T.x, T.y + 28 * D.z, (18 + 110 * h) * D.z, (8 + 36 * h) * D.z, '#fde68a', D.u * 2.4, fade);
+    D.hdSmoke(T.x, T.y + 22 * D.z, (28 + 64 * h) * D.z, '#d6d3d1', '#57534e', fade * .52);
     for (let i = 0; i < 12; i++) {
-     const a = (i / 12) * Math.PI * 2 + h * 1.5;
-     D.stamp(i % 2 ? 'leaf' : 'log', T.x + Math.cos(a) * 82 * D.z * h, T.y + Math.sin(a) * 58 * D.z * h, i % 2 ? 1.15 : .8, { '+': '#fef08a', '#': i % 2 ? '#22c55e' : '#a16207', '-': '#14532d' }, fade, i % 2);
+     const a = (i / 12) * Math.PI * 2 + h * 1.2;
+     const dist = (24 + h * 128) * D.z;
+     D.hdWoodSplinter(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .62 - Math.sin(h * Math.PI) * 32 * D.z, 18 * D.z, a + h * 5, fade);
+    }
+    for (let i = 0; i < 14; i++) {
+     const a = (i / 14) * Math.PI * 2 + h * 1.8;
+     const dist = (30 + h * 142) * D.z;
+     D.hdLeaf(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .68, 16 * D.z, '#dcfce7', i % 2 ? '#4ade80' : '#84cc16', '#14532d', a + h * 4, fade);
     }
    }
   });
@@ -26420,21 +26498,24 @@ const CUSTOM_MOVES = {
 
  leafstorm(ctx, u, targets) {
   const list = targets.length ? targets : [u];
-  return runPixelFX(ctx, { label: 'Leaf Storm', col: '#22c55e', dur: 1520, hitAt: .55, shake: 11 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Leaf Storm', col: '#22c55e', dur: 1580, hitAt: .52, shake: 16, hitstop: 46 }, (D, p) => {
    const M = D.midOf(u), ts = list.map(D.midOf);
-   D.tintScreen('#052e16', .28 * Math.sin(p * Math.PI));
+   D.tintScreen('#052e16', .34 * Math.sin(p * Math.PI));
    ts.forEach((T) => {
-    for (let i = 0; i < 14; i++) {
-     const q = D.clamp(p * 1.35 - i * .03);
-     const a = q * Math.PI * 5 + i * .85;
-     const rx = (28 + 64 * Math.sin(q * Math.PI)) * D.z;
-     const lx = D.lerp(M.x, T.x, D.clamp(p / .55)) + Math.cos(a) * rx;
-     const ly = D.lerp(M.y, T.y, D.clamp(p / .55)) + Math.sin(a) * rx * .45 - q * 54 * D.z + 24 * D.z;
-     D.stamp('leaf', lx, ly, 1.35, { '#': i % 2 ? '#22c55e' : '#84cc16', '-': '#14532d' }, 1 - Math.max(0, (p - .75) / .25));
+    for (let i = 0; i < 18; i++) {
+     const q = D.clamp(p * 1.35 - i * .025);
+     const a = q * Math.PI * 5 + i * .75;
+     const rx = (30 + 72 * Math.sin(q * Math.PI)) * D.z;
+     const lx = D.lerp(M.x, T.x, D.clamp(p / .52)) + Math.cos(a) * rx;
+     const ly = D.lerp(M.y, T.y, D.clamp(p / .52)) + Math.sin(a) * rx * .45 - q * 54 * D.z + 24 * D.z;
+     const fade = 1 - Math.max(0, (p - .75) / .25);
+     if (i % 4 === 0) D.hdPetal(lx, ly, 15 * D.z, a, '#fef08a', '#f472b6', '#be185d', fade);
+     else D.hdLeaf(lx, ly, 18 * D.z, '#dcfce7', i % 2 ? '#22c55e' : '#84cc16', '#14532d', a, fade);
     }
     if (p >= .45) {
      const h = D.clamp((p - .45) / .55), fade = 1 - h;
-     D.ring(T.x, T.y, (30 + 82 * h) * D.z, (16 + 44 * h) * D.z, '#4ade80', D.u * 1.8, fade);
+     D.hdRing(T.x, T.y, (30 + 112 * h) * D.z, (16 + 56 * h) * D.z, '#4ade80', D.u * 2.8, fade);
+     D.hdSonicRing(T.x, T.y + 16 * D.z, (36 + 96 * h) * D.z, (12 + 32 * h) * D.z, 0, '#86efac', '#ffffff', fade * .72);
     }
    });
   });
@@ -28077,29 +28158,30 @@ const CUSTOM_MOVES = {
  },
 
  energyball(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Energy Ball', col: '#22c55e', dur: 1420, hitAt: .6, shake: 11 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Energy Ball', col: '#22c55e', dur: 1460, hitAt: .58, shake: 14, hitstop: 42 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
+   D.tintScreen('#052e16', .24 * Math.sin(p * Math.PI));
    if (p < .34) {
     const q = p / .34;
     for (let i = 0; i < 6; i++) {
      const a = (i / 6) * Math.PI * 2 + q * 4;
-     D.stamp('leaf', M.x + Math.cos(a) * 44 * D.z * (1 - q), M.y + Math.sin(a) * 38 * D.z * (1 - q), .95, { '+': '#dcfce7', '#': '#22c55e', '-': '#14532d' }, .9);
+     D.hdLeaf(M.x + Math.cos(a) * 48 * D.z * (1 - q), M.y + Math.sin(a) * 38 * D.z * (1 - q), 14 * D.z, '#dcfce7', '#22c55e', '#14532d', a, .95);
     }
-    D.disk(M.x, M.y, 24 * D.z * q, '#16a34a', .92);
-    D.disk(M.x, M.y, 13 * D.z * q, '#bbf7d0', 1);
+    D.hdOrb(M.x, M.y, 26 * D.z * q, '#fef9c3', '#4ade80', '#15803d', 1);
    } else if (p < .64) {
     const q = D.clamp((p - .34) / .28);
     const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q);
-    D.ring(bx, by, 28 * D.z, 20 * D.z, '#86efac', D.u * 1.8, .9);
-    D.disk(bx, by, 21 * D.z, '#16a34a', .95);
-    D.disk(bx, by, 12 * D.z, '#fef9c3', 1);
+    D.hdRing(bx, by, 34 * D.z, 22 * D.z, '#86efac', D.u * 2.2, .9);
+    D.hdOrb(bx, by, 26 * D.z, '#fef9c3', '#22c55e', '#14532d', 1);
    }
-   if (p >= .58) {
-    const h = D.clamp((p - .58) / .42), fade = 1 - h;
-    D.ring(T.x, T.y, (18 + 96 * h) * D.z, (12 + 60 * h) * D.z, '#4ade80', D.u * 2.2, fade);
-    for (let i = 0; i < 8; i++) {
-     const a = (i / 8) * Math.PI * 2;
-     D.stamp(i % 2 ? 'leaf' : 'star4', T.x + Math.cos(a) * 68 * D.z * h, T.y + Math.sin(a) * 48 * D.z * h, 1.25, { '+': '#fef9c3', '#': '#4ade80', '-': '#14532d' }, fade);
+   if (p >= .56) {
+    const h = D.clamp((p - .56) / .44), fade = 1 - h;
+    D.flash(T.x, T.y, (36 + 114 * h) * D.z, '#86efac', fade * .86);
+    D.hdRing(T.x, T.y, (22 + 122 * h) * D.z, (12 + 72 * h) * D.z, '#4ade80', D.u * 2.8, fade);
+    for (let i = 0; i < 10; i++) {
+     const a = (i / 10) * Math.PI * 2;
+     if (i % 2) D.hdLeaf(T.x + Math.cos(a) * 82 * D.z * h, T.y + Math.sin(a) * 54 * D.z * h, 16 * D.z, '#dcfce7', '#4ade80', '#14532d', a + h * 4, fade);
+     else D.hdStar(T.x + Math.cos(a) * 82 * D.z * h, T.y + Math.sin(a) * 54 * D.z * h, 14 * D.z, 4.8 * D.z, 4, '#fef9c3', '#4ade80', fade, p * 5 + i);
     }
    }
   });
@@ -28895,19 +28977,20 @@ const CUSTOM_MOVES = {
   const T0 = targets[0] || u, U0 = u.getBoundingClientRect(), R0 = T0.getBoundingClientRect();
   fxMoveAnim(ctx, u, [
    { translate: '0 0' },
-   { translate: `${(R0.left - U0.left) * .74}px ${(R0.top - U0.top) * .74}px`, scale: '1.18 .86', filter: 'drop-shadow(0 0 14px #22c55e)', offset: .4 },
+   { translate: `${(R0.left - U0.left) * .76}px ${(R0.top - U0.top) * .76}px`, scale: '1.2 .84', filter: 'drop-shadow(0 0 22px #22c55e)', offset: .4 },
    { translate: '0 0', scale: '1', filter: 'none' }
-  ], 1020, 0);
-  return runPixelFX(ctx, { label: 'Leaf Blade', col: '#22c55e', dur: 1180, hitAt: .44, shake: 11 }, (D, p) => {
+  ], 1080, 0);
+  return runPixelFX(ctx, { label: 'Leaf Blade', col: '#22c55e', dur: 1280, hitAt: .44, shake: 15, hitstop: 44 }, (D, p) => {
    const T = D.midOf(T0);
    if (p >= .26) {
     const h = D.clamp((p - .26) / .74), fade = 1 - h;
-    D.line(T.x - 58 * D.z, T.y + 38 * D.z, T.x + 58 * D.z, T.y - 42 * D.z, '#4ade80', D.u * 3.2, fade);
-    D.line(T.x - 58 * D.z, T.y + 38 * D.z, T.x + 58 * D.z, T.y - 42 * D.z, '#fef9c3', D.u * 1.4, fade);
-    D.stamp('sword', T.x, T.y - 6 * D.z, 2.3, { '+': '#dcfce7', '#': '#22c55e', '-': '#14532d' }, fade);
-    for (let i = 0; i < 6; i++) {
-     const a = (i / 6) * Math.PI * 2;
-     D.stamp('leaf', T.x + Math.cos(a) * 62 * D.z * h, T.y + Math.sin(a) * 44 * D.z * h, 1.2, { '+': '#bbf7d0', '#': '#22c55e', '-': '#14532d' }, fade);
+    D.crescent(T.x, T.y, 68 * D.z, -0.68, 2.0, '#15803d', '#fef9c3', D.u * 5.8, fade);
+    D.flash(T.x, T.y, (32 + 104 * h) * D.z, '#86efac', fade * .84);
+    D.starburst(T.x, T.y, 12, (24 + 92 * h) * D.z, (10 + 38 * h) * D.z, '#fef9c3', fade * .8, h * 1.4);
+    D.hdRing(T.x, T.y, (20 + 106 * h) * D.z, (12 + 60 * h) * D.z, '#4ade80', D.u * 2.6, fade);
+    for (let i = 0; i < 8; i++) {
+     const a = (i / 8) * Math.PI * 2;
+     D.hdLeaf(T.x + Math.cos(a) * 78 * D.z * h, T.y + Math.sin(a) * 52 * D.z * h, 16 * D.z, '#dcfce7', '#4ade80', '#14532d', a + h * 4, fade);
     }
    }
   });
@@ -32360,25 +32443,22 @@ const CUSTOM_MOVES = {
 
  bulletseed(ctx, u, targets) {
   const hits = Math.max(1, Math.min(5, ctx.hitTotal || 3));
-  return runPixelFX(ctx, { label: 'Bullet Seed', col: '#4ade80', dur: 1420, hitAt: .32, shake: 12 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Bullet Seed', col: '#4ade80', dur: 1460, hitAt: .32, shake: 14, hitstop: 28 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u);
    D.tintScreen('#052e16', .24 * Math.sin(p * Math.PI));
    for (let i = 0; i < hits; i++) {
     const st = (i / Math.max(1, hits)) * .56, q = D.clamp((p - st) / .34);
     if (q <= 0) continue;
-    const spread = (i - (hits - 1) / 2) * 10 * D.z;
+    const spread = (i - (hits - 1) / 2) * 11 * D.z;
     if (q < 1) {
      const sx = D.lerp(M.x, T.x, q), sy = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 18 * D.z + spread * (1 - q * .5);
-     D.line(D.lerp(M.x, T.x, Math.max(0, q - .16)), D.lerp(M.y, T.y, Math.max(0, q - .16)) + spread * (1 - q * .5), sx, sy, '#86efac', D.u * 2.4, .75);
-     D.disk(sx, sy, (i === hits - 1 ? 10 : 8.5) * D.z, '#15803d', 1);
-     D.disk(sx - 1.5 * D.z, sy - 1.5 * D.z, 5.2 * D.z, '#4ade80', 1);
-     D.disk(sx - 2.5 * D.z, sy - 2.5 * D.z, 2.2 * D.z, '#fefce8', .95);
+     D.hdSeed(sx, sy, (i === hits - 1 ? 14 : 11.5) * D.z, Math.atan2(T.y - M.y, T.x - M.x) + Math.PI / 2, 1);
     } else {
      const h = D.clamp((p - st - .34) / .24);
      if (h < 1) {
-      D.flash(T.x + spread * .4, T.y, (18 + 38 * h) * D.z, '#4ade80', (1 - h) * .72);
-      D.ring(T.x + spread * .4, T.y, (10 + (i === hits - 1 ? 54 : 38) * h) * D.z, (7 + 26 * h) * D.z, '#86efac', D.u * 2, 1 - h);
-      D.stamp('leaf', T.x + Math.cos(i * 1.9 + h * 4) * 42 * D.z * h, T.y + Math.sin(i * 1.9 + h * 4) * 28 * D.z * h, 1.05, { '+': '#bbf7d0', '#': '#22c55e', '-': '#14532d' }, 1 - h);
+      D.flash(T.x + spread * .4, T.y, (20 + 42 * h) * D.z, '#4ade80', (1 - h) * .76);
+      D.hdRing(T.x + spread * .4, T.y, (12 + (i === hits - 1 ? 62 : 44) * h) * D.z, (8 + 28 * h) * D.z, '#86efac', D.u * 2.2, 1 - h);
+      D.hdLeaf(T.x + Math.cos(i * 1.9 + h * 4) * 46 * D.z * h, T.y + Math.sin(i * 1.9 + h * 4) * 30 * D.z * h, 14 * D.z, '#dcfce7', '#4ade80', '#14532d', h * 5 + i, 1 - h);
      }
     }
    }
@@ -32707,25 +32787,28 @@ const CUSTOM_MOVES = {
  },
 
  flowertrick(ctx, u, targets) {
-  return runPixelFX(ctx, { label: 'Flower Trick', col: '#f472b6', dur: 1520, hitAt: .5, shake: 13 }, (D, p) => {
+  return runPixelFX(ctx, { label: 'Flower Trick', col: '#f472b6', dur: 1580, hitAt: .5, shake: 18, hitstop: 48 }, (D, p) => {
    const M = D.midOf(u), T = D.midOf(targets[0] || u), env = Math.sin(p * Math.PI);
-   D.tintScreen('#500724', .28 * env);
+   D.tintScreen('#500724', .34 * env);
    if (p < .54) {
     const q = D.clamp(p / .5);
-    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 32 * D.z;
+    const bx = D.lerp(M.x, T.x, q), by = D.lerp(M.y, T.y, q) - Math.sin(q * Math.PI) * 34 * D.z;
     for (let i = 0; i < 6; i++) {
      const a = (i / 6) * Math.PI * 2 + q * 6;
-     D.stamp('leaf', bx + Math.cos(a) * 18 * D.z, by + Math.sin(a) * 14 * D.z, 1.05, { '+': '#fce7f3', '#': i % 2 ? '#ec4899' : '#4ade80', '-': '#831843' }, 1);
+     D.hdPetal(bx + Math.cos(a) * 20 * D.z, by + Math.sin(a) * 16 * D.z, 15 * D.z, a, '#fce7f3', i % 2 ? '#ec4899' : '#4ade80', '#831843', 1);
     }
-    D.disk(bx, by, 10 * D.z, '#fef08a', .9);
+    D.hdOrb(bx, by, 14 * D.z, '#fffbeb', '#fde047', '#ec4899', .95);
    }
    if (p >= .46) {
     const h = D.clamp((p - .46) / .54), fade = 1 - h;
-    D.disk(T.x, T.y, (20 + 82 * h) * D.z, '#f9a8d4', fade * .5);
-    D.ring(T.x, T.y, (22 + 128 * h) * D.z, (14 + 82 * h) * D.z, '#ec4899', D.u * 3, fade);
-    for (let i = 0; i < 10; i++) {
-     const a = (i / 10) * Math.PI * 2 + h * 1.4;
-     D.stamp(i % 2 ? 'star4' : 'leaf', T.x + Math.cos(a) * 92 * D.z * h, T.y + Math.sin(a) * 62 * D.z * h, 1.25, { '+': '#fff', '#': i % 2 ? '#fde047' : '#f472b6', '-': '#9d174d' }, fade);
+    D.flash(T.x, T.y, (42 + 132 * h) * D.z, '#f9a8d4', fade * .86);
+    D.starburst(T.x, T.y, 12, (26 + 118 * h) * D.z, (12 + 46 * h) * D.z, '#fde047', fade * .8, h * 1.8);
+    D.hdRing(T.x, T.y, (24 + 142 * h) * D.z, (14 + 88 * h) * D.z, '#ec4899', D.u * 3.2, fade);
+    for (let i = 0; i < 14; i++) {
+     const a = (i / 14) * Math.PI * 2 + h * 1.6;
+     const dist = (22 + h * 116) * D.z;
+     if (i % 2) D.hdPetal(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .68, 17 * D.z, a + h * 4, '#fdf2f8', '#f472b6', '#9d174d', fade);
+     else D.hdLeaf(T.x + Math.cos(a) * dist, T.y + Math.sin(a) * dist * .68, 15 * D.z, '#dcfce7', '#4ade80', '#14532d', a + h * 4, fade);
     }
    }
   });
