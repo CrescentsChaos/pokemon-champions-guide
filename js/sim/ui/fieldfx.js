@@ -524,54 +524,94 @@ const ROOM = {
 };
 
 // ==================== 4. SCREENS & SIDE CONDITIONS ====================
-function drawScreen(c, t, s, rgb, off, style) {
+function drawScreen(c, t, s, rgb, offY, style) {
   const u = phase(t), ang = u * TAU;
-  const x = s.x + s.d * (64 + off);
-  const y = s.y - (s.d > 0 ? 58 : 34);
-  const wSpan = 74, hSpan = 92;
+  // Span full width across both allied Pokemon just like Aurora Veil
+  const x = s.x;
+  const y = s.y - (s.d > 0 ? 64 : 40) + (offY || 0);
+  const wSpan = s.d > 0 ? 310 : 255;
+  const hSpan = s.d > 0 ? 114 : 90;
+  const left = x - wSpan * 0.5, right = x + wSpan * 0.5;
+  const top = y - hSpan * 0.5, bot = y + hSpan * 0.5;
   c.save();
-  // Translucent crystalline shield body
-  const gP = c.createLinearGradient(x - wSpan * 0.5, y - hSpan * 0.5, x + wSpan * 0.5, y + hSpan * 0.5);
-  gP.addColorStop(0, `rgba(${rgb},0.06)`);
-  gP.addColorStop(0.5, `rgba(${rgb},${0.22 + 0.08 * Math.sin(ang * 2)})`);
-  gP.addColorStop(1, `rgba(${rgb},0.06)`);
+  // Translucent beveled shield curtain spanning both Pokemon
+  const gP = c.createLinearGradient(0, top, 0, bot);
+  gP.addColorStop(0, `rgba(${rgb},0.02)`);
+  gP.addColorStop(0.28, `rgba(${rgb},${0.16 + 0.06 * Math.sin(ang * 2)})`);
+  gP.addColorStop(0.68, `rgba(${rgb},${0.24 + 0.06 * Math.sin(ang * 2 + 1)})`);
+  gP.addColorStop(1, `rgba(${rgb},0.04)`);
   c.fillStyle = gP;
-  c.fillRect(x - wSpan * 0.5, y - hSpan * 0.5, wSpan, hSpan);
-  // Crisp glowing side pillars
-  line(c, [[x - wSpan * 0.5, y - hSpan * 0.5], [x - wSpan * 0.5, y + hSpan * 0.5]], `rgba(${rgb},0.92)`, 2.6);
-  line(c, [[x + wSpan * 0.5, y - hSpan * 0.5], [x + wSpan * 0.5, y + hSpan * 0.5]], `rgba(${rgb},0.92)`, 2.6);
+  c.beginPath();
+  c.moveTo(left, bot);
+  c.lineTo(left + 12, top);
+  c.lineTo(right - 12, top);
+  c.lineTo(right, bot);
+  c.closePath();
+  c.fill();
 
-  // Hexagonal crystal lattice (Reflect) or horizontal energy waves (Light Screen)
+  // Glowing side frame anchors & top energy rail
+  line(c, [[left, bot], [left + 12, top]], `rgba(${rgb},0.92)`, 2.8);
+  line(c, [[right, bot], [right - 12, top]], `rgba(${rgb},0.92)`, 2.8);
+  line(c, [[left + 12, top], [right - 12, top]], `rgba(${rgb},0.65)`, 1.8);
+  line(c, [[left, bot], [right, bot]], `rgba(${rgb},0.72)`, 2.2);
+
+  // Diagonal shimmer sweep traveling smoothly across full barrier
   const sweep = loop(u * 2, 1);
   if (style === 'reflect') {
-    each(12, (i) => {
-      const cx = x + ((i % 4) - 1.5) * 19;
-      const cy = y + (Math.floor(i / 4) - 1) * 28 + (i % 2 ? 11 : 0);
-      const wave = 0.5 + 0.5 * Math.sin(ang * 2 - (cx + cy) / 36);
-      const sheen = Math.max(0, 1 - Math.abs(((cx - (x - wSpan * 0.5)) / wSpan) - sweep) * 4);
-      poly(c, cx, cy, 12.5, 6, 0, `rgba(${rgb},${0.12 + wave * 0.22 + sheen * 0.28})`, sheen > 0.3 ? '#fffef0' : `rgba(${rgb},0.85)`, 1, 1.3);
+    // Rich interlocking hexagonal crystal honeycomb across both allies
+    const cols = 10, rows = 4;
+    const cellW = (wSpan - 32) / cols, cellH = (hSpan - 18) / rows;
+    each(cols * rows, (i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      const cx = left + 16 + (col + 0.5) * cellW + (row % 2 ? cellW * 0.45 : 0);
+      if (cx > right - 14) return;
+      const cy = top + 12 + (row + 0.5) * cellH;
+      const wave = 0.5 + 0.5 * Math.sin(ang * 2 - (cx + cy) / 42);
+      const sheen = Math.max(0, 1 - Math.abs(((cx - left) / wSpan) - sweep) * 4.5);
+      poly(c, cx, cy, Math.min(cellW, cellH) * 0.56, 6, 0,
+        `rgba(${rgb},${0.08 + wave * 0.18 + sheen * 0.3})`,
+        sheen > 0.35 ? '#fffef0' : `rgba(${rgb},${0.68 + wave * 0.25})`, 1, 1.25);
+    });
+    // Rising crystalline sparkles
+    each(12, (k) => {
+      const q = loop(u * 2 + k / 12, 1);
+      star(c, left + 18 + (k / 11) * (wSpan - 36), bot - q * hSpan, 4.2, 1.4, 4, ang * 2 + k, '#fef9c3', `rgba(${rgb},0.85)`);
     });
   } else {
-    // Shimmering horizontal waves + glowing protective particles
-    each(6, (k) => {
-      const wy = y - hSpan * 0.42 + (k / 5) * hSpan * 0.84;
+    // Shimmering undulating horizontal light waves spanning both allies
+    each(7, (k) => {
+      const wy = top + 10 + (k / 6) * (hSpan - 20);
       const pts = [];
-      each(10, (j) => pts.push([x - wSpan * 0.48 + (j / 9) * wSpan * 0.96, wy + Math.sin(ang * 3 + j * 0.7 + k) * 3.5]));
-      line(c, pts, `rgba(${rgb},${0.45 + 0.35 * (0.5 + 0.5 * Math.sin(ang * 2 + k))})`, 2.0);
+      const pad = 12 - (k / 6) * 10;
+      each(18, (j) => {
+        const px = left + pad + (j / 17) * (wSpan - pad * 2);
+        pts.push([px, wy + Math.sin(ang * 3 + j * 0.55 + k * 0.9) * 3.8]);
+      });
+      const pulse = 0.42 + 0.38 * (0.5 + 0.5 * Math.sin(ang * 2 + k * 0.7));
+      line(c, pts, `rgba(${rgb},${pulse})`, k % 2 ? 1.8 : 2.5);
     });
-    each(8, (k) => {
-      const q = loop(u * 2 + k / 8, 1);
-      star(c, x + Math.sin(ang * 2 + k * 1.4) * 28, y + hSpan * 0.46 - q * hSpan * 0.92, 4, 1.4, 4, ang * 2 + k, '#e0f2fe', `rgba(${rgb},0.85)`);
+    // Translucent vertical light sheen sweep
+    const sx = left + sweep * wSpan;
+    const sg = c.createLinearGradient(sx - 26, 0, sx + 26, 0);
+    sg.addColorStop(0, `rgba(${rgb},0)`);
+    sg.addColorStop(0.5, 'rgba(224,242,254,0.34)');
+    sg.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = sg; c.fillRect(Math.max(left, sx - 26), top, Math.min(52, right - Math.max(left, sx - 26)), hSpan);
+    // Glowing rising protective star motes
+    each(14, (k) => {
+      const q = loop(u * 2 + k / 14, 1);
+      const px = left + 20 + ((k * 37) % Math.max(1, Math.round(wSpan - 40)));
+      star(c, px, bot - q * hSpan, 4.4, 1.5, 4, ang * 2 + k, '#e0f2fe', `rgba(${rgb},0.88)`);
     });
   }
   c.restore();
 }
 
 const AIR = {
-  // Golden Reflect barrier (physical defense)
+  // Golden Reflect barrier spanning both allies (physical defense)
   reflect(c, t, s) { drawScreen(c, t, s, '250,204,21', 0, 'reflect'); },
-  // Pale blue Light Screen barrier (special defense)
-  lightScreen(c, t, s) { drawScreen(c, t, s, '125,211,252', 16, 'light'); },
+  // Pale blue Light Screen barrier spanning both allies (special defense)
+  lightScreen(c, t, s) { drawScreen(c, t, s, '125,211,252', -6, 'light'); },
   // Aurora Veil: blue/cyan/purple/pink translucent curtain
   auroraVeil(c, t, s) {
     const u = phase(t), ang = u * TAU;
@@ -594,17 +634,39 @@ const AIR = {
     });
     c.restore();
   },
-  // Safeguard: subtle golden protective aura surrounding the protected side
+  // Safeguard: full-width golden protective dome & shimmering ward aura spanning both allies
   safeguard(c, t, s) {
     const u = phase(t), ang = u * TAU;
+    const rx = s.d > 0 ? 168 : 138;
+    const ry = s.d > 0 ? 132 : 104;
     c.save();
-    c.strokeStyle = `rgba(253,224,71,${0.58 + 0.16 * Math.sin(ang * 2)})`;
-    c.lineWidth = 2.2;
-    c.beginPath(); c.ellipse(s.x, s.y, 126, 118, 0, Math.PI, TAU); c.stroke();
-    glow(c, s.x, s.y - 40, 95, '254,240,138', 0.08 + 0.03 * Math.sin(ang * 2));
-    each(12, (i) => {
-      const a = Math.PI + loop(u + i / 12, 1) * Math.PI;
-      star(c, s.x + Math.cos(a) * 126, s.y + Math.sin(a) * 118, 5, 1.8, 4, ang * 2 + i, '#fef9c3', '#f59e0b');
+    // Translucent soft golden protective veil fill
+    const dg = c.createRadialGradient(s.x, s.y - ry * 0.25, rx * 0.15, s.x, s.y, rx);
+    dg.addColorStop(0, `rgba(254,249,195,${0.04 + 0.02 * Math.sin(ang * 2)})`);
+    dg.addColorStop(0.7, `rgba(253,224,71,${0.12 + 0.04 * Math.sin(ang * 2)})`);
+    dg.addColorStop(1, 'rgba(245,158,11,0.0)');
+    c.fillStyle = dg;
+    c.beginPath(); c.ellipse(s.x, s.y, rx, ry, 0, Math.PI, TAU); c.closePath(); c.fill();
+    // Outer & inner luminous golden ward arches
+    c.strokeStyle = `rgba(253,224,71,${0.66 + 0.16 * Math.sin(ang * 2)})`;
+    c.lineWidth = 2.6;
+    c.beginPath(); c.ellipse(s.x, s.y, rx, ry, 0, Math.PI, TAU); c.stroke();
+    c.strokeStyle = `rgba(254,249,195,${0.44 + 0.14 * Math.sin(ang * 2 + 1)})`;
+    c.lineWidth = 1.4;
+    c.beginPath(); c.ellipse(s.x, s.y, rx * 0.9, ry * 0.88, 0, Math.PI, TAU); c.stroke();
+    // Ground rim pulse spanning both allies
+    oval(c, s.x, s.y - 2, rx * 0.98, 22, `rgba(253,224,71,${0.32 + 0.14 * Math.sin(ang * 2)})`, 1.8);
+    // Flowing golden ward sparkles orbiting the full arch
+    each(16, (i) => {
+      const a = Math.PI + loop(u + i / 16, 1) * Math.PI;
+      star(c, s.x + Math.cos(a) * rx, s.y + Math.sin(a) * ry, 5.2, 1.8, 4, ang * 2 + i, '#fef9c3', '#f59e0b');
+    });
+    // Gentle rising protective motes inside the dome
+    each(10, (i) => {
+      const q = loop(u * 2 + i / 10, 1);
+      const px = s.x + Math.sin(i * 1.9) * (rx * 0.72);
+      const py = s.y - 8 - q * (ry * 0.82);
+      star(c, px, py, 3.6, 1.2, 4, ang * 2 + i, `rgba(254,249,195,${Math.sin(q * Math.PI) * 0.85})`, '#eab308');
     });
     c.restore();
   },
@@ -654,49 +716,174 @@ const AIR = {
     oval(c, s.x, s.y - 8, 114, 34, `rgba(253,224,71,${0.32 + 0.14 * Math.sin(ang * 2)})`, 1.8);
     c.restore();
   },
-  // Stealth Rock: orbiting jagged floating stones
+  // Stealth Rock: orbiting 3D faceted floating boulders with ground shadows & glowing edges
   stealthRock(c, t, s) {
     const u = phase(t), ang = u * TAU;
     c.save();
+    const rx = s.d > 0 ? 150 : 124, ry = s.d > 0 ? 34 : 26;
     each(7, (i) => {
       const a = (i / 7) * TAU + ang;
-      const x = s.x + Math.cos(a) * 120;
-      const y = s.y - 52 + Math.sin(a) * 26 + Math.sin(ang * 2 + i) * 5;
-      poly(c, x, y, 9 + r(i, 1) * 5, 5, r(i, 2) * 6, '#a98f68', '#4d3d28', 1.35, 1.4);
+      const depth = 0.78 + 0.28 * Math.sin(a);
+      const x = s.x + Math.cos(a) * rx;
+      const y = s.y - 46 + Math.sin(a) * ry + Math.sin(ang * 2 + i) * 5.5;
+      const sz = (10 + r(i, 1) * 5.5) * depth;
+      // Soft ground contact shadow below each floating stone
+      c.fillStyle = 'rgba(0,0,0,0.28)';
+      c.beginPath(); c.ellipse(x, s.y + Math.sin(a) * 14, sz * 0.85, sz * 0.26, 0, 0, TAU); c.fill();
+      c.save(); c.translate(x, y); c.rotate(Math.sin(ang + i * 1.4) * 0.28);
+      const pts = [[0, -sz * 1.25], [sz * 0.78, -sz * 0.3], [sz * 0.62, sz * 0.85], [0, sz * 1.1], [-sz * 0.68, sz * 0.72], [-sz * 0.8, -sz * 0.35]];
+      // Lit left facet
+      c.fillStyle = '#d6b685';
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); c.lineTo(0, 0); c.lineTo(pts[4][0], pts[4][1]); c.lineTo(pts[5][0], pts[5][1]); c.closePath(); c.fill();
+      // Mid bottom facet
+      c.fillStyle = '#92724b';
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(pts[2][0], pts[2][1]); c.lineTo(pts[3][0], pts[3][1]); c.lineTo(pts[4][0], pts[4][1]); c.closePath(); c.fill();
+      // Shaded right facet
+      c.fillStyle = '#57422c';
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); c.lineTo(pts[1][0], pts[1][1]); c.lineTo(pts[2][0], pts[2][1]); c.lineTo(0, 0); c.closePath(); c.fill();
+      // Subtle amber rim highlight
+      c.strokeStyle = 'rgba(254,240,138,0.62)'; c.lineWidth = 1.1;
+      c.beginPath(); pts.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); c.lineTo(0, 0); c.lineTo(pts[3][0], pts[3][1]); c.stroke();
+      c.restore();
     });
     c.restore();
   }
 };
 
 // ==================== 5. ENTRY HAZARDS ====================
+function draw3DSpike(c, x, y, h, w, lightCol, midCol, darkCol, rimCol) {
+  // Ground shadow
+  c.fillStyle = 'rgba(0,0,0,0.34)';
+  c.beginPath(); c.ellipse(x + 2, y + 2, w * 1.15, w * 0.36, 0, 0, TAU); c.fill();
+  // Lit left facet
+  c.fillStyle = lightCol;
+  c.beginPath(); c.moveTo(x, y - h); c.lineTo(x - w, y + 1); c.lineTo(x, y + 3); c.closePath(); c.fill();
+  // Shaded right facet
+  c.fillStyle = darkCol;
+  c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + w, y + 1); c.lineTo(x, y + 3); c.closePath(); c.fill();
+  // Crisp center bevel ridge
+  c.strokeStyle = rimCol || '#ffffff'; c.lineWidth = 1.15;
+  c.beginPath(); c.moveTo(x, y - h); c.lineTo(x, y + 3); c.stroke();
+  // Subtle lower rim highlight
+  if (midCol) {
+    c.strokeStyle = midCol; c.lineWidth = 0.85;
+    c.beginPath(); c.moveTo(x - w, y + 1); c.lineTo(x, y - h); c.lineTo(x + w, y + 1); c.stroke();
+  }
+}
+
 const HAZARD = {
+  // 3D beveled metallic caltrops (scales with 1-3 layers)
   spikes(c, t, s, n) {
-    each(n * 5, (i) => {
-      const x = s.x + (r(i, 5) - 0.5) * 210, y = s.y + (r(i, 6) - 0.3) * 28;
-      poly(c, x, y, 8, 3, -Math.PI / 2, '#c9ced8', '#4a5060', 1, 1.3);
+    const u = phase(t), ang = u * TAU;
+    const count = Math.min(18, Math.max(5, n * 6));
+    const spread = s.d > 0 ? 250 : 210;
+    c.save();
+    each(count, (i) => {
+      const x = s.x + (r(i, 5) - 0.5) * spread;
+      const y = s.y + (r(i, 6) - 0.35) * 32;
+      const h = (15 + r(i, 7) * 9) * (s.d > 0 ? 1.08 : 0.92);
+      const w = h * 0.42;
+      draw3DSpike(c, x, y, h, w, '#e2e8f0', '#94a3b8', '#334155', '#f8fafc');
+      // Subtle metallic glint traveling across tips
+      if (Math.sin(ang * 2 + i * 1.4) > 0.72) {
+        star(c, x, y - h, 3.8, 1.1, 4, ang * 2 + i, '#ffffff', '#cbd5e1');
+      }
     });
+    c.restore();
   },
+  // 3D obsidian-violet poison barbs with bubbling toxic puddles & fumes
   toxicSpikes(c, t, s, n) {
-    const u = phase(t);
-    each(n * 5, (i) => {
-      const x = s.x + (r(i, 8) - 0.5) * 200, y = s.y + (r(i, 9) - 0.3) * 28;
+    const u = phase(t), ang = u * TAU;
+    const count = Math.min(14, Math.max(5, n * 6));
+    const spread = s.d > 0 ? 245 : 205;
+    c.save();
+    each(count, (i) => {
+      const x = s.x + (r(i, 8) - 0.5) * spread;
+      const y = s.y + (r(i, 9) - 0.35) * 30;
+      const h = (14 + r(i, 11) * 9) * (s.d > 0 ? 1.08 : 0.92);
+      const w = h * 0.44;
+      // Glowing toxic puddle at base
+      const pulse = 0.75 + 0.25 * Math.sin(ang * 2 + i);
+      c.fillStyle = `rgba(147,51,234,${0.36 * pulse})`;
+      c.beginPath(); c.ellipse(x, y + 2, w * 1.8, w * 0.55, 0, 0, TAU); c.fill();
+      c.fillStyle = `rgba(163,230,53,${0.28 * pulse})`;
+      c.beginPath(); c.ellipse(x + 2, y + 1, w * 0.9, w * 0.28, 0, 0, TAU); c.fill();
+      draw3DSpike(c, x, y, h, w, '#d8b4fe', '#a855f7', '#3b0764', '#f5d0fe');
+      // Rising translucent poison bubbles
       const q = loop(u * 2 + r(i, 2), 1);
-      poly(c, x, y, 8, 3, -Math.PI / 2, '#a14fd0', '#3d1260', 1, 1.3);
-      oval(c, x, y - 8 - q * 22, 2 + q * 2.2, 2 + q * 2.2, `rgba(216,180,254,${1 - q})`, 1.1);
+      const by = y - h * 0.7 - q * 24;
+      const bx = x + Math.sin(ang * 2 + i) * 5;
+      c.strokeStyle = `rgba(216,180,254,${1 - q})`; c.lineWidth = 1.2;
+      c.fillStyle = `rgba(168,85,247,${(1 - q) * 0.42})`;
+      c.beginPath(); c.arc(bx, by, 2.2 + q * 2.8, 0, TAU); c.fill(); c.stroke();
     });
+    c.restore();
   },
+  // Rich perspective silk spider web with catenary strands, dewdrop beads & shimmer
   stickyWeb(c, t, s) {
     const u = phase(t), ang = u * TAU;
-    const col = 'rgba(245,250,255,0.72)';
-    each(10, (i) => {
-      const a = (i * TAU) / 10;
-      line(c, [[s.x, s.y], [s.x + Math.cos(a) * 115, s.y + Math.sin(a) * 32]], col, 1);
+    const rx = s.d > 0 ? 148 : 122, ry = s.d > 0 ? 38 : 30;
+    const spokes = 12, rings = 5;
+    c.save();
+    // Subtle translucent silk mat tint
+    const wg = c.createRadialGradient(s.x, s.y, 4, s.x, s.y, rx);
+    wg.addColorStop(0, 'rgba(241,245,249,0.22)');
+    wg.addColorStop(0.7, 'rgba(224,242,254,0.12)');
+    wg.addColorStop(1, 'rgba(224,242,254,0)');
+    c.fillStyle = wg;
+    c.beginPath(); c.ellipse(s.x, s.y, rx, ry, 0, 0, TAU); c.fill();
+    // Radial anchor spokes
+    each(spokes, (i) => {
+      const a = (i / spokes) * TAU;
+      line(c, [[s.x, s.y], [s.x + Math.cos(a) * rx, s.y + Math.sin(a) * ry]], 'rgba(248,250,252,0.72)', 1.25);
     });
-    each(4, (i) => oval(c, s.x, s.y, 26 + i * 25, 7 + i * 7, col, 1));
-    const q = loop(u * 2, 1);
-    c.fillStyle = `rgba(255,255,255,${1 - q})`;
-    c.beginPath(); c.arc(s.x + Math.cos(ang) * 62 * q, s.y + Math.sin(ang) * 18 * q, 3, 0, TAU); c.fill();
-  }
+    // Drooping scalloped catenary concentric silk threads
+    each(rings, (rg) => {
+      const fr = (rg + 1) / rings;
+      c.strokeStyle = `rgba(248,250,252,${0.48 + fr * 0.3})`;
+      c.lineWidth = 1.15;
+      c.beginPath();
+      each(spokes + 1, (i) => {
+        const a0 = (i / spokes) * TAU, a1 = ((i + 1) / spokes) * TAU;
+        const x0 = s.x + Math.cos(a0) * rx * fr, y0 = s.y + Math.sin(a0) * ry * fr;
+        const x1 = s.x + Math.cos(a1) * rx * fr, y1 = s.y + Math.sin(a1) * ry * fr;
+        const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+        const cx = s.x + (mx - s.x) * 0.86, cy = s.y + (my - s.y) * 0.86;
+        if (i === 0) c.moveTo(x0, y0);
+        if (i < spokes) c.quadraticCurveTo(cx, cy, x1, y1);
+      });
+      c.stroke();
+    });
+    // Glistening dewdrop beads pulsing along the web
+    each(14, (i) => {
+      const a = (i / 14) * TAU;
+      const fr = 0.35 + (i % 3) * 0.28;
+      const dx = s.x + Math.cos(a) * rx * fr, dy = s.y + Math.sin(a) * ry * fr;
+      const pulse = 0.55 + 0.45 * Math.sin(ang * 2 + i * 1.1);
+      c.fillStyle = `rgba(224,242,254,${pulse})`;
+      c.beginPath(); c.arc(dx, dy, 2.2, 0, TAU); c.fill();
+    });
+    c.restore();
+  },
+  // G-Max Steelsurge sharp towering steel blades embedded in the ground
+  steelsurge(c, t, s) {
+    const u = phase(t), ang = u * TAU;
+    const spread = s.d > 0 ? 255 : 215;
+    c.save();
+    each(9, (i) => {
+      const x = s.x + ((i / 8) - 0.5) * spread + (r(i, 12) - 0.5) * 16;
+      const y = s.y + (r(i, 13) - 0.35) * 28;
+      const h = (26 + r(i, 14) * 14) * (s.d > 0 ? 1.1 : 0.92);
+      const w = h * 0.3;
+      draw3DSpike(c, x, y, h, w, '#f8fafc', '#93c5fd', '#334155', '#e0f2fe');
+      if (Math.sin(ang * 2 + i * 1.7) > 0.6) {
+        star(c, x, y - h, 4.6, 1.3, 4, ang * 2 + i, '#ffffff', '#38bdf8');
+      }
+    });
+    c.restore();
+  },
+  sharpSteel(c, t, s) { HAZARD.steelsurge(c, t, s); }
 };
 
 // ==================== STADIUM BACKDROP HELPERS ====================
