@@ -5736,3 +5736,177 @@ button.sheet-cell:hover {
         width: 58px;
     }
 }
+
+/* ==================== VGC / SHOWDOWN COHESIVE DESIGN TOKENS ==================== */
+.bx {
+    --vgc-bg: #0b1120;
+    --vgc-surface: rgba(15, 23, 42, .86);
+    --vgc-border: rgba(148, 163, 184, .22);
+    --vgc-accent: #38bdf8;
+    --vgc-foe: #f43f5e;
+    --vgc-text: #f1f5f9;
+    --vgc-muted: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+.bx .bx-hpnum, .bx .bx-dmg, .bx .bx-turn, .bx .bx-speed-sel {
+    font-variant-numeric: tabular-nums;
+}
+/* Clean symmetric corner HUD strips with crisp 1px borders (no thick colored slabs) */
+.bx-hud.foe { left: 1.5%; top: 1.5%; }
+.bx-hud.own { right: 1.5%; bottom: 1.5%; }
+.bx-plate,
+.bx-hud.own .bx-plate,
+.bx-hud.foe .bx-plate {
+    border: 1px solid var(--vgc-border) !important;
+    border-radius: 8px !important;
+    clip-path: none !important;
+    background: var(--vgc-surface) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .42) !important;
+}
+.bx-hud.own .bx-plate { box-shadow: inset 0 1px 0 rgba(56, 189, 248, .32), 0 4px 14px rgba(0, 0, 0, .42) !important; }
+.bx-hud.foe .bx-plate { box-shadow: inset 0 1px 0 rgba(244, 63, 94, .32), 0 4px 14px rgba(0, 0, 0, .42) !important; }
+
+/* Normalized sprite pixel rendering */
+.bx-mon .bx-sprite { image-rendering: pixelated; }
+
+/* Subtle side portrait badges for trainers */
+.bx-trainer {
+    height: 14% !important;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid var(--vgc-border);
+    background: rgba(15, 23, 42, .62);
+    opacity: .88;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+}
+.bx-trainer.foe { right: 1.5%; bottom: auto; top: 14%; }
+.bx-trainer.own { left: 1.5%; bottom: 2.5%; transform: scaleX(-1); }
+
+/* Single compact transport icon bar */
+.bx-ctrl.bx-transport {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    margin: 0 .65rem;
+    align-self: flex-end;
+    background: var(--vgc-surface);
+    border: 1px solid var(--vgc-border);
+    border-radius: 999px;
+    flex-wrap: nowrap;
+}
+.bx-icon-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    justify-content: center;
+    border-radius: 999px !important;
+    font-size: .85rem !important;
+    border: 1px solid var(--vgc-border) !important;
+    background: rgba(30, 41, 59, .7) !important;
+}
+.bx-icon-btn.is-on {
+    border-color: var(--vgc-accent) !important;
+    color: var(--vgc-accent) !important;
+}
+
+/* Compact log sub-step grouping, YOU/FOE icons & indented secondary effects */
+.bx-who {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    padding: 1px 4px;
+    font-size: .56rem;
+    border-radius: 3px;
+}
+.bx-ev.sub-switch {
+    border-left: 2px solid #94a3b8;
+    background: rgba(30, 41, 59, .45);
+}
+.bx-ev.sub-prio {
+    border-left: 2px solid #facc15;
+}
+.bx-ev.note.sub-sec {
+    margin-left: 16px;
+    padding-left: 8px;
+    border-left: 1px solid var(--vgc-border);
+    font-size: .72rem;
+    color: var(--vgc-muted);
+}
+.bx-msg {
+    border: 1px solid var(--vgc-border) !important;
+    border-left: 2px solid var(--vgc-accent) !important;
+    background: var(--vgc-surface) !important;
+    box-shadow: none !important;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Consolidated top field-state strip (weather, terrain, rooms, Tailwind) */
+.bx-field-strip {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 62%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(11, 17, 32, .84);
+    border: 1px solid var(--vgc-border);
+    backdrop-filter: blur(6px);
+}
+.bx-field-strip::-webkit-scrollbar { display: none; }
+.bx-field-strip .bx-chip {
+    white-space: nowrap;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(30, 41, 59, .78);
+    color: #f1f5f9;
+}
+
+/* Doubles readability guards: never truncate Pokemon names, clean single-row metadata */
+.bx-plate-top, .bx-hprow, .bx-sub { min-width: 0; }
+.bx-name { min-width: 0; flex: 1 1 auto; }
+.bx-sub-txt {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-width: 0;
+}
+
+/* HUD <-> Log cross-highlighting */
+.bx-ev.is-linked {
+    border-color: var(--vgc-accent) !important;
+    background: rgba(56, 189, 248, .18) !important;
+    box-shadow: inset 2px 0 0 var(--vgc-accent);
+}
+
+/* Compact replay scrubber & shortcut popover */
+.bx-replay-wrap { display: flex; flex-direction: column; gap: 6px; }
+.bx-scrub-row { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.bx-scrubber { flex: 1; accent-color: var(--vgc-accent); cursor: pointer; }
+.bx-scrub-lbl { font: 700 .72rem ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--vgc-muted); }
+.bx-keys-pop {
+    margin: 0 .65rem .45rem;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: .78rem;
+    color: #e2e8f0;
+    background: var(--vgc-surface);
+    border: 1px solid var(--vgc-border);
+}

@@ -269,9 +269,23 @@
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
             if (screen === 'battle' && this.screen !== 'battle') this.startBattleMusic(true);
             else if (screen === 'setup' || screen === 'result') this.stopBattleMusic();
-            this.screen = screen; this.render();
+            this.screen = screen; this.syncPageSubtitle(); this.render();
             if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
                 try { this.win.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { this.win.scrollTo(0, 0); }
+            }
+        }
+        syncPageSubtitle() {
+            if (!this.doc || !this.doc.querySelector) return;
+            const fmt = (this.formatConfig && this.formatConfig.name) || 'Champions Doubles';
+            const modeLabel = this.battleType === 'singles' ? 'Singles' : 'Doubles';
+            const badge = this.doc.querySelector('.sim-badge');
+            if (badge) badge.textContent = modeLabel;
+            const lead = this.doc.querySelector('.sim-lead');
+            if (lead) {
+                const extras = [];
+                if (this.formatConfig && this.formatConfig.tera) extras.push('Tera');
+                if (this.formatConfig && this.formatConfig.dynamax) extras.push('Dynamax');
+                lead.textContent = fmt + ' · ' + modeLabel + (extras.length ? ' · ' + extras.join(' + ') : '') + ' · Build, preview, and battle.';
             }
         }
         startBattleMusic(forceNew) {
@@ -2277,7 +2291,24 @@
                 h('div', { class: 'bx-hprow' }, [h('span', { class: 'bx-hplbl', text: 'HP' }), h('div', { class: 'bx-hp', role: 'progressbar', title: Math.round(m.hpPct) + '%', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.hpPct) }, fill)]),
                 h('div', { class: 'bx-hpnum', text: hpText }),
                 tags.length ? h('div', { class: 'bx-tags' }, tags) : null,
-                sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub' }, [this.itemIcon(m.item), h('span', { text: sub })]) : null]);
+                sub && (isOwn || m.item || m.ability) ? h('div', { class: 'bx-sub' }, [this.itemIcon(m.item), h('span', { class: 'bx-sub-txt', text: sub })]) : null]);
+            // Cross-highlight matching battle log lines on hover/focus/click
+            if (el && el.addEventListener) {
+                const nmLow = String(m.name || '').toLowerCase();
+                const toggleLink = (on) => {
+                    if (!this.root || !this.root.querySelectorAll) return;
+                    const rows = this.root.querySelectorAll('.bx-ev');
+                    rows.forEach((r) => {
+                        const hit = on && nmLow && String(r.textContent || '').toLowerCase().includes(nmLow);
+                        if (r.classList) r.classList[hit ? 'add' : 'remove']('is-linked');
+                    });
+                };
+                el.addEventListener('mouseenter', () => toggleLink(true));
+                el.addEventListener('mouseleave', () => toggleLink(false));
+                el.addEventListener('focus', () => toggleLink(true));
+                el.addEventListener('blur', () => toggleLink(false));
+                el.addEventListener('click', () => toggleLink(true));
+            }
             this.bindMonHover(el, sceneRef);
             return el;
         }
@@ -2346,7 +2377,7 @@
         notes(v) {
             const h = this.h.bind(this); const items = v.badges.field.map((b) => ({ side: '', text: b.text, kind: b.kind }));
             v.sides.forEach((sd, i) => v.badges.sides[i].forEach((b) => items.push({ side: sd.name + ': ', text: b, kind: 'side' })));
-            return items.length ? h('div', { class: 'bx-notes', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
+            return items.length ? h('div', { class: 'bx-field-strip', 'aria-label': 'Field conditions' }, items.map((x) => h('span', { class: 'bx-chip field-' + x.kind, text: x.side + x.text }))) : null;
         }
         fxLayer(layer, v, own) {
             const cv = this.h('canvas', { class: 'bx-canvas ' + layer, 'aria-hidden': 'true' });
@@ -2384,7 +2415,8 @@
                 this.fxLayer('air', v, own),
                 h('div', { class: 'bx-hud foe', 'aria-label': 'Opponent' }, [v.sides[foe].active.map((m, k) => this.plate(m, false, k, foe)), this.balls(v.sides[foe])]),
                 h('div', { class: 'bx-hud own', 'aria-label': 'Your side' }, [this.balls(v.sides[own]), v.sides[own].active.map((m, k) => this.plate(m, true, k, own))]),
-                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'TURN ' + v.turn]), this.notes(v)]),
+                this.notes(v),
+                h('div', { class: 'bx-corner' }, [h('span', { class: 'bx-turn' }, [h('span', { class: 'bx-live-dot', 'aria-hidden': 'true' }), 'T' + v.turn])]),
                 tip]);
             const Props = (this.win && this.win.Sim && this.win.Sim.Props) || globalThis.Sim && globalThis.Sim.Props;
             if (Props && Props.loadStadium) {
@@ -2409,17 +2441,15 @@
         dock(text, eff) {
             const h = this.h.bind(this); const names = { auto: 'AUTO', day: 'DAY', meadow: 'ARENA', dusk: 'DUSK', cave: 'CAVE', desert: 'DESERT', snow: 'SNOW', storm: 'STORM' };
             const cyc = ['auto', 'day', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
-            return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
-                this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
-                h('div', { class: 'bx-music-ctrl' }, [
-                    this.btn([h('span', { class: 'bx-ic', text: this.musicMuted ? '\ud83d\udd07' : '\ud83d\udd0a' }), this.musicMuted ? 'MUTED' : 'BGM'], () => { this.toggleMusicMute(); this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Mute / unmute battle music', 'aria-pressed': this.musicMuted ? 'true' : 'false' }),
-                    (() => {
-                        const rng = h('input', { type: 'range', class: 'bx-vol-slider', min: '0', max: '1', step: '0.05', value: String(this.musicMuted ? 0 : this.musicVol), title: 'Battle music volume', 'aria-label': 'Battle music volume' });
-                        rng.addEventListener('input', () => this.setMusicVol(rng.value));
-                        return rng;
-                    })()
-                ]),
-                this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
+            return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl bx-transport', role: 'toolbar', 'aria-label': 'Battle controls' }, [
+                this.btn(this.sound ? '\u266a' : '\u266b', () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn bx-icon-btn' + (this.sound ? ' is-on' : ''), title: this.sound ? 'SFX On (click to mute)' : 'SFX Off (click to enable)', 'aria-label': this.sound ? 'SFX on' : 'SFX off', 'aria-pressed': this.sound ? 'true' : 'false' }),
+                this.btn(this.musicMuted ? '\ud83d\udd07' : '\ud83d\udd0a', () => { this.toggleMusicMute(); this.render(); }, { class: 'sim-btn bx-cbtn bx-icon-btn' + (!this.musicMuted ? ' is-on' : ''), title: this.musicMuted ? 'BGM Muted' : 'BGM On', 'aria-label': this.musicMuted ? 'Unmute music' : 'Mute music', 'aria-pressed': this.musicMuted ? 'true' : 'false' }),
+                (() => {
+                    const rng = h('input', { type: 'range', class: 'bx-vol-slider', min: '0', max: '1', step: '0.05', value: String(this.musicMuted ? 0 : this.musicVol), title: 'Music volume', 'aria-label': 'Music volume' });
+                    rng.addEventListener('input', () => this.setMusicVol(rng.value));
+                    return rng;
+                })(),
+                this.btn('\u25a4', () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn bx-icon-btn', title: 'Backdrop: ' + (cur === 'auto' ? ((eff && names[eff]) || 'ARENA') + ' (Auto)' : names[cur]), 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
                 (() => {
                     const steps = [0.75, 1, 1.5, 2, 4];
                     const sel = h('select', { class: 'sim-btn bx-cbtn bx-speed-sel', title: 'Animation speed', 'aria-label': 'Animation speed' },
@@ -2600,12 +2630,26 @@
             const mv = dec.moveIndex === -1 ? 'Struggle' : a.moves[dec.moveIndex].name; const t = dec.target ? bt.sides[dec.target.side].active[dec.target.slot] : null;
             return mv + (t ? ' -> ' + t.name : '') + (dec.mega ? ' + Mega' : '') + (dec.tera ? ' + Tera' : '') + (dec.dynamax ? ' + Dynamax' : '');
         }
-        /** Keyboard: 1-4 pick a move, S opens the switch list, Esc clears, Enter confirms (when nothing else has focus). */
+        /** Keyboard: 1-4 pick a move, S switch, Esc clear, Enter confirm, Space play/pause replay, Left/Right turn step, R restart replay, ? shortcuts hint. */
         onKey(e) {
-            if (this.busy) return;
-            if (this.screen !== 'battle' || !this._kb || !e || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
             const t = e.target; const tag = t && t.tagName ? String(t.tagName).toLowerCase() : ''; if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-            const kb = this._kb; const k = e.key;
+            const k = e.key;
+            if (k === '?') {
+                this._showKeys = !this._showKeys;
+                this.render();
+                return;
+            }
+            if (this.screen === 'replay' && this.replayer) {
+                const r = this.replayer, bt = r.battle;
+                if (k === ' ') { e.preventDefault(); this.toggleReplayPlay(); return; }
+                if (k === 'ArrowLeft') { e.preventDefault(); this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))); return; }
+                if (k === 'ArrowRight') { e.preventDefault(); if (!r.atEnd) { this.stopReplay(); this.advanceReplay(); } return; }
+                if (k === 'r' || k === 'R') { e.preventDefault(); this.replayJump(() => r.toTurn(0)); return; }
+            }
+            if (this.busy) return;
+            if (this.screen !== 'battle' || !this._kb) return;
+            const kb = this._kb;
             if (/^[1-4]$/.test(k)) { const c = kb.moves[Number(k) - 1]; if (c && !c.disabled) { e.preventDefault(); c.click(); } }
             else if (k === 's' || k === 'S') { if (kb.sw && !kb.sw.disabled) { e.preventDefault(); kb.sw.click(); } }
             else if (k === 'Escape') { if (kb.clear) { e.preventDefault(); kb.clear.click(); } }
@@ -2645,9 +2689,14 @@
                 rows.push({ t: 'note', kind: e.kind, text: e.text, sd: sideOf(e.mon) });
             });
             return rows.map((x) => {
-                if (x.t === 'note') return h('div', { class: 'bx-ev note log-' + x.kind }, [badge(x.sd), h('span', { text: x.text })]);
+                if (x.t === 'note') {
+                    const isSec = /terrain|weather|recoil|heal|drain|boost|stat|fell|rose|leftovers|burn|poison|toxic|hazard|stealth|spikes/i.test(x.text || '');
+                    const grpCls = x.kind === 'switch' ? ' sub-switch' : isSec ? ' sub-sec' : '';
+                    return h('div', { class: 'bx-ev note log-' + x.kind + grpCls }, [badge(x.sd), h('span', { text: x.text })]);
+                }
                 const r = x.r; const tc = slug(r.type);
-                return h('div', { class: 'bx-ev move ' + (r.sd === own ? 'you' : 'foe') }, [
+                const isPri = /^fake out$/i.test(r.move || '');
+                return h('div', { class: 'bx-ev move ' + (r.sd === own ? 'you' : 'foe') + (isPri ? ' sub-prio' : '') }, [
                     h('div', { class: 'bx-ev-head' }, [badge(r.sd), h('strong', { class: 'bx-ev-name', text: r.nm }), h('span', { class: 'bx-arrow', text: '\u25b8' }), h('span', { class: 'bx-pill' + (tc ? ' mvt-' + tc : ''), text: r.move })]),
                     r.kids.map((k) => h('div', { class: 'bx-ev-kid' }, [h('u', { text: k.name }), h('span', { class: 'bx-dmg', text: k.pct === null ? 'hit' : '\u2212' + k.pct + '%' }), k.ko ? h('span', { class: 'bx-ko sure', text: 'KO' }) : null,
                         (k.mult && k.mult !== 1) || k.crit ? h('span', { class: 'bx-mult', text: '(' + [k.mult && k.mult !== 1 ? (k.mult > 1 ? k.mult + '\u00d7' : k.mult === 0.5 ? '\u00bd\u00d7' : '\u00bc\u00d7') : null, k.crit ? 'crit' : null].filter(Boolean).join(', ') + ')' }) : null]))]);
@@ -2884,14 +2933,31 @@
                 this.showEnding(scene, bt, 0, end.kind);
             }
             const playing = !!this.replayPlaying && !r.atEnd;
-            const nav = h('div', { class: 'bx-actrow bx-replay' }, [
-                this.btn('To start', () => this.replayJump(() => r.toTurn(0)), { class: 'sim-btn bx-act' }),
-                this.btn('Previous turn', () => this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))), { disabled: bt.turn <= 0, class: 'sim-btn bx-act' }),
-                this.btn(playing ? 'Pause' : 'Play', () => this.toggleReplayPlay(), { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go', 'aria-pressed': String(playing) }),
-                this.btn('Next turn', () => { this.stopReplay(); this.advanceReplay(); }, { disabled: r.atEnd, class: 'sim-btn bx-act', 'data-autofocus': '1' }),
-                this.btn('To end', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act' })
+            const totalTurns = Math.max(bt.turn, (r.replay && Array.isArray(r.replay.turns) ? r.replay.turns.length : bt.turn));
+            const scrubber = h('input', { type: 'range', class: 'bx-scrubber', min: '0', max: String(Math.max(1, totalTurns)), step: '1', value: String(Math.min(bt.turn, Math.max(1, totalTurns))), 'aria-label': 'Scrub replay turn' });
+            scrubber.addEventListener('change', () => this.replayJump(() => r.toTurn(Number(scrubber.value) || 0)));
+            const nav = h('div', { class: 'bx-replay-wrap' }, [
+                h('div', { class: 'bx-actrow bx-replay' }, [
+                    this.btn('\u23ee', () => this.replayJump(() => r.toTurn(0)), { class: 'sim-btn bx-act bx-icon-btn', title: 'Start (R)', 'aria-label': 'To start' }),
+                    this.btn('\u25c0', () => this.replayJump(() => r.toTurn(Math.max(0, bt.turn - 1))), { disabled: bt.turn <= 0, class: 'sim-btn bx-act bx-icon-btn', title: 'Previous turn (Left)', 'aria-label': 'Previous turn' }),
+                    this.btn(playing ? '\u23f8' : '\u25b6', () => this.toggleReplayPlay(), { disabled: r.atEnd, class: 'sim-btn primary bx-act bx-go bx-icon-btn', title: 'Play / Pause (Space)', 'aria-label': playing ? 'Pause' : 'Play', 'aria-pressed': String(playing) }),
+                    this.btn('\u25b6\ufe0e|', () => { this.stopReplay(); this.advanceReplay(); }, { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'Next turn (Right)', 'aria-label': 'Next turn', 'data-autofocus': '1' }),
+                    this.btn('\u23ed', () => this.replayJump(() => r.finish()), { disabled: r.atEnd, class: 'sim-btn bx-act bx-icon-btn', title: 'End', 'aria-label': 'To end' })
+                ]),
+                h('div', { class: 'bx-scrub-row' }, [scrubber, h('span', { class: 'bx-scrub-lbl', text: 'T' + bt.turn + '/' + totalTurns })])
             ]);
-            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [h('div', { class: 'bt-bar' }, [this.btn('Back to setup', () => { this.stopReplay(); this.go('setup'); }, { class: 'sim-btn' }), h('strong', { class: 'bt-turn', text: 'Replay: turn ' + bt.turn + (r.atEnd ? ' (end)' : '') }), h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed + (r.atEnd ? '' : ' · double-click the field to skip the animation') })]),
+            const keysHint = this._showKeys ? h('div', { class: 'bx-keys-pop', role: 'tooltip' }, [
+                'Space: Play/Pause · \u2190/\u2192: Turn · R: Restart · 1\u20134: Move · Double-click field: Skip anim'
+            ]) : null;
+            return h('div', { class: 'sim-screen sim-bt bx', style: '--bx-spd:' + (1 / this.speed) }, [
+                h('div', { class: 'bt-bar' }, [
+                    this.btn('\u2039 Back', () => { this.stopReplay(); this.go('setup'); }, { class: 'sim-btn' }),
+                    h('strong', { class: 'bt-turn', text: 'Replay · T' + bt.turn + (r.atEnd ? ' (End)' : '') }),
+                    h('span', { class: 'sim-muted', text: 'Seed ' + r.replay.seed }),
+                    h('span', { class: 'sim-spacer' }),
+                    this.btn('?', () => { this._showKeys = !this._showKeys; this.render(); }, { class: 'sim-btn bx-icon-btn', title: 'Shortcuts & skip hint (?)', 'aria-label': 'Keyboard shortcuts', 'aria-pressed': String(!!this._showKeys) })
+                ]),
+                keysHint,
                 h('div', { class: 'bx-app' }, [h('div', { class: 'bx-left' }, [scene, this.dock(this.lastLine(bt), scene.getAttribute('data-scene'))]), h('aside', { class: 'bx-cmd', 'aria-label': 'Replay controls and battle log' }, [h('section', { class: 'bx-choices' }, nav), this.viewLog(bt, 0)])])]);
         }
     }

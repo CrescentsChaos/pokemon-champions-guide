@@ -189,6 +189,10 @@ nav {
     align-items: center;
     gap: 0.5rem;
     letter-spacing: 0.02em;
+    flex: 0 0 auto;
+    max-width: 240px;
+    overflow: hidden;
+    white-space: nowrap;
 }
 
 .logo::before {
@@ -198,12 +202,16 @@ nav {
 .logo img {
     height: 32px;
     width: auto;
+    flex: 0 0 auto;
     filter: drop-shadow(0 0 10px rgb(var(--accent-rgb) / 0.3));
 }
 
 .logo-text {
     display: inline-flex;
     align-items: baseline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .logo-text__brand {

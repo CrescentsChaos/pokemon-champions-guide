@@ -233,7 +233,7 @@
         var bar = el('div', 'gs__bar');
         bar.insertAdjacentHTML('beforeend', '<svg class="gs__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>');
         var input = el('input', 'gs__input');
-        input.type = 'text'; input.id = 'global-search-input'; input.placeholder = 'Search Pokémon, moves, builds…';
+        input.type = 'text'; input.id = 'global-search-input'; input.placeholder = 'Search…';
         input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false; input.enterKeyHint = 'go';
         input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-controls', 'global-search-list');
         input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-label', 'Search');
