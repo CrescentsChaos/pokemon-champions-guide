@@ -1030,3 +1030,8 @@ button.sheet-cell:hover { border-color: #3f5d88; transform: translateY(-1px); }
 @keyframes bx-mega-ring {
     50% { transform: scale(1.07); opacity: .62; }
 }
+
+/* Battle music mute & volume slider controls */
+.bx-music-ctrl { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.bx-vol-slider { width: 78px; accent-color: #f43f5e; cursor: pointer; vertical-align: middle; }
+@media (max-width: 640px) { .bx-vol-slider { width: 58px; } }

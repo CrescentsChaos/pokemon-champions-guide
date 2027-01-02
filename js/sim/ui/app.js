@@ -61,9 +61,24 @@
             this.draft = null; this.showPreview = false; this.pass = null; this.logLimit = 3; this.previewPick = []; this.lastLogLen = 0;
             this.aiKind = 'heuristic'; this.sideAI = [this.ai && this.ai.isHybrid ? 'hybrid' : 'heuristic', 'heuristic']; // the opponent defaults to the Heuristic AI
             this.prevHp = {}; this._nextHp = {}; this._kb = null; this._prompt = null; this.logTurn = null; this.scene = 'auto'; this.sound = false; this.speed = 0.75;
+            this.musicVol = 0.45; this.musicMuted = false; this._bgm = null; this._bgmTrack = null;
+            this._bgmTracks = ['music-1.mp3', 'music-2.mp3', 'music-3.mp3', 'music-4.mp3', 'music-5.mp3'];
             this.coachMode = 'silent'; this.coachEngine = 'auto'; this.coach = null; this.coachHintOpen = false; this.coachFilter = 'all'; this._coachEl = null;
             this.sheet = 'closed'; this.hideFoe = false; this.teamNames = ['', ''];
-            try { const ls = this.win.localStorage; if (ls) { this.scene = ls.getItem('sim_scene') || 'auto'; this.sound = ls.getItem('sim_sound') === '1'; this.speed = Number(ls.getItem('sim_speed')) || 0.75; this.hideFoe = ls.getItem('sim_hide_foe') === '1'; this.coachMode = ls.getItem('sim_coach_mode') || 'silent'; this.coachEngine = ls.getItem('sim_coach_engine') || 'auto'; } } catch (e) { /* storage is optional */ }
+            try {
+                const ls = this.win.localStorage;
+                if (ls) {
+                    this.scene = ls.getItem('sim_scene') || 'auto';
+                    this.sound = ls.getItem('sim_sound') === '1';
+                    this.speed = Number(ls.getItem('sim_speed')) || 0.75;
+                    const mv = ls.getItem('sim_music_vol');
+                    if (mv !== null && mv !== '') this.musicVol = Math.max(0, Math.min(1, Number(mv)));
+                    this.musicMuted = ls.getItem('sim_music_muted') === '1';
+                    this.hideFoe = ls.getItem('sim_hide_foe') === '1';
+                    this.coachMode = ls.getItem('sim_coach_mode') || 'silent';
+                    this.coachEngine = ls.getItem('sim_coach_engine') || 'auto';
+                }
+            } catch (e) { /* storage is optional */ }
             if (this.doc && this.doc.addEventListener) this.doc.addEventListener('keydown', (e) => this.onKey(e));
             this.batch = {
                 n: 100, opp: 'all', run: null, running: false, randomSeeds: false, statsTeam: 0, listOpen: false, error: '', skipped: 0, label: '',
@@ -252,9 +267,83 @@
         go(screen) {
             if (screen === 'setup' && this.guardLeave && this.guardLeave() === false) return; // ranked / online games ask before they are given up
             if (screen === 'setup' && this.coach) { this.coach.cancel(); this.coach = null; }
+            if (screen === 'battle' && this.screen !== 'battle') this.startBattleMusic(true);
+            else if (screen === 'setup' || screen === 'result') this.stopBattleMusic();
             this.screen = screen; this.render();
             if ((screen === 'battle' || screen === 'preview' || screen === 'replay' || screen === 'result') && this.win && typeof this.win.scrollTo === 'function') {
                 try { this.win.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { this.win.scrollTo(0, 0); }
+            }
+        }
+        startBattleMusic(forceNew) {
+            if (typeof Audio !== 'function' || !this._bgmTracks || !this._bgmTracks.length) return;
+            try {
+                if (forceNew || !this._bgm) {
+                    this.stopBattleMusic();
+                    const pool = this._bgmTracks.length > 1 && this._bgmTrack
+                        ? this._bgmTracks.filter((f) => f !== this._bgmTrack)
+                        : this._bgmTracks;
+                    const pick = pool[Math.floor(Math.random() * pool.length)];
+                    this._bgmTrack = pick;
+                    const audio = new Audio('../assets/music/themes/' + pick);
+                    audio.loop = true;
+                    audio.preload = 'auto';
+                    this._bgm = audio;
+                }
+                this._bgm.volume = this.musicMuted ? 0 : Math.max(0, Math.min(1, this.musicVol));
+                this._bgm.muted = !!this.musicMuted;
+                if (this.musicMuted || this.musicVol <= 0) return;
+                const pr = this._bgm.play();
+                if (pr && typeof pr.catch === 'function') {
+                    pr.catch(() => {
+                        if (this._bgmUnlock || !this.doc || !this.doc.addEventListener) return;
+                        const unlock = () => {
+                            this._bgmUnlock = false;
+                            if (this.screen === 'battle' && this._bgm && !this.musicMuted && this.musicVol > 0) {
+                                this._bgm.play().catch(() => {});
+                            }
+                        };
+                        this._bgmUnlock = true;
+                        this.doc.addEventListener('pointerdown', unlock, { once: true });
+                        this.doc.addEventListener('keydown', unlock, { once: true });
+                    });
+                }
+            } catch (e) { /* audio is optional */ }
+        }
+        stopBattleMusic() {
+            if (!this._bgm) return;
+            try { this._bgm.pause(); this._bgm.currentTime = 0; } catch (e) { /* ignore */ }
+            this._bgm = null;
+        }
+        setMusicVol(val) {
+            const v = Math.max(0, Math.min(1, Number(val)));
+            this.musicVol = isFinite(v) ? v : 0.45;
+            if (this.musicVol > 0 && this.musicMuted) this.musicMuted = false;
+            try {
+                if (this.win.localStorage) {
+                    this.win.localStorage.setItem('sim_music_vol', String(this.musicVol));
+                    this.win.localStorage.setItem('sim_music_muted', this.musicMuted ? '1' : '0');
+                }
+            } catch (e) { /* ignore */ }
+            if (this._bgm) {
+                this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
+                this._bgm.muted = !!this.musicMuted;
+                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle' && this._bgm.paused) {
+                    this._bgm.play().catch(() => {});
+                }
+            } else if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') {
+                this.startBattleMusic(false);
+            }
+        }
+        toggleMusicMute() {
+            this.musicMuted = !this.musicMuted;
+            try { if (this.win.localStorage) this.win.localStorage.setItem('sim_music_muted', this.musicMuted ? '1' : '0'); } catch (e) { /* ignore */ }
+            if (this._bgm) {
+                this._bgm.muted = !!this.musicMuted;
+                this._bgm.volume = this.musicMuted ? 0 : this.musicVol;
+                if (!this.musicMuted && this.musicVol > 0 && this.screen === 'battle') this._bgm.play().catch(() => {});
+                else if (this.musicMuted) { try { this._bgm.pause(); } catch (e) { /* ignore */ } }
+            } else if (!this.musicMuted && this.screen === 'battle') {
+                this.startBattleMusic(false);
             }
         }
 
@@ -407,6 +496,13 @@
                         this.render();
                     });
                     return h('label', { class: 'sim-field sim-check' }, [cb, ' Hide opponent']);
+                })(),
+                (() => {
+                    const mute = h('input', { type: 'checkbox', checked: !!this.musicMuted, 'aria-label': 'Mute battle music' });
+                    const vol = h('input', { type: 'range', class: 'bx-vol-slider', min: '0', max: '1', step: '0.05', value: String(this.musicMuted ? 0 : this.musicVol), 'aria-label': 'Battle music volume' });
+                    mute.addEventListener('change', () => { this.musicMuted = !mute.checked; this.toggleMusicMute(); this.render(); });
+                    vol.addEventListener('input', () => { this.setMusicVol(vol.value); mute.checked = this.musicMuted; });
+                    return h('label', { class: 'sim-field bx-music-ctrl' }, [mute, ' Mute music ', vol]);
                 })(),
                 (() => {
                     const cb = h('input', { type: 'checkbox', checked: !!this.formatConfig.allowNonChampions, 'aria-label': 'Disable inChampions filter (allow all Pokemon)' });
@@ -2312,6 +2408,14 @@
             const cyc = ['auto', 'day', 'meadow', 'dusk', 'cave', 'desert', 'snow', 'storm']; const cur = this.scene || 'auto';
             return [h('div', { class: 'bx-msg', role: 'status', text: text || '\u00a0' }), h('div', { class: 'bx-ctrl' }, [
                 this.btn([h('span', { class: 'bx-ic', text: this.sound ? '\u266a' : '\u00d7' }), this.sound ? 'SOUND ON' : 'SOUND OFF'], () => { this.sound = !this.sound; try { this.win.localStorage.setItem('sim_sound', this.sound ? '1' : '0'); } catch (e) { /* ignore */ } if (this.sound) this.blip('hit'); this.render(); }, { class: 'sim-btn bx-cbtn', 'aria-pressed': this.sound ? 'true' : 'false' }),
+                h('div', { class: 'bx-music-ctrl' }, [
+                    this.btn([h('span', { class: 'bx-ic', text: this.musicMuted ? '\ud83d\udd07' : '\ud83d\udd0a' }), this.musicMuted ? 'MUTED' : 'BGM'], () => { this.toggleMusicMute(); this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Mute / unmute battle music', 'aria-pressed': this.musicMuted ? 'true' : 'false' }),
+                    (() => {
+                        const rng = h('input', { type: 'range', class: 'bx-vol-slider', min: '0', max: '1', step: '0.05', value: String(this.musicMuted ? 0 : this.musicVol), title: 'Battle music volume', 'aria-label': 'Battle music volume' });
+                        rng.addEventListener('input', () => this.setMusicVol(rng.value));
+                        return rng;
+                    })()
+                ]),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
                 this.btn(this.speed + '\u00d7', (ev) => {
                     const steps = [0.75, 1, 1.5, 2, 4]; const idx = steps.indexOf(this.speed); this.speed = steps[(idx + 1) % steps.length];
