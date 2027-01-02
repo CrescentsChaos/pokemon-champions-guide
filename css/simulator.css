@@ -5716,6 +5716,21 @@ button.sheet-cell:hover {
     vertical-align: middle;
 }
 
+.bx-speed-sel {
+    padding: 4px 8px;
+    cursor: pointer;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, .92);
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 6px;
+    font: 700 .78rem ui-monospace, Menlo, monospace;
+}
+
+.bx-speed-sel option {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
 @media (max-width: 640px) {
     .bx-vol-slider {
         width: 58px;

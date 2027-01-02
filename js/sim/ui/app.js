@@ -285,8 +285,11 @@
                     const pick = pool[Math.floor(Math.random() * pool.length)];
                     this._bgmTrack = pick;
                     const audio = new Audio('../assets/music/themes/' + pick);
-                    audio.loop = true;
+                    audio.loop = false;
                     audio.preload = 'auto';
+                    audio.addEventListener('ended', () => {
+                        if (this.screen === 'battle' && this._bgm === audio) this.startBattleMusic(true);
+                    });
                     this._bgm = audio;
                 }
                 this._bgm.volume = this.musicMuted ? 0 : Math.max(0, Math.min(1, this.musicVol));
@@ -2417,14 +2420,19 @@
                     })()
                 ]),
                 this.btn([h('span', { class: 'bx-ic', text: '\u25a4' }), cur === 'auto' ? (((eff && names[eff]) || 'ARENA') + ' ') : '', h('small', { text: cur === 'auto' ? 'AUTO' : names[cur] })], () => { this.scene = cyc[(cyc.indexOf(cur) + 1) % cyc.length]; try { this.win.localStorage.setItem('sim_scene', this.scene); } catch (e) { /* ignore */ } this.render(); }, { class: 'sim-btn bx-cbtn', title: 'Change the battle backdrop', 'aria-label': 'Backdrop: ' + (cur === 'auto' ? 'automatic' : names[cur].toLowerCase()) }),
-                this.btn(this.speed + '\u00d7', (ev) => {
-                    const steps = [0.75, 1, 1.5, 2, 4]; const idx = steps.indexOf(this.speed); this.speed = steps[(idx + 1) % steps.length];
-                    const button = ev && ev.currentTarget;
-                    if (button) { button.textContent = this.speed + '\u00d7'; button.setAttribute('aria-label', 'Animation speed ' + this.speed + 'x'); }
-                    const screen = this.root && this.root.querySelector && this.root.querySelector('.sim-screen.sim-bt');
-                    if (screen && screen.style && screen.style.setProperty) screen.style.setProperty('--bx-spd', String(1 / this.speed));
-                    try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* storage is optional */ }
-                }, { class: 'sim-btn bx-cbtn bx-speed', title: 'Animation speed', 'aria-label': 'Animation speed ' + this.speed + 'x' })])];
+                (() => {
+                    const steps = [0.75, 1, 1.5, 2, 4];
+                    const sel = h('select', { class: 'sim-btn bx-cbtn bx-speed-sel', title: 'Animation speed', 'aria-label': 'Animation speed' },
+                        steps.map((v) => h('option', { value: String(v), text: v + '\u00d7', selected: Number(this.speed) === v }))
+                    );
+                    sel.addEventListener('change', () => {
+                        this.speed = Number(sel.value) || 1;
+                        const screen = this.root && this.root.querySelector && this.root.querySelector('.sim-screen.sim-bt');
+                        if (screen && screen.style && screen.style.setProperty) screen.style.setProperty('--bx-spd', String(1 / this.speed));
+                        try { this.win.localStorage.setItem('sim_speed', String(this.speed)); } catch (e) { /* storage is optional */ }
+                    });
+                    return sel;
+                })()])];
         }
         blip(kind) {
             if (!this.sound) return; const AC = this.win && (this.win.AudioContext || this.win.webkitAudioContext); if (!AC) return;
